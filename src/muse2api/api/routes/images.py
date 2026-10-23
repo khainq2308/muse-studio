@@ -16,7 +16,7 @@ from ...errors import InvalidRequest, NotFound
 from ...services.container import Services
 from ...services.tasks import Task
 from ..deps import get_services, public_base, require_api_key
-from ..schemas import ImageGenerationRequest
+from ..schemas import ImageGenerationRequest, TaskReply
 
 router = APIRouter(tags=["images"], dependencies=[Depends(require_api_key)])
 
@@ -48,6 +48,8 @@ def _task_view(task: Task) -> dict:
         "model": task.request.get("model"),
         "result": task.result,
         "error": task.error,
+        "question": task.question,
+        "interactions": task.interactions,
     }
 
 
@@ -68,23 +70,24 @@ def _submit(body: ImageGenerationRequest, refs: list[InputImage], request: Reque
     body = body.model_copy(update={"response_format": "url"})  # keep base64 out of tasks.json
     base = public_base(request)
 
-    async def runner(progress) -> dict:
-        return await _run(body, refs, base, svc)
+    async def runner(progress, ask) -> dict:
+        return await _run(body, refs, base, svc, on_question=ask)
 
     meta = {"model": spec.id, "prompt": body.prompt, "size": body.size, "n": body.n,
             "references": len(refs)}
-    task = svc.tasks.submit("image", meta, runner)
+    task = svc.tasks.submit("image", meta, runner, interactive=True)
     request.state.task_id = task.id
     return _task_view(task)
 
 
 async def _run(body: ImageGenerationRequest, refs: list[InputImage], base: str,
-               svc: Services) -> dict:
+               svc: Services, on_question=None) -> dict:
     spec = resolve_model(body.model, "image")
     transparent = body.background == "transparent"
     prompt = f"{body.prompt.rstrip('. ')}. {_CUTOUT_HINT}" if transparent else body.prompt
     req = ImageRequest(prompt=prompt, model=spec.id, size=body.size, n=body.n,
-                       reference_images=refs, timeout=svc.settings.image_timeout)
+                       reference_images=refs, timeout=svc.settings.image_timeout,
+                       on_question=on_question)
     results = await svc.gateway.generate_image(req)
     if transparent:
         # After the gateway call, so the account is not held during matting.
@@ -138,3 +141,14 @@ async def get_image_task(task_id: str, request: Request,
         raise NotFound(f"image task '{task_id}' not found")
     request.state.model = task.request.get("model")
     return _task_view(task)
+
+
+@router.post("/v1/images/generations/{task_id}/reply")
+async def reply_image_task(task_id: str, body: TaskReply, request: Request,
+                           svc: Services = Depends(get_services)) -> dict:
+    """Answer the question muse.ai asked while this async image task is ``needs_input``."""
+    task = svc.tasks.get(task_id)
+    if task is None or task.kind != "image":
+        raise NotFound(f"image task '{task_id}' not found")
+    request.state.model = task.request.get("model")
+    return _task_view(svc.tasks.reply(task_id, body.model_dump(exclude_none=True)))

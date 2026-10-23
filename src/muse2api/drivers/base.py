@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -18,6 +18,10 @@ from ..accounts.model import Account
 from ..errors import FeatureNotImplemented
 
 ProgressCallback = Callable[[int], None]
+# Called when muse.ai needs a decision mid-generation. Receives
+# {"kind": "question" | "approval" | "stalled", "text": str, "options": [str, ...]} and
+# returns the operator's answer {"text": str} or {"choice": str}.
+QuestionCallback = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 """Receives a 0-100 progress estimate."""
 
 
@@ -51,6 +55,7 @@ class ImageRequest:
     timeout: float = 240.0
     on_progress: ProgressCallback | None = None
     cancel: asyncio.Event | None = None
+    on_question: QuestionCallback | None = None
 
 
 @dataclass
@@ -63,6 +68,7 @@ class VideoRequest:
     timeout: float = 600.0
     on_progress: ProgressCallback | None = None
     cancel: asyncio.Event | None = None
+    on_question: QuestionCallback | None = None
 
 
 @dataclass

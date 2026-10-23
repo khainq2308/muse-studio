@@ -80,6 +80,16 @@ class MockDriver(MuseDriver):
         return results
 
     async def generate_video(self, account: Account, req: VideoRequest) -> MediaResult:
+        # Plumbing hooks for the needs_input flow: real muse.ai asks free-form questions
+        # and shows approval cards; tests trigger the same callbacks deterministically.
+        if req.on_question and "MOCK_ASK" in req.prompt:
+            await req.on_question({"kind": "question", "options": [],
+                                   "text": "Which mood should the video have?"})
+        if req.on_question and "MOCK_APPROVAL" in req.prompt:
+            answer = await req.on_question({"kind": "approval", "options": ["Allow", "Deny"],
+                                            "text": "Allow uploading the result to a public link?"})
+            if answer.get("choice") not in ("Allow", "Deny"):
+                raise ValueError("mock approval needs a choice")
         for p in (10, 40, 70, 100):
             await asyncio.sleep(self.delay)
             if req.on_progress:

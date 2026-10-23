@@ -82,6 +82,19 @@ class UpstreamTimeout(UpstreamError):
     code = "upstream_timeout"
 
 
+class Conflict(Muse2APIError):
+    status_code = 409
+    code = "conflict"
+
+
+class InputTimeout(UpstreamError):
+    """muse.ai asked for input and nobody answered in time."""
+
+    status_code = 504
+    code = "input_timeout"
+    retryable = False
+
+
 class UpstreamRefused(UpstreamError):
     """Upstream answered but did not produce what was asked (e.g. text instead of an image)."""
 

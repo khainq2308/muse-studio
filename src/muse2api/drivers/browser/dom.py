@@ -85,6 +85,29 @@ DENY_APPROVALS = f"""(() => {{
 }})()"""
 
 
+# Text and button labels of every pending approval card, so the operator can decide.
+DESCRIBE_APPROVALS = f"""(() => {{
+  return [...document.querySelectorAll({q(APPROVAL_CARD)})].map(card => ({{
+    text: (card.innerText || card.getAttribute('aria-label') || '').trim().slice(0, 2000),
+    buttons: [...card.querySelectorAll('button,[role=button]')]
+      .map(b => (b.innerText || '').trim()).filter(t => t && t.length <= 60),
+  }}));
+}})()"""
+
+
+def click_approval(label: str) -> str:
+    """Click the button labelled ``label`` on the first pending approval card."""
+    return f"""(() => {{
+  const card = document.querySelector({q(APPROVAL_CARD)});
+  if (!card) return false;
+  const btn = [...card.querySelectorAll('button,[role=button]')]
+    .find(b => (b.innerText || '').trim() === {q(label)});
+  if (!btn || btn.disabled) return false;
+  btn.click();
+  return true;
+}})()"""
+
+
 # Media links that the assistant delivered as a text bubble / anchor / <video>
 # element rather than as an inline attachment presentation. Scans the last agent
 # bubble for every candidate URL (anchor hrefs, media element srcs incl. blob:,

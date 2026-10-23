@@ -17,6 +17,7 @@ import asyncio
 import base64
 import contextlib
 import logging
+import re
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
@@ -49,6 +50,23 @@ from .cdp import CDPError, CDPSession
 from .chromium import ChromiumProcess, find_chromium
 
 log = logging.getLogger(__name__)
+
+# Approval cards about money are always denied, never shown to the operator.
+_PAYMENT_RE = re.compile(
+    r"\b(buy|purchase|credits?|upgrade|subscri\w*|billing|payment|pay|checkout|top.?up|paid plan)\b"
+    r"|mua|thanh to\u00e1n|n\u00e2ng c\u1ea5p|n\u1ea1p ti\u1ec1n",
+    re.IGNORECASE,
+)
+
+
+def is_payment_request(text: str) -> bool:
+    return bool(_PAYMENT_RE.search(text or ""))
+
+
+def looks_like_question(text: str) -> bool:
+    """muse.ai asking the operator something, as opposed to a progress update."""
+    tail = (text or "").strip()[-400:]
+    return "?" in tail or "\uff1f" in tail
 
 POLL_INTERVAL = 0.15
 STABLE_POLLS_DONE = 4
@@ -565,25 +583,74 @@ class BrowserDriver(MuseDriver):
     # a minute later, and the failover started the whole generation over.
     _OVERRUN_FACTOR = 2.5
 
+    # Times the operator is asked whether to keep waiting after the timeout.
+    _MAX_STALL_PROMPTS = 3
+
+    async def _answer_approvals(self, tab: _Tab, on_question) -> bool:
+        """Let the operator decide a pending approval card; payment cards are denied.
+
+        Returns True when a card was denied.
+        """
+        cards = await tab.session.evaluate(dom.DESCRIBE_APPROVALS) or []
+        card = cards[0] if cards else {}
+        text, buttons = card.get("text", ""), card.get("buttons") or []
+        if not buttons or is_payment_request(" ".join([text, *buttons])):
+            await self._deny_approvals(tab)
+            return True
+        answer = await on_question({"kind": "approval", "text": text, "options": buttons})
+        if answer.get("choice"):
+            if not await tab.session.evaluate(dom.click_approval(answer["choice"])):
+                log.warning("approval button %r vanished; denying", answer["choice"])
+                await self._deny_approvals(tab)
+                return True
+            return False
+        await self._send(tab, answer.get("text", ""))
+        return False
+
     async def _wait_media(self, tab: _Tab, base: dict, kind: str, timeout: float,
-                          on_progress, cancel: asyncio.Event | None) -> dict:
+                          on_progress, cancel: asyncio.Event | None,
+                          on_question=None) -> dict:
         base_atts = len(base.get("attachments", []))
         base_count = base.get("agentCount", 0)
         grace = self._MEDIA_GRACE.get(kind, 8.0)
         started = time.monotonic()
         text_done_at: float | None = None
         denied = asked_to_attach = busy = False
+        answered: set[str] = set()
+        stall_prompts = 0
         while True:
             elapsed = time.monotonic() - started
             if elapsed >= timeout and not (busy and elapsed < timeout * self._OVERRUN_FACTOR):
-                break
+                if on_question is None or stall_prompts >= self._MAX_STALL_PROMPTS:
+                    break
+                # Nothing yet (often muse.ai handed the render to another service):
+                # let the operator keep waiting, nudge the chat, or give up.
+                stall_prompts += 1
+                answer = await on_question({
+                    "kind": "stalled", "options": ["Keep waiting", "Give up"],
+                    "text": f"muse.ai has not delivered the {kind} after {elapsed:.0f}s. "
+                            f"Last message: {(await self._state(tab)).get('lastText', '')[:1500]}",
+                })
+                if answer.get("choice") == "Give up":
+                    break
+                if answer.get("text"):
+                    await self._send(tab, answer["text"])
+                    base_count = (await self._state(tab)).get("agentCount", base_count)
+                started, text_done_at = time.monotonic(), None
+                continue
             if cancel and cancel.is_set():
                 raise asyncio.CancelledError
             await asyncio.sleep(0.6)
             st = await self._state(tab)
             if st.get("approval"):
-                await self._deny_approvals(tab)
-                denied, text_done_at = True, None
+                if on_question is None:
+                    await self._deny_approvals(tab)
+                    denied = True
+                else:
+                    asked_at = time.monotonic()
+                    denied = await self._answer_approvals(tab, on_question) or denied
+                    started += time.monotonic() - asked_at  # waiting on the operator is not render time
+                text_done_at = None
                 continue
             new_atts = st.get("attachments", [])[base_atts:]
             fresh = [a for a in new_atts if a.get("src") and a.get("kind") == kind]
@@ -605,6 +672,15 @@ class BrowserDriver(MuseDriver):
                 if text_done_at is None:
                     text_done_at = time.monotonic()
                 elif time.monotonic() - text_done_at >= grace:
+                    if on_question and looks_like_question(text) and text not in answered:
+                        # muse.ai asked something: the operator answers in the same chat.
+                        answered.add(text)
+                        asked_at = time.monotonic()
+                        answer = await on_question({"kind": "question", "text": text, "options": []})
+                        started += time.monotonic() - asked_at
+                        await self._send(tab, answer.get("text") or answer.get("choice") or "")
+                        base_count, text_done_at = st.get("agentCount", 0), None
+                        continue
                     if not asked_to_attach:
                         # The agent often finishes with the file only in its workspace:
                         # after a denied upload, after post-processing that it shows as
@@ -627,6 +703,11 @@ class BrowserDriver(MuseDriver):
                         return {"src": url, "kind": kind}
                     log.info("%s: no media after %.0fs grace; links=%s html=%.300s",
                              kind, grace, probe.get("links", []), probe.get("html", ""))
+                    if on_question:
+                        # A progress update ("handed to another service"): keep waiting
+                        # until the timeout, then the operator decides.
+                        text_done_at = None
+                        continue
                     raise UpstreamRefused(f"upstream replied with text only: {text[:200]}")
             else:
                 text_done_at = None
@@ -671,12 +752,14 @@ class BrowserDriver(MuseDriver):
                            width=att.get("w") or None, height=att.get("h") or None)
 
     async def _generate(self, account: Account, prompt: str, images: list[InputImage],
-                        kind: str, timeout: float, on_progress, cancel) -> MediaResult:
+                        kind: str, timeout: float, on_progress, cancel,
+                        on_question=None) -> MediaResult:
         # Media always starts a fresh thread, so keep tabs holding a chat for chats.
         tab = await self._checkout(account, prefer=lambda t: not t.has_state)
         try:
             base = await self._prepare(tab, prompt, images)
-            att = await self._wait_media(tab, base, kind, timeout, on_progress, cancel)
+            att = await self._wait_media(tab, base, kind, timeout, on_progress, cancel,
+                                         on_question)
             return await self._download(tab, att, kind)
         except CDPError as exc:
             await self._close_tab(tab)
@@ -689,7 +772,8 @@ class BrowserDriver(MuseDriver):
         results = []
         for _ in range(max(1, req.n)):
             r = await self._generate(account, prompt, req.reference_images, "image",
-                                     req.timeout, req.on_progress, req.cancel)
+                                     req.timeout, req.on_progress, req.cancel,
+                                     req.on_question)
             r.revised_prompt = req.prompt
             results.append(r)
         return results
@@ -706,7 +790,7 @@ class BrowserDriver(MuseDriver):
             )
         images = [req.first_frame] if req.first_frame else []
         return await self._generate(account, prompt, images, "video", req.timeout,
-                                    req.on_progress, req.cancel)
+                                    req.on_progress, req.cancel, req.on_question)
 
     # ------------------------------------------------------------ session
     async def renew_session(self, account: Account) -> SessionInfo:

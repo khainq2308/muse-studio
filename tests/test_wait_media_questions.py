@@ -1,0 +1,144 @@
+"""BrowserDriver._wait_media with a scripted muse.ai page (no Chromium)."""
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from muse2api.config import Settings
+from muse2api.drivers.browser import driver as drv
+from muse2api.drivers.browser.driver import BrowserDriver
+from muse2api.errors import UpstreamRefused, UpstreamTimeout
+
+VIDEO = {"src": "blob:video", "kind": "video", "tid": "video"}
+_real_sleep = asyncio.sleep
+
+
+class FakeSession:
+    def __init__(self, cards=None):
+        self.cards = cards or []
+        self.clicked: list[str] = []
+
+    async def evaluate(self, script, **_kw):
+        if script == drv.dom.DESCRIBE_APPROVALS:
+            return self.cards
+        if "querySelector" in script and ".click()" in script and "=== " in script:
+            label = script.split("=== ")[1].split(")")[0].strip('"')
+            self.clicked.append(label)
+            return True
+        return None
+
+
+class Page:
+    """Feeds successive page states; the last one repeats."""
+
+    def __init__(self, states):
+        self.states = list(states)
+
+    def next(self):
+        return self.states.pop(0) if len(self.states) > 1 else self.states[0]
+
+
+def _driver(tmp_path, monkeypatch, page, session):
+    d = BrowserDriver(Settings(_env_file=None, data_dir=tmp_path / "data", driver="browser"))
+    sent, denied = [], []
+
+    async def state(_tab):
+        return page.next()
+
+    async def send(_tab, text):
+        sent.append(text)
+
+    async def deny(_tab):
+        denied.append(True)
+
+    monkeypatch.setattr(d, "_state", state)
+    monkeypatch.setattr(d, "_send", send)
+    monkeypatch.setattr(d, "_deny_approvals", deny)
+    monkeypatch.setattr(d, "_MEDIA_GRACE", {"video": 0.0})
+    monkeypatch.setattr(drv.asyncio, "sleep", lambda _s: _real_sleep(0))
+    tab = drv._Tab(account_id="a", context_id="c", target_id="t", session=session)
+    return d, tab, sent, denied
+
+
+def _text(count, text, **extra):
+    return {"agentCount": count, "lastText": text, "generating": False, "attachments": [], **extra}
+
+
+async def test_question_is_answered_in_chat_then_media_arrives(tmp_path, monkeypatch):
+    page = Page([_text(1, "Which mood should the video have?"), _text(1, "Which mood should the video have?"),
+                 {"agentCount": 2, "attachments": [VIDEO]}])
+    d, tab, sent, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    asked = []
+
+    async def ask(q):
+        asked.append(q)
+        return {"text": "calm"}
+
+    att = await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 30, None, None, ask)
+    assert att == VIDEO
+    assert asked[0]["kind"] == "question" and sent == ["calm"]
+
+
+async def test_payment_approval_is_denied_without_asking(tmp_path, monkeypatch):
+    session = FakeSession([{"text": "Upgrade to Pro to render in HD", "buttons": ["Upgrade", "Deny"]}])
+    page = Page([{"approval": True, "attachments": []}, {"agentCount": 1, "attachments": [VIDEO]}])
+    d, tab, _, denied = _driver(tmp_path, monkeypatch, page, session)
+
+    async def ask(_q):
+        raise AssertionError("payment cards must not reach the operator")
+
+    assert await d._wait_media(tab, {"attachments": []}, "video", 30, None, None, ask) == VIDEO
+    assert denied == [True] and session.clicked == []
+
+
+async def test_other_approval_goes_to_operator_and_clicks_choice(tmp_path, monkeypatch):
+    session = FakeSession([{"text": "Allow muse to save the video to a public link?", "buttons": ["Allow", "Deny"]}])
+    page = Page([{"approval": True, "attachments": []}, {"agentCount": 1, "attachments": [VIDEO]}])
+    d, tab, _, denied = _driver(tmp_path, monkeypatch, page, session)
+
+    async def ask(q):
+        assert q["kind"] == "approval" and q["options"] == ["Allow", "Deny"]
+        return {"choice": "Allow"}
+
+    assert await d._wait_media(tab, {"attachments": []}, "video", 30, None, None, ask) == VIDEO
+    assert session.clicked == ["Allow"] and denied == []
+
+
+async def test_without_callback_text_only_reply_still_fails(tmp_path, monkeypatch):
+    # After the "please attach" nudge muse.ai posts another text-only bubble.
+    page = Page([_text(1, "Handed the render to Kling."), _text(1, "Handed the render to Kling."),
+                 _text(2, "It is rendering on Kling.")])
+    d, tab, sent, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    with pytest.raises(UpstreamRefused):
+        await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 5, None, None)
+    assert len(sent) == 1  # the single "please attach" nudge
+
+
+async def test_progress_update_waits_then_operator_can_give_up(tmp_path, monkeypatch):
+    page = Page([_text(1, "Handed the render to Kling, it will arrive later.")])
+    d, tab, _, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    asked = []
+
+    async def ask(q):
+        asked.append(q)
+        return {"choice": "Give up"}
+
+    with pytest.raises(UpstreamTimeout):
+        await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 0.05, None, None, ask)
+    assert [q["kind"] for q in asked] == ["stalled"]
+    assert "Kling" in asked[0]["text"]
+
+
+async def test_keep_waiting_is_bounded(tmp_path, monkeypatch):
+    page = Page([_text(1, "Still rendering elsewhere.")])
+    d, tab, _, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    asked = []
+
+    async def ask(q):
+        asked.append(q)
+        return {"choice": "Keep waiting"}
+
+    with pytest.raises(UpstreamTimeout):
+        await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 0.02, None, None, ask)
+    assert len(asked) == BrowserDriver._MAX_STALL_PROMPTS

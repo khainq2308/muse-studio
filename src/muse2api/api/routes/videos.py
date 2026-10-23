@@ -9,7 +9,7 @@ from ...errors import NotFound
 from ...services.container import Services
 from ...services.tasks import Task
 from ..deps import get_services, public_base, require_api_key
-from ..schemas import VideoCreateRequest
+from ..schemas import TaskReply, VideoCreateRequest
 
 router = APIRouter(tags=["videos"], dependencies=[Depends(require_api_key)])
 
@@ -24,6 +24,8 @@ def _task_view(task: Task) -> dict:
         "model": task.request.get("model"),
         "result": task.result,
         "error": task.error,
+        "question": task.question,
+        "interactions": task.interactions,
     }
 
 
@@ -37,10 +39,11 @@ async def create_video(body: VideoCreateRequest, request: Request,
     first_frame = InputImage(*(await load_image_ref(frame_ref))) if frame_ref else None
     base = public_base(request)
 
-    async def runner(progress) -> dict:
+    async def runner(progress, ask) -> dict:
         req = VideoRequest(prompt=body.prompt, model=spec.id, size=body.size,
                            duration=body.duration or body.seconds, first_frame=first_frame,
-                           timeout=svc.settings.video_timeout, on_progress=progress)
+                           timeout=svc.settings.video_timeout, on_progress=progress,
+                           on_question=ask)
         result = await svc.gateway.generate_video(req)
         name = svc.media.save(result.data, result.mime, prefix="vid")
         return {"url": f"{base}/v1/media/{name}", "mime": result.mime,
@@ -48,7 +51,7 @@ async def create_video(body: VideoCreateRequest, request: Request,
 
     request_meta = {"model": spec.id, "prompt": body.prompt, "size": body.size,
                     "duration": body.duration or body.seconds, "has_first_frame": bool(first_frame)}
-    task = svc.tasks.submit("video", request_meta, runner)
+    task = svc.tasks.submit("video", request_meta, runner, interactive=True)
     request.state.task_id = task.id
     return _task_view(task)
 
@@ -61,3 +64,14 @@ async def get_video(task_id: str, request: Request,
         raise NotFound(f"video task '{task_id}' not found")
     request.state.model = task.request.get("model")
     return _task_view(task)
+
+
+@router.post("/v1/videos/{task_id}/reply")
+async def reply_video(task_id: str, body: TaskReply, request: Request,
+                      svc: Services = Depends(get_services)) -> dict:
+    """Answer the question muse.ai asked while this video task is ``needs_input``."""
+    task = svc.tasks.get(task_id)
+    if task is None or task.kind != "video":
+        raise NotFound(f"video task '{task_id}' not found")
+    request.state.model = task.request.get("model")
+    return _task_view(svc.tasks.reply(task_id, body.model_dump(exclude_none=True)))

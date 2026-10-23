@@ -82,3 +82,11 @@ class KeyUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     note: str | None = Field(default=None, max_length=500)
     revoked: bool | None = None
+
+
+class TaskReply(BaseModel):
+    """Operator answer to a task in ``needs_input``: free text or one of the options."""
+
+    model_config = ConfigDict(extra="forbid")
+    text: str | None = Field(default=None, max_length=4000)
+    choice: str | None = Field(default=None, max_length=200)
