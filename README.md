@@ -242,7 +242,12 @@ curl http://localhost:18610/v1/videos \
 
 # Poll the task; on success, result.url points to the video
 curl http://localhost:18610/v1/videos/task_xxx -H "Authorization: Bearer $KEY"
+
+# Stop it early (also works while it is needs_input); returns the task with status "cancelled"
+curl -X POST http://localhost:18610/v1/videos/task_xxx/cancel -H "Authorization: Bearer $KEY"
 ```
+
+`POST .../{id}/cancel` exists for video tasks and async image tasks (`/v1/images/generations/{id}/cancel`). It answers 200 with the task view (`status: "cancelled"`, `error.code: "cancelled"`), 404 `not_found` for an unknown id and 409 `conflict` once the task has already succeeded, failed or been cancelled. The browser driver stops waiting and frees the tab and account; a result that arrives afterwards is discarded.
 
 **Import an account**
 
@@ -262,6 +267,8 @@ curl http://localhost:18610/admin/accounts \
 | POST | `/v1/images/generations` · GET `/v1/images/generations/{id}` | Text to image (optional `image` references), returns `url` or `b64_json`; `"async": true` returns a task to poll |
 | POST | `/v1/images/edits` | Multipart `image`/`image[]` files + `prompt`, OpenAI-compatible |
 | POST | `/v1/videos` · GET `/v1/videos/{id}` | Create a video task · query a task |
+| POST | `/v1/videos/{id}/reply` · `/v1/images/generations/{id}/reply` | Answer a task in `needs_input` (`{"text": ...}` or `{"choice": ...}`); returns the task, now `running` |
+| POST | `/v1/videos/{id}/cancel` · `/v1/images/generations/{id}/cancel` | Cancel a queued, running or `needs_input` task; 409 if already finished |
 | GET | `/v1/media/{name}` | Download generated media |
 | GET/POST/PATCH/DELETE | `/admin/accounts[/{id}]` | Account CRUD |
 | POST | `/admin/accounts/{id}/renew` · `/reset` | Renew session · reset account state |

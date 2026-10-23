@@ -26,6 +26,8 @@ def test_video_question_waits_for_operator_answer(client, auth):
 
     r = client.post(f"{path}/reply", headers=auth, json={"text": "calm and warm"})
     assert r.status_code == 200, r.text
+    assert r.json()["status"] == "running"
+    assert r.json()["question"] is None
     task = _wait_status(client, auth, path, {"succeeded", "failed"})
     assert task["status"] == "succeeded", task
     assert task["question"] is None
@@ -41,7 +43,20 @@ def test_approval_choice_must_be_one_of_the_options(client, auth):
     assert client.post(f"{path}/reply", headers=auth, json={"choice": "Maybe"}).status_code == 400
     assert client.post(f"{path}/reply", headers=auth, json={}).status_code == 400
     assert client.post(f"{path}/reply", headers=auth, json={"text": "x", "choice": "Allow"}).status_code == 400
-    assert client.post(f"{path}/reply", headers=auth, json={"choice": "Deny"}).status_code == 200
+    r = client.post(f"{path}/reply", headers=auth, json={"choice": "Deny"})
+    assert r.status_code == 200
+    assert r.json()["status"] == "running" and r.json()["question"] is None
+    assert _wait_status(client, auth, path, {"succeeded", "failed"})["status"] == "succeeded"
+
+
+def test_image_task_question_reply_returns_running(client, auth):
+    r = client.post("/v1/images/generations", headers=auth, json={"prompt": "MOCK_ASK fox", "async": True})
+    path = f"/v1/images/generations/{r.json()['id']}"
+    assert _wait_status(client, auth, path, {"needs_input"})["question"]["text"] == \
+        "Which mood should the image have?"
+    r = client.post(f"{path}/reply", headers=auth, json={"text": "bright"})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "running" and r.json()["question"] is None
     assert _wait_status(client, auth, path, {"succeeded", "failed"})["status"] == "succeeded"
 
 

@@ -39,6 +39,25 @@ def _solid_png(width: int, height: int, rgb: tuple[int, int, int]) -> bytes:
     )
 
 
+async def _plumbing_hooks(req: ImageRequest | VideoRequest, kind: str) -> None:
+    """Prompt markers that let tests drive the needs_input and cancel flows.
+
+    Real muse.ai asks free-form questions and shows approval cards; ``MOCK_HOLD``
+    stands in for a long render that only ends when the task is cancelled.
+    """
+    if req.on_question and "MOCK_ASK" in req.prompt:
+        await req.on_question({"kind": "question", "options": [],
+                               "text": f"Which mood should the {kind} have?"})
+    if req.on_question and "MOCK_APPROVAL" in req.prompt:
+        answer = await req.on_question({"kind": "approval", "options": ["Allow", "Deny"],
+                                        "text": "Allow uploading the result to a public link?"})
+        if answer.get("choice") not in ("Allow", "Deny"):
+            raise ValueError("mock approval needs a choice")
+    if req.cancel and "MOCK_HOLD" in req.prompt:
+        await asyncio.wait_for(req.cancel.wait(), 10.0)
+        raise asyncio.CancelledError
+
+
 class MockDriver(MuseDriver):
     name = "mock"
     requires_account = False
@@ -61,8 +80,11 @@ class MockDriver(MuseDriver):
             yield reply[i : i + 8]
 
     async def generate_image(self, account: Account, req: ImageRequest) -> list[MediaResult]:
+        await _plumbing_hooks(req, "image")
         results = []
         for i in range(max(1, req.n)):
+            if req.cancel and req.cancel.is_set():
+                raise asyncio.CancelledError
             if req.on_progress:
                 req.on_progress(int((i + 1) / max(1, req.n) * 100))
             await asyncio.sleep(self.delay)
@@ -80,17 +102,10 @@ class MockDriver(MuseDriver):
         return results
 
     async def generate_video(self, account: Account, req: VideoRequest) -> MediaResult:
-        # Plumbing hooks for the needs_input flow: real muse.ai asks free-form questions
-        # and shows approval cards; tests trigger the same callbacks deterministically.
-        if req.on_question and "MOCK_ASK" in req.prompt:
-            await req.on_question({"kind": "question", "options": [],
-                                   "text": "Which mood should the video have?"})
-        if req.on_question and "MOCK_APPROVAL" in req.prompt:
-            answer = await req.on_question({"kind": "approval", "options": ["Allow", "Deny"],
-                                            "text": "Allow uploading the result to a public link?"})
-            if answer.get("choice") not in ("Allow", "Deny"):
-                raise ValueError("mock approval needs a choice")
+        await _plumbing_hooks(req, "video")
         for p in (10, 40, 70, 100):
+            if req.cancel and req.cancel.is_set():
+                raise asyncio.CancelledError
             await asyncio.sleep(self.delay)
             if req.on_progress:
                 req.on_progress(p)

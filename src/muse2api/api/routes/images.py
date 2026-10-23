@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import mimetypes
 import time
@@ -69,25 +70,26 @@ def _submit(body: ImageGenerationRequest, refs: list[InputImage], request: Reque
     spec = resolve_model(body.model, "image")
     body = body.model_copy(update={"response_format": "url"})  # keep base64 out of tasks.json
     base = public_base(request)
+    cancel = asyncio.Event()
 
     async def runner(progress, ask) -> dict:
-        return await _run(body, refs, base, svc, on_question=ask)
+        return await _run(body, refs, base, svc, on_question=ask, cancel=cancel)
 
     meta = {"model": spec.id, "prompt": body.prompt, "size": body.size, "n": body.n,
             "references": len(refs)}
-    task = svc.tasks.submit("image", meta, runner, interactive=True)
+    task = svc.tasks.submit("image", meta, runner, interactive=True, cancel=cancel)
     request.state.task_id = task.id
     return _task_view(task)
 
 
 async def _run(body: ImageGenerationRequest, refs: list[InputImage], base: str,
-               svc: Services, on_question=None) -> dict:
+               svc: Services, on_question=None, cancel: asyncio.Event | None = None) -> dict:
     spec = resolve_model(body.model, "image")
     transparent = body.background == "transparent"
     prompt = f"{body.prompt.rstrip('. ')}. {_CUTOUT_HINT}" if transparent else body.prompt
     req = ImageRequest(prompt=prompt, model=spec.id, size=body.size, n=body.n,
                        reference_images=refs, timeout=svc.settings.image_timeout,
-                       on_question=on_question)
+                       on_question=on_question, cancel=cancel)
     results = await svc.gateway.generate_image(req)
     if transparent:
         # After the gateway call, so the account is not held during matting.
@@ -152,3 +154,14 @@ async def reply_image_task(task_id: str, body: TaskReply, request: Request,
         raise NotFound(f"image task '{task_id}' not found")
     request.state.model = task.request.get("model")
     return _task_view(svc.tasks.reply(task_id, body.model_dump(exclude_none=True)))
+
+
+@router.post("/v1/images/generations/{task_id}/cancel")
+async def cancel_image_task(task_id: str, request: Request,
+                            svc: Services = Depends(get_services)) -> dict:
+    """Stop a queued, running or ``needs_input`` async image task; 409 once it is finished."""
+    task = svc.tasks.get(task_id)
+    if task is None or task.kind != "image":
+        raise NotFound(f"image task '{task_id}' not found")
+    request.state.model = task.request.get("model")
+    return _task_view(svc.tasks.abort(task_id))
