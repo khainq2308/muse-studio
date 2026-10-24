@@ -245,8 +245,7 @@ export function ShotTakeReview({
   const previousShot = shot.previous_shot_id
     ? shots.find((candidate) => candidate.id === shot.previous_shot_id)
     : undefined;
-  const isGenerating =
-    shot.generation_state === "running" || shot.generation_state === "queued";
+  const isGenerating = shot.generation_state === "running" || shot.generation_state === "queued";
 
   return (
     <section
@@ -302,16 +301,12 @@ export function ShotTakeReview({
               <p className="text-sm font-semibold text-destructive">
                 {t("frames.viewerBlockedUpstream", {
                   shot: shotLabel(shot),
-                  previous: previousShot
-                    ? shotLabel(previousShot)
-                    : (shot.previous_shot_id ?? "—"),
+                  previous: previousShot ? shotLabel(previousShot) : (shot.previous_shot_id ?? "—"),
                 })}
               </p>
               <p className="max-w-sm text-xs text-muted-foreground">
                 {t("frames.viewerBlockedUpstreamHint", {
-                  previous: previousShot
-                    ? shotLabel(previousShot)
-                    : (shot.previous_shot_id ?? "—"),
+                  previous: previousShot ? shotLabel(previousShot) : (shot.previous_shot_id ?? "—"),
                 })}
               </p>
               {previousShot && onSelectShot && (

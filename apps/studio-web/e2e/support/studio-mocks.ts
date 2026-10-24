@@ -656,6 +656,7 @@ function defaultResponse({ method, pathname }: Recorded): MockResponse {
     "/api/v1/connections/conn-live/accounts": accounts,
     "/api/v1/connections/conn-mock/accounts": [],
     [`${P}/timeline`]: timeline,
+    [`${P}/timeline/exports`]: [],
     [`${P}/backups`]: backups,
     "/api/v1/metrics/summary": metricsSummary,
     "/api/v1/system/logs": systemLogs,

@@ -87,6 +87,7 @@ export function useAssembleTimeline(projectId: string) {
 
 export function useLaunchTimelineExport(projectId: string) {
   const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationKey: queryKeys.timelineActions(sessionVersion, projectId),
     mutationFn: ({
@@ -95,9 +96,14 @@ export function useLaunchTimelineExport(projectId: string) {
     }: {
       request: ExportLaunchRequest;
       projectId: string;
+      sessionVersion: number;
     }) =>
       apiPost("/api/v1/projects/{project_id}/timeline/exports", request, {
         pathParams: { project_id: scopeProjectId },
+      }),
+    onSettled: (_data, _error, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.timelineExports(variables.sessionVersion, variables.projectId),
       }),
   });
   const { mutate: rawMutate } = mutation;
@@ -110,18 +116,38 @@ export function useLaunchTimelineExport(projectId: string) {
       },
     ) =>
       rawMutate(
-        { request, projectId },
+        { request, projectId, sessionVersion },
         {
           onSuccess: (data) => callbacks?.onSuccess?.(data),
           onError: (error) => callbacks?.onError?.(error),
         },
       ),
-    [projectId, rawMutate],
+    [projectId, rawMutate, sessionVersion],
   );
   return { ...mutation, mutate };
 }
 
 export const EXPORT_STATUS_POLL_INTERVAL_MS = 2500;
+
+export function useProjectTimelineExports(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  return useQuery({
+    queryKey: queryKeys.timelineExports(sessionVersion, projectId),
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/projects/{project_id}/timeline/exports", {
+        signal,
+        pathParams: { project_id: projectId },
+      }),
+    refetchInterval: (query) => {
+      if (query.state.status === "error") return false;
+      const items = query.state.data ?? [];
+      return items.some((job) => job.state === "queued" || job.state === "running")
+        ? EXPORT_STATUS_POLL_INTERVAL_MS
+        : false;
+    },
+    refetchIntervalInBackground: false,
+  });
+}
 
 export function useTimelineExportStatus(projectId: string, exportId: string | null) {
   const sessionVersion = useSessionStore((state) => state.sessionVersion);

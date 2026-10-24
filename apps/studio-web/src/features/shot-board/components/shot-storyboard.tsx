@@ -74,10 +74,7 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
           0,
         );
         return (
-          <section
-            key={group.sceneId}
-            aria-label={t("rail.sceneNumber", { number: sceneNumber })}
-          >
+          <section key={group.sceneId} aria-label={t("rail.sceneNumber", { number: sceneNumber })}>
             <h3 className="mb-3 flex flex-wrap items-baseline gap-3">
               <span className="text-base font-semibold break-all">
                 {t("rail.sceneNumber", { number: sceneNumber })}

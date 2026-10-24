@@ -42,6 +42,7 @@ export interface DraftClip {
   shotId: string | null;
   takeId: string | null;
   assetId: string | null;
+  lastFrameAssetId: string | null;
   sourceDurationSeconds: number;
   trimStartSeconds: number;
   trimEndSeconds: number;
@@ -97,6 +98,7 @@ export function draftFromClips(saved: readonly TimelineClip[]): ClipDraft {
       shotId: clip.shot_id ?? null,
       takeId: clip.take_id ?? null,
       assetId: clip.asset_id ?? null,
+      lastFrameAssetId: clip.last_frame_asset_id ?? null,
       sourceDurationSeconds: clip.source_duration_seconds,
       trimStartSeconds: clip.trim_start_seconds,
       trimEndSeconds: clip.trim_end_seconds,

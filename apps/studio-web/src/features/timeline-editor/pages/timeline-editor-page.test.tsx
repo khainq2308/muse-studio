@@ -48,6 +48,7 @@ function makeTimeline(): TimelineSequence {
       total_duration_seconds: 5,
       has_subtitles: false,
       subtitle_format: "srt",
+      subtitle_content: "",
       title_card: {},
       video_clips: [
         {
@@ -572,6 +573,20 @@ describe("TimelineEditorPage clip editing", () => {
     expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Khớp bản đã lưu");
   });
 
+  it("saves with Cmd/Ctrl+S only when there are valid unsaved edits", async () => {
+    const { fetchMock } = await mountEditor();
+
+    // Clean draft: the shortcut is a no-op and the browser default is left alone.
+    expect(fireEvent.keyDown(window, { key: "s", ctrlKey: true })).toBe(true);
+    await advance(0);
+    expect(assembleBodies(fetchMock)).toHaveLength(0);
+
+    setNumber("Trim đầu (s)", "0.5");
+    expect(fireEvent.keyDown(window, { key: "s", ctrlKey: true })).toBe(false);
+    await advance(0);
+    expect(assembleBodies(fetchMock)).toHaveLength(1);
+  });
+
   it("reorders with the inspector buttons and sends moved clips with sequential placement", async () => {
     const timeline = makeThreeClipTimeline();
     // Clip 3 starts after a 2 s gap in the saved sequence.
@@ -702,6 +717,23 @@ describe("TimelineEditorPage clip editing", () => {
     const [body] = assembleBodies(fetchMock);
     expect(body!.subtitle_content).toBe("1\n00:00:00,000 --> 00:00:02,000\nHi");
     expect(body!.subtitle_format).toBe("srt");
+  });
+
+  it("carries over server-returned subtitle_content automatically without prompting", async () => {
+    const timeline = makeThreeClipTimeline();
+    timeline.manifest.has_subtitles = true;
+    timeline.manifest.subtitle_format = "vtt";
+    timeline.manifest.subtitle_content = "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nSaved line";
+    const { fetchMock } = await mountEditor({ timeline });
+
+    setNumber("Trim đầu (s)", "1");
+    fireEvent.click(saveButton());
+    await advance(0);
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const [body] = assembleBodies(fetchMock);
+    expect(body!.subtitle_content).toBe("WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nSaved line");
+    expect(body!.subtitle_format).toBe("vtt");
   });
 
   it("removes a clip after confirmation and discard restores every saved clip", async () => {

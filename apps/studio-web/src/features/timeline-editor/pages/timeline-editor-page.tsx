@@ -59,6 +59,8 @@ import { cn } from "@/lib/utils";
 const MIN_CROSS_DISSOLVE_DURATION_SECONDS = 0.2;
 /** Room after the last clip so the final ruler label is not clipped by the scroll edge. */
 const TRACK_END_PADDING_PX = 64;
+const SAVE_SHORTCUT =
+  typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform) ? "⌘S" : "Ctrl S";
 const LANE_LABEL = "w-16 shrink-0 pt-1 font-mono text-xs tracking-wider text-muted-foreground";
 
 function clampCrossDissolveDuration(value: number): number {
@@ -77,7 +79,8 @@ function assembleFps(fps: number): number | null {
 /**
  * Request that re-saves the loaded sequence with the edited clips. `assemble` replaces the whole
  * sequence, so everything GET /timeline returns is carried over (name, aspect ratio, fps, title
- * card, audio track entries). Subtitle text is not returned by GET; the caller confirms its loss.
+ * card, audio track entries, saved subtitle text). Legacy sequences saved before the manifest kept
+ * `subtitle_content` return none; for those the caller confirms the subtitle loss.
  */
 function clipEditRequest(
   timeline: TimelineSequence,
@@ -85,7 +88,9 @@ function clipEditRequest(
   subtitleFormat: string,
   subtitleContent: string,
 ): TimelineAssembleRequest {
-  const hasSubtitleText = subtitleContent.trim().length > 0;
+  const savedSubtitles = timeline.manifest.subtitle_content ?? "";
+  const hasNewSubtitleText = subtitleContent.trim().length > 0;
+  const effectiveSubtitles = hasNewSubtitleText ? subtitleContent : savedSubtitles;
   return {
     name: timeline.name,
     aspect_ratio: isExportAspectRatio(timeline.aspect_ratio) ? timeline.aspect_ratio : null,
@@ -95,8 +100,8 @@ function clipEditRequest(
     default_transition: "hard_cut",
     transition_duration_seconds: 0,
     title_card: timeline.manifest.title_card,
-    subtitle_format: hasSubtitleText ? subtitleFormat : timeline.manifest.subtitle_format,
-    subtitle_content: hasSubtitleText ? subtitleContent : "",
+    subtitle_format: hasNewSubtitleText ? subtitleFormat : timeline.manifest.subtitle_format,
+    subtitle_content: effectiveSubtitles,
     audio_tracks: carryOverAudioTracks(timeline.manifest.audio_tracks),
     custom_clips: toCustomClips(clips),
   };
@@ -226,8 +231,9 @@ export function TimelineEditorPage({
     () => new Map((shotsQuery.data ?? []).map((shot) => [shot.id, shot])),
     [shotsQuery.data],
   );
-  // A clip's frame is its shot's last frame only while the clip still uses the selected take.
+  // A clip's frame is persisted on the clip manifest, with fallback to the shot's selected take.
   const frameFor = (clip: DraftClip): string | null => {
+    if (clip.lastFrameAssetId) return clip.lastFrameAssetId;
     const shot = clip.shotId ? shotsById.get(clip.shotId) : undefined;
     return shot && clip.takeId && shot.selected_take_id === clip.takeId
       ? shot.last_frame_asset_id
@@ -271,13 +277,32 @@ export function TimelineEditorPage({
   };
   const requestSaveClipEdits = () => {
     if (!timeline || !canSaveClips) return;
-    if (timeline.manifest.has_subtitles && !settings.subtitleContent.trim()) {
+    const savedSubtitles = timeline.manifest.subtitle_content ?? "";
+    if (
+      timeline.manifest.has_subtitles &&
+      !settings.subtitleContent.trim() &&
+      !savedSubtitles.trim()
+    ) {
       setConfirmingSubtitleLoss(true);
       return;
     }
     submitClipEdits();
   };
   const assemble = () => assembleMutation.mutate(assembleRequest(settings));
+
+  // Cmd/Ctrl+S saves the clip draft through the same path as the Save button.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== "s") {
+        return;
+      }
+      if (!isDirty) return;
+      event.preventDefault();
+      if (canSaveClips && !confirmingSubtitleLoss) requestSaveClipEdits();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   const pixelsPerSecond = pixelsPerSecondFor(layouts.map((layout) => layout.effectiveSeconds));
   // The saved total also counts a title card; once the clips change, the draft defines the end.
@@ -505,13 +530,21 @@ export function TimelineEditorPage({
                       <Save aria-hidden="true" />
                     )}
                     {saveClipsMutation.isPending ? t("edits.saving") : t("edits.save")}
+                    <kbd
+                      aria-hidden="true"
+                      className="rounded border border-current/40 px-1 font-mono text-xs leading-4 opacity-60"
+                    >
+                      {SAVE_SHORTCUT}
+                    </kbd>
                   </Button>
 
                   <div className="w-full space-y-2">
                     {isDirty && (
                       <p className="text-xs text-muted-foreground">
                         {t("edits.explain", { count: audioTracks.length })}
-                        {timeline.manifest.has_subtitles && t("edits.explainSubtitles")}
+                        {timeline.manifest.has_subtitles &&
+                          !(timeline.manifest.subtitle_content ?? "").trim() &&
+                          t("edits.explainSubtitles")}
                       </p>
                     )}
                     {draftClips.length === 0 && (
