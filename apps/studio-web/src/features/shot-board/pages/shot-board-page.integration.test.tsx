@@ -154,22 +154,26 @@ describe("ShotBoardPage", () => {
     expect(within(panel).getByTestId("shot-generation-state")).toHaveTextContent(
       "Bị chặn: thiếu khung hình trước",
     );
-    // No takes: the panel opens on Details, which shows the stored fields read-only.
-    expect(await within(panel).findByRole("tab", { name: "Details" })).toHaveAttribute(
+    // The inspector opens on the compiled prompt; the stored fields are one tab away.
+    expect(within(panel).getByRole("tab", { name: /^Prompt & lint/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    await waitFor(() =>
-      expect(within(panel).getByRole("tab", { name: /^Takes/ })).toHaveTextContent("Takes0"),
-    );
+    // Takes live on the stage under the viewer, not behind a tab.
+    expect(within(panel).queryByRole("tab", { name: /^Takes/ })).not.toBeInTheDocument();
+    expect(await within(panel).findByTestId("shot-take-review-shot-2")).toBeInTheDocument();
+    await user.click(within(panel).getByRole("tab", { name: "Details" }));
     const details = within(panel).getByTestId("shot-details");
     expect(within(details).getByTestId("shot-first-frame")).toHaveTextContent("asset-ff");
     expect(details).toHaveTextContent("Nối khung hình");
     expect(details).toHaveTextContent("Shot 1 · Hero enters");
     expect(within(panel).queryByTestId("shot-predecessor-warning")).not.toBeInTheDocument();
 
-    // No dead Storyboard/Shot Editor toggle, and no implied soundtrack.
-    expect(screen.queryByRole("button", { name: "Storyboard" })).not.toBeInTheDocument();
+    // Storyboard is a real layout of the same shots; no dead Shot Editor toggle or soundtrack.
+    expect(screen.getByRole("button", { name: "Storyboard" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     expect(screen.queryByRole("button", { name: "Shot Editor" })).not.toBeInTheDocument();
     // Module links live in the project navigation, not repeated inside the page.
     expect(screen.queryByRole("navigation", { name: "Related modules" })).not.toBeInTheDocument();
@@ -191,6 +195,36 @@ describe("ShotBoardPage", () => {
     stubApi(() => ({ status: 200, body: [] }));
     mount();
     expect(await screen.findByText("Chưa có shot nào")).toBeInTheDocument();
+  });
+
+  it("keeps an unsaved shot edit while switching inspector tabs", async () => {
+    const user = userEvent.setup();
+    stubApi(boardHandler());
+    mount();
+
+    await user.click(await screen.findByRole("tab", { name: "Details" }));
+    await user.click(await screen.findByRole("button", { name: "Edit Shot 1 · Hero enters" }));
+    const duration = within(screen.getByTestId("shot-edit-panel-shot-1")).getByLabelText(
+      "Duration (seconds)",
+    );
+    await user.clear(duration);
+    await user.type(duration, "9");
+
+    await user.click(screen.getByRole("tab", { name: /^Prompt & lint/ }));
+    await user.click(screen.getByRole("tab", { name: "Continuity" }));
+    expect(
+      within(screen.getByTestId("shot-edit-panel-shot-1")).getByLabelText("Duration (seconds)"),
+    ).toHaveValue(9);
+  });
+
+  it("moves focus to the new shot's heading after Next", async () => {
+    const user = userEvent.setup();
+    stubApi(boardHandler());
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: /^Next shot: / }));
+    const panel = await screen.findByTestId("shot-workspace-shot-2");
+    expect(within(panel).getByRole("heading", { level: 3, name: "Shot 2 · Chase" })).toHaveFocus();
   });
 
   it("maps a 422 PATCH response to the field and then shows the recompiled prompt", async () => {
@@ -223,6 +257,7 @@ describe("ShotBoardPage", () => {
     });
     mount();
 
+    await user.click(await screen.findByRole("tab", { name: "Details" }));
     await user.click(await screen.findByRole("button", { name: "Edit Shot 1 · Hero enters" }));
     const panel = screen.getByTestId("shot-edit-panel-shot-1");
     const duration = within(panel).getByLabelText("Duration (seconds)");
@@ -315,20 +350,19 @@ describe("ShotBoardPage workspace navigation", () => {
     const panel = await screen.findByTestId("shot-workspace-shot-3");
     expect(screen.getByTestId("shot-card-shot-3")).toHaveAttribute("aria-current", "true");
     expect(screen.getByTestId("shot-card-shot-1")).not.toHaveAttribute("aria-current");
-    // The shot has a take, so the panel opens on Takes.
-    await waitFor(() =>
-      expect(within(panel).getByRole("tab", { name: /^Takes/ })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      ),
-    );
+    // Its take is on the stage; the inspector opens on the compiled prompt.
     expect(await within(panel).findByTestId("take-take-9")).toBeInTheDocument();
+    expect(within(panel).getByRole("tab", { name: /^Prompt & lint/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
-    await user.click(within(panel).getByRole("tab", { name: /^Prompt & lint/ }));
+    await user.click(within(panel).getByRole("tab", { name: "Details" }));
     expect(onNavigate).toHaveBeenLastCalledWith(
-      { shot: "shot-3", tab: "prompt" },
+      { shot: "shot-3", tab: "details" },
       { replace: true },
     );
+    await user.click(within(panel).getByRole("tab", { name: /^Prompt & lint/ }));
     expect(within(panel).getByTestId("shot-prompt-final")).toHaveTextContent(
       "wide static shot of the hero walking into the hall",
     );
@@ -338,11 +372,9 @@ describe("ShotBoardPage workspace navigation", () => {
     // Selecting a shot pushes a history entry and resets the tab to the shot's default.
     expect(onNavigate).toHaveBeenLastCalledWith({ shot: "shot-2" }, undefined);
     const chase = await screen.findByTestId("shot-workspace-shot-2");
-    await waitFor(() =>
-      expect(within(chase).getByRole("tab", { name: "Details" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      ),
+    expect(within(chase).getByRole("tab", { name: /^Prompt & lint/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
   });
 
@@ -380,15 +412,15 @@ describe("ShotBoardPage workspace navigation", () => {
     const details = await screen.findByRole("tab", { name: "Details" });
     details.focus();
     await user.keyboard("{ArrowRight}");
-    const prompt = screen.getByRole("tab", { name: /^Prompt & lint/ });
-    expect(prompt).toHaveFocus();
-    expect(prompt).toHaveAttribute("aria-selected", "true");
+    const continuity = screen.getByRole("tab", { name: "Continuity" });
+    expect(continuity).toHaveFocus();
+    expect(continuity).toHaveAttribute("aria-selected", "true");
     expect(onNavigate).toHaveBeenLastCalledWith(
-      { shot: "shot-2", tab: "prompt" },
+      { shot: "shot-2", tab: "continuity" },
       { replace: true },
     );
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tab", { name: /^Takes/ })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: /^Prompt & lint/ })).toHaveFocus();
 
     // Previous/next step through the navigator order.
     await user.click(screen.getByRole("button", { name: "Next shot: Shot 3 · Rooftop" }));
@@ -470,7 +502,7 @@ describe("ShotBoardPage workspace navigation", () => {
     expect(screen.getByRole("button", { name: "Launch batch" })).toBeDisabled();
   });
 
-  it("opens Details when the take list fails, marks the Takes tab and does not refetch in a loop", async () => {
+  it("shows a take list failure on the stage with Retry and does not refetch in a loop", async () => {
     const user = userEvent.setup();
     const requests = stubApi((request) =>
       request.pathname === "/api/v1/queue/shots/shot-1/takes"
@@ -480,25 +512,17 @@ describe("ShotBoardPage workspace navigation", () => {
     mount();
 
     const panel = await screen.findByTestId("shot-workspace-shot-1");
-    const takesTab = within(panel).getByRole("tab", { name: /^Takes/ });
-    await waitFor(() => expect(takesTab).toHaveAccessibleName("Takes (failed to load)"));
-    expect(within(panel).getByRole("tab", { name: "Details" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    const review = await within(panel).findByTestId("shot-take-review-shot-1");
+    expect(await within(review).findByRole("alert")).toHaveTextContent(
+      "Không thể tải danh sách take: Database unavailable",
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
     const takeLoads = () =>
       requests.filter((request) => request.pathname === "/api/v1/queue/shots/shot-1/takes").length;
     expect(takeLoads()).toBe(1);
 
-    // Opening the tab retries once and shows the error with Retry.
-    await user.click(takesTab);
-    const review = await within(panel).findByTestId("shot-take-review-shot-1");
-    expect(await within(review).findByRole("alert")).toHaveTextContent(
-      "Không thể tải danh sách take: Database unavailable",
-    );
-    expect(within(review).getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
-    expect(takeLoads()).toBe(2);
+    await user.click(within(review).getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(takeLoads()).toBe(2));
   });
 });
 

@@ -59,9 +59,9 @@ export function GenerationSetup({
       ref={sectionRef}
       aria-label="Generation setup"
       data-testid="generation-setup"
-      className="rounded-xl border border-border bg-card"
+      className="glass w-full rounded-2xl"
     >
-      <div className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
         <p
           className="flex min-w-0 items-start gap-2 text-sm"
           data-testid="generation-setup-summary"

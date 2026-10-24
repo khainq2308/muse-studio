@@ -205,5 +205,10 @@
     "flagOutcomeUnknown": "Kết quả chưa xác định: cờ báo lỗi và tác vụ sinh lại có thể đã được tạo. Hãy kiểm tra Hàng đợi sinh media và làm mới danh sách take trước khi thử lại.",
     "flagRefusedRegen": "Yêu cầu sinh lại bị từ chối: {{message}}. Cờ báo lỗi có thể đã được lưu; hãy làm mới danh sách take.",
     "shotNotFound": "Shot này không còn tồn tại trong dự án. Hãy làm mới danh sách shot."
+  },
+  "layout": {
+    "label": "Chế độ xem",
+    "board": "Storyboard",
+    "focus": "Tập trung"
   }
 }

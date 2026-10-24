@@ -107,7 +107,7 @@ describe("Shot Board URL state", () => {
     const panel = await screen.findByTestId("shot-workspace-shot-1");
     // validateSearch drops the unknown tab, so the default tab is used.
     expect(router.state.matches[router.state.matches.length - 1]?.search).toEqual({});
-    expect(within(panel).getByRole("tab", { name: "Details" })).toHaveAttribute(
+    expect(within(panel).getByRole("tab", { name: /^Prompt & lint/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );

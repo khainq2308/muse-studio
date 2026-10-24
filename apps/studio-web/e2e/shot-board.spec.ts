@@ -190,7 +190,7 @@ test("edits a shot, maps a 422 to the field and shows the recompiled prompt", as
 
   await page.goto("/projects/test-project/shot-board");
 
-  await expect(page.getByRole("heading", { name: "Shot Board" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Shot Board" })).toBeAttached();
   const nav = page.getByRole("navigation", { name: /Project modules|Module dự án/i });
   await expect(nav.getByRole("link", { name: /^(?:Shot|Shots)$/ })).toHaveAttribute(
     "aria-current",
@@ -206,8 +206,9 @@ test("edits a shot, maps a 422 to the field and shows the recompiled prompt", as
   await expect(page).toHaveURL(/\/projects\/test-project\/shot-board\?shot=shot-2$/);
   await expect(rail.getByTestId("shot-card-shot-2")).toHaveAttribute("aria-current", "true");
   const workspace = page.getByTestId("shot-workspace-shot-2");
-  await expect(workspace.getByRole("heading", { name: "Shot 2 · Chase" })).toBeVisible();
+  await expect(workspace.getByRole("heading", { level: 3, name: "Shot 2 · Chase" })).toBeVisible();
 
+  await workspace.getByRole("tab", { name: "Details" }).click();
   await workspace.getByRole("button", { name: "Edit Shot 2 · Chase" }).click();
   const panel = page.getByTestId("shot-edit-panel-shot-2");
   await expect(panel.getByLabel("Action")).toBeFocused();

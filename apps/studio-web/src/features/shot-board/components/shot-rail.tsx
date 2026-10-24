@@ -1,4 +1,4 @@
-import { ChevronDown, Clapperboard, Film, ImageOff, Link2, ListFilter } from "lucide-react";
+import { ChevronDown, Clapperboard, Film, ImageOff, Link2 } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { StateBadge } from "@/features/shot-board/components/shot-badges";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
@@ -6,21 +6,16 @@ import { useMediaAspect } from "@/lib/media/aspect";
 import {
   groupShotsByScene,
   shotApprovalLabel,
-  shotApprovalTone,
   shotGenerationLabel,
-  shotGenerationTone,
   shotLabel,
   type ProjectShot,
 } from "@/features/shot-board/state";
 import { FRAME_PREVIEW_MAX_BYTES } from "@/features/shot-board/takes";
 import {
-  SHOT_FILTERS,
-  SHOT_FILTER_DESCRIPTIONS,
   SHOT_FILTER_LABELS,
   filterSceneGroups,
   formatSeconds,
   isShotBlocked,
-  shotFilterCounts,
   shotLintSummary,
   type ShotFilter,
 } from "@/features/shot-board/workspace";
@@ -31,7 +26,6 @@ interface ShotRailProps {
   /** Shot shown in the main panel. */
   selectedShotId: string | undefined;
   filter: ShotFilter;
-  onFilterChange: (filter: ShotFilter) => void;
   onSelect: (shotId: string) => void;
 }
 
@@ -42,18 +36,11 @@ const NAV_ITEM_SELECTOR = "[data-shot-nav]";
  * Up/Down, Home and End move focus through the list and Enter/Space opens the focused shot.
  * Below `lg` the list collapses behind a toggle so the selected shot stays on screen.
  */
-export function ShotRail({
-  shots,
-  selectedShotId,
-  filter,
-  onFilterChange,
-  onSelect,
-}: ShotRailProps) {
+export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailProps) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  const counts = shotFilterCounts(shots);
   const groups = filterSceneGroups(shots, filter);
   const sceneTotals = new Map(
     groupShotsByScene(shots).map((group) => [
@@ -95,14 +82,13 @@ export function ShotRail({
       aria-label="Shot navigator"
       data-testid="shot-rail"
       className="glass rounded-2xl lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100vh-7rem)] lg:flex-col"
+      data-layout="filmstrip"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <Clapperboard className="size-4 text-muted-foreground" aria-hidden="true" />
+      <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-1">
+        <h3 className="flex items-center gap-1.5 font-mono text-xs tracking-wider text-muted-foreground uppercase">
+          <Clapperboard className="size-3.5" aria-hidden="true" />
           Shots
-          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-            {shots.length}
-          </span>
+          <span className="tabular-nums">{shots.length}</span>
         </h3>
         <button
           type="button"
@@ -122,32 +108,10 @@ export function ShotRail({
       <div
         id={listId}
         className={cn(
-          "space-y-3 p-3 lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto",
+          "space-y-3 p-2 lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto [scrollbar-width:thin]",
           open ? "block" : "hidden",
         )}
       >
-        <div role="group" aria-label="Filter shots" className="flex flex-wrap gap-1.5">
-          <ListFilter className="mt-1 size-3.5 text-muted-foreground" aria-hidden="true" />
-          {SHOT_FILTERS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={filter === option}
-              title={SHOT_FILTER_DESCRIPTIONS[option]}
-              onClick={() => onFilterChange(option)}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                filter === option
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-background text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {SHOT_FILTER_LABELS[option]}
-              <span className="tabular-nums">{counts[option]}</span>
-            </button>
-          ))}
-        </div>
-
         {selectedHidden && selectedShot && (
           <p role="note" className="text-xs text-muted-foreground">
             {shotLabel(selectedShot)} is open but hidden by the &quot;{SHOT_FILTER_LABELS[filter]}
@@ -170,16 +134,18 @@ export function ShotRail({
                   data-testid={`shot-scene-${group.sceneId}`}
                   className="space-y-1.5"
                 >
-                  <h4 className="flex flex-wrap items-baseline justify-between gap-x-2 px-1 text-xs font-semibold text-muted-foreground">
-                    <span className="break-all">Scene {group.sceneId}</span>
+                  <h4 className="px-1 font-mono text-xs text-muted-foreground">
+                    <span className="block truncate" title={`Scene ${group.sceneId}`}>
+                      Scene {group.sceneId}
+                    </span>
                     {totals && (
-                      <span className="font-mono font-normal">
+                      <span className="block">
                         {totals.count} {totals.count === 1 ? "shot" : "shots"} ·{" "}
                         {formatSeconds(totals.seconds)}
                       </span>
                     )}
                   </h4>
-                  <ul className="space-y-1.5">
+                  <ul className="grid gap-2">
                     {group.shots.map((shot) => (
                       <li key={shot.id}>
                         <ShotRailItem
@@ -219,6 +185,17 @@ function ShotRailItem({
   const hasSelectedFrame = Boolean(shot.selected_take_id && shot.last_frame_asset_id);
   const aspect = useMediaAspect();
 
+  const statusDot =
+    blocked || shot.generation_state === "failed"
+      ? "bg-destructive"
+      : shot.generation_state === "running" || shot.generation_state === "queued"
+        ? "bg-info"
+        : shot.selected_take_id
+          ? "bg-success"
+          : lint.level !== "clear"
+            ? "bg-warning"
+            : "bg-muted-foreground";
+
   return (
     <button
       type="button"
@@ -228,88 +205,73 @@ function ShotRailItem({
       aria-label={label}
       aria-describedby={statusId}
       onClick={onSelect}
+      title={label}
       className={cn(
-        "flex w-full items-start gap-3 rounded-xl border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        selected
-          ? "border-primary/80 bg-accent ring-1 ring-primary/40"
-          : "border-transparent hover:border-border hover:bg-accent/60",
-        blocked && "border-l-4 border-l-destructive",
+        "group flex w-full flex-col items-center gap-1 rounded-xl p-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        selected ? "bg-accent" : "hover:bg-accent/60",
       )}
     >
-      <span className="shrink-0">
-        {hasSelectedFrame ? (
+      <span
+        className={cn(
+          "relative block overflow-hidden rounded-lg border-2 bg-media-well",
+          aspect.portrait ? "w-16" : "w-full",
+          selected ? "border-primary" : "border-transparent",
+          !shot.selected_take_id && "border-dashed border-border bg-transparent",
+          blocked && "border-destructive",
+        )}
+        style={{ aspectRatio: aspect.ratio }}
+      >
+        {hasSelectedFrame && (
           <TakeMedia
             assetId={shot.last_frame_asset_id}
             label={`${label} selected take last frame`}
             maxBytes={FRAME_PREVIEW_MAX_BYTES}
-            variant="thumb"
+            variant="cover"
           />
-        ) : (
-          <span
-            style={{ aspectRatio: aspect.ratio }}
-            className={cn(
-              "flex items-center justify-center rounded-md border text-muted-foreground",
-              aspect.portrait ? "w-14" : "w-24",
-              shot.selected_take_id
-                ? "border-border bg-secondary"
-                : "border-dashed border-border bg-background/40",
-            )}
-            title={shot.selected_take_id ? "Selected take has no last frame" : "No selected take"}
-          >
+        )}
+        {!hasSelectedFrame && (
+          <span className="absolute inset-0 flex items-center justify-center text-muted-foreground">
             {shot.selected_take_id ? (
-              <Film className="size-3.5" aria-hidden="true" />
+              <Film className="size-4" aria-hidden="true" />
             ) : (
-              <ImageOff className="size-3.5" aria-hidden="true" />
+              <ImageOff className="size-4" aria-hidden="true" />
             )}
           </span>
         )}
+        <span className="absolute top-1 left-1 rounded bg-black/55 px-1 font-mono text-xs font-semibold text-white">
+          {shot.sequence_index}
+        </span>
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute top-1.5 right-1.5 size-2 rounded-full ring-2 ring-black/40",
+            statusDot,
+          )}
+        />
       </span>
-
-      <span className="min-w-0 flex-1 space-y-1">
-        <span className="flex items-baseline gap-1.5">
-          <span className="shrink-0 font-mono text-xs font-semibold text-muted-foreground">
-            #{shot.sequence_index}
-          </span>
-          <span className="truncate text-sm font-medium text-foreground">
-            {shot.title.trim() || label}
-          </span>
-        </span>
-        <span id={statusId} className="flex flex-wrap gap-1">
-          <StateBadge
-            size="sm"
-            tone={shotGenerationTone(shot.generation_state)}
-            testId="shot-generation-state"
-          >
-            {shotGenerationLabel(shot.generation_state)}
+      <span className="line-clamp-2 w-full text-xs text-muted-foreground group-aria-[current=true]:text-foreground">
+        {shot.title.trim() || label}
+      </span>
+      {/* Full status for assistive technology; the dot carries it visually. */}
+      <span id={statusId} className="sr-only">
+        <StateBadge size="sm" tone="" testId="shot-generation-state">
+          {shotGenerationLabel(shot.generation_state)}
+        </StateBadge>
+        <StateBadge size="sm" tone="" testId="shot-approval-state">
+          {shotApprovalLabel(shot.approval_state)}
+        </StateBadge>
+        {lint.level !== "clear" && (
+          <StateBadge size="sm" tone="" testId="shot-lint-status">
+            {lint.label}
           </StateBadge>
-          <StateBadge
-            size="sm"
-            tone={shotApprovalTone(shot.approval_state)}
-            testId="shot-approval-state"
-          >
-            {shotApprovalLabel(shot.approval_state)}
+        )}
+        {shot.continuity_mode === "frame_chain" && (
+          <StateBadge size="sm" tone="" testId="shot-continuity">
+            <Link2 className="size-3" aria-hidden="true" />
+            Frame chain
           </StateBadge>
-          {lint.level !== "clear" && (
-            <StateBadge size="sm" tone={lint.tone} testId="shot-lint-status">
-              {lint.label}
-            </StateBadge>
-          )}
-          {shot.continuity_mode === "frame_chain" && (
-            <StateBadge
-              size="sm"
-              tone="border border-primary/30 bg-primary/10 text-primary"
-              testId="shot-continuity"
-            >
-              <Link2 className="size-3" aria-hidden="true" />
-              Frame chain
-            </StateBadge>
-          )}
-          {!shot.selected_take_id && (
-            <span className="sr-only" data-testid="shot-take-status">
-              No selected take
-            </span>
-          )}
-        </span>
+        )}
+        {!shot.selected_take_id && <span data-testid="shot-take-status">No selected take</span>}
       </span>
     </button>
   );

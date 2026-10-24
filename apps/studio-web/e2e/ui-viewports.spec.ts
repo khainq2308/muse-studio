@@ -98,14 +98,10 @@ const PAGES: PageCase[] = [
     path: `/projects/${PROJECT_ID}/shot-board`,
     module: "shot-board",
     ready: async (page) => {
-      // Shot 1 opens by default on its Takes tab (it has takes), with frame thumbnails loaded.
+      // Shot 1 opens with its selected take in the viewer and the detail card, frames loaded.
       const panel = page.getByTestId("shot-workspace-shot-1");
-      await expect(panel.getByRole("tab", { name: /^Takes/ })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      // Frames load lazily near the viewport; on narrow screens the take list starts below it.
-      const take = panel.getByTestId("take-take-1");
+      // Frames load lazily near the viewport; on narrow screens the detail starts below it.
+      const take = panel.getByTestId("take-detail-take-1");
       await take.scrollIntoViewIfNeeded();
       await expect(take.getByRole("img", { name: "Take 1 first frame" })).toHaveAttribute(
         "src",

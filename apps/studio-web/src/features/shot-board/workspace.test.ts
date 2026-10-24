@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeShot } from "@/features/shot-board/test-fixtures";
 import {
-  defaultShotTab,
   filterSceneGroups,
   formatSeconds,
   isShotBlocked,
@@ -65,16 +64,6 @@ describe("shot workspace helpers", () => {
     expect(resolveSelectedShot(shots, undefined)?.id).toBe("a");
     expect(resolveSelectedShot(shots, "missing")?.id).toBe("a");
     expect(resolveSelectedShot([], "a")).toBeUndefined();
-  });
-
-  it("opens Takes only when the shot has takes", () => {
-    const withTake = { selected_take_id: "take-1" };
-    const withoutTake = { selected_take_id: null };
-    expect(defaultShotTab(withoutTake, { status: "success", count: 2 })).toBe("takes");
-    expect(defaultShotTab(withTake, { status: "success", count: 0 })).toBe("details");
-    expect(defaultShotTab(withTake, { status: "pending", count: 0 })).toBe("takes");
-    expect(defaultShotTab(withoutTake, { status: "pending", count: 0 })).toBe("details");
-    expect(defaultShotTab(withTake, { status: "error", count: 0 })).toBe("details");
   });
 
   it("summarises lint with blockers before warnings", () => {

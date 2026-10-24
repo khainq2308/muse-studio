@@ -1,5 +1,4 @@
 import { isShotBlocked } from "@/entities/shot/status";
-import type { ShotBoardTab } from "@/features/shot-board/search";
 import {
   groupShotsByScene,
   shotLintBlockers,
@@ -97,22 +96,6 @@ export function resolveSelectedShot(
 ): ProjectShot | undefined {
   const ordered = orderedShots(shots);
   return (shotId ? ordered.find((shot) => shot.id === shotId) : undefined) ?? ordered[0];
-}
-
-/**
- * Tab shown when the URL does not name one: Takes when the shot has takes, otherwise Details.
- * While the take list is loading, a selected take already proves that takes exist. When the
- * take list failed to load it is unknown whether takes exist, so Details opens and the Takes
- * tab is marked as failed. (Opening Takes by default there would remount the take review,
- * which refetches the failed query, flips it back to pending and could flip the tab again.)
- */
-export function defaultShotTab(
-  shot: Pick<ProjectShot, "selected_take_id">,
-  takes: { status: "pending" | "error" | "success"; count: number },
-): ShotBoardTab {
-  if (takes.status === "success") return takes.count > 0 ? "takes" : "details";
-  if (takes.status === "error") return "details";
-  return shot.selected_take_id ? "takes" : "details";
 }
 
 export interface ShotLintSummary {

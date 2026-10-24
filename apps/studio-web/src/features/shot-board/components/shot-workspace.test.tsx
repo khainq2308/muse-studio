@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -16,98 +16,120 @@ vi.mock("@/features/shot-board/components/take-media", () => ({
 }));
 
 import { ShotWorkspace } from "@/features/shot-board/components/shot-workspace";
-import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
+import type { ShotBoardTab } from "@/features/shot-board/search";
 import { makeShot } from "@/features/shot-board/test-fixtures";
+import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 
 afterEach(() => cleanup());
 
-function renderWorkspace(playback: { assetId: string; label: string } | null, ratio = "9:16") {
-  return render(workspaceElement(playback, ratio));
-}
+const previous = makeShot({ id: "shot-1", sequence_index: 1, title: "Arrival" });
+const shot = makeShot({
+  id: "shot-2",
+  sequence_index: 2,
+  title: "Terrace",
+  prompt_final: "Wide, slow pan over the terrace at dawn.",
+  continuity_mode: "frame_chain",
+  previous_shot_id: "shot-1",
+  first_frame_asset_id: "frame-first",
+  last_frame_asset_id: "frame-last",
+  selected_take_id: "take-1",
+});
+const following = makeShot({
+  id: "shot-3",
+  sequence_index: 3,
+  title: "Dome",
+  previous_shot_id: "shot-2",
+});
 
-function workspaceElement(playback: { assetId: string; label: string } | null, ratio = "9:16") {
-  const shot = makeShot({
-    id: "shot-1",
-    first_frame_asset_id: "frame-first",
-    last_frame_asset_id: "frame-last",
-    selected_take_id: "take-1",
-  });
-  return (
-    <MediaAspectContext.Provider value={parseMediaAspect(ratio)}>
+function renderWorkspace(tab: ShotBoardTab, overrides: { disabledReason?: string | null } = {}) {
+  const onGenerate = vi.fn();
+  const onTabChange = vi.fn();
+  const onSelectShot = vi.fn();
+  const onSetUpGeneration = vi.fn();
+  render(
+    <MediaAspectContext.Provider value={parseMediaAspect("9:16")}>
       <ShotWorkspace
         shot={shot}
-        shots={[shot]}
-        previousInOrder={undefined}
-        nextInOrder={undefined}
-        onSelectShot={() => {}}
-        tab="details"
-        onTabChange={() => {}}
-        takeCount={1}
-        takesFailed={false}
-        canGenerate
-        generateDisabledReason={null}
-        onGenerate={() => {}}
+        shots={[previous, shot, following]}
+        previousInOrder={previous}
+        nextInOrder={following}
+        onSelectShot={onSelectShot}
+        tab={tab}
+        onTabChange={onTabChange}
+        canGenerate={!overrides.disabledReason}
+        generateDisabledReason={overrides.disabledReason ?? null}
+        onSetUpGeneration={onSetUpGeneration}
+        onGenerate={onGenerate}
+        generationSummary="muse-video-v1 · Primary"
         isEditing={false}
         onEdit={() => {}}
         actions={null}
-        takesPanel={null}
-        playback={playback}
+        stage={(composer) => <div data-testid="stage-slot">{composer}</div>}
       />
-    </MediaAspectContext.Provider>
+    </MediaAspectContext.Provider>,
   );
+  return { onGenerate, onTabChange, onSelectShot, onSetUpGeneration };
 }
 
-describe("ShotWorkspace viewer", () => {
-  it("shows the last frame large and plays the selected take only on request", async () => {
+describe("ShotWorkspace", () => {
+  it("puts the take stage in the centre and generates from the composer", async () => {
     const user = userEvent.setup();
-    renderWorkspace({ assetId: "video-1", label: "Take 1" });
+    const { onGenerate, onSetUpGeneration } = renderWorkspace("prompt");
 
-    const viewer = screen.getByTestId("shot-viewer");
-    expect(viewer.querySelector('[data-testid="media-hero"]')).toHaveAttribute(
+    const workspace = screen.getByTestId("shot-workspace-shot-2");
+    expect(within(workspace).getByTestId("stage-slot")).toBeInTheDocument();
+    expect(within(workspace).getByRole("heading", { level: 3 })).toHaveTextContent(
+      "Shot 2 · Terrace",
+    );
+    expect(workspace).toHaveTextContent("Wide, slow pan over the terrace at dawn.");
+
+    await user.click(screen.getByRole("button", { name: "Generate Shot 2 · Terrace" }));
+    expect(onGenerate).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: /muse-video-v1 · Primary/ }));
+    expect(onSetUpGeneration).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains why generating is disabled and offers the setup next to it", () => {
+    renderWorkspace("prompt", { disabledReason: "Choose a provider connection to generate." });
+    expect(screen.getByRole("button", { name: "Generate Shot 2 · Terrace" })).toBeDisabled();
+    expect(screen.getByText("Choose a provider connection to generate.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Set up generation" })).toBeInTheDocument();
+  });
+
+  it("switches inspector tabs with the arrow keys", async () => {
+    const user = userEvent.setup();
+    const { onTabChange } = renderWorkspace("prompt");
+    expect(screen.getByRole("tab", { name: /^Prompt & lint/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    screen.getByRole("tab", { name: /^Prompt & lint/ }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(onTabChange).toHaveBeenLastCalledWith("details");
+    // Arrows move from the focused tab, so Left returns to the prompt.
+    await user.keyboard("{ArrowLeft}");
+    expect(onTabChange).toHaveBeenLastCalledWith("prompt");
+    await user.keyboard("{ArrowLeft}");
+    expect(onTabChange).toHaveBeenLastCalledWith("continuity");
+  });
+
+  it("shows the frame chain around the shot and opens its neighbours", async () => {
+    const user = userEvent.setup();
+    const { onSelectShot } = renderWorkspace("continuity");
+
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByLabelText("Shot 2 · Terrace first frame")).toHaveAttribute(
+      "data-asset-id",
+      "frame-first",
+    );
+    expect(within(panel).getByLabelText("Shot 2 · Terrace last frame")).toHaveAttribute(
       "data-asset-id",
       "frame-last",
     );
-    // No component asks for the video before Play.
-    expect(document.querySelector('[data-asset-id="video-1"]')).toBeNull();
-
-    await user.click(screen.getByRole("button", { name: "Play Take 1" }));
-    expect(viewer.querySelector('[data-testid="media-hero"]')).toHaveAttribute(
-      "data-asset-id",
-      "video-1",
-    );
-
-    await user.click(screen.getByRole("button", { name: "Show last frame" }));
-    expect(viewer.querySelector('[data-testid="media-hero"]')).toHaveAttribute(
-      "data-asset-id",
-      "frame-last",
-    );
-  });
-
-  it("does not start a different take's video on its own", async () => {
-    const user = userEvent.setup();
-    const { rerender } = renderWorkspace({ assetId: "video-1", label: "Take 1" });
-    await user.click(screen.getByRole("button", { name: "Play Take 1" }));
-
-    // Another take becomes the selected one while the first is playing.
-    rerender(workspaceElement({ assetId: "video-2", label: "Take 2" }));
-    expect(
-      screen.getByTestId("shot-viewer").querySelector('[data-testid="media-hero"]'),
-    ).toHaveAttribute("data-asset-id", "frame-last");
-    expect(document.querySelector('[data-asset-id="video-2"]')).toBeNull();
-    expect(screen.getByRole("button", { name: "Play Take 2" })).toBeInTheDocument();
-  });
-
-  it("offers no Play button without a selected take video", () => {
-    renderWorkspace(null);
-    expect(screen.queryByRole("button", { name: /^Play/ })).toBeNull();
-  });
-
-  it("sizes a portrait viewer by height and a landscape viewer by width", () => {
-    renderWorkspace(null, "9:16");
-    expect(screen.getByTestId("shot-viewer").className).toContain("h-[min(58vh,540px)]");
-    cleanup();
-    renderWorkspace(null, "16:9");
-    expect(screen.getByTestId("shot-viewer")).toHaveStyle({ aspectRatio: "16 / 9" });
+    await user.click(within(panel).getByRole("button", { name: "Shot 1 · Arrival" }));
+    expect(onSelectShot).toHaveBeenLastCalledWith("shot-1");
+    await user.click(within(panel).getByRole("button", { name: "Shot 3 · Dome" }));
+    expect(onSelectShot).toHaveBeenLastCalledWith("shot-3");
   });
 });
 

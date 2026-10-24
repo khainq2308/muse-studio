@@ -1,5 +1,5 @@
 import { Columns2, LoaderCircle, RefreshCw } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
@@ -12,13 +12,16 @@ import {
 import { ContinuityFlagForm } from "@/features/shot-board/components/continuity-flag-form";
 import { QueueMonitorLink } from "@/features/shot-board/components/queue-monitor-link";
 import { TakeCompare } from "@/features/shot-board/components/take-compare";
-import { TakeList } from "@/features/shot-board/components/take-list";
+import { TakeMedia } from "@/features/shot-board/components/take-media";
+import { TakeDetail, TakeStrip } from "@/features/shot-board/components/take-strip";
 import { shotLabel, type Connection, type ProjectShot } from "@/features/shot-board/state";
 import {
   buildContinuityFlagRequest,
   downstreamShotLabels,
   flagErrorFeedback,
   sortTakes,
+  FRAME_PREVIEW_MAX_BYTES,
+  TAKE_PREVIEW_MAX_BYTES,
   takeActionErrorMessage,
   takeLabel,
   type ContinuityFlagResult,
@@ -26,6 +29,7 @@ import {
   type ShotTakeSelection,
 } from "@/features/shot-board/takes";
 import { authErrorMessage, isAuthError } from "@/lib/api/errors";
+import { useMediaAspect } from "@/lib/media/aspect";
 import { useSessionStore } from "@/lib/stores/session-store";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +42,8 @@ interface ShotTakeReviewProps {
   connection: Connection | undefined;
   modelId: string;
   regenerateDisabledReason: string | null;
+  /** Generate composer and its confirmation, shown right under the take strip. */
+  composer?: ReactNode;
 }
 
 /**
@@ -51,6 +57,7 @@ export function ShotTakeReview({
   connection,
   modelId,
   regenerateDisabledReason,
+  composer,
 }: ShotTakeReviewProps) {
   const { t } = useTranslation("shot-board");
   const headingId = useId();
@@ -64,6 +71,9 @@ export function ShotTakeReview({
   const [compareOpen, setCompareOpen] = useState(false);
   const [previewTakeId, setPreviewTakeId] = useState<string | null>(null);
   const [flagTakeId, setFlagTakeId] = useState<string | null>(null);
+  /** Take shown in the viewer and the detail card; defaults to the selected take. */
+  const [focusedTakeId, setFocusedTakeId] = useState<string | null>(null);
+  const aspect = useMediaAspect();
   // Swapping A/B is a client-side view change: it must not refetch or remount the compare.
   const [swapped, setSwapped] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -114,6 +124,19 @@ export function ShotTakeReview({
       ? flagVariablesTakeId
       : null;
   const takeById = new Map(takes.map((take) => [take.id, take]));
+  // While a continuity form is open its take stays in view, so the draft notes are never lost.
+  const focusedTake =
+    (flagTakeId ? takeById.get(flagTakeId) : undefined) ??
+    (focusedTakeId ? takeById.get(focusedTakeId) : undefined) ??
+    takes.find((take) => take.is_selected) ??
+    takes[0] ??
+    null;
+  const playing = focusedTake !== null && previewTakeId === focusedTake.id;
+  const focusTake = (takeId: string) => {
+    setFocusedTakeId(takeId);
+    // Choosing another take returns the viewer to a still; nothing plays on its own.
+    setPreviewTakeId(null);
+  };
   const flagFeedback = flagMutation.error
     ? flagErrorFeedback(flagMutation.error, Boolean(flagMutation.variables?.request.regenerate_now))
     : null;
@@ -144,6 +167,9 @@ export function ShotTakeReview({
 
   const select = (takeId: string) => {
     resetFlag();
+    // The viewer follows the take being selected (also when selected from the A/B compare).
+    setFocusedTakeId(takeId);
+    setPreviewTakeId(null);
     selectMutation.mutate({ shotId: shot.id, takeId });
   };
   const openFlag = (takeId: string) => {
@@ -197,32 +223,153 @@ export function ShotTakeReview({
       ref={panelRef}
       aria-labelledby={headingId}
       data-testid={`shot-take-review-${shot.id}`}
-      className="space-y-4"
+      className="flex min-w-0 flex-col gap-4"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h4 id={headingId} className="font-semibold">
-            Takes for {shotLabel(shot)}
-          </h4>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Selecting a take sets this shot&apos;s last frame; frame-chained shots that follow it
-            are re-pointed to the new frame.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <h4 id={headingId} className="sr-only">
+        Takes for {shotLabel(shot)}
+      </h4>
+
+      <div
+        data-testid="shot-viewer"
+        className={cn(
+          "relative mx-auto flex max-w-full items-center justify-center",
+          aspect.portrait ? "h-[min(46vh,480px)]" : "max-h-[48vh] w-full",
+        )}
+        style={aspect.portrait ? undefined : { aspectRatio: aspect.ratio }}
+      >
+        {playing && focusedTake ? (
+          <TakeMedia
+            assetId={focusedTake.asset_id}
+            label={`${takeLabel(focusedTake)} media`}
+            maxBytes={TAKE_PREVIEW_MAX_BYTES}
+            variant="hero"
+            still={false}
+          />
+        ) : focusedTake ? (
+          <TakeMedia
+            assetId={focusedTake.last_frame_asset_id}
+            label={`Viewer: ${takeLabel(focusedTake)} last frame`}
+            maxBytes={FRAME_PREVIEW_MAX_BYTES}
+            variant="hero"
+            still
+            emptyText="No last frame"
+          />
+        ) : (
+          <TakeMedia
+            assetId={shot.selected_take_id ? shot.last_frame_asset_id : null}
+            label={`Viewer: ${shotLabel(shot)} last frame`}
+            maxBytes={FRAME_PREVIEW_MAX_BYTES}
+            variant="hero"
+            still
+            emptyText="No take yet"
+          />
+        )}
+        {focusedTake && (
+          <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/55 px-2 py-1 font-mono text-xs text-white backdrop-blur">
+            {takeLabel(focusedTake)}
+            {focusedTake.is_selected ? " · selected" : ""}
+          </span>
+        )}
+      </div>
+
+      <div className="glass space-y-3 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+            Takes {takesQuery.data ? `· ${takes.length}` : ""}
+          </span>
           <Button
             type="button"
             size="sm"
             variant="outline"
+            ref={compareButtonRef}
+            disabled={compareIds.length !== 2}
+            aria-expanded={compareOpen}
+            onClick={() => setCompareOpen(true)}
+            className="ml-auto"
+          >
+            <Columns2 aria-hidden="true" />
+            Compare A/B
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
             onClick={refresh}
             aria-busy={takesQuery.isFetching}
             aria-label={`Refresh takes for ${shotLabel(shot)}`}
           >
             <RefreshCw className={cn(takesQuery.isFetching && "animate-spin")} aria-hidden="true" />
-            Refresh
           </Button>
         </div>
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          {displayIds.length === 2
+            ? `A: ${takeLabelFor(takeById, displayIds[0]!)} · B: ${takeLabelFor(takeById, displayIds[1]!)}`
+            : `Choose two takes to compare (${compareIds.length}/2). Selecting a take sets this shot's last frame; frame-chained shots that follow it are re-pointed to the new frame.`}
+        </p>
+
+        <QueryState
+          isLoading={takesQuery.isPending}
+          isError={takesQuery.isError}
+          hasData={Boolean(takesQuery.data)}
+          isEmpty={takes.length === 0}
+          loadingMessage={t("loadingTakes")}
+          errorMessage={
+            takesQuery.isError && !isAuthError(takesQuery.error)
+              ? takeActionErrorMessage(takesQuery.error, "load")
+              : authErrorMessage(takesQuery.error, activeAdminToken, "takes")
+          }
+          emptyTitle={t("takes.emptyTitle")}
+          emptyDescription={t("takes.emptyDescription")}
+          onRetry={refresh}
+        >
+          <TakeStrip
+            locked={flagTakeId !== null}
+            takes={takes}
+            focusedTakeId={focusedTake?.id ?? null}
+            compareIds={displayIds}
+            onFocus={focusTake}
+            onToggleCompare={toggleCompare}
+          />
+        </QueryState>
       </div>
+
+      {composer}
+
+      {comparePair && (
+        <div>
+          {compareQuery.isPending && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Loading comparison...
+            </p>
+          )}
+          {compareQuery.isError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+            >
+              {takeActionErrorMessage(compareQuery.error, "compare")}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void compareQuery.refetch()}
+              >
+                Retry
+              </Button>
+            </div>
+          )}
+          {comparison && (
+            <TakeCompare
+              comparison={comparison}
+              selectingTakeId={selectMutation.isPending ? selectTakeId : null}
+              canSelect={!actionPending}
+              onSelect={select}
+              onSwap={() => setSwapped((current) => !current)}
+              onClose={closeCompare}
+            />
+          )}
+        </div>
+      )}
 
       {selectMutation.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -241,7 +388,7 @@ export function ShotTakeReview({
       {selectMutation.error && (
         <p
           role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
         >
           {takeActionErrorMessage(selectMutation.error, "select")}
         </p>
@@ -257,122 +404,49 @@ export function ShotTakeReview({
       {flagFeedback && flagTakeId === null && (
         <p
           role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
         >
           {flagFeedback.message}
         </p>
       )}
 
-      <QueryState
-        isLoading={takesQuery.isPending}
-        isError={takesQuery.isError}
-        hasData={Boolean(takesQuery.data)}
-        isEmpty={takes.length === 0}
-        loadingMessage={t("loadingTakes")}
-        errorMessage={
-          takesQuery.isError && !isAuthError(takesQuery.error)
-            ? takeActionErrorMessage(takesQuery.error, "load")
-            : authErrorMessage(takesQuery.error, activeAdminToken, "takes")
-        }
-        emptyTitle={t("takes.emptyTitle")}
-        emptyDescription={t("takes.emptyDescription")}
-        onRetry={refresh}
-      >
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              ref={compareButtonRef}
-              disabled={compareIds.length !== 2}
-              aria-expanded={compareOpen}
-              onClick={() => setCompareOpen(true)}
-            >
-              <Columns2 aria-hidden="true" />
-              Compare A/B
-            </Button>
-            <span className="text-xs text-muted-foreground" aria-live="polite">
-              {displayIds.length === 2
-                ? `A: ${takeLabelFor(takeById, displayIds[0]!)} · B: ${takeLabelFor(takeById, displayIds[1]!)}`
-                : `Choose two takes to compare (${compareIds.length}/2).`}
-            </span>
-          </div>
-
-          {comparePair && (
-            <div>
-              {compareQuery.isPending && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  Loading comparison...
-                </p>
-              )}
-              {compareQuery.isError && (
-                <div
-                  role="alert"
-                  className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-                >
-                  {takeActionErrorMessage(compareQuery.error, "compare")}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void compareQuery.refetch()}
-                  >
-                    Retry
-                  </Button>
-                </div>
-              )}
-              {comparison && (
-                <TakeCompare
-                  comparison={comparison}
-                  selectingTakeId={selectMutation.isPending ? selectTakeId : null}
-                  canSelect={!actionPending}
-                  onSelect={select}
-                  onSwap={() => setSwapped((current) => !current)}
-                  onClose={closeCompare}
-                />
-              )}
-            </div>
-          )}
-
-          <TakeList
-            takes={takes}
-            compareIds={displayIds}
-            previewTakeId={previewTakeId}
-            busyTakeId={busyTakeId}
+      {focusedTake && (
+        <div className="glass rounded-2xl p-4">
+          <TakeDetail
+            take={focusedTake}
+            previewOpen={playing}
+            busy={busyTakeId === focusedTake.id}
             actionsEnabled={!actionPending}
-            onToggleCompare={toggleCompare}
-            onTogglePreview={(takeId) =>
-              setPreviewTakeId((current) => (current === takeId ? null : takeId))
+            onTogglePreview={() =>
+              setPreviewTakeId((current) => (current === focusedTake.id ? null : focusedTake.id))
             }
-            onSelect={select}
-            onFlag={openFlag}
-            onClearFlag={clearFlag}
-            renderTakeDetail={(take) =>
-              flagTakeId === take.id ? (
-                <ContinuityFlagForm
-                  projectId={projectId}
-                  take={take}
-                  shotLabel={shotLabel(shot)}
-                  connection={connection}
-                  modelId={modelId}
-                  regenerateDisabledReason={regenerateDisabledReason}
-                  isSubmitting={flagMutation.isPending}
-                  error={flagFeedback}
-                  onRefreshTakes={refresh}
-                  onSubmit={(request) =>
-                    flagMutation.mutate({ shotId: shot.id, takeId: take.id, request })
-                  }
-                  onCancel={() => {
-                    resetFlag();
-                    closeFlagForm(take.id);
-                  }}
-                />
-              ) : null
-            }
-          />
+            onSelect={() => select(focusedTake.id)}
+            onFlag={() => openFlag(focusedTake.id)}
+            onClearFlag={() => clearFlag(focusedTake)}
+          >
+            {flagTakeId === focusedTake.id && (
+              <ContinuityFlagForm
+                projectId={projectId}
+                take={focusedTake}
+                shotLabel={shotLabel(shot)}
+                connection={connection}
+                modelId={modelId}
+                regenerateDisabledReason={regenerateDisabledReason}
+                isSubmitting={flagMutation.isPending}
+                error={flagFeedback}
+                onRefreshTakes={refresh}
+                onSubmit={(request) =>
+                  flagMutation.mutate({ shotId: shot.id, takeId: focusedTake.id, request })
+                }
+                onCancel={() => {
+                  resetFlag();
+                  closeFlagForm(focusedTake.id);
+                }}
+              />
+            )}
+          </TakeDetail>
         </div>
-      </QueryState>
+      )}
     </section>
   );
 }

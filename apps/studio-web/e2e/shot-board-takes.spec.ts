@@ -244,15 +244,15 @@ async function mockApi(page: Page) {
 }
 
 /**
- * Opens a shot from the navigator. Shot 1 has a selected take, so its panel opens on the Takes
- * tab without another click; the tab must already be selected.
+ * Opens a shot from the navigator. Its takes are on the stage under the viewer, with the
+ * selected take shown in the viewer and the detail card.
  */
 async function openTakes(page: Page, shotLabel: string) {
   await page
     .getByRole("navigation", { name: "Shot navigator" })
     .getByRole("button", { name: shotLabel, exact: true })
     .click();
-  await expect(page.getByRole("tab", { name: /^Takes/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /^Takes/ })).toHaveCount(0);
 }
 
 test("selects a take from the A/B compare and reports re-pointed downstream shots", async ({
@@ -264,17 +264,16 @@ test("selects a take from the A/B compare and reports re-pointed downstream shot
   await openTakes(page, "Shot 1 · Hero enters");
   const panel = page.getByTestId("shot-take-review-shot-1");
   await expect(panel.getByRole("listitem")).toHaveCount(2);
-  await expect(panel.getByTestId("take-take-1").getByTestId("take-created-at")).toHaveAttribute(
+  const detail = panel.getByTestId("take-detail-take-1");
+  await expect(detail.getByTestId("take-created-at")).toHaveAttribute(
     "datetime",
     "2026-10-23T10:15:30.000Z",
   );
 
-  // Frame thumbnails are fetched with the admin header path and rendered from blob: URLs.
-  const firstFrame = panel.getByTestId("take-take-1").getByRole("img", {
-    name: "Take 1 first frame",
-  });
-  // Frames load lazily near the viewport; the take list starts below the shot header.
-  await panel.getByTestId("take-take-1").scrollIntoViewIfNeeded();
+  // Frames are fetched with the admin header path and rendered from blob: URLs.
+  const firstFrame = detail.getByRole("img", { name: "Take 1 first frame" });
+  // Frames load lazily near the viewport; the detail card sits below the viewer.
+  await detail.scrollIntoViewIfNeeded();
   await expect(firstFrame).toHaveAttribute("src", /^blob:/);
   await expect
     .poll(() => firstFrame.evaluate((image: HTMLImageElement) => image.naturalWidth))
@@ -312,7 +311,10 @@ test("selects a take from the A/B compare and reports re-pointed downstream shot
   await expect(result.getByTestId("take-selection-downstream")).toHaveText("Shot 2 · Chase");
   // The refreshed takes now mark take 2 as selected in both the compare and the list.
   await expect(compare.getByTestId("compare-side-B").getByTestId("compare-selected")).toBeVisible();
-  await expect(panel.getByTestId("take-take-2").getByTestId("take-selected-badge")).toBeVisible();
+  await panel.getByRole("button", { name: "Show Take 2" }).click();
+  await expect(
+    panel.getByTestId("take-detail-take-2").getByTestId("take-selected-badge"),
+  ).toBeVisible();
 
   const posts = requests.filter((request) => request.method === "POST");
   expect(posts.map((request) => request.pathname)).toEqual([
@@ -336,6 +338,7 @@ test("flags continuity with regenerate after confirmation and links to the Gener
 
   await openTakes(page, "Shot 1 · Hero enters");
   const panel = page.getByTestId("shot-take-review-shot-1");
+  await panel.getByRole("button", { name: "Show Take 2" }).click();
   await panel.getByRole("button", { name: "Flag continuity on Take 2" }).click();
 
   const form = panel.getByTestId("continuity-flag-form-take-2");
@@ -352,7 +355,7 @@ test("flags continuity with regenerate after confirmation and links to the Gener
   const result = panel.getByTestId("take-flag-result");
   await expect(result).toContainText("Continuity flag saved on Take 2.");
   await expect(result.getByTestId("regenerated-task-id")).toHaveText("task-regen-1");
-  await expect(panel.getByTestId("take-take-2").getByTestId("take-notes")).toHaveText(
+  await expect(panel.getByTestId("take-detail-take-2").getByTestId("take-notes")).toHaveText(
     "Scarf switches shoulders.",
   );
 

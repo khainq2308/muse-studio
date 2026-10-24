@@ -170,12 +170,17 @@ afterEach(() => {
   useSessionStore.getState().clearAdminToken();
 });
 
-/** Opens the shot from the navigator, then its Takes tab. */
+/** Opens the shot from the navigator; its takes are on the stage under the viewer. */
 async function openReview(shotLabel: string) {
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: shotLabel }));
-  await user.click(await screen.findByRole("tab", { name: /^Takes/ }));
   return user;
+}
+
+/** Shows a take in the viewer and its detail card. */
+async function focusTake(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(await screen.findByRole("button", { name: `Show ${label}` }));
+  return screen.findByTestId(/^take-detail-/);
 }
 
 describe("Shot Board take review", () => {
@@ -192,14 +197,41 @@ describe("Shot Board take review", () => {
       "take-take-2",
     ]);
 
-    const first = within(panel).getByTestId("take-take-1");
+    // The selected take opens in the viewer and the detail card.
+    const first = within(panel).getByTestId("take-detail-take-1");
+    expect(within(panel).getByRole("button", { name: "Show Take 1" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(within(first).getByTestId("take-selected-badge")).toHaveTextContent("Selected");
     expect(within(first).getByTestId("take-created-at")).toHaveAttribute(
       "datetime",
       "2026-10-23T10:15:30.000Z",
     );
     expect(within(first).getByRole("button", { name: "Take 1 is selected" })).toBeDisabled();
-    const second = within(panel).getByTestId("take-take-2");
+
+    const thumb = await within(first).findByRole("img", { name: "Take 1 first frame" });
+    expect(thumb.getAttribute("src")).toMatch(/^blob:media-/);
+    const frameRequest = requests.find(
+      (request) => request.pathname === "/api/v1/assets/frame-1-first/download",
+    );
+    expect(frameRequest?.token).toBe("test-token");
+    // Videos are not downloaded for the strip or the viewer; only frames are.
+    expect(requests.some((request) => request.pathname.startsWith("/api/v1/assets/video-"))).toBe(
+      false,
+    );
+
+    // Play shows the take's video in the viewer.
+    await user.click(within(first).getByRole("button", { name: "Preview Take 1" }));
+    const video = await within(screen.getByTestId("shot-viewer")).findByLabelText("Take 1 media");
+    expect(video.tagName).toBe("VIDEO");
+    expect(create.mock.calls.some(([blob]) => (blob as Blob).type === "video/mp4")).toBe(true);
+    const videoUrl = video.getAttribute("src");
+
+    // Another take returns the viewer to a still and releases the video.
+    const second = await focusTake(user, "Take 2");
+    expect(second).toHaveAttribute("data-testid", "take-detail-take-2");
+    await waitFor(() => expect(revoke.mock.calls.map(([url]) => url)).toContain(videoUrl));
     expect(within(second).getByTestId("take-created-at")).toHaveAttribute(
       "datetime",
       "2026-10-23T10:20:00.000Z",
@@ -214,68 +246,39 @@ describe("Shot Board take review", () => {
       within(second).getByRole("img", { name: "Take 2 first frame: No first frame" }),
     ).toBeInTheDocument();
 
-    const thumb = await within(first).findByRole("img", { name: "Take 1 first frame" });
-    expect(thumb.getAttribute("src")).toMatch(/^blob:media-/);
-    const frameRequest = requests.find(
-      (request) => request.pathname === "/api/v1/assets/frame-1-first/download",
-    );
-    expect(frameRequest?.token).toBe("test-token");
-    // Videos are not downloaded for the list; only frames are.
-    expect(requests.some((request) => request.pathname.startsWith("/api/v1/assets/video-"))).toBe(
-      false,
-    );
-
-    await user.click(within(first).getByRole("button", { name: "Preview Take 1" }));
-    const video = await within(first).findByLabelText("Take 1 media");
-    expect(video.tagName).toBe("VIDEO");
-    expect(create.mock.calls.some(([blob]) => (blob as Blob).type === "video/mp4")).toBe(true);
-
     const created = create.mock.results.map((result) => result.value as string);
-    // Leaving the Takes tab unmounts the review and releases every object URL it created.
-    await user.click(screen.getByRole("tab", { name: "Details" }));
+    // Opening another shot unmounts this shot's takes and releases every object URL they created.
+    await user.click(screen.getByRole("button", { name: "Shot 2 · Chase" }));
     expect(screen.queryByTestId("shot-take-review-shot-1")).not.toBeInTheDocument();
     await waitFor(() =>
       expect(new Set(revoke.mock.calls.map(([url]) => url))).toEqual(new Set(created)),
     );
   });
 
-  it("shows the selected take's last frame in the viewer and downloads its video only on Play", async () => {
+  it("shows the focused take's last frame in the viewer and downloads its video only on Play", async () => {
     const { revoke } = stubObjectUrls();
-    const viewerShots = [
-      { ...shots[0]!, selected_take_id: "take-1", last_frame_asset_id: "frame-1-last" },
-      shots[1]!,
-    ];
-    const requests = stubApi(
-      baseHandler(({ pathname }) =>
-        pathname === "/api/v1/projects/project-1/shots"
-          ? { status: 200, body: viewerShots }
-          : undefined,
-      ),
-    );
+    const requests = stubApi(baseHandler());
     mount();
-    const user = userEvent.setup();
+    const user = await openReview("Shot 1 · Hero enters");
 
     const viewer = await screen.findByTestId("shot-viewer");
-    const still = await within(viewer).findByRole("img", {
-      name: "Shot 1 · Hero enters last frame",
-    });
+    const still = await within(viewer).findByRole("img", { name: "Viewer: Take 1 last frame" });
     expect(still.getAttribute("src")).toMatch(/^blob:media-/);
     expect(requests.some((request) => request.pathname.startsWith("/api/v1/assets/video-"))).toBe(
       false,
     );
 
-    await user.click(await screen.findByRole("button", { name: "Play Take 1" }));
-    const video = await within(viewer).findByLabelText("Take 1 playback");
+    await user.click(screen.getByRole("button", { name: "Preview Take 1" }));
+    const video = await within(viewer).findByLabelText("Take 1 media");
     expect(video.tagName).toBe("VIDEO");
     expect(
       requests.filter((request) => request.pathname === "/api/v1/assets/video-1/download"),
     ).toHaveLength(1);
     const videoUrl = video.getAttribute("src");
 
-    // Back to the still: the video's object URL is released.
-    await user.click(screen.getByRole("button", { name: "Show last frame" }));
+    await user.click(screen.getByRole("button", { name: "Hide Take 1" }));
     expect(
-      await within(viewer).findByRole("img", { name: "Shot 1 · Hero enters last frame" }),
+      await within(viewer).findByRole("img", { name: "Viewer: Take 1 last frame" }),
     ).toBeInTheDocument();
     await waitFor(() => expect(revoke.mock.calls.map(([url]) => url)).toContain(videoUrl));
   });
@@ -451,6 +454,28 @@ describe("Shot Board take review", () => {
     ]);
   });
 
+  it("keeps the continuity form and its notes in view until it is closed", async () => {
+    stubObjectUrls();
+    stubApi(baseHandler());
+    mount();
+    const user = await openReview("Shot 1 · Hero enters");
+
+    await focusTake(user, "Take 2");
+    await user.click(screen.getByRole("button", { name: "Flag continuity on Take 2" }));
+    const form = screen.getByTestId("continuity-flag-form-take-2");
+    await user.type(within(form).getByLabelText("Director notes"), "Hat changes colour.");
+
+    // Other takes cannot replace the take whose form is open.
+    expect(screen.getByRole("button", { name: "Show Take 1" })).toBeDisabled();
+    expect(within(form).getByLabelText("Director notes")).toHaveValue(
+      "Scarf switches shoulders.Hat changes colour.",
+    );
+
+    await user.click(within(form).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Show Take 1" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Flag continuity on Take 2" })).toHaveFocus();
+  });
+
   it("disables regenerate until Generation settings has a connection and flags without it", async () => {
     stubObjectUrls();
     const requests = stubApi(
@@ -567,6 +592,7 @@ describe("Predecessor order warning", () => {
       ),
     ).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole("tab", { name: "Details" }));
     await user.click(screen.getByRole("button", { name: "Edit Shot 2 · Chase" }));
     const panel = screen.getByTestId("shot-edit-panel-shot-2");
     const previous = within(panel).getByLabelText("Previous shot (same scene)");
@@ -686,7 +712,7 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     expect(swap).toHaveFocus();
     expect(
       within(panel).getByRole("checkbox", { name: "Compare Take 2" }).parentElement,
-    ).toHaveTextContent("Compare (A)");
+    ).toHaveTextContent("A");
     expect(requests.filter((request) => request.pathname.endsWith("/compare-takes"))).toHaveLength(
       1,
     );

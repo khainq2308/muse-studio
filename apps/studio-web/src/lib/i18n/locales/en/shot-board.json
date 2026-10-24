@@ -215,5 +215,10 @@
     "flagOutcomeUnknown": "The outcome is unknown: the continuity flag and a regeneration task may already exist. Check the Generation Queue and refresh the take list before retrying, otherwise a second generation may be started.",
     "flagRefusedRegen": "The regeneration was refused: {{message}}. The continuity flag may already be saved; refresh the take list to check it before retrying.",
     "shotNotFound": "This shot no longer exists in the project. Refresh the shot list."
+  },
+  "layout": {
+    "label": "View",
+    "board": "Storyboard",
+    "focus": "Focus"
   }
 }
