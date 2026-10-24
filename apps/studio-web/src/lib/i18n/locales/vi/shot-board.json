@@ -69,7 +69,13 @@
     "frame": "Frame storyboard của {{label}}",
     "shotPrefix": "Shot ",
     "chainedTitle": "Frame cuối nối tiếp sang shot sau",
-    "chained": "Nối frame với shot sau"
+    "chained": "Nối frame với shot sau",
+    "emptyNotStarted": "Chưa sinh",
+    "emptyFailed": "Lần sinh lỗi",
+    "emptyRunning": "Đang sinh…",
+    "emptyBlockedRef": "Thiếu ảnh tham chiếu",
+    "emptyBlockedFrame": "Chờ frame cuối · {{shot}}",
+    "emptyBlockedFrameGeneric": "Chờ frame cuối"
   },
   "frames": {
     "first": "Frame đầu",
@@ -80,7 +86,14 @@
     "viewerLastOf": "Trình xem: frame cuối của {{label}}",
     "noFirst": "Không có frame đầu",
     "noLast": "Không có frame cuối",
-    "noTakeYet": "Chưa có take"
+    "noTakeYet": "Chưa có take",
+    "viewerBlockedUpstream": "{{shot}} đang chờ frame cuối từ {{previous}}",
+    "viewerBlockedUpstreamHint": "Sinh và chọn một take cho {{previous}} trước; frame cuối của nó sẽ tự truyền sang đây làm frame đầu.",
+    "viewerBlockedReference": "{{shot}} đang bị chặn do thiếu ảnh tham chiếu",
+    "viewerFailed": "Lần sinh gần nhất của {{shot}} bị lỗi",
+    "viewerGenerating": "Đang sinh take mới cho {{shot}}…",
+    "openPredecessor": "← Mở {{shot}}",
+    "generatingTake": "T{{number}} đang sinh"
   },
   "workspace": {
     "emptyListTitle": "Chưa có shot nào",

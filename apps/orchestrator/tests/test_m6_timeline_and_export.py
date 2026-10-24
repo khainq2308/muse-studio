@@ -139,13 +139,17 @@ async def test_m6_timeline_assemble_trim_subtitles_and_mp4_export(
     assert len(tl["warnings"]) == 0
     manifest = tl["manifest"]
     assert manifest["sequence_id"] == tl["sequence_id"]
+    assert manifest["subtitle_content"] == srt_text
     assert manifest["video_clips"][0]["effective_duration_seconds"] == 4.0
+    assert manifest["video_clips"][0]["last_frame_asset_id"]
     assert manifest["audio_tracks"][0]["name"] == "Suspense OST"
 
     latest_tl_res = await client.get(f"/api/v1/projects/{proj_id}/timeline")
     assert latest_tl_res.status_code == 200, latest_tl_res.text
     latest_tl = latest_tl_res.json()
     assert latest_tl["sequence_id"] == tl["sequence_id"]
+    assert latest_tl["manifest"]["subtitle_content"] == srt_text
+    assert latest_tl["manifest"]["video_clips"][0]["last_frame_asset_id"]
     assert latest_tl["manifest"]["video_clips"][1]["transition_type"] == "cross_dissolve"
 
     # 5. Kiểm tra phát hiện TIMELINE_GAP và Trim Clip khi chỉnh sửa custom_clips
@@ -254,6 +258,15 @@ async def test_m6_timeline_assemble_trim_subtitles_and_mp4_export(
     assert download.content == b"\x00\x00\x00\x18ftypmp42" + b"exported-bytes"
     assert download.headers["content-type"] == "video/mp4"
 
+    # GET /exports lists the project's recent export jobs newest-first.
+    exports_list_res = await client.get(f"/api/v1/projects/{proj_id}/timeline/exports")
+    assert exports_list_res.status_code == 200, exports_list_res.text
+    exports_list = exports_list_res.json()
+    assert len(exports_list) == 1
+    assert exports_list[0]["export_id"] == export_id
+    assert exports_list[0]["state"] == "succeeded"
+    assert exports_list[0]["output_asset_id"] == exp["output_asset_id"]
+
 
 @pytest.mark.asyncio
 async def test_custom_clip_with_implicit_start_time_is_normalized(
@@ -330,6 +343,7 @@ async def test_get_latest_timeline_normalizes_legacy_empty_manifest(
         "title_card": {"title": "Legacy"},
         "subtitle_format": "vtt",
         "has_subtitles": True,
+        "subtitle_content": "WEBVTT",
         "video_clips": [],
         "audio_tracks": [],
     }
@@ -442,6 +456,54 @@ async def test_failed_export_status_omits_success_only_fields(client: AsyncClien
     assert "output_asset_id" not in export_status
     assert "ffmpeg_args" not in export_status
     assert "ffprobe_verification" not in export_status
+
+
+@pytest.mark.asyncio
+async def test_export_history_is_project_scoped(client: AsyncClient) -> None:
+    missing = await client.get("/api/v1/projects/proj_does_not_exist/timeline/exports")
+    assert missing.status_code == 404, missing.text
+
+    async def launch_failing_export(project_name: str) -> tuple[str, list[str]]:
+        project = await client.post("/api/v1/projects", json={"name": project_name})
+        assert project.status_code == 201, project.text
+        project_id = project.json()["id"]
+        sequence = await client.post(
+            f"/api/v1/projects/{project_id}/timeline/assemble", json={"name": "Empty"}
+        )
+        assert sequence.status_code == 201, sequence.text
+        export_ids: list[str] = []
+        for _ in range(2):
+            launch = await client.post(
+                f"/api/v1/projects/{project_id}/timeline/exports",
+                json={"sequence_id": sequence.json()["sequence_id"]},
+            )
+            assert launch.status_code == 202, launch.text
+            export_ids.append(launch.json()["export_id"])
+        return project_id, export_ids
+
+    project_a, exports_a = await launch_failing_export("History A")
+    project_b, exports_b = await launch_failing_export("History B")
+    # An empty sequence cannot render: the first job of A fails, the second stays queued.
+    assert (await _drive_export(exports_a[0]))["state"] == "failed"
+
+    empty = await client.post("/api/v1/projects", json={"name": "History Empty"})
+    empty_list = await client.get(f"/api/v1/projects/{empty.json()['id']}/timeline/exports")
+    assert empty_list.status_code == 200, empty_list.text
+    assert empty_list.json() == []
+
+    listed_a = (await client.get(f"/api/v1/projects/{project_a}/timeline/exports")).json()
+    assert {job["export_id"] for job in listed_a} == set(exports_a)
+    assert not {job["export_id"] for job in listed_a} & set(exports_b)
+    by_id = {job["export_id"]: job for job in listed_a}
+    assert by_id[exports_a[1]]["state"] == "queued"
+    failed = by_id[exports_a[0]]
+    assert failed["state"] == "failed"
+    assert failed["message"]
+    for success_only in ("download_url", "output_asset_id", "ffmpeg_args", "ffprobe_verification"):
+        assert success_only not in failed
+
+    listed_b = (await client.get(f"/api/v1/projects/{project_b}/timeline/exports")).json()
+    assert {job["export_id"] for job in listed_b} == set(exports_b)
 
 
 @pytest.mark.asyncio

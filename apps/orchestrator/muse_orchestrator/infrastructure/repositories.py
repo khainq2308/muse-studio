@@ -118,6 +118,17 @@ class StudioRepository:
     async def get_export_job(self, export_id: str) -> ExportJobRecord | None:
         return await self.session.get(ExportJobRecord, export_id)
 
+    async def list_project_export_jobs(
+        self, project_id: str, *, limit: int = 20
+    ) -> list[ExportJobRecord]:
+        result = await self.session.execute(
+            select(ExportJobRecord)
+            .where(ExportJobRecord.project_id == project_id)
+            .order_by(ExportJobRecord.created_at.desc(), ExportJobRecord.id.desc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
     async def list_export_jobs_in_state(
         self, state: ExportJobState
     ) -> list[ExportJobRecord]:

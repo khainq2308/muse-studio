@@ -63,6 +63,9 @@ export const queryKeys = {
   /** Latest timeline sequence of a project (`GET /api/v1/projects/{project_id}/timeline`). */
   projectTimeline: (sessionVersion: number, projectId: string) =>
     ["project-timeline", sessionVersion, projectId] as const,
+  /** Project export history (`GET /api/v1/projects/{project_id}/timeline/exports`). */
+  timelineExports: (sessionVersion: number, projectId: string) =>
+    ["timeline-exports", sessionVersion, projectId] as const,
   /** Export job status (`GET /api/v1/projects/{project_id}/timeline/exports/{export_id}`). */
   timelineExport: (sessionVersion: number, projectId: string, exportId: string) =>
     ["timeline-export", sessionVersion, projectId, exportId] as const,

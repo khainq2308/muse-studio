@@ -248,6 +248,15 @@ function SortableClip({
       >
         <GripVertical className="size-3.5" aria-hidden="true" />
       </button>
+      {transitionType === "cross_dissolve" && clip.transitionDurationSeconds > 0 && (
+        <span
+          aria-hidden="true"
+          title={`${t("clipInspector.crossDissolve")} ${formatSeconds(clip.transitionDurationSeconds)}`}
+          className="pointer-events-none absolute top-1/2 -left-2.5 z-20 grid size-[18px] -translate-y-1/2 place-items-center rounded bg-selection text-xs leading-none font-bold text-slate-950 shadow"
+        >
+          ◆
+        </span>
+      )}
     </div>
   );
 }

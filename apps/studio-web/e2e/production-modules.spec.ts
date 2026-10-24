@@ -406,7 +406,7 @@ test.describe("Timeline Editor clip editing", () => {
       /shot-2/,
     ]);
 
-    // Saved subtitles cannot be read back, so saving asks before dropping them.
+    // The mocked (legacy) sequence has subtitles but no saved subtitle text, so saving asks first.
     await edits.getByRole("button", { name: "Lưu thay đổi" }).click();
     const confirm = edits.getByRole("alertdialog");
     await expect(confirm).toContainText("phụ đề đã lưu sẽ bị xoá");

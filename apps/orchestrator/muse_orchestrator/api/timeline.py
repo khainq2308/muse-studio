@@ -131,6 +131,7 @@ class TimelineClipOut(BaseModel):
     shot_id: str | None = None
     take_id: str | None = None
     asset_id: str | None = None
+    last_frame_asset_id: str | None = None
     order_index: int
     start_time_seconds: float
     source_duration_seconds: float
@@ -172,6 +173,7 @@ class TimelineManifestOut(BaseModel):
     title_card: dict[str, TimelineJsonValue]
     subtitle_format: Literal["srt", "vtt"]
     has_subtitles: bool
+    subtitle_content: str = ""
     video_clips: list[TimelineClipOut]
     audio_tracks: list[TimelineAudioTrackOut]
 
@@ -307,7 +309,13 @@ async def assemble_or_update_timeline(
         for position, clip in enumerate(payload.custom_clips):
             await _validate_custom_clip_ownership(project_id, position, clip, repository)
         for c in sorted(payload.custom_clips, key=lambda x: x.order_index):
-            clip_dicts.append(c.model_dump())
+            clip_dict = c.model_dump()
+            if c.take_id is not None:
+                take = await repository.get_timeline_shot_take(c.take_id)
+                clip_dict["last_frame_asset_id"] = take.last_frame_asset_id if take else None
+            else:
+                clip_dict["last_frame_asset_id"] = None
+            clip_dicts.append(clip_dict)
         for s in shots:
             if not s.selected_take_id:
                 missing_shot_ids.append(s.id)
@@ -324,6 +332,7 @@ async def assemble_or_update_timeline(
                 "shot_id": s.id,
                 "take_id": take.id,
                 "asset_id": take.asset_id,
+                "last_frame_asset_id": take.last_frame_asset_id,
                 "order_index": idx + 1,
                 "start_time_seconds": None,
                 "source_duration_seconds": s.duration_seconds,
@@ -367,6 +376,7 @@ async def assemble_or_update_timeline(
         "title_card": payload.title_card,
         "subtitle_format": payload.subtitle_format,
         "has_subtitles": bool(payload.subtitle_content.strip()),
+        "subtitle_content": payload.subtitle_content,
         "video_clips": clip_dicts,
         "audio_tracks": [a.model_dump() for a in payload.audio_tracks],
     }
@@ -455,6 +465,7 @@ def _clip_record_to_manifest_item(row: TimelineClipRecord) -> dict[str, Any]:
         "shot_id": row.shot_id,
         "take_id": row.take_id,
         "asset_id": row.asset_id,
+        "last_frame_asset_id": None,
         "order_index": row.order_index,
         "start_time_seconds": row.start_time_seconds,
         "source_duration_seconds": row.source_duration_seconds,
@@ -504,6 +515,18 @@ async def _normalize_timeline_manifest(
     if not isinstance(video_clips, list) or (not video_clips and clip_rows):
         video_clips = [_clip_record_to_manifest_item(row) for row in clip_rows]
 
+    normalized_clips: list[dict[str, Any]] = []
+    for item in video_clips:
+        if not isinstance(item, dict):
+            continue
+        clip_item = dict(item)
+        if clip_item.get("last_frame_asset_id") is None and isinstance(clip_item.get("take_id"), str):
+            take = await repository.get_timeline_shot_take(clip_item["take_id"])
+            clip_item["last_frame_asset_id"] = take.last_frame_asset_id if take else None
+        else:
+            clip_item.setdefault("last_frame_asset_id", None)
+        normalized_clips.append(clip_item)
+
     audio_tracks = raw.get("audio_tracks")
     persisted_audio_tracks = [
         item
@@ -520,6 +543,10 @@ async def _normalize_timeline_manifest(
     subtitle_format = raw.get("subtitle_format")
     if subtitle_format not in {"srt", "vtt"}:
         subtitle_format = seq.subtitle_format if seq.subtitle_format in {"srt", "vtt"} else "srt"
+
+    subtitle_content = raw.get("subtitle_content")
+    if not isinstance(subtitle_content, str):
+        subtitle_content = seq.subtitle_content or ""
 
     return {
         "sequence_id": raw.get("sequence_id") or seq.id,
@@ -539,7 +566,8 @@ async def _normalize_timeline_manifest(
             if raw.get("has_subtitles") is not None
             else bool((seq.subtitle_content or "").strip())
         ),
-        "video_clips": video_clips,
+        "subtitle_content": subtitle_content,
+        "video_clips": normalized_clips,
         "audio_tracks": audio_tracks,
     }
 
@@ -691,18 +719,7 @@ async def launch_ffmpeg_export(
     }
 
 
-@router.get("/exports/{export_id}", response_model=ExportJobStatusOut, response_model_exclude_unset=True)
-async def get_export_job_status(
-    project_id: str,
-    export_id: str,
-    repository: StudioRepository = Depends(get_studio_repository),
-    actor: str = Depends(verify_single_admin),
-) -> ExportJobStatusOut:
-    """Poll one export job: queued/running until the worker records succeeded/failed."""
-    job = await repository.get_export_job(export_id)
-    if not job or job.project_id != project_id:
-        raise HTTPException(status_code=404, detail="Không tìm thấy Export Job.")
-
+def _serialize_export_job_status(job: ExportJobRecord) -> dict[str, Any]:
     result: dict[str, Any] = {
         "export_id": job.id,
         "sequence_id": job.sequence_id,
@@ -725,3 +742,32 @@ async def get_export_job_status(
     elif job.state == ExportJobState.FAILED:
         result["message"] = job.error_message_redacted or "Export failed."
     return result
+
+
+@router.get("/exports", response_model=list[ExportJobStatusOut], response_model_exclude_unset=True)
+async def list_project_export_jobs(
+    project_id: str,
+    repository: StudioRepository = Depends(get_studio_repository),
+    actor: str = Depends(verify_single_admin),
+) -> list[ExportJobStatusOut]:
+    """List recent export jobs for this project, newest first."""
+    proj = await repository.get_project(project_id)
+    if not proj:
+        raise HTTPException(status_code=404, detail="Project không tồn tại.")
+    jobs = await repository.list_project_export_jobs(project_id)
+    return [_serialize_export_job_status(job) for job in jobs]
+
+
+@router.get("/exports/{export_id}", response_model=ExportJobStatusOut, response_model_exclude_unset=True)
+async def get_export_job_status(
+    project_id: str,
+    export_id: str,
+    repository: StudioRepository = Depends(get_studio_repository),
+    actor: str = Depends(verify_single_admin),
+) -> ExportJobStatusOut:
+    """Poll one export job: queued/running until the worker records succeeded/failed."""
+    job = await repository.get_export_job(export_id)
+    if not job or job.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Không tìm thấy Export Job.")
+
+    return _serialize_export_job_status(job)

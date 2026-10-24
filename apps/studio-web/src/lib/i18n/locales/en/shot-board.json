@@ -70,7 +70,13 @@
     "frame": "{{label}} storyboard frame",
     "shotPrefix": "Shot ",
     "chainedTitle": "Last frame continues into the next shot",
-    "chained": "Frame chained to the next shot"
+    "chained": "Frame chained to the next shot",
+    "emptyNotStarted": "Not generated",
+    "emptyFailed": "Generation failed",
+    "emptyRunning": "Generating…",
+    "emptyBlockedRef": "Missing reference",
+    "emptyBlockedFrame": "Waiting for last frame · {{shot}}",
+    "emptyBlockedFrameGeneric": "Waiting for last frame"
   },
   "frames": {
     "first": "First frame",
@@ -81,7 +87,14 @@
     "viewerLastOf": "Viewer: {{label}} last frame",
     "noFirst": "No first frame",
     "noLast": "No last frame",
-    "noTakeYet": "No take yet"
+    "noTakeYet": "No take yet",
+    "viewerBlockedUpstream": "{{shot}} is waiting for the last frame from {{previous}}",
+    "viewerBlockedUpstreamHint": "Generate and select a take for {{previous}} first; its last frame will automatically pass here as the first frame.",
+    "viewerBlockedReference": "{{shot}} is blocked by a missing reference image",
+    "viewerFailed": "The latest generation for {{shot}} failed",
+    "viewerGenerating": "Generating a new take for {{shot}}…",
+    "openPredecessor": "← Open {{shot}}",
+    "generatingTake": "T{{number}} generating"
   },
   "workspace": {
     "emptyListTitle": "No shots yet",

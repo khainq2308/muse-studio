@@ -47,6 +47,7 @@ function makeTimeline(): TimelineSequence {
       total_duration_seconds: 5,
       has_subtitles: false,
       subtitle_format: "srt",
+      subtitle_content: "",
       title_card: {},
       video_clips: [
         {
@@ -117,9 +118,13 @@ function stubApi(routes: Record<string, Handler>) {
   const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
     const key = `${init?.method ?? "GET"} ${url.pathname}`;
-    // The poster reads the project's shots; tests that do not care get an empty list.
+    // The poster reads the project's shots and export history; tests that do not care get empty lists.
     const handler =
-      routes[key] ?? (key === "GET /api/v1/projects/proj-1/shots" ? () => json([]) : undefined);
+      routes[key] ??
+      (key === "GET /api/v1/projects/proj-1/shots" ||
+      key === "GET /api/v1/projects/proj-1/timeline/exports"
+        ? () => json([])
+        : undefined);
     if (!handler) throw new Error(`Unexpected request: ${key}`);
     return handler(init);
   });
@@ -472,6 +477,39 @@ describe("DeliverPage defaults and versions", () => {
     expect(screen.getByTestId("export-outdated")).toHaveTextContent(
       /phiên bản sequence trước|earlier version of the sequence/,
     );
+    queryClient.clear();
+  });
+
+  it("renders project export history and allows downloading a previous verified export", async () => {
+    stubApi({
+      [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()),
+      [`GET ${EXPORTS_PATH}`]: () =>
+        json([
+          makeExportStatus({
+            export_id: "exp-prev-1",
+            sequence_id: "seq-0",
+            state: "succeeded",
+            output_asset_id: "asset-prev-1",
+          }),
+          makeExportStatus({
+            export_id: "exp-prev-2",
+            sequence_id: "seq-1",
+            state: "failed",
+            message: "FFmpeg encoder failed",
+          }),
+        ]),
+    });
+    const queryClient = mount();
+    await advance(0);
+
+    const history = screen.getByTestId("export-history");
+    const items = within(history).getAllByTestId("export-history-item");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("exp-prev-1");
+    expect(items[0]).toHaveTextContent(/Sequence trước|Earlier sequence/);
+    expect(items[1]).toHaveTextContent("exp-prev-2");
+    expect(items[1]).toHaveTextContent("FFmpeg encoder failed");
+    expect(within(items[0]!).getByRole("button", { name: /asset-prev-1/ })).toBeInTheDocument();
     queryClient.clear();
   });
 });

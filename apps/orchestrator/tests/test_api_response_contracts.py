@@ -228,12 +228,19 @@ def test_timeline_and_export_routes_publish_explicit_response_models() -> None:
         ): "ExportLaunchOut",
         (
             "get",
+            "/api/v1/projects/{project_id}/timeline/exports",
+            "200",
+        ): "ExportJobStatusOut",
+        (
+            "get",
             "/api/v1/projects/{project_id}/timeline/exports/{export_id}",
             "200",
         ): "ExportJobStatusOut",
     }
     for (method, path, status_code), expected_model in expected.items():
         schema = _response_schema(openapi, method, path, status_code)
+        if schema.get("type") == "array":
+            schema = schema["items"]
         assert _model_name(schema) == expected_model, f"{method.upper()} {path}"
 
     components = openapi["components"]["schemas"]

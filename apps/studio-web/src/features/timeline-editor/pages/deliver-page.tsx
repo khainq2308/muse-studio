@@ -8,6 +8,7 @@ import {
   useDownloadExportedAsset,
   useLaunchTimelineExport,
   useProjectTimeline,
+  useProjectTimelineExports,
   useTimelineExportStatus,
 } from "@/features/timeline-editor/api";
 import {
@@ -61,6 +62,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
   const updateSession = (patch: Partial<ExportSession>) =>
     setSession(projectId, { ...session, ...patch });
   const exportStatusQuery = useTimelineExportStatus(projectId, session.activeExportId);
+  const exportsQuery = useProjectTimelineExports(projectId);
   // The shown export was rendered from an earlier saved version of the sequence.
   const exportOutdated = Boolean(
     timeline && session.exportSequenceId && session.exportSequenceId !== timeline.sequence_id,
@@ -72,13 +74,19 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
   const clips = timeline?.manifest.video_clips ?? EMPTY_CLIPS;
   const skippedFeatures = timeline ? skippedExportFeatures(timeline) : [];
   const exportStatus = exportStatusQuery.data;
+  const historyItems = useMemo(
+    () => (exportsQuery.data ?? []).filter((job) => job.export_id !== session.activeExportId),
+    [exportsQuery.data, session.activeExportId],
+  );
   const titleSeconds = timeline ? titleCardSeconds(timeline) : 0;
 
-  // Poster: the first clip's frame, when that clip still uses its shot's selected take.
+  // Poster: the first clip's frame, persisted on the clip manifest or falling back to its shot.
   const posterAssetId = useMemo(() => {
     const first = [...clips].sort((a, b) => a.order_index - b.order_index)[0];
-    const shot = shotsQuery.data?.find((candidate) => candidate.id === first?.shot_id);
-    return shot && first?.take_id && shot.selected_take_id === first.take_id
+    if (!first) return null;
+    if (first.last_frame_asset_id) return first.last_frame_asset_id;
+    const shot = shotsQuery.data?.find((candidate) => candidate.id === first.shot_id);
+    return shot && first.take_id && shot.selected_take_id === first.take_id
       ? shot.last_frame_asset_id
       : null;
   }, [clips, shotsQuery.data]);
@@ -463,12 +471,119 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
             </section>
           )}
 
-          <p className="flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
-            <span className="rounded border border-warning/60 px-1.5 font-mono text-xs tracking-wide text-warning uppercase">
-              {t("deliver.needsApi")}
-            </span>
-            {t("deliver.historyNote")}
-          </p>
+          <section
+            aria-labelledby={`${idPrefix}-history`}
+            data-testid="export-history"
+            className="space-y-3 border-t border-border pt-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                id={`${idPrefix}-history`}
+                className="font-mono text-xs tracking-wider text-muted-foreground uppercase"
+              >
+                {t("deliver.historyTitle")}
+              </h2>
+              {historyItems.length > 0 && (
+                <span className="font-mono text-xs text-muted-foreground">
+                  {historyItems.length}
+                </span>
+              )}
+            </div>
+
+            {exportsQuery.isPending ? (
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                {t("deliver.historyLoading")}
+              </p>
+            ) : exportsQuery.isError ? (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-2 text-xs text-destructive"
+              >
+                <span>
+                  {authErrorMessage(
+                    exportsQuery.error,
+                    activeAdminToken,
+                    t("resources.exportStatus"),
+                  )}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={exportsQuery.isFetching}
+                  onClick={() => void exportsQuery.refetch()}
+                >
+                  {t("deliverMore.statusRetry")}
+                </Button>
+              </div>
+            ) : historyItems.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {session.activeExportId
+                  ? t("deliver.historyEmptyOther")
+                  : t("deliver.historyEmpty")}
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {historyItems.map((job) => {
+                  const isOlderSeq = Boolean(timeline && job.sequence_id !== timeline.sequence_id);
+                  return (
+                    <li
+                      key={job.export_id}
+                      data-testid="export-history-item"
+                      data-export-id={job.export_id}
+                      data-state={job.state}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/20 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-medium">{job.export_id}</span>
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 font-mono text-xs font-semibold",
+                              job.state === "succeeded"
+                                ? "bg-success/15 text-success"
+                                : job.state === "failed"
+                                  ? "bg-destructive/15 text-destructive"
+                                  : "bg-info/15 text-info",
+                            )}
+                          >
+                            {t(`deliverMore.states.${job.state}`, { defaultValue: job.state })}
+                          </span>
+                          {isOlderSeq && (
+                            <span className="font-mono text-xs text-warning">
+                              {t("deliver.historyPreviousSeq")}
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-mono text-muted-foreground">
+                          {job.resolution} · {job.aspect_ratio} · {job.fps} fps
+                        </p>
+                        {job.message && <p className="text-muted-foreground">{job.message}</p>}
+                      </div>
+                      {job.state === "succeeded" && job.output_asset_id && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={downloadAssetMutation.isPending}
+                          onClick={() =>
+                            downloadAssetMutation.mutate({
+                              assetId: job.output_asset_id!,
+                              filename: `${projectId}-export-${job.export_id}.mp4`,
+                            })
+                          }
+                        >
+                          <Download aria-hidden="true" />
+                          {t("deliverMore.download", { asset: job.output_asset_id })}
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         </section>
       </div>
     </MediaAspectContext.Provider>
