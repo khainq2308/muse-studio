@@ -62,9 +62,9 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/lib/i18n/**/*.{ts,tsx}"],
+    files: ["src/lib/i18n/**/*.{ts,tsx}", "src/lib/theme/storage.ts"],
     rules: {
-      // Non-credential UI locale preference is persisted in localStorage.
+      // Non-credential UI locale and theme preferences are persisted in localStorage.
       "no-restricted-globals": [
         "error",
         { name: "fetch", message: "Use the shared authenticated API client." },

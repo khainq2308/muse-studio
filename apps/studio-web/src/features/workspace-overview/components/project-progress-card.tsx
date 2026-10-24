@@ -24,7 +24,7 @@ interface ProjectProgressCardProps {
 function Stat({ label, value, tone }: { label: string; value: number; tone?: "warn" | "bad" }) {
   return (
     <div className="min-w-0">
-      <dt className="truncate text-[11px] text-muted-foreground">{label}</dt>
+      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
       <dd
         className={cn(
           "text-sm font-semibold tabular-nums",
@@ -94,7 +94,7 @@ export function ProjectProgressCard({ project, state }: ProjectProgressCardProps
             {t("updatedAt", { time: formatDateTime(project.updated_at) })}
           </p>
         </div>
-        <span className="shrink-0 rounded bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+        <span className="shrink-0 rounded bg-secondary px-2 py-0.5 font-mono text-xs text-muted-foreground">
           {project.aspect_ratio} · {project.fps} fps
         </span>
       </div>
@@ -187,7 +187,7 @@ export function ProjectProgressCard({ project, state }: ProjectProgressCardProps
             )}
           >
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {t("nextSteps.title", { defaultValue: "Next step" })}
               </p>
               <p className="text-sm font-semibold">{nextStepCopy(state.nextStep).title}</p>

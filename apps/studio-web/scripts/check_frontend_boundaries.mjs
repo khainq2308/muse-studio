@@ -244,11 +244,20 @@ for (const file of collectFiles(srcRoot)) {
     !relative.endsWith(".test.ts") &&
     !relative.endsWith(".test.tsx") &&
     !relative.startsWith("lib/i18n/") &&
+    relative !== "lib/theme/storage.ts" &&
     containsBrowserStorageAccess(sourceFile)
   ) {
     failures.push(
       `${relative}: browser storage is forbidden for admin credentials; keep tokens memory-only.`,
     );
+  }
+
+  // Typography floor: product text is at least 12px (`text-xs`); see FRONTEND_ARCHITECTURE §5.7.
+  const tinyText = source.match(
+    /\btext-\[(?:length:)?(?:(?:[0-9]|1[01])(?:\.\d+)?px|0?\.(?:[0-6]\d*|7(?:[0-4]\d*)?)r?em)\]/,
+  );
+  if (tinyText) {
+    failures.push(`${relative}: ${tinyText[0]} is below the 12px typography floor; use text-xs.`);
   }
 
   const sourceEntity = relative.match(/^entities\/([^/]+)\//);

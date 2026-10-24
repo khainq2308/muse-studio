@@ -378,7 +378,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
               </p>
             ) : (
               <>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-slate-400">
                   Clip widths are proportional to duration. Select a clip to edit it in the
                   inspector. Drag the grip to reorder, or focus the grip, press Space and use the
                   arrow keys.
@@ -387,7 +387,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
 
                 <div className="flex gap-2">
                   <div
-                    className="w-12 shrink-0 space-y-2 font-mono text-[10px] text-slate-400 sm:w-20"
+                    className="w-12 shrink-0 space-y-2 font-mono text-xs text-slate-400 sm:w-20"
                     aria-hidden="true"
                   >
                     <div className="flex h-5 items-end pb-1">Time</div>
@@ -410,7 +410,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
                     <div className="relative space-y-2" style={{ width: trackWidthPx }}>
                       <ol
                         aria-label="Timecode ruler"
-                        className="relative h-5 border-b border-slate-800 font-mono text-[10px] text-slate-400"
+                        className="relative h-5 border-b border-slate-800 font-mono text-xs text-slate-400"
                       >
                         {ticks.map((tick) => (
                           <li
@@ -444,7 +444,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
                       {timeline.manifest.has_subtitles && (
                         <div
                           data-testid="timeline-subtitle-lane"
-                          className="flex h-7 items-center truncate rounded-md border border-amber-500/40 bg-amber-700/25 px-2.5 text-[11px] font-medium text-amber-200"
+                          className="flex h-7 items-center truncate rounded-md border border-amber-500/40 bg-amber-700/25 px-2.5 text-xs font-medium text-amber-200"
                           style={{ width: Math.ceil(sequenceEndSeconds * pixelsPerSecond) }}
                         >
                           <Subtitles className="mr-1.5 size-3 shrink-0" aria-hidden="true" />
@@ -470,7 +470,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
               </p>
               {audioTracks.length > 0 && (
                 <>
-                  <p className="text-[11px] text-cyan-300/80">
+                  <p className="text-xs text-cyan-300/80">
                     Audio track entries saved with this timeline (metadata only, not mixed into the
                     MP4):
                   </p>
@@ -482,12 +482,12 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
                       >
                         <div className="min-w-0">
                           <p className="truncate font-semibold">{track.name}</p>
-                          <p className="font-mono text-[11px] text-cyan-300/80">
+                          <p className="font-mono text-xs text-cyan-300/80">
                             {track.track_type} · fade in {track.fade_in_seconds}s · out{" "}
                             {track.fade_out_seconds}s
                           </p>
                         </div>
-                        <span className="shrink-0 font-mono text-[11px] font-semibold text-cyan-300">
+                        <span className="shrink-0 font-mono text-xs font-semibold text-cyan-300">
                           {track.muted ? "Muted" : `Volume ${Math.round(track.volume * 100)}%`}
                         </span>
                       </li>
@@ -511,7 +511,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
               <span
                 data-testid="clip-edit-status"
                 className={cn(
-                  "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                  "rounded-full border px-2.5 py-0.5 text-xs font-semibold",
                   isDirty
                     ? "border-warning/35 bg-warning/10 text-warning"
                     : "border-border bg-secondary text-muted-foreground",
@@ -520,7 +520,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
                 {isDirty ? "Unsaved changes" : "Matches saved sequence"}
               </span>
               {invalidClipCount > 0 && (
-                <span className="text-[11px] font-medium text-destructive">
+                <span className="text-xs font-medium text-destructive">
                   {invalidClipCount} {invalidClipCount === 1 ? "clip needs" : "clips need"} fixing
                   before saving
                 </span>
@@ -553,7 +553,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
             </div>
           </div>
 
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Saving creates a new version of this sequence from the clips below (order, trims,
             transitions, gaps) and keeps its name, aspect ratio, fps, title card and{" "}
             {audioTracks.length} audio track {audioTracks.length === 1 ? "entry" : "entries"}.
@@ -564,13 +564,13 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
           </p>
 
           {draftClips.length === 0 && (
-            <p className="text-[11px] font-medium text-destructive">
+            <p className="text-xs font-medium text-destructive">
               A sequence needs at least one clip. Discard changes to restore the removed clips.
             </p>
           )}
 
           {savedDraft.normalizedOverlaps.length > 0 && (
-            <p className="text-[11px] text-warning">
+            <p className="text-xs text-warning">
               Saved clip {savedDraft.normalizedOverlaps.map((n) => `#${n}`).join(", ")} overlapped
               the previous clip without a matching cross dissolve, which the exporter refuses. The
               editor places it right after the previous clip; saving applies that.
@@ -628,7 +628,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
               <Film className="size-4 text-primary" aria-hidden="true" />
               <h3 className="text-sm font-bold">Selected clip</h3>
             </div>
-            <span className="rounded bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+            <span className="rounded bg-secondary px-2 py-0.5 font-mono text-xs text-muted-foreground">
               {sequenceFormat}
             </span>
           </div>
@@ -669,7 +669,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
                 <SlidersHorizontal className="size-4 text-primary" aria-hidden="true" />
                 <h3 className="text-sm font-bold">Assembly settings</h3>
               </div>
-              <span className="rounded bg-secondary px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+              <span className="rounded bg-secondary px-2 py-0.5 font-mono text-xs text-muted-foreground">
                 {clips.length} {clips.length === 1 ? "clip" : "clips"}
               </span>
             </div>
@@ -714,7 +714,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
                   className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-xs outline-none disabled:opacity-50"
                 />
               </label>
-              <p className="text-[11px] text-muted-foreground sm:col-span-2">
+              <p className="text-xs text-muted-foreground sm:col-span-2">
                 Hard cuts join clips back to back. Cross dissolve blends overlapping clips with an
                 FFmpeg fade (0.2 – 3 s).
               </p>
@@ -800,7 +800,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
                 />
               </label>
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Subtitles are saved with the timeline; MP4 export does not burn in or embed them yet.
             </p>
           </div>
@@ -813,7 +813,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
           >
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <h3 className="text-sm font-bold">Export MP4</h3>
-              <span className="text-[11px] text-muted-foreground">Checked with FFprobe</span>
+              <span className="text-xs text-muted-foreground">Checked with FFprobe</span>
             </div>
 
             <dl className="space-y-1.5 rounded-xl bg-secondary/35 p-2.5 text-xs">
@@ -825,11 +825,11 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-muted-foreground">Sequence format:</dt>
-                <dd className="font-mono text-[11px] text-foreground">{sequenceFormat}</dd>
+                <dd className="font-mono text-xs text-foreground">{sequenceFormat}</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-muted-foreground">Duration:</dt>
-                <dd className="font-mono text-[11px] text-foreground">
+                <dd className="font-mono text-xs text-foreground">
                   {timeline ? `${Number(timeline.total_duration_seconds.toFixed(2))}s` : "—"}
                   {timeline && titleCardSeconds(timeline) > 0 && (
                     <span
@@ -1063,7 +1063,7 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
                   <p className="font-semibold text-warning">
                     Unsupported Timeline Features Skipped by Concat Renderer:
                   </p>
-                  <p className="mt-1 font-mono text-[11px]">
+                  <p className="mt-1 font-mono text-xs">
                     {exportStatus.unsupported_features.join(", ")}
                   </p>
                 </div>

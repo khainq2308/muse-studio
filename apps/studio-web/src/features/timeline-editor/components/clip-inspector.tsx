@@ -74,12 +74,12 @@ function NumberField({
         )}
       />
       {hint && (
-        <p id={`${id}-hint`} className="text-[11px] text-muted-foreground">
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="text-[11px] text-destructive">
+        <p id={`${id}-error`} className="text-xs text-destructive">
           {error}
         </p>
       )}
@@ -152,7 +152,7 @@ export function ClipInspector({
         </div>
       </dl>
 
-      {errors.source && <p className="text-[11px] text-destructive">{errors.source}</p>}
+      {errors.source && <p className="text-xs text-destructive">{errors.source}</p>}
 
       <fieldset className="space-y-2 border-t border-border pt-2.5" disabled={disabled}>
         <legend className="flex items-center gap-1.5 text-xs font-semibold">
@@ -178,7 +178,7 @@ export function ClipInspector({
           />
         </div>
         {errors.trims && (
-          <p role="alert" className="text-[11px] text-destructive">
+          <p role="alert" className="text-xs text-destructive">
             {errors.trims}
           </p>
         )}
@@ -220,7 +220,7 @@ export function ClipInspector({
           />
         </div>
         {isFirst && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             The first clip always opens with a hard cut.
           </p>
         )}
@@ -239,7 +239,7 @@ export function ClipInspector({
       </fieldset>
 
       {serverError && (
-        <p role="alert" className="text-[11px] text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           Server rejected this clip: {serverError}
         </p>
       )}
@@ -297,7 +297,7 @@ export function ClipInspector({
         </ConfirmActionDialog>
       )}
 
-      <p className="flex items-start gap-1.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
+      <p className="flex items-start gap-1.5 border-t border-border pt-2.5 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
         Moving a clip places it right after its new neighbour; a gap you typed in this draft moves
         with it. No in-browser preview: export and download the verified MP4 to review the cut.

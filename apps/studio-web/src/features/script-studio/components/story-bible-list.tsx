@@ -286,7 +286,7 @@ export function StoryBibleList({
                             >
                               <CoverIcon className="size-6" aria-hidden="true" />
                             </span>
-                            <span className="font-mono text-[11px] tracking-wider text-slate-300/80 uppercase">
+                            <span className="font-mono text-xs tracking-wider text-slate-300/80 uppercase">
                               {entry.code_name}
                             </span>
                           </div>
@@ -296,7 +296,7 @@ export function StoryBibleList({
                         <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-1.5">
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold shadow-xs backdrop-blur-md",
+                              "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold shadow-xs backdrop-blur-md",
                               storyBibleEntryTypeTone(entry.entry_type),
                             )}
                           >
@@ -304,7 +304,7 @@ export function StoryBibleList({
                           </span>
 
                           {entry.entry_type === "character" && entry.requires_reference_lock && (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-white/20 bg-slate-950/75 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-md">
+                            <span className="inline-flex items-center gap-1 rounded-md border border-white/20 bg-slate-950/75 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-md">
                               <Lock className="size-2.5 text-amber-300" aria-hidden="true" />
                               {t("bible.card.locked")}
                             </span>
@@ -313,7 +313,7 @@ export function StoryBibleList({
 
                         {primaryAssetId && (
                           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent px-3 pt-4 pb-1.5">
-                            <p className="truncate font-mono text-[10px] text-slate-200/90">
+                            <p className="truncate font-mono text-xs text-slate-200/90">
                               {primaryAssetId}
                             </p>
                           </div>
@@ -328,7 +328,7 @@ export function StoryBibleList({
                               <h4 className="truncate text-base font-semibold tracking-tight text-foreground">
                                 {entry.display_name}
                               </h4>
-                              <code className="mt-0.5 inline-block rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                              <code className="mt-0.5 inline-block rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                                 {entry.code_name}
                               </code>
                             </div>
@@ -364,7 +364,7 @@ export function StoryBibleList({
                           {missingRequiredReference && (
                             <p
                               role="note"
-                              className="flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 p-2 text-[11px] leading-snug text-warning"
+                              className="flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 p-2 text-xs leading-snug text-warning"
                             >
                               <TriangleAlert
                                 className="mt-0.5 size-3.5 shrink-0"
@@ -379,7 +379,7 @@ export function StoryBibleList({
                           )}
 
                           {attributes.length > 0 && (
-                            <dl className="grid gap-1.5 rounded-lg border border-border/60 bg-muted/35 p-2.5 text-[11px]">
+                            <dl className="grid gap-1.5 rounded-lg border border-border/60 bg-muted/35 p-2.5 text-xs">
                               {attributes.map((item) => (
                                 <div
                                   key={item.label}
@@ -402,7 +402,7 @@ export function StoryBibleList({
 
                         {extraAssetIds.length > 0 && (
                           <div className="mt-3 space-y-1.5 border-t border-border/60 pt-2.5">
-                            <p className="text-[11px] font-medium text-muted-foreground">
+                            <p className="text-xs font-medium text-muted-foreground">
                               Additional references ({extraAssetIds.length})
                             </p>
                             <div className="flex flex-wrap gap-2">
@@ -415,7 +415,7 @@ export function StoryBibleList({
                                     className="w-16"
                                   />
                                   <p
-                                    className="w-16 truncate font-mono text-[10px] text-muted-foreground"
+                                    className="w-16 truncate font-mono text-xs text-muted-foreground"
                                     title={assetId}
                                   >
                                     {assetId}
@@ -513,7 +513,7 @@ export function StoryBibleList({
                                   assetId={assetId}
                                   label={`Reference ${assetId} for ${entry.display_name}`}
                                 />
-                                <p className="w-28 truncate font-mono text-[11px] text-muted-foreground">
+                                <p className="w-28 truncate font-mono text-xs text-muted-foreground">
                                   {assetId}
                                 </p>
                               </div>

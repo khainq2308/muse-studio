@@ -584,7 +584,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                         </span>
                         <span
                           className={cn(
-                            "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                            "shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold",
                             nodeStateBadgeClass(state),
                           )}
                         >
@@ -608,7 +608,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                   <Sparkles className="size-4 text-primary" aria-hidden="true" />
                   Execute / Plan Workflow
                 </h3>
-                <span className="font-mono text-[11px] text-muted-foreground">POST .../runs</span>
+                <span className="font-mono text-xs text-muted-foreground">POST .../runs</span>
               </div>
 
               <label className="block space-y-1 text-xs font-medium">
@@ -720,7 +720,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                 <div className="space-y-2 text-xs">
                   <div>
                     <p className="font-medium text-muted-foreground">Merkle Cache Key</p>
-                    <p className="mt-0.5 break-all rounded bg-secondary px-2 py-1 font-mono text-[11px]">
+                    <p className="mt-0.5 break-all rounded bg-secondary px-2 py-1 font-mono text-xs">
                       {workflow.cache_keys[selectedNode.node_id] ?? "—"}
                     </p>
                   </div>
@@ -728,7 +728,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                     <span className="text-muted-foreground">State: </span>
                     <span
                       className={cn(
-                        "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                        "rounded-full border px-2 py-0.5 text-xs font-semibold",
                         nodeStateBadgeClass(selectedExecution?.state),
                       )}
                     >
@@ -738,7 +738,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                   {selectedExecution && selectedExecution.logs.length > 0 && (
                     <div>
                       <p className="font-medium text-muted-foreground">Logs</p>
-                      <ul className="mt-0.5 space-y-0.5 rounded bg-secondary px-2 py-1 text-[11px]">
+                      <ul className="mt-0.5 space-y-0.5 rounded bg-secondary px-2 py-1 text-xs">
                         {selectedExecution.logs.map((line, index) => (
                           <li key={`${index}-${line}`}>{line}</li>
                         ))}
@@ -814,7 +814,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                     <RunStatusIcon status={lastRun.status} />
                     Latest Run Result
                   </h3>
-                  <span className="rounded-full border border-warning/35 bg-warning/10 px-2 py-0.5 font-mono text-[11px] font-medium text-warning">
+                  <span className="rounded-full border border-warning/35 bg-warning/10 px-2 py-0.5 font-mono text-xs font-medium text-warning">
                     {lastRun.execution_mode}
                   </span>
                 </div>
@@ -876,7 +876,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                     {lastRun.execution_plan_order.map((nodeId, idx) => (
                       <li
                         key={nodeId}
-                        className="rounded border border-border bg-secondary px-2 py-0.5 font-mono text-[11px]"
+                        className="rounded border border-border bg-secondary px-2 py-0.5 font-mono text-xs"
                       >
                         {idx + 1}. {nodeId}
                       </li>

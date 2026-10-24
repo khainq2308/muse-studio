@@ -27,7 +27,7 @@ function WorkflowNodeCard({ data }: NodeProps<WorkflowFlowNode>) {
       <Handle type="target" position={Position.Left} className="bg-muted-foreground!" />
       <div className="flex items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">
+          <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs font-bold text-muted-foreground">
             #{orderIndex + 1}
           </span>
           <span className="truncate font-mono text-xs font-semibold text-foreground">
@@ -36,7 +36,7 @@ function WorkflowNodeCard({ data }: NodeProps<WorkflowFlowNode>) {
         </span>
         <span
           className={cn(
-            "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+            "shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold",
             nodeStateBadgeClass(state),
           )}
         >
@@ -51,11 +51,11 @@ function WorkflowNodeCard({ data }: NodeProps<WorkflowFlowNode>) {
         )}
         {node.node_type}
       </p>
-      <p className="mt-2 truncate border-t border-border pt-1.5 font-mono text-[10px] text-muted-foreground">
+      <p className="mt-2 truncate border-t border-border pt-1.5 font-mono text-xs text-muted-foreground">
         Merkle: {cacheKey ? `${cacheKey.slice(0, 14)}…` : "—"}
       </p>
       {execution?.cacheHit && (
-        <p className="mt-0.5 text-[10px] font-medium text-success">Merkle cache hit</p>
+        <p className="mt-0.5 text-xs font-medium text-success">Merkle cache hit</p>
       )}
       <Handle type="source" position={Position.Right} className="bg-muted-foreground!" />
     </div>

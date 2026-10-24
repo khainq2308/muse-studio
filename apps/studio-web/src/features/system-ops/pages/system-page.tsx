@@ -417,11 +417,11 @@ export function SystemPage() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono font-semibold text-primary">{log.event}</span>
-                      <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px]">
+                      <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs">
                         {log.level}
                       </span>
                     </div>
-                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                    <p className="mt-1 font-mono text-xs text-muted-foreground">
                       corr: {log.correlation_id}
                       {log.created_at ? ` · ${new Date(log.created_at).toLocaleTimeString()}` : ""}
                     </p>

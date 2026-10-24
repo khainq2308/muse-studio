@@ -91,5 +91,12 @@
     "title": "Không tìm thấy trang",
     "description": "Trang bạn yêu cầu không tồn tại hoặc đã được di chuyển.",
     "returnHome": "Về trang Tổng quan"
+  },
+  "theme": {
+    "label": "Giao diện",
+    "current": "Giao diện hiện tại: {{theme}}",
+    "system": "Theo hệ thống",
+    "dark": "Tối",
+    "light": "Sáng"
   }
 }

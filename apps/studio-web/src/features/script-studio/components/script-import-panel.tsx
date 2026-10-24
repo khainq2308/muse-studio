@@ -324,7 +324,7 @@ export function ScriptImportPanel({
               <h3 id={headingId} className="text-sm font-semibold tracking-tight sm:text-base">
                 Script Import &amp; Screenplay Desk
               </h3>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 3-pane screenplay breakdown · MuseFlow, Markdown &amp; plaintext analyzer
               </p>
             </div>
@@ -334,14 +334,14 @@ export function ScriptImportPanel({
 
           <div className="flex items-center gap-1.5 text-xs">
             <span
-              className="rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+              className="rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300"
               title="Counted locally from scene headings in the text box; the server analyzer may detect a different number."
               data-testid="local-scene-count"
             >
               Local preview: {localSceneCount} {localSceneCount === 1 ? "scene" : "scenes"}
             </span>
             <span
-              className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-medium text-primary"
+              className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-medium text-primary"
               data-testid="active-shots-count"
               title={
                 isCheckingPipeline
@@ -515,13 +515,13 @@ export function ScriptImportPanel({
             >
               Scene Outline
             </h4>
-            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">
               {localSceneCount} {localSceneCount === 1 ? "Scene" : "Scenes"}
             </span>
           </div>
           <p
             data-testid="local-outline-disclaimer"
-            className="mt-1 text-[11px] leading-snug text-muted-foreground"
+            className="mt-1 text-xs leading-snug text-muted-foreground"
           >
             Local outline preview — not analyzer output. The server analyzer reports detected scenes
             after import.
@@ -550,7 +550,7 @@ export function ScriptImportPanel({
                     <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300">
                       {group.sceneNumber === null ? "—" : `#${group.sceneNumber}`}
                     </span>
-                    <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                    <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                       {group.shotCount} {group.shotCount === 1 ? "shot" : "shots"}
                     </span>
                   </div>
@@ -567,7 +567,7 @@ export function ScriptImportPanel({
                     </p>
                   )}
                   {group.preview && (
-                    <p className="mt-1 line-clamp-2 text-[11px] italic text-muted-foreground">
+                    <p className="mt-1 line-clamp-2 text-xs italic text-muted-foreground">
                       {group.preview}
                     </p>
                   )}
@@ -578,7 +578,7 @@ export function ScriptImportPanel({
 
           <div className="mt-4 rounded-xl border border-border bg-background p-3 text-xs">
             <p className="font-semibold text-foreground">Key Elements Tracked</p>
-            <ul className="mt-2 space-y-1.5 text-[11px] text-muted-foreground">
+            <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
               <li className="flex items-center gap-1.5">
                 <Clapperboard className="size-3.5 text-primary" aria-hidden="true" />
                 <span>SCENE / SHOT boundaries &amp; durations</span>
@@ -602,7 +602,7 @@ export function ScriptImportPanel({
         {/* Center Column: Screenplay Formatting Toolbar & Script Page */}
         <div className="space-y-3 bg-secondary/10 p-4 sm:p-5 lg:col-span-5">
           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-2xs">
-            <span className="px-2 text-[11px] font-medium text-muted-foreground">Type:</span>
+            <span className="px-2 text-xs font-medium text-muted-foreground">Type:</span>
             {SCREENPLAY_SNIPPETS.map((item) => {
               const isTagActive = activeFormatTag === item.id;
               return (
@@ -612,7 +612,7 @@ export function ScriptImportPanel({
                   disabled={isImporting}
                   onClick={() => appendSnippet(item.id, item.snippet)}
                   className={cn(
-                    "rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
+                    "rounded-md px-2 py-1 text-xs font-semibold transition-colors",
                     isTagActive
                       ? "bg-amber-500 text-slate-950 shadow-2xs"
                       : "text-muted-foreground hover:bg-secondary hover:text-foreground",
@@ -836,7 +836,7 @@ export function ScriptImportPanel({
                           </span>
                           <span
                             className={cn(
-                              "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                              "rounded px-1.5 py-0.5 text-xs font-medium",
                               rev.is_approved
                                 ? "bg-success/15 text-success"
                                 : "bg-amber-500/15 text-amber-700 dark:text-amber-300",
@@ -844,7 +844,7 @@ export function ScriptImportPanel({
                           >
                             {rev.is_approved ? "Applied" : "Draft"}
                           </span>
-                          <span className="font-mono text-[10px] text-muted-foreground">
+                          <span className="font-mono text-xs text-muted-foreground">
                             {rev.source_format}
                           </span>
                         </div>
@@ -853,7 +853,7 @@ export function ScriptImportPanel({
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="h-6 px-2 text-[11px]"
+                            className="h-6 px-2 text-xs"
                             disabled={isImporting || isApplyingRevision}
                             aria-label={`Load revision v${rev.version_number} into editor`}
                             onClick={() => {
@@ -868,7 +868,7 @@ export function ScriptImportPanel({
                             <Button
                               type="button"
                               size="sm"
-                              className="h-6 px-2 text-[11px]"
+                              className="h-6 px-2 text-xs"
                               data-testid={`apply-revision-${rev.id}`}
                               disabled={isImporting || isApplyingRevision || isCheckingPipeline}
                               onClick={() => onApplyRevision(rev.id, Boolean(replaceExisting))}
@@ -882,7 +882,7 @@ export function ScriptImportPanel({
                         </div>
                       </div>
                       {rev.diff_summary && (
-                        <p className="text-[11px] text-muted-foreground">{rev.diff_summary}</p>
+                        <p className="text-xs text-muted-foreground">{rev.diff_summary}</p>
                       )}
                     </li>
                   ))}

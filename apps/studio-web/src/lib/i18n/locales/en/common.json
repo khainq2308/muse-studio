@@ -95,5 +95,12 @@
     "title": "Page not found",
     "description": "The requested page does not exist or has been moved.",
     "returnHome": "Back to Overview"
+  },
+  "theme": {
+    "label": "Appearance",
+    "current": "Current appearance: {{theme}}",
+    "system": "System",
+    "dark": "Dark",
+    "light": "Light"
   }
 }

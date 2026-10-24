@@ -30,7 +30,7 @@ function Field({
         wide && "sm:col-span-2 xl:col-span-3",
       )}
     >
-      <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </dt>
       <dd
@@ -76,7 +76,7 @@ export function ShotDetails({
             {shot.subject_codes.map((code) => (
               <span
                 key={code}
-                className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary"
+                className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary"
               >
                 @{code}
               </span>

@@ -174,7 +174,7 @@ function SortableClip({
               : "border-slate-800 bg-slate-900/80 hover:border-slate-600",
         )}
       >
-        <span className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="flex items-center justify-between gap-2 text-xs">
           <span className="flex items-center gap-1 rounded bg-indigo-500/25 px-1.5 py-0.5 font-mono font-semibold text-indigo-300">
             #{index + 1}
             {isInvalid && (
@@ -189,10 +189,10 @@ function SortableClip({
         <span className="mt-1.5 block truncate font-mono text-xs font-semibold text-white">
           Shot: {clip.shotId ?? "custom"}
         </span>
-        <span className="mt-0.5 block truncate font-mono text-[11px] text-slate-400">
+        <span className="mt-0.5 block truncate font-mono text-xs text-slate-400">
           Take: {clip.takeId ?? "unassigned"}
         </span>
-        <span className="mt-1 block truncate font-mono text-[10px] text-slate-500">
+        <span className="mt-1 block truncate font-mono text-xs text-slate-500">
           {transitionType}
           {clip.gapBeforeSeconds > 0 ? ` · gap ${formatSeconds(clip.gapBeforeSeconds)}` : ""}
         </span>

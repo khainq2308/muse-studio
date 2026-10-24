@@ -573,7 +573,7 @@ export function StoryBibleEditor({
                 >
                   <ReferenceAssetPreview assetId={assetId} label={`Reference asset ${assetId}`} />
                   <div className="flex w-28 items-center justify-between gap-1">
-                    <span className="truncate font-mono text-[11px] text-muted-foreground">
+                    <span className="truncate font-mono text-xs text-muted-foreground">
                       {assetId}
                     </span>
                     <Button

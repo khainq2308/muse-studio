@@ -141,7 +141,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
           <dl className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
             {capabilitiesEntries.slice(0, 8).map(([key, value]) => (
               <div key={key} className="min-w-0">
-                <dt className="truncate font-mono text-[11px] text-muted-foreground">{key}</dt>
+                <dt className="truncate font-mono text-xs text-muted-foreground">{key}</dt>
                 <dd className="truncate font-medium text-foreground">
                   {typeof value === "object" && value !== null
                     ? Array.isArray(value)
@@ -277,13 +277,13 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
                     <span className="text-sm font-semibold">{account.label}</span>
                     <span
                       className={cn(
-                        "rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                        "rounded-full border px-2 py-0.5 text-xs font-medium",
                         healthBadgeClass(account.health_state),
                       )}
                     >
                       {account.health_state}
                     </span>
-                    <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                    <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                       {t("pool.accounts.priority", { priority: account.priority })}
                     </span>
                   </div>
@@ -640,7 +640,7 @@ export function ConnectionsPage() {
                     <span id={`connection-details-${conn.id}`} className="block min-w-0">
                       <span className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="min-w-0 truncate text-sm font-semibold">{conn.name}</span>
-                        <span className="rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                        <span className="rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                           {conn.provider_type}
                         </span>
                       </span>
@@ -684,7 +684,7 @@ export function ConnectionsPage() {
                   )}
 
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {conn.last_checked_at
                         ? t("list.checked", { time: formatTime(conn.last_checked_at) })
                         : t("list.neverProbed")}

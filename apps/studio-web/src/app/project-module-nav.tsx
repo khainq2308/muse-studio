@@ -78,7 +78,7 @@ function ModuleLink({
       {step !== undefined ? (
         <span
           className={cn(
-            "flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+            "flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
             active ? "bg-primary-foreground/20" : "bg-secondary text-foreground",
           )}
           aria-hidden="true"
@@ -92,7 +92,7 @@ function ModuleLink({
       {badge && (
         <span
           className={cn(
-            "rounded px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+            "rounded px-1 py-0.5 text-xs font-semibold uppercase tracking-wide",
             active ? "bg-primary-foreground/20" : "bg-secondary text-muted-foreground",
           )}
         >

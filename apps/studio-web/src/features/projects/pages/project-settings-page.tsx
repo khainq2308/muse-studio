@@ -192,7 +192,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
                     <dl className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-border bg-secondary/40 p-2.5 text-xs sm:grid-cols-4">
                       {snapshotEntries.slice(0, 8).map(([key, value]) => (
                         <div key={key} className="min-w-0">
-                          <dt className="truncate font-mono text-[11px] text-muted-foreground">
+                          <dt className="truncate font-mono text-xs text-muted-foreground">
                             {key}
                           </dt>
                           <dd className="truncate font-medium text-foreground">

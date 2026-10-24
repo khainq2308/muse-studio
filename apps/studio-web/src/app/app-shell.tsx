@@ -2,6 +2,7 @@ import { Link, Outlet, useMatchRoute } from "@tanstack/react-router";
 import { Cable, Film, FolderOpen, HardDrive, LayoutDashboard, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
+import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 import { AdminTokenForm } from "@/features/admin-session/components/admin-token-form";
 import { ApiStatusBadge } from "@/features/api-status/components/api-status-badge";
 import { cn } from "@/lib/utils";
@@ -69,7 +70,10 @@ export function AppShell() {
             </div>
 
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <LanguageSwitcher />
+              <div className="flex items-center gap-2">
+                <ThemeSwitcher />
+                <LanguageSwitcher />
+              </div>
               <AdminTokenForm />
               <ApiStatusBadge />
             </div>
