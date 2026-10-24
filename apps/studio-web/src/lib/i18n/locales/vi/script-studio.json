@@ -1,16 +1,9 @@
 {
   "title": "Kịch bản & Story Bible",
-  "description": "Nhập kịch bản, sau đó đảm bảo mọi nhân vật và bối cảnh trong Story Bible đều chính xác trước khi sinh các shot.",
   "exportShots": "Xuất danh sách shot",
   "exportAria": "Xuất danh sách shot dưới dạng {{format}}",
   "refresh": "Làm mới",
   "loading": "Đang tải kịch bản và Story Bible...",
-  "views": {
-    "script": "Nhập kịch bản",
-    "bible": "Story Bible",
-    "entriesCount": "{{count}} mục",
-    "toFixCount": "{{count}} cần sửa"
-  },
   "nextStep": {
     "title": "Tiếp theo: Shot Board.",
     "blockedByBible": "{{count}} shot bị chặn đang cần các ảnh tham chiếu ở trên; có thể còn các nguyên nhân chặn khác.",
@@ -75,19 +68,10 @@
     }
   },
   "bible": {
-    "title": "Story Bible ({{count}})",
-    "summary": "Nhân vật, bối cảnh, quy tắc phong cách và đạo cụ được tổng hợp vào từng prompt của shot.",
-    "newEntry": "Thêm mục Story Bible",
     "filterAll": "Tất cả",
     "emptyTitle": "Chưa có mục Story Bible nào",
     "emptyDescription": "Nhập kịch bản có bật tự động áp dụng hoặc tạo mục mới để định nghĩa nhân vật, bối cảnh và quy tắc phong cách.",
-    "searchPlaceholder": "Tìm kiếm mục...",
-    "searchAria": "Tìm kiếm các mục Story Bible",
     "filterAria": "Lọc mục Story Bible theo loại",
-    "viewModeAria": "Chế độ xem Story Bible",
-    "viewGridAria": "Xem dạng lưới",
-    "viewListAria": "Xem dạng danh sách",
-    "searchEmpty": "Không có mục nào khớp với từ khóa tìm kiếm \"{{query}}\".",
     "filterEmpty": "Không có mục nào khớp với bộ lọc đã chọn.",
     "attention": {
       "title": "Cần bổ sung ảnh tham chiếu ({{count}})",
@@ -98,14 +82,9 @@
       "noBlockedShots": "Hiện không chặn shot nào"
     },
     "card": {
-      "codeName": "Mã định danh (code_name)",
-      "displayName": "Tên hiển thị",
-      "traits": "Đặc điểm cố định",
-      "referenceAssets": "{{count}} ảnh tham chiếu",
       "locked": "Khóa tham chiếu bắt buộc",
-      "edit": "Chỉnh sửa",
       "editAria": "Chỉnh sửa {{name}} ({{code}})",
-      "close": "Đóng"
+      "referenceAssets": "{{count}} ảnh tham chiếu"
     },
     "editor": {
       "editTitle": "Chỉnh sửa mục: {{codeName}}",
@@ -183,5 +162,49 @@
     "exportFailed": "Không thể xuất danh sách shot ({{format}}): {{message}}",
     "exportAuthRequired": "Không thể xuất danh sách shot ({{format}}): token quản trị bị từ chối. Hãy cập nhật token và thử lại.",
     "exportPermissionDenied": "Không thể xuất danh sách shot ({{format}}): phiên làm việc hiện tại không có quyền."
+  },
+  "backToScript": "Quay lại kịch bản",
+  "document": {
+    "noAppliedRevision": "Chưa áp dụng revision nào",
+    "pendingDraft": "Bản nháp v{{version}} chờ áp dụng",
+    "scenesCount_one": "{{count}} cảnh",
+    "scenesCount_other": "{{count}} cảnh",
+    "shotsCount_one": "{{count}} shot",
+    "shotsCount_other": "{{count}} shot",
+    "revisions_one": "{{count}} revision",
+    "revisions_other": "{{count}} revision",
+    "revisionCounts": "{{scenes}} cảnh · {{shots}} shot · {{characters}} nhân vật",
+    "revisionsHint": "Tải hoặc áp dụng một revision trong màn nhập kịch bản.",
+    "draft": "Bản nháp",
+    "import": "Nhập kịch bản",
+    "reimport": "Nhập lại kịch bản",
+    "scene": "Cảnh {{number}}",
+    "sceneWithLocation": "Cảnh {{number}} · {{location}}",
+    "shotNumber": "Shot {{number}}",
+    "openShot": "Mở shot {{number}} · {{title}} ở stage Shot",
+    "emptyTitle": "Chưa có kịch bản được áp dụng",
+    "emptyDescription": "Nhập kịch bản để tách thành cảnh, shot và các mục Story Bible.",
+    "emptyWithDraft": "Bản nháp v{{version}} đã được lưu nhưng chưa áp dụng. Mở màn nhập kịch bản để áp dụng.",
+    "scriptApplied": "Kịch bản đã áp dụng",
+    "everApplied": "Đã từng áp dụng"
+  },
+  "storyBible": {
+    "title": "Story Bible",
+    "newEntry": "Thêm thực thể",
+    "usedBy_one": "{{count}} shot",
+    "usedBy_other": "{{count}} shot",
+    "usedByAll": "mọi shot",
+    "referenceLabel": "Ảnh tham chiếu của {{name}}",
+    "missingReference": "Chưa có ảnh tham chiếu bắt buộc",
+    "missingReferenceUsed_one": "Chưa có ảnh tham chiếu · {{count}} shot đang dùng thực thể này",
+    "missingReferenceUsed_other": "Chưa có ảnh tham chiếu · {{count}} shot đang dùng thực thể này",
+    "noReference": "Chưa có ảnh tham chiếu"
+  },
+  "entryTypes": {
+    "character": "Nhân vật",
+    "location": "Bối cảnh",
+    "style": "Phong cách",
+    "prop": "Đạo cụ",
+    "unknown": "Loại chưa biết ({{type}})"
   }
 }

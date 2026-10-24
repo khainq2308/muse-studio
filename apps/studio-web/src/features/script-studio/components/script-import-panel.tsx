@@ -311,7 +311,7 @@ export function ScriptImportPanel({
     <section
       aria-labelledby={headingId}
       data-testid="script-import-panel"
-      className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+      className="glass overflow-hidden rounded-3xl"
     >
       {/* Top Studio Header Bar (WrittaShot-inspired) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/40 px-5 py-3.5">
@@ -321,9 +321,9 @@ export function ScriptImportPanel({
               <BookOpen className="size-4" aria-hidden="true" />
             </span>
             <div>
-              <h3 id={headingId} className="text-sm font-semibold tracking-tight sm:text-base">
+              <h2 id={headingId} className="text-sm font-semibold tracking-tight sm:text-base">
                 Script Import &amp; Screenplay Desk
-              </h3>
+              </h2>
               <p className="text-xs text-muted-foreground">
                 3-pane screenplay breakdown · MuseFlow, Markdown &amp; plaintext analyzer
               </p>
@@ -509,12 +509,12 @@ export function ScriptImportPanel({
         {/* Left Column: local, non-interactive outline preview of the textarea content */}
         <div className="bg-secondary/20 p-4 lg:col-span-3">
           <div className="flex items-center justify-between gap-2">
-            <h4
+            <h3
               id={outlineHeadingId}
               className="text-xs font-bold uppercase tracking-wider text-muted-foreground"
             >
               Scene Outline
-            </h4>
+            </h3>
             <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">
               {localSceneCount} {localSceneCount === 1 ? "Scene" : "Scenes"}
             </span>
@@ -661,7 +661,7 @@ export function ScriptImportPanel({
           <div className="space-y-4">
             <div className="flex items-center gap-2 border-b border-border pb-2.5">
               <Wand2 className="size-4 text-primary" aria-hidden="true" />
-              <h4 className="text-sm font-semibold">Analyzer &amp; Pipeline Controls</h4>
+              <h3 className="text-sm font-semibold">Analyzer &amp; Pipeline Controls</h3>
             </div>
 
             <div className="space-y-1.5">

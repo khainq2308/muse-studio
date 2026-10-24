@@ -322,13 +322,13 @@ export function StoryBibleEditor({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h4 id={headingId} className="font-semibold">
+          <h3 id={headingId} className="font-semibold">
             {entry
               ? t("bible.editor.editTitle", {
                   codeName: `${entry.display_name} (${entry.code_name})`,
                 })
               : t("bible.editor.newTitle")}
-          </h4>
+          </h3>
           <p className="mt-1 text-xs text-muted-foreground">{t("bible.editor.subtitle")}</p>
         </div>
         <Button

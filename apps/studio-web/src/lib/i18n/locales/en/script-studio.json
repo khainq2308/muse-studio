@@ -1,17 +1,9 @@
 {
   "title": "Script & Story Bible",
-  "description": "Import the script, then make sure every character and location in the Story Bible is right before generating shots.",
   "exportShots": "Export shots",
   "exportAria": "Export shot list as {{format}}",
   "refresh": "Refresh",
   "loading": "Loading script and Story Bible...",
-  "views": {
-    "script": "Script import",
-    "bible": "Story Bible",
-    "entriesCount_one": "{{count}} entry",
-    "entriesCount_other": "{{count}} entries",
-    "toFixCount": "{{count}} to fix"
-  },
   "nextStep": {
     "title": "Next: Shot Board.",
     "blockedByBible_one": "{{count}} blocked shot needs the reference images above; it may have other blockers too.",
@@ -81,19 +73,10 @@
     }
   },
   "bible": {
-    "title": "Story Bible ({{count}})",
-    "summary": "Characters, locations, style rules and props compiled into every shot prompt.",
-    "newEntry": "New Bible entry",
     "filterAll": "All",
     "emptyTitle": "No Story Bible entries yet",
     "emptyDescription": "Import a script with auto-apply enabled or create an entry to define characters, locations and style locks.",
-    "searchPlaceholder": "Search entries...",
-    "searchAria": "Search Story Bible entries",
     "filterAria": "Filter Story Bible entries by type",
-    "viewModeAria": "Story Bible view mode",
-    "viewGridAria": "Portrait grid view",
-    "viewListAria": "Detailed list view",
-    "searchEmpty": "No entries match the search \"{{query}}\".",
     "filterEmpty": "No entries match the selected filter.",
     "attention": {
       "title": "Needs a reference image ({{count}})",
@@ -105,15 +88,10 @@
       "noBlockedShots": "No blocked shots right now"
     },
     "card": {
-      "codeName": "Code name",
-      "displayName": "Display name",
-      "traits": "Immutable traits",
       "referenceAssets_one": "{{count}} reference image",
       "referenceAssets_other": "{{count}} reference images",
       "locked": "Reference lock required",
-      "edit": "Edit",
-      "editAria": "Edit {{name}} ({{code}})",
-      "close": "Close"
+      "editAria": "Edit {{name}} ({{code}})"
     },
     "editor": {
       "editTitle": "Edit entry: {{codeName}}",
@@ -191,5 +169,49 @@
     "exportFailed": "Could not export shots ({{format}}): {{message}}",
     "exportAuthRequired": "Could not export shots ({{format}}): the admin token was rejected. Update the token and try again.",
     "exportPermissionDenied": "Could not export shots ({{format}}): the current session does not have permission."
+  },
+  "backToScript": "Back to script",
+  "document": {
+    "noAppliedRevision": "No revision applied yet",
+    "pendingDraft": "Draft v{{version}} waiting to apply",
+    "scenesCount_one": "{{count}} scene",
+    "scenesCount_other": "{{count}} scenes",
+    "shotsCount_one": "{{count}} shot",
+    "shotsCount_other": "{{count}} shots",
+    "revisions_one": "{{count}} revision",
+    "revisions_other": "{{count}} revisions",
+    "revisionCounts": "{{scenes}} scenes · {{shots}} shots · {{characters}} characters",
+    "revisionsHint": "Load or apply a revision from the script import desk.",
+    "draft": "Draft",
+    "import": "Import script",
+    "reimport": "Re-import script",
+    "scene": "Scene {{number}}",
+    "sceneWithLocation": "Scene {{number}} · {{location}}",
+    "shotNumber": "Shot {{number}}",
+    "openShot": "Open shot {{number}} · {{title}} in the Shot stage",
+    "emptyTitle": "No script applied yet",
+    "emptyDescription": "Import a script to break it into scenes, shots and Story Bible entries.",
+    "emptyWithDraft": "Draft v{{version}} is saved but not applied. Open the import desk to apply it.",
+    "scriptApplied": "Script applied",
+    "everApplied": "Applied before"
+  },
+  "storyBible": {
+    "title": "Story Bible",
+    "newEntry": "Add entity",
+    "usedBy_one": "{{count}} shot",
+    "usedBy_other": "{{count}} shots",
+    "usedByAll": "every shot",
+    "referenceLabel": "Reference image for {{name}}",
+    "missingReference": "Required reference image missing",
+    "missingReferenceUsed_one": "No reference image · {{count}} shot uses this entity",
+    "missingReferenceUsed_other": "No reference image · {{count}} shots use this entity",
+    "noReference": "No reference image"
+  },
+  "entryTypes": {
+    "character": "Character",
+    "location": "Location",
+    "style": "Style",
+    "prop": "Prop",
+    "unknown": "Unknown type ({{type}})"
   }
 }

@@ -10,8 +10,6 @@ import {
   referenceUploadErrorMessage,
   shotExportErrorMessage,
   sortStoryBibleEntries,
-  storyBibleEntryTypeLabel,
-  storyBibleEntryTypeTone,
   summarizeMutableAttributes,
   type StoryBibleEntry,
 } from "@/features/script-studio/state";
@@ -56,13 +54,6 @@ describe("Script Studio state helpers", () => {
     expect(filterStoryBibleEntries(entries, "style").map((entry) => entry.code_name)).toEqual([
       "style_noir",
     ]);
-  });
-
-  it("formats known and unknown entry types safely", () => {
-    expect(storyBibleEntryTypeLabel("character")).toBe("Character");
-    expect(storyBibleEntryTypeLabel("custom_type")).toBe("Unknown type (custom_type)");
-    expect(storyBibleEntryTypeTone("style")).toContain("text-warning");
-    expect(storyBibleEntryTypeTone("custom_type")).toContain("text-muted-foreground");
   });
 
   it("parses comma and newline separated terms without duplicates", () => {

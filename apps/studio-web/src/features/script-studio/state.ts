@@ -29,15 +29,6 @@ export const STORY_BIBLE_ENTRY_LABELS: Record<StoryBibleEntryType, string> = {
   prop: "Prop",
 };
 
-const STORY_BIBLE_ENTRY_TONES: Record<StoryBibleEntryType, string> = {
-  character: "border border-primary/30 bg-primary/10 text-primary",
-  location: "border border-success/30 bg-success/10 text-success",
-  style: "border border-warning/30 bg-warning/10 text-warning",
-  prop: "border border-border bg-secondary text-secondary-foreground",
-};
-
-const UNKNOWN_TONE = "border border-border bg-muted text-muted-foreground";
-
 /** In-browser preview limit for reference image assets (20 MB). */
 export const REFERENCE_PREVIEW_MAX_BYTES = 20 * 1024 * 1024;
 
@@ -80,16 +71,6 @@ function hasKey<T extends string>(record: Record<T, string>, key: string): key i
 
 export function isKnownStoryBibleEntryType(value: string): value is StoryBibleEntryType {
   return hasKey(STORY_BIBLE_ENTRY_LABELS, value);
-}
-
-export function storyBibleEntryTypeLabel(entryType: string): string {
-  return isKnownStoryBibleEntryType(entryType)
-    ? STORY_BIBLE_ENTRY_LABELS[entryType]
-    : `Unknown type (${entryType || "empty"})`;
-}
-
-export function storyBibleEntryTypeTone(entryType: string): string {
-  return isKnownStoryBibleEntryType(entryType) ? STORY_BIBLE_ENTRY_TONES[entryType] : UNKNOWN_TONE;
 }
 
 const ENTRY_TYPE_ORDER: Record<StoryBibleEntryType, number> = {
