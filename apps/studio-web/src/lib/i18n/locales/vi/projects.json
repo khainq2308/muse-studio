@@ -7,7 +7,6 @@
   "startWithScript": "Bắt đầu với kịch bản →",
   "form": {
     "title": "Tạo dự án mới",
-    "endpoint": "POST /api/v1/projects",
     "name": "Tên dự án",
     "namePlaceholder": "Ví dụ: Tập 02 — Thành phố thủy tinh",
     "stylePreset": "Phong cách (Style preset)",
@@ -21,7 +20,8 @@
     "outputProfileHint": "Cấu hình xem trước cơ bản (H.264 / AAC trong MP4, 1080p, stereo)",
     "cancel": "Hủy",
     "submit": "Tạo dự án",
-    "submitting": "Đang tạo..."
+    "submitting": "Đang tạo...",
+    "hint": "Tỉ lệ khung hình, tốc độ khung hình và phong cách có thể đổi sau trong Cài đặt dự án."
   },
   "allProjects": {
     "title": "Tất cả dự án ({{count}})",
@@ -56,7 +56,6 @@
     "revisions": {
       "ariaLabel": "Lịch sử revision",
       "title": "Lịch sử revision dự án ({{count}})",
-      "endpoint": "GET /api/v1/projects/{{projectId}}/revisions",
       "loading": "Đang tải lịch sử revision...",
       "emptyTitle": "Chưa có revision nào được ghi lại",
       "emptyDescription": "Các revision dự án được tự động ghi lại khi tạo mới hoặc nhân bản dự án.",

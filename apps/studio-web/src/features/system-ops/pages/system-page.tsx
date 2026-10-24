@@ -99,21 +99,21 @@ export function SystemPage() {
             aria-label="Observability summary"
             className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <div className="rounded-xl border border-border bg-secondary/30 p-4">
+            <div className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4">
               <p className="text-xs font-medium text-muted-foreground">Media Storage</p>
               <p className="mt-1 text-lg font-bold">{formatBytes(metrics.storage.total_bytes)}</p>
               <p className="text-xs text-muted-foreground">
                 {metrics.storage.file_count} files on disk · {metrics.assets.total} DB assets
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-secondary/30 p-4">
+            <div className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4">
               <p className="text-xs font-medium text-muted-foreground">Backups Archive</p>
               <p className="mt-1 text-lg font-bold">{metrics.backups.total} archives</p>
               <p className="text-xs text-muted-foreground">
                 {formatBytes(metrics.backups.total_bytes)} total backup size
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-secondary/30 p-4">
+            <div className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4">
               <p className="text-xs font-medium text-muted-foreground">Queue & Exports</p>
               <p className="mt-1 text-lg font-bold">
                 {metrics.queue.depth} active · {metrics.exports.total} exports
@@ -122,7 +122,7 @@ export function SystemPage() {
                 {metrics.queue.generation_tasks_total} total generation tasks
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-secondary/30 p-4">
+            <div className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4">
               <p className="text-xs font-medium text-muted-foreground">Orchestrator Runtime</p>
               <p className="mt-1 text-lg font-bold">v{metrics.service.version}</p>
               <p className="text-xs text-muted-foreground">
@@ -136,10 +136,7 @@ export function SystemPage() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
-          <section
-            aria-label="Restore a backup"
-            className="space-y-4 rounded-xl border border-border bg-card p-5"
-          >
+          <section aria-label="Restore a backup" className="space-y-4 glass rounded-3xl p-5">
             <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold">
               <Upload className="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span>Restore a backup</span>
@@ -219,7 +216,7 @@ export function SystemPage() {
 
           <section
             aria-label="Orphan media maintenance"
-            className="space-y-4 rounded-xl border border-border bg-card p-5"
+            className="space-y-4 glass rounded-3xl p-5"
           >
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-base font-semibold">
@@ -371,10 +368,7 @@ export function SystemPage() {
             {cleanupResult && <CleanupReport result={cleanupResult} />}
           </section>
 
-          <section
-            aria-label="Delete an asset"
-            className="space-y-4 rounded-xl border border-border bg-card p-5"
-          >
+          <section aria-label="Delete an asset" className="space-y-4 glass rounded-3xl p-5">
             <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold">
               <Trash2 className="size-4 shrink-0 text-destructive" aria-hidden="true" />
               <span>Delete an asset</span>
@@ -386,16 +380,13 @@ export function SystemPage() {
         <div className="space-y-6 lg:col-span-5">
           <section
             aria-label="Structured operational logs"
-            className="space-y-3 rounded-xl border border-border bg-card p-5"
+            className="space-y-3 glass rounded-3xl p-5"
           >
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
               <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold">
                 <Activity className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 <span>Recent Structured Logs ({logs.length})</span>
               </h3>
-              <span className="break-all sm:text-right font-mono text-xs text-muted-foreground">
-                /api/v1/system/logs
-              </span>
             </div>
 
             <QueryState

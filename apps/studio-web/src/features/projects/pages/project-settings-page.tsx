@@ -95,7 +95,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
       {currentProject && (
         <section
           aria-label={t("settings.profile.ariaLabel")}
-          className="grid gap-4 rounded-xl border border-border bg-secondary/25 p-5 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid gap-4 rounded-2xl border border-border bg-[var(--glass-strong)] p-5 sm:grid-cols-2 lg:grid-cols-4"
         >
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
@@ -147,9 +147,6 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
             <History className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span>{t("settings.revisions.title", { count: revisions.length })}</span>
           </h3>
-          <span className="break-all sm:text-right text-xs text-muted-foreground">
-            {t("settings.revisions.endpoint", { projectId })}
-          </span>
         </div>
 
         <QueryState
@@ -173,7 +170,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
               return (
                 <li
                   key={rev.id}
-                  className="rounded-xl border border-border bg-background p-4 shadow-2xs"
+                  className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4 shadow-2xs"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex items-center gap-2">

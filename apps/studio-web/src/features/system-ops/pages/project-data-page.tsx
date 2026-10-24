@@ -97,18 +97,12 @@ export function ProjectDataPage({ projectId }: ProjectDataPageProps) {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <section
-          aria-label="Project backups"
-          className="space-y-4 rounded-xl border border-border bg-card p-5"
-        >
+        <section aria-label="Project backups" className="space-y-4 glass rounded-3xl p-5">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <h4 className="flex min-w-0 items-center gap-2 text-base font-semibold">
               <Archive className="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span>Project Backups ({backups.length})</span>
             </h4>
-            <span className="break-all sm:text-right font-mono text-xs text-muted-foreground">
-              GET /api/v1/projects/{projectId}/backups
-            </span>
           </div>
 
           {createBackup.isError && (
@@ -132,7 +126,7 @@ export function ProjectDataPage({ projectId }: ProjectDataPageProps) {
               {backups.map((backup) => (
                 <li
                   key={backup.id}
-                  className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-background p-3.5 sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-[var(--glass-strong)] p-3.5 sm:flex-row sm:items-center"
                 >
                   <div className="min-w-0 space-y-1">
                     <p className="truncate font-mono text-xs font-semibold text-foreground">
@@ -217,23 +211,17 @@ export function ProjectDataPage({ projectId }: ProjectDataPageProps) {
           )}
         </section>
 
-        <section
-          aria-label="Asset upload and deletion"
-          className="space-y-4 rounded-xl border border-border bg-card p-5"
-        >
+        <section aria-label="Asset upload and deletion" className="space-y-4 glass rounded-3xl p-5">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <h4 className="flex min-w-0 items-center gap-2 text-base font-semibold">
               <Database className="size-4 shrink-0 text-primary" aria-hidden="true" />
               <span>Project Media Asset Manager</span>
             </h4>
-            <span className="break-all sm:text-right font-mono text-xs text-muted-foreground">
-              /api/v1/assets/*
-            </span>
           </div>
 
           <form
             aria-label="Upload project asset"
-            className="space-y-3 rounded-xl border border-border bg-secondary/25 p-3.5"
+            className="space-y-3 rounded-2xl border border-border bg-[var(--glass-strong)] p-3.5"
             onSubmit={(event) => {
               event.preventDefault();
               if (!assetFile || uploadAsset.isPending) return;
@@ -321,10 +309,7 @@ export function ProjectDataPage({ projectId }: ProjectDataPageProps) {
         </section>
       </div>
 
-      <section
-        aria-label="Project logs"
-        className="space-y-3 rounded-xl border border-border bg-card p-5"
-      >
+      <section aria-label="Project logs" className="space-y-3 glass rounded-3xl p-5">
         <h4 className="flex min-w-0 items-center gap-2 text-base font-semibold">
           <Activity className="size-4 shrink-0 text-primary" aria-hidden="true" />
           <span>Recent logs for this project ({logs.length})</span>

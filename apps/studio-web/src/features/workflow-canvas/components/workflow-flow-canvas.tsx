@@ -17,6 +17,7 @@ import {
   type WorkflowFlowNode,
 } from "@/features/workflow-canvas/components/flow-model";
 import { WorkflowNode } from "@/features/workflow-canvas/components/workflow-node";
+import { useThemeStore } from "@/lib/stores/theme-store";
 
 const nodeTypes: NodeTypes = { workflowNode: WorkflowNode };
 const MIN_ZOOM = 0.3;
@@ -50,6 +51,7 @@ export function WorkflowFlowCanvas({
   viewportKey,
   viewportMode,
 }: WorkflowFlowCanvasProps) {
+  const theme = useThemeStore((state) => state.resolved);
   const containerRef = useRef<HTMLDivElement>(null);
   const nodesRef = useRef(nodes);
   const onSizeChangeRef = useRef(onSizeChange);
@@ -99,7 +101,7 @@ export function WorkflowFlowCanvas({
       ref={containerRef}
       aria-label="Workflow DAG canvas"
       role="region"
-      className="h-[420px] overflow-hidden rounded-2xl border border-border bg-secondary/20 sm:h-[460px] lg:h-[500px]"
+      className="h-[420px] overflow-hidden rounded-2xl border border-border bg-[var(--media-well)]/40 sm:h-[460px] lg:h-[500px]"
     >
       <ReactFlow<WorkflowFlowNode, WorkflowFlowEdge>
         nodes={nodes}
@@ -116,6 +118,7 @@ export function WorkflowFlowCanvas({
         fitViewOptions={{ padding: 0.12, minZoom: MIN_ZOOM, maxZoom: 1 }}
         minZoom={MIN_ZOOM}
         maxZoom={1.5}
+        colorMode={theme}
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
         <Controls showInteractive={false} fitViewOptions={{ padding: 0.12, maxZoom: 1 }} />

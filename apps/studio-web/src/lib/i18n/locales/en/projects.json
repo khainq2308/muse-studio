@@ -7,7 +7,6 @@
   "startWithScript": "Start with the script →",
   "form": {
     "title": "New project",
-    "endpoint": "POST /api/v1/projects",
     "name": "Project name",
     "namePlaceholder": "e.g. Episode 02 — Glass Citadel",
     "stylePreset": "Style preset",
@@ -21,7 +20,8 @@
     "outputProfileHint": "Baseline preview configuration (H.264 / AAC in MP4 container, 1080p, stereo)",
     "cancel": "Cancel",
     "submit": "Create project",
-    "submitting": "Creating..."
+    "submitting": "Creating...",
+    "hint": "Aspect ratio, frame rate and style can be changed later in Project settings."
   },
   "allProjects": {
     "title": "All projects ({{count}})",
@@ -57,7 +57,6 @@
     "revisions": {
       "ariaLabel": "Revision history",
       "title": "Project Revision History ({{count}})",
-      "endpoint": "GET /api/v1/projects/{{projectId}}/revisions",
       "loading": "Loading project revisions...",
       "emptyTitle": "No revisions committed yet",
       "emptyDescription": "Project revisions are recorded when a project is created or duplicated.",

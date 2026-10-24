@@ -96,7 +96,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
   const capabilitiesEntries = Object.entries(connection.capabilities_snapshot ?? {});
 
   return (
-    <div className="space-y-4 rounded-xl border border-border bg-secondary/25 p-4 sm:p-5">
+    <div className="space-y-4 rounded-2xl border border-border bg-[var(--glass-strong)] p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div>
           <div className="flex items-center gap-2">
@@ -158,7 +158,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
       {showAddAccount && (
         <form
           aria-label={t("pool.form.ariaLabel")}
-          className="space-y-3 rounded-xl border border-primary/20 bg-card p-4"
+          className="space-y-3 glass rounded-3xl p-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (!label.trim() || !apiKey.trim() || createAccount.isPending) return;
@@ -266,10 +266,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
       >
         <ul className="space-y-2.5">
           {accounts.map((account) => (
-            <li
-              key={account.id}
-              className="space-y-3 rounded-xl border border-border bg-card p-3.5"
-            >
+            <li key={account.id} className="space-y-3 glass rounded-3xl p-3.5">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">

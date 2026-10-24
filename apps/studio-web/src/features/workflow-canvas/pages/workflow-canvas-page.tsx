@@ -489,7 +489,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
       )}
 
       {!workflow ? (
-        <div className="rounded-2xl border border-dashed border-border bg-secondary/25 p-8">
+        <div className="rounded-2xl border border-dashed border-border p-8">
           <div className="mx-auto max-w-xl space-y-4 text-center">
             <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <GitBranch className="size-6" aria-hidden="true" />
@@ -523,7 +523,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-8">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/35 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-[var(--glass-strong)] px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold">{workflow.name}</span>
                 <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-xs font-medium text-primary">
@@ -551,10 +551,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
               Merkle cache keys. Use the node list for keyboard selection and node actions.
             </p>
 
-            <section
-              aria-label="Workflow nodes"
-              className="rounded-xl border border-border bg-card p-4"
-            >
+            <section aria-label="Workflow nodes" className="glass rounded-3xl p-4">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Nodes in execution order
               </h3>
@@ -601,14 +598,13 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
           <div className="space-y-4 lg:col-span-4">
             <section
               aria-label="Workflow execution controls"
-              className="space-y-3.5 rounded-xl border border-border bg-secondary/30 p-4"
+              className="space-y-3.5 rounded-2xl border border-border bg-[var(--glass-strong)] p-4"
             >
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-1.5 text-sm font-semibold">
                   <Sparkles className="size-4 text-primary" aria-hidden="true" />
                   Execute / Plan Workflow
                 </h3>
-                <span className="font-mono text-xs text-muted-foreground">POST .../runs</span>
               </div>
 
               <label className="block space-y-1 text-xs font-medium">
@@ -704,10 +700,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
             </section>
 
             {selectedNode && (
-              <section
-                aria-label="Node inspector"
-                className="space-y-3 rounded-xl border border-border bg-card p-4"
-              >
+              <section aria-label="Node inspector" className="space-y-3 glass rounded-3xl p-4">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">
                     Node Inspector: <span className="font-mono">{selectedNode.node_id}</span>
@@ -807,7 +800,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
             {lastRun && (
               <section
                 aria-label="Execution run summary"
-                className="space-y-3 rounded-xl border border-border bg-card p-4"
+                className="space-y-3 glass rounded-3xl p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="flex items-center gap-1.5 text-sm font-semibold">

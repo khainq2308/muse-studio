@@ -97,9 +97,7 @@ export function ProjectsPage() {
         <DialogContent className="sm:max-w-xl" closeLabel={t("form.cancel")}>
           <DialogHeader>
             <DialogTitle>{t("form.title")}</DialogTitle>
-            <DialogDescription className="break-all text-xs">
-              {t("form.endpoint")}
-            </DialogDescription>
+            <DialogDescription className="break-all text-xs">{t("form.hint")}</DialogDescription>
           </DialogHeader>
           <form
             aria-label={t("form.title")}
