@@ -3,12 +3,6 @@ import { useTranslation } from "react-i18next";
 import type { ShotLintIssue } from "@/features/shot-board/state";
 import { cn } from "@/lib/utils";
 
-const SEVERITY_LABELS: Record<ShotLintIssue["severity"], string> = {
-  blocker: "Blocker",
-  warning: "Warning",
-  info: "Info",
-};
-
 const SEVERITY_TONES: Record<ShotLintIssue["severity"], string> = {
   blocker: "border-destructive/30 bg-destructive/5 text-destructive",
   warning: "border-warning/30 bg-warning/5 text-warning",
@@ -36,7 +30,7 @@ export function ShotLintReport({ issues, label }: ShotLintReportProps) {
   return (
     <ul aria-label={label} className="space-y-2">
       {issues.map((issue, index) => {
-        const severity = Object.prototype.hasOwnProperty.call(SEVERITY_LABELS, issue.severity)
+        const severity = Object.prototype.hasOwnProperty.call(SEVERITY_TONES, issue.severity)
           ? issue.severity
           : "info";
         const Icon =
@@ -52,7 +46,7 @@ export function ShotLintReport({ issues, label }: ShotLintReportProps) {
           >
             <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0">
-              <span className="font-semibold">{SEVERITY_LABELS[severity]}</span>{" "}
+              <span className="font-semibold">{t(`lint.severity.${severity}`)}</span>{" "}
               <code className="break-all">{issue.code}</code>
               {issue.field && <span className="text-muted-foreground"> ({issue.field})</span>}:{" "}
               <span className="break-words text-foreground">{issue.message}</span>

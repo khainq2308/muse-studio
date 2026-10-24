@@ -161,5 +161,32 @@
       "description": "Token chỉ được giữ trong bộ nhớ của tab này, không lưu vào trình duyệt."
     },
     "close": "Đóng"
+  },
+  "taskStates": {
+    "queued": "Đang chờ",
+    "paused": "Tạm dừng",
+    "running": "Đang chạy",
+    "awaiting_input": "Chờ phản hồi",
+    "succeeded": "Thành công",
+    "failed": "Thất bại",
+    "poll_timeout": "Hết thời gian",
+    "canceled": "Đã huỷ",
+    "unknown": "Trạng thái không xác định ({{state}})",
+    "empty": "trống"
+  },
+  "media": {
+    "noAsset": "Không có asset",
+    "labelState": "{{label}}: {{state}}",
+    "unavailable": "không xem được",
+    "frameTooLarge": "Frame quá lớn để xem trước",
+    "frameMissing": "Không còn asset frame",
+    "frameUnavailable": "Không xem được frame",
+    "loadPreviewAction": "tải bản xem trước",
+    "retry": "Thử lại",
+    "retryAria": "Thử lại tải {{label}}",
+    "loadingAria": "Đang tải {{label}}",
+    "loadingPreview": "Đang tải bản xem trước...",
+    "unsupportedType": "Không xem trước được loại media này ({{type}}).",
+    "unknownType": "không rõ"
   }
 }

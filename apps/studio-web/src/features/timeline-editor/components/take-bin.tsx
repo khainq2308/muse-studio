@@ -94,7 +94,7 @@ export function TakeBin({
                     {shot.selected_take_id && shot.last_frame_asset_id && (
                       <TakeMedia
                         assetId={shot.last_frame_asset_id}
-                        label={`${label} selected take frame`}
+                        label={t("bin.frameLabel", { label })}
                         maxBytes={FRAME_MAX_BYTES}
                         variant="cover"
                       />

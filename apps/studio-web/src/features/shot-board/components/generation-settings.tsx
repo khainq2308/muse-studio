@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
 import {
   isMockConnection,
@@ -39,6 +40,7 @@ export function GenerationSettings({
   onChange,
   disabled = false,
 }: GenerationSettingsProps) {
+  const { t } = useTranslation("shot-board");
   const idPrefix = useId();
   const enabledConnections = connections.filter((connection) => connection.enabled);
   const connection = enabledConnections.find((item) => item.id === value.connectionId);
@@ -67,26 +69,24 @@ export function GenerationSettings({
     >
       <div>
         <h3 id={`${idPrefix}-heading`} className="font-semibold">
-          Generation settings
+          {t("settings.title")}
         </h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Used when you queue a single shot or launch a batch. Every launch asks for confirmation.
-        </p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("settings.description")}</p>
       </div>
       <QueryState
         isLoading={isLoading}
         isError={isError}
         isEmpty={enabledConnections.length === 0}
-        loadingMessage="Loading provider connections..."
+        loadingMessage={t("setup.loadingConnections")}
         errorMessage={errorMessage}
-        emptyTitle="No enabled provider connections"
-        emptyDescription="Add or enable a provider connection before generating shots."
+        emptyTitle={t("settings.emptyTitle")}
+        emptyDescription={t("settings.emptyDescription")}
         onRetry={onRetry}
       >
         <div className="grid gap-4 md:grid-cols-3">
           <div className="space-y-1">
             <label htmlFor={`${idPrefix}-connection`} className="text-sm font-medium">
-              Connection
+              {t("settings.connection")}
             </label>
             <select
               id={`${idPrefix}-connection`}
@@ -95,26 +95,26 @@ export function GenerationSettings({
               onChange={(event) => selectConnection(event.target.value)}
               className={controlClass}
             >
-              <option value="">Select a connection</option>
+              <option value="">{t("settings.selectConnection")}</option>
               {enabledConnections.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name} ({isMockConnection(item) ? "mock" : item.provider_type})
+                  {item.name} ({isMockConnection(item) ? t("settings.mock") : item.provider_type})
                 </option>
               ))}
             </select>
             {connection && (
               <p className="text-xs text-muted-foreground" data-testid="connection-cost-label">
                 {isMockConnection(connection)
-                  ? "Mock provider: no provider cost."
-                  : `Live provider (${connection.provider_type}): generation may consume quota.`}{" "}
-                Health: {connection.health_state}.
+                  ? t("settings.mockCost")
+                  : t("settings.liveCost", { provider: connection.provider_type })}{" "}
+                {t("settings.health", { state: connection.health_state })}
               </p>
             )}
           </div>
 
           <div className="space-y-1">
             <label htmlFor={`${idPrefix}-task-type`} className="text-sm font-medium">
-              Single-shot output
+              {t("settings.output")}
             </label>
             <select
               id={`${idPrefix}-task-type`}
@@ -123,15 +123,15 @@ export function GenerationSettings({
               onChange={(event) => selectTaskType(event.target.value as GenerationTaskType)}
               className={controlClass}
             >
-              <option value="video">Video</option>
-              <option value="image">Image</option>
+              <option value="video">{t("setup.video")}</option>
+              <option value="image">{t("setup.image")}</option>
             </select>
-            <p className="text-xs text-muted-foreground">Batch launch always renders video.</p>
+            <p className="text-xs text-muted-foreground">{t("settings.batchVideoOnly")}</p>
           </div>
 
           <div className="space-y-1">
             <label htmlFor={`${idPrefix}-model`} className="text-sm font-medium">
-              Model
+              {t("settings.model")}
             </label>
             <input
               id={`${idPrefix}-model`}
@@ -141,7 +141,7 @@ export function GenerationSettings({
               maxLength={128}
               disabled={disabled}
               autoComplete="off"
-              placeholder="Model ID"
+              placeholder={t("settings.modelPlaceholder")}
               onChange={(event) => onChange({ ...value, modelId: event.target.value })}
               className={controlClass}
             />
@@ -154,8 +154,8 @@ export function GenerationSettings({
             </datalist>
             <p className="text-xs text-muted-foreground">
               {connection && modelOptions.length === 0
-                ? "The last connection test listed no models for this output; enter a model ID."
-                : "Suggestions come from the last connection test."}
+                ? t("settings.noModels")
+                : t("settings.suggestions")}
             </p>
           </div>
         </div>

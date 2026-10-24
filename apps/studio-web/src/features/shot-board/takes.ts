@@ -18,10 +18,7 @@ export const FRAME_PREVIEW_MAX_BYTES = 20 * 1024 * 1024;
 export const TAKE_PREVIEW_MAX_BYTES = 200 * 1024 * 1024;
 
 export function takeLabel(take: Pick<ShotTake, "take_number">): string {
-  return i18n.t("shot-board:takes.takeLabel", {
-    number: take.take_number,
-    defaultValue: `Take ${take.take_number}`,
-  });
+  return i18n.t("shot-board:takes.takeLabel", { number: take.take_number });
 }
 
 /** Parse an ISO-8601 `ShotTakeOut.created_at` string, returning `null` if unparseable. */
@@ -102,79 +99,55 @@ export function isPredecessorOutOfOrder(
   );
 }
 
-export const PREDECESSOR_ORDER_WARNING = "Previous shot comes after this shot in the sequence";
+export function predecessorOrderWarning(): string {
+  return i18n.t("shot-board:continuity.predecessorWarning");
+}
 
 export type TakeAction = "select" | "flag" | "load" | "compare" | "preview";
 
-const ACTION_KEYS: Record<TakeAction, string> = {
+const ACTION_KEYS = {
   select: "shot-board:errors.takeSelectFailed",
   flag: "shot-board:errors.takeFlagFailed",
   load: "shot-board:errors.loadTakesFailed",
   compare: "shot-board:errors.compareTakesFailed",
   preview: "shot-board:errors.previewTakeFailed",
-};
-
-const ACTION_SUBJECTS: Record<TakeAction, string> = {
-  select: "The take was not selected",
-  flag: "The continuity flag was not saved",
-  load: "Could not load takes",
-  compare: "Could not compare the takes",
-  preview: "Could not load the preview",
-};
+} as const satisfies Record<TakeAction, string>;
 
 /** Message for a failed take request: auth, 400/404/409/422 and size limits stay inline. */
 export function takeActionErrorMessage(error: unknown, action: TakeAction): string {
   const errorKey = ACTION_KEYS[action];
-  const subject = ACTION_SUBJECTS[action];
   if (!(error instanceof ApiError)) {
-    const msg = error instanceof Error ? error.message : "";
-    return i18n.t(errorKey, {
-      message: msg,
-      defaultValue: msg ? `${subject}: ${msg}` : `${subject}.`,
-    });
+    const message = error instanceof Error ? error.message : "";
+    return i18n.t(errorKey, { message: message || i18n.t("shot-board:errors.unknownError") });
   }
   if (error.status === 401) {
     return i18n.t("common:errors.actionTokenRejected", {
-      action: action,
-      defaultValue: `${subject}: the admin token was rejected. Update the token and try again.`,
+      action: i18n.t(`shot-board:actions.${action}`),
     });
   }
   if (error.status === 403) {
     return i18n.t("common:errors.actionPermissionDenied", {
-      action: action,
-      defaultValue: `${subject}: the current session does not have permission for this action.`,
+      action: i18n.t(`shot-board:actions.${action}`),
     });
   }
   if (error.category === "too_large") {
-    return i18n.t(errorKey, {
-      message: error.message,
-      defaultValue: `${subject}: ${error.message}`,
-    });
+    return i18n.t(errorKey, { message: error.message });
   }
   if (error.category === "timeout") {
-    return i18n.t(errorKey, {
-      message: i18n.t("common:errors.timeoutGeneric", {
-        defaultValue: "the request timed out. Try again.",
-      }),
-      defaultValue: `${subject}: the request timed out. Try again.`,
-    });
+    return i18n.t(errorKey, { message: i18n.t("shot-board:errors.requestTimedOut") });
   }
   if (error.status === 404) {
-    const missing =
+    const reason =
       action === "preview"
-        ? "the asset no longer exists"
+        ? i18n.t("shot-board:errors.assetMissing")
         : action === "flag"
-          ? `the shot, take or connection was not found (${error.message})`
-          : `the shot or take was not found (${error.message})`;
+          ? i18n.t("shot-board:errors.flagTargetMissing", { message: error.message })
+          : i18n.t("shot-board:errors.takeTargetMissing", { message: error.message });
     return i18n.t(errorKey, {
-      message: `${missing}. Refresh and try again.`,
-      defaultValue: `${subject}: ${missing}. Refresh and try again.`,
+      message: i18n.t("shot-board:errors.refreshAndRetry", { reason }),
     });
   }
-  return i18n.t(errorKey, {
-    message: error.message,
-    defaultValue: `${subject}: ${error.message}`,
-  });
+  return i18n.t(errorKey, { message: error.message });
 }
 
 /** Longer bound for a flag that also enqueues a regeneration (the server does more work). */
@@ -203,12 +176,7 @@ function isUncertainFailure(error: unknown): boolean {
 export function flagErrorFeedback(error: unknown, regenerate: boolean): FlagErrorFeedback {
   if (regenerate && isUncertainFailure(error)) {
     return {
-      message: i18n.t("shot-board:errors.flagOutcomeUnknown", {
-        defaultValue:
-          "The outcome is unknown: the continuity flag and a regeneration task may already exist. " +
-          "Check the Generation Queue and refresh the take list before retrying, otherwise a second " +
-          "generation may be started.",
-      }),
+      message: i18n.t("shot-board:errors.flagOutcomeUnknown"),
       outcomeUnknown: true,
     };
   }
@@ -216,10 +184,6 @@ export function flagErrorFeedback(error: unknown, regenerate: boolean): FlagErro
     return {
       message: i18n.t("shot-board:errors.flagRefusedRegen", {
         message: error.message.replace(/\.+$/, ""),
-        defaultValue:
-          `The regeneration was refused: ${error.message.replace(/\.+$/, "")}. ` +
-          "The continuity flag may already be " +
-          "saved; refresh the take list to check it before retrying.",
       }),
       outcomeUnknown: true,
     };

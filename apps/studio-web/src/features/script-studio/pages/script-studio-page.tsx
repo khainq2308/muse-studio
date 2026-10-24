@@ -475,7 +475,7 @@ export function ScriptStudioPage({ projectId, view, onViewChange }: ScriptStudio
           shotsPending={shotsQuery.isPending}
           shotsError={
             shotsQuery.isError
-              ? authErrorMessage(shotsQuery.error, activeAdminToken, "shots")
+              ? authErrorMessage(shotsQuery.error, activeAdminToken, t("resources.shots"))
               : null
           }
           onRetry={refresh}
@@ -491,7 +491,7 @@ export function ScriptStudioPage({ projectId, view, onViewChange }: ScriptStudio
           isPending={bibleQuery.isPending}
           errorMessage={
             bibleQuery.isError
-              ? authErrorMessage(bibleQuery.error, activeAdminToken, "Story Bible")
+              ? authErrorMessage(bibleQuery.error, activeAdminToken, t("resources.storyBible"))
               : null
           }
           onRetry={refresh}

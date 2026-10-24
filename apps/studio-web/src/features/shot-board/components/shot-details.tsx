@@ -9,7 +9,12 @@ import {
   shotLabel,
   type ProjectShot,
 } from "@/features/shot-board/state";
-import { MISSING, formatSeconds, textOrMissing } from "@/features/shot-board/workspace";
+import {
+  MISSING,
+  formatSeconds,
+  shotLintSummary,
+  textOrMissing,
+} from "@/features/shot-board/workspace";
 import { cn } from "@/lib/utils";
 
 function Field({
@@ -126,40 +131,74 @@ export function ShotDetails({
 }
 
 /** Compiled prompt (read-only) and the Prompt Linter report of the stored shot. */
+/** Small mono section heading of the inspector, as in the studio prototype. */
+export function InspectorHeading({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  return (
+    <h4 className="mb-2 flex items-baseline justify-between gap-2 font-mono text-xs font-medium tracking-wider text-muted-foreground uppercase">
+      <span>{children}</span>
+      {aside}
+    </h4>
+  );
+}
+
+/**
+ * The compiled prompt the next take is generated from, with its lint state; the negative prompt
+ * and hash fold away, and lint issues are listed when there are any.
+ */
 export function ShotPromptLint({ shot }: { shot: ProjectShot }) {
   const { t } = useTranslation("shot-board");
   const label = shotLabel(shot);
+  const lint = shotLintSummary(shot);
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <p className="text-sm font-medium">{t("details.finalPrompt")}</p>
+      <section>
+        <InspectorHeading
+          aside={
+            <span
+              data-testid="shot-prompt-lint-state"
+              className={cn(
+                "font-sans text-xs tracking-normal normal-case",
+                lint.level === "clear"
+                  ? "text-success"
+                  : lint.level === "warning"
+                    ? "text-warning"
+                    : "text-destructive",
+              )}
+            >
+              {lint.level === "clear" ? "✓ " : ""}
+              {lint.label}
+            </span>
+          }
+        >
+          {t("studio.prompt")}
+        </InspectorHeading>
         <p
           data-testid="shot-prompt-final"
-          className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 p-3 text-sm"
+          className="text-sm leading-relaxed break-words whitespace-pre-wrap"
         >
           {textOrMissing(shot.prompt_final)}
         </p>
-        <p className="text-xs text-muted-foreground">
-          {t("details.promptHash")}{" "}
-          <code className="break-all">{shot.prompt_hash ? shot.prompt_hash : MISSING}</code>
-        </p>
-      </div>
-      <div className="space-y-1">
-        <p className="text-sm font-medium">{t("details.negativePrompt")}</p>
+      </section>
+      {shot.lint_report.length > 0 && (
+        <section>
+          <InspectorHeading>{t("details.promptLinter")}</InspectorHeading>
+          <ShotLintReport issues={shot.lint_report} label={t("details.linterFor", { label })} />
+        </section>
+      )}
+      <details className="group rounded-xl border border-border px-3 py-2 text-sm">
+        <summary className="cursor-pointer text-xs text-muted-foreground select-none">
+          {t("details.negativePrompt")} · {t("details.promptHash")}
+        </summary>
         <p
           data-testid="shot-negative-prompt"
-          className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 p-3 text-sm"
+          className="mt-2 break-words whitespace-pre-wrap text-muted-foreground"
         >
           {textOrMissing(shot.negative_prompt)}
         </p>
-      </div>
-      <div className="space-y-2">
-        <p className="text-sm font-medium">{t("details.promptLinter")}</p>
-        <ShotLintReport
-          issues={shot.lint_report}
-          label={t("details.linterFor", { label, defaultValue: `Prompt Linter for ${label}` })}
-        />
-      </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          <code className="break-all">{shot.prompt_hash ? shot.prompt_hash : MISSING}</code>
+        </p>
+      </details>
     </div>
   );
 }

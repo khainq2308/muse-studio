@@ -17,7 +17,7 @@
     "fpsUnit": "{{value}} fps",
     "language": "Language",
     "outputProfile": "Output profile",
-    "outputProfileHint": "Baseline preview configuration (H.264 / AAC in MP4 container, 1080p, stereo)",
+    "outputProfileHint": "Stored on the project; export does not apply output profiles yet.",
     "cancel": "Cancel",
     "submit": "Create project",
     "submitting": "Creating...",
@@ -40,7 +40,7 @@
     "duplicate": "Duplicate settings",
     "duplicating": "Duplicating...",
     "duplicatedNotice": "Duplicated project settings as {{name}} ({{projectId}}). {{scopeNote}}",
-    "scopeNote": "Only project settings were copied; shots, takes and assets were not.",
+    "scopeNote": "Only project settings are copied; Story Bible, shots and assets are not copied.",
     "openCopyInScript": "Open the copy in Script & Story Bible →",
     "profile": {
       "ariaLabel": "Active project profile",
@@ -64,5 +64,13 @@
       "itemsCount_other": "{{count}} items",
       "objectLabel": "object"
     }
+  },
+  "resources": {
+    "projects": "projects",
+    "revisions": "project revisions"
+  },
+  "actions": {
+    "createProject": "create project",
+    "duplicateProject": "duplicate project"
   }
 }

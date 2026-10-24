@@ -117,7 +117,7 @@ describe("validateClip", () => {
 
   it("blocks trims that consume the source duration", () => {
     const edited = updateClip(saved, saved[0]!.key, { trimStartSeconds: 2, trimEndSeconds: 2 });
-    expect(validateClip(edited, 0).trims).toMatch(/must leave at least 0.1 s of the 4 s source/);
+    expect(validateClip(edited, 0).trims).toMatch(/chừa lại ít nhất 0.1 s của nguồn 4 s/);
   });
 
   it("rejects empty, negative and out-of-range trims", () => {
@@ -126,8 +126,8 @@ describe("validateClip", () => {
       trimEndSeconds: -1,
     });
     const errors = validateClip(edited, 0);
-    expect(errors.trimStart).toMatch(/Enter a number/);
-    expect(errors.trimEnd).toMatch(/between 0 and 600/);
+    expect(errors.trimStart).toMatch(/Nhập số giây/);
+    expect(errors.trimEnd).toMatch(/khoảng 0 đến 600/);
   });
 
   it("bounds the dissolve by 5 s and by both neighbouring clips", () => {
@@ -135,12 +135,12 @@ describe("validateClip", () => {
       transitionType: "cross_dissolve",
       transitionDurationSeconds: 4,
     });
-    expect(validateClip(tooLong, 1).transition).toMatch(/shorter than this clip and the previous/);
+    expect(validateClip(tooLong, 1).transition).toMatch(/ngắn hơn clip này và clip trước/);
     const overFive = updateClip(saved, saved[1]!.key, {
       transitionType: "cross_dissolve",
       transitionDurationSeconds: 6,
     });
-    expect(validateClip(overFive, 1).transition).toMatch(/at most 5 s/);
+    expect(validateClip(overFive, 1).transition).toMatch(/tối đa 5 s/);
     const ok = updateClip(saved, saved[1]!.key, {
       transitionType: "cross_dissolve",
       transitionDurationSeconds: 1,
@@ -154,9 +154,9 @@ describe("validateClip", () => {
       transitionDurationSeconds: 1,
     });
     const withGap = updateClip(dissolve, saved[1]!.key, { gapBeforeSeconds: 1 });
-    expect(validateClip(withGap, 1).transition).toMatch(/follow the previous clip directly/);
+    expect(validateClip(withGap, 1).transition).toMatch(/nối liền clip trước/);
     const tiny = updateClip(saved, saved[2]!.key, { gapBeforeSeconds: 0.05 });
-    expect(validateClip(tiny, 2).gap).toMatch(/at least 0.1 s/);
+    expect(validateClip(tiny, 2).gap).toMatch(/ít nhất 0.1 s/);
   });
 });
 

@@ -53,7 +53,7 @@ test("project navigation shows the production steps in order and keeps workspace
   await page.getByRole("menuitem", { name: /System|Hệ thống/i }).click();
   await expect(page).toHaveURL("/system");
   await expect(
-    page.getByText(/Workspace-wide tools|Công cụ toàn không gian làm việc/i),
+    page.getByText(/Workspace-wide tools|Công cụ dùng chung cho toàn workspace/i),
   ).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Project modules|Module dự án/i })).toHaveCount(
     0,

@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import i18n from "@/lib/i18n";
 import { ProjectDataPage } from "@/features/system-ops/pages/project-data-page";
 import { SystemPage } from "@/features/system-ops/pages/system-page";
 
@@ -93,12 +94,15 @@ describe("System and project data pages", () => {
     const fetchMock = stubFetch();
     renderWithQueryClient(<SystemPage />);
 
-    expect(screen.getByRole("heading", { name: "System & maintenance" })).toBeInTheDocument();
-    expect(screen.getByText(/Workspace-wide tools/)).toBeVisible();
-    expect(screen.getByRole("button", { name: /Delete Orphan Files/i })).toBeDisabled();
-    expect(screen.getByRole("form", { name: "Restore project from backup ZIP" })).toBeVisible();
-    expect(screen.queryByRole("region", { name: "Project backups" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Hệ thống & bảo trì" })).toBeInTheDocument();
+    expect(screen.getByText(/Công cụ dùng chung cho toàn workspace/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Xóa file mồ côi" })).toBeDisabled();
+    expect(screen.getByRole("form", { name: "Phục hồi dự án từ file ZIP sao lưu" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Bản sao lưu của dự án" })).toBeNull();
     expect(await screen.findByText(/v0.7.0/i)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Tổng quan quan sát hệ thống" })).toHaveTextContent(
+      "5 file trên đĩa · 5 asset trong CSDL",
+    );
     // Logs are not filtered to one project on the workspace page.
     const logCall = fetchMock.mock.calls.find(([input]) => String(input).includes("/system/logs"));
     expect(String(logCall?.[0])).not.toContain("project_id");
@@ -108,16 +112,16 @@ describe("System and project data pages", () => {
     const fetchMock = stubFetch();
     renderWithQueryClient(<ProjectDataPage projectId="proj-1" />);
 
-    expect(screen.getByRole("heading", { name: "Backups & assets" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sao lưu & asset" })).toBeInTheDocument();
     expect(await screen.findByText("proj-1-20261024.zip")).toBeVisible();
-    expect(screen.getByRole("form", { name: "Upload project asset" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: /Delete Orphan Files/i })).toBeNull();
+    expect(screen.getByRole("form", { name: "Tải lên asset cho dự án" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Xóa file mồ côi" })).toBeNull();
     // Deleting by global asset ID is a workspace action, not a project one.
-    expect(screen.queryByRole("form", { name: "Delete asset by ID" })).toBeNull();
+    expect(screen.queryByRole("form", { name: "Xóa asset theo ID" })).toBeNull();
     // This page shows the project's own logs.
     const logCall = fetchMock.mock.calls.find(([input]) => String(input).includes("/system/logs"));
     expect(String(logCall?.[0])).toContain("project_id=proj-1");
-    expect(screen.queryByRole("form", { name: "Restore project from backup ZIP" })).toBeNull();
+    expect(screen.queryByRole("form", { name: "Phục hồi dự án từ file ZIP sao lưu" })).toBeNull();
   });
 
   it("requires confirming a backup delete and sends nothing on cancel", async () => {
@@ -130,7 +134,7 @@ describe("System and project data pages", () => {
     renderWithQueryClient(<ProjectDataPage projectId="proj-1" />);
 
     await user.click(
-      await screen.findByRole("button", { name: "Delete backup proj-1-20261024.zip" }),
+      await screen.findByRole("button", { name: "Xóa bản sao lưu proj-1-20261024.zip" }),
     );
     const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveTextContent("proj-1-20261024.zip");
@@ -138,15 +142,11 @@ describe("System and project data pages", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(requestsTo(fetchMock, "/backups/bk-1", "DELETE")).toHaveLength(0);
 
-    await user.click(screen.getByRole("button", { name: "Delete backup proj-1-20261024.zip" }));
+    await user.click(screen.getByRole("button", { name: "Xóa bản sao lưu proj-1-20261024.zip" }));
     await user.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete backup" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xóa bản sao lưu" }),
     );
-    expect(
-      await screen.findByText(
-        /(?:could not delete the backup|không thể delete the backup): Backup locked/i,
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText("Không thể xóa bản sao lưu: Backup locked")).toBeVisible();
     expect(requestsTo(fetchMock, "/backups/bk-1", "DELETE")).toHaveLength(1);
   });
 
@@ -155,19 +155,19 @@ describe("System and project data pages", () => {
     stubFetch();
     renderWithQueryClient(<SystemPage />);
 
-    const retention = screen.getByRole("spinbutton", { name: /Retention window/i });
+    const retention = screen.getByRole("spinbutton", { name: "Khoảng lưu giữ (giờ)" });
     await user.clear(retention);
     await user.type(retention, "0");
-    expect(screen.getByText(/Retention must be between 1 and 8760 hours/)).toBeVisible();
-    expect(screen.getByRole("button", { name: /Scan Orphans/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Dry-Run Cleanup/i })).toBeDisabled();
+    expect(screen.getByText("Khoảng lưu giữ phải từ 1 đến 8760 giờ.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Quét file mồ côi (chỉ đọc)" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Dọn dẹp thử (dry-run)" })).toBeDisabled();
 
     await user.clear(retention);
-    expect(screen.getByRole("button", { name: /Dry-Run Cleanup/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Dọn dẹp thử (dry-run)" })).toBeDisabled();
 
     await user.type(retention, "48");
-    expect(screen.queryByText(/Retention must be between/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Dry-Run Cleanup/i })).toBeEnabled();
+    expect(screen.queryByText(/Khoảng lưu giữ phải từ/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dọn dẹp thử (dry-run)" })).toBeEnabled();
   });
 
   it("enables real cleanup only after a dry-run for the same retention window", async () => {
@@ -185,33 +185,33 @@ describe("System and project data pages", () => {
     });
     renderWithQueryClient(<SystemPage />);
 
-    const deleteButton = screen.getByRole("button", { name: /Delete Orphan Files/i });
+    const deleteButton = screen.getByRole("button", { name: "Xóa file mồ côi" });
     expect(deleteButton).toBeDisabled();
 
-    await user.click(screen.getByRole("button", { name: /Dry-Run Cleanup/i }));
+    await user.click(screen.getByRole("button", { name: "Dọn dẹp thử (dry-run)" }));
     const dryRun = await screen.findByTestId("dry-run-report");
     expect(dryRun).toHaveTextContent("proj-1/orphan-a.png");
     expect(dryRun).toHaveTextContent("proj-2/orphan-b.png");
     expect(deleteButton).toBeEnabled();
 
-    const retention = screen.getByRole("spinbutton", { name: /Retention window/i });
+    const retention = screen.getByRole("spinbutton", { name: "Khoảng lưu giữ (giờ)" });
     await user.type(retention, "0");
     expect(deleteButton).toBeDisabled();
     expect(screen.queryByTestId("dry-run-report")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Dry-Run Cleanup/i }));
+    await user.click(screen.getByRole("button", { name: "Dọn dẹp thử (dry-run)" }));
     await screen.findByTestId("dry-run-report");
     await user.click(deleteButton);
     const dialog = screen.getByRole("alertdialog");
-    expect(dialog).toHaveTextContent(/all projects/i);
-    await user.click(within(dialog).getByRole("button", { name: "Delete orphan files" }));
+    expect(dialog).toHaveTextContent(/trên mọi dự án/i);
+    await user.click(within(dialog).getByRole("button", { name: "Xóa vĩnh viễn file mồ côi" }));
 
     const report = await screen.findByTestId("cleanup-report");
     expect(report).toHaveAttribute("data-warning", "true");
     expect(report).toHaveAttribute("role", "alert");
-    expect(report).toHaveTextContent(/Cleanup finished with 1 error/);
+    expect(report).toHaveTextContent("Dọn dẹp kết thúc với 1 lỗi: đã xóa 1/2 file");
     expect(report).toHaveTextContent("proj-2/orphan-b.png: permission denied");
-    expect(report).not.toHaveTextContent("Cleanup completed");
+    expect(report).not.toHaveTextContent("Dọn dẹp hoàn tất");
 
     const realCalls = requestsTo(fetchMock, "/maintenance/orphans/cleanup", "POST").filter(
       ([, init]) => (JSON.parse(String(init?.body)) as { dry_run: boolean }).dry_run === false,
@@ -231,17 +231,15 @@ describe("System and project data pages", () => {
     renderWithQueryClient(<SystemPage />);
 
     const file = new File(["zip"], "backup.zip", { type: "application/zip" });
-    await user.upload(screen.getByLabelText("Backup ZIP file"), file);
-    await user.click(screen.getByRole("button", { name: /Restore ZIP/i }));
+    await user.upload(screen.getByLabelText("File ZIP sao lưu"), file);
+    await user.click(screen.getByRole("button", { name: "Phục hồi ZIP" }));
     expect(requestsTo(fetchMock, "/backups/restore", "POST")).toHaveLength(0);
 
     await user.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Restore backup" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Phục hồi bản sao lưu" }),
     );
     expect(
-      await screen.findByText(
-        /(?:could not restore the backup|không thể restore the backup): Archive is corrupt/i,
-      ),
+      await screen.findByText("Không thể phục hồi bản sao lưu: Archive is corrupt"),
     ).toBeVisible();
     expect(requestsTo(fetchMock, "/backups/restore", "POST")).toHaveLength(1);
   });
@@ -269,23 +267,23 @@ describe("System and project data pages", () => {
     renderWithQueryClient(<SystemPage />);
 
     await user.upload(
-      screen.getByLabelText("Backup ZIP file"),
+      screen.getByLabelText("File ZIP sao lưu"),
       new File(["zip"], "backup.zip", { type: "application/zip" }),
     );
-    await user.click(screen.getByRole("button", { name: /Restore ZIP/i }));
+    await user.click(screen.getByRole("button", { name: "Phục hồi ZIP" }));
     await user.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Restore backup" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Phục hồi bản sao lưu" }),
     );
 
     const report = await screen.findByTestId("restore-report");
     expect(report).toHaveAttribute("data-warning", "true");
-    expect(report).toHaveTextContent("Tasks neutralized: 2");
-    expect(report).toHaveTextContent("Exports neutralized: 1");
-    expect(report).toHaveTextContent("Tasks with placeholder connection: 1");
+    expect(report).toHaveTextContent("Task bị vô hiệu hóa: 2");
+    expect(report).toHaveTextContent("Bản xuất bị vô hiệu hóa: 1");
+    expect(report).toHaveTextContent("Task dùng kết nối giữ chỗ: 1");
     expect(report).toHaveTextContent("takes: 1");
     expect(report).toHaveTextContent("takes/take-1: missing shot");
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Restore ZIP/i })).toBeDisabled(),
+      expect(screen.getByRole("button", { name: "Phục hồi ZIP" })).toBeDisabled(),
     );
   });
 
@@ -298,19 +296,35 @@ describe("System and project data pages", () => {
     );
     renderWithQueryClient(<SystemPage />);
 
-    await user.type(screen.getByLabelText("Asset ID to delete"), "asset-7");
-    await user.click(screen.getByRole("checkbox", { name: "Force" }));
-    await user.click(screen.getByRole("button", { name: /^Delete asset$/ }));
+    await user.type(screen.getByLabelText("ID asset cần xóa"), "asset-7");
+    await user.click(screen.getByRole("checkbox", { name: "Cưỡng bức" }));
+    await user.click(screen.getByRole("button", { name: /^Xóa asset$/ }));
     const dialog = screen.getByRole("alertdialog");
-    expect(dialog).toHaveTextContent(/force deletes even if referenced by takes\/shots/i);
-    expect(dialog).toHaveTextContent(/whichever project owns it/i);
+    expect(dialog).toHaveTextContent(/xóa cưỡng bức kể cả khi asset đang được take\/shot/i);
+    expect(dialog).toHaveTextContent(/bất kỳ dự án nào đang sở hữu nó/i);
     expect(requestsTo(fetchMock, "/assets/asset-7", "DELETE")).toHaveLength(0);
 
-    await user.click(within(dialog).getByRole("button", { name: "Force delete asset" }));
-    expect(await screen.findByText("Asset asset-7 was force deleted.")).toBeVisible();
+    await user.click(within(dialog).getByRole("button", { name: "Xóa cưỡng bức asset" }));
+    expect(await screen.findByText("Đã xóa cưỡng bức asset asset-7.")).toBeVisible();
     const calls = requestsTo(fetchMock, "/assets/asset-7", "DELETE");
     expect(calls).toHaveLength(1);
     expect(String(calls[0]?.[0])).toContain("force=true");
+  });
+
+  it("renders the System page in English with singular and plural counts", async () => {
+    stubFetch();
+    await i18n.changeLanguage("en");
+    try {
+      renderWithQueryClient(<SystemPage />);
+      expect(screen.getByRole("heading", { name: "System & maintenance" })).toBeInTheDocument();
+      const summary = await screen.findByRole("region", { name: "Observability summary" });
+      expect(summary).toHaveTextContent("5 files on disk · 5 DB assets");
+      expect(summary).toHaveTextContent("1 archive");
+      expect(summary).not.toHaveTextContent("1 archives");
+      expect(screen.getByRole("button", { name: "Delete Orphan Files" })).toBeDisabled();
+    } finally {
+      await i18n.changeLanguage("vi");
+    }
   });
 
   it("shows a metrics load error instead of hiding the summary", async () => {
@@ -319,8 +333,6 @@ describe("System and project data pages", () => {
     );
     renderWithQueryClient(<SystemPage />);
 
-    expect(
-      await screen.findByText(/(?:could not load metrics summary|không thể tải metrics summary)/i),
-    ).toBeVisible();
+    expect(await screen.findByText(/Không thể tải tổng quan chỉ số\./)).toBeVisible();
   });
 });

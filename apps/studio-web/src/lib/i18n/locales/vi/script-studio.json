@@ -65,6 +65,48 @@
       "proposalNotice": "Đã lưu bản thảo revision. Bạn có thể xem lại trước khi áp dụng vào dự án.",
       "viewStoryBible": "Xem Story Bible",
       "dismiss": "Đóng"
+    },
+    "desk": {
+      "title": "Bàn nhập kịch bản",
+      "subtitle": "Phân tách kịch bản trên 3 khung · phân tích MuseFlow, Markdown và văn bản thuần",
+      "localSceneCountHint": "Đếm cục bộ từ các tiêu đề cảnh trong ô nhập; trình phân tích trên máy chủ có thể nhận ra số khác.",
+      "localSceneCount": "Xem trước cục bộ: {{count}} cảnh",
+      "activeShotsChecking": "Đang kiểm tra các shot hiện có...",
+      "activeShotsError": "Không tải được các shot hiện có.",
+      "activeShotsUnknown": "— shot đang hoạt động",
+      "activeShots": "{{count}} shot đang hoạt động",
+      "rawPreserved": "Kịch bản gốc được giữ nguyên văn.",
+      "outlineHeading": "Dàn ý cảnh",
+      "outlineSceneCount": "{{count}} cảnh",
+      "outlineDisclaimer": "Dàn ý xem trước cục bộ — không phải kết quả phân tích. Trình phân tích trên máy chủ báo các cảnh nhận ra sau khi nhập.",
+      "noHeadingsTitle": "Chưa thấy tiêu đề cảnh nào",
+      "noHeadingsBefore": "Dán kịch bản hoặc bấm ",
+      "noHeadingsAfter": " để xem trước các tiêu đề cảnh tại đây.",
+      "beforeFirstScene": "Trước cảnh đầu tiên",
+      "keyElements": {
+        "title": "Các yếu tố được theo dõi",
+        "boundaries": "Ranh giới SCENE / SHOT và thời lượng",
+        "characters": "Đặc điểm nhân vật và khoá tham chiếu",
+        "locations": "Bối cảnh và tính liên tục của ánh sáng",
+        "actions": "Điểm đầu/cuối hành động và chuyển động máy quay"
+      },
+      "snippetType": "Chèn:",
+      "charCount": "{{count}} / {{max}} ký tự",
+      "analyzerControls": "Điều khiển phân tích và pipeline",
+      "pipelineChecking": "Đang kiểm tra các cảnh và shot hiện có trước khi áp dụng...",
+      "pipelineUnverifiedTitle": "Không kiểm tra được trạng thái pipeline hiện tại.",
+      "pipelineUnverifiedBody": "Nếu áp dụng, các cảnh, mục Story Bible hoặc shot đang hoạt động trên máy chủ sẽ bị thay thế. Hãy xác nhận thay thế bên dưới nếu dự án đã có dữ liệu.",
+      "existingSummary": "Dự án đã có {{items}}.",
+      "existingBoth": "{{entries}} và {{shots}}",
+      "existingEntries": "{{count}} mục Story Bible",
+      "existingShots": "{{count}} shot",
+      "overwriteWarning": "Áp dụng kịch bản này sẽ thay thế các cảnh, khoá Story Bible và shot đang hoạt động.",
+      "confirmReplaceHelp": "Bắt buộc khi áp dụng lại kịch bản cho dự án đã có mục Story Bible, shot hoặc take đã sinh.",
+      "verifyingPipeline": "Đang kiểm tra pipeline...",
+      "savedRevisions": "Các revision kịch bản đã lưu ({{count}})",
+      "revisionApplied": "Đã áp dụng",
+      "revisionDraft": "Bản nháp",
+      "loadRevisionAria": "Tải v{{version}} vào trình soạn thảo"
     }
   },
   "bible": {
@@ -132,7 +174,8 @@
       "cancel": "Hủy",
       "save": "Lưu mục",
       "saving": "Đang lưu...",
-      "savedSuccess": "Đã lưu thành công mục Story Bible."
+      "savedSuccess": "Đã lưu thành công mục Story Bible.",
+      "referenceAssetLabel": "Ảnh tham chiếu {{id}}"
     }
   },
   "validation": {
@@ -146,7 +189,14 @@
     "immutableTraitsMaxChars": "Đặc điểm cố định tối đa {{max}} ký tự.",
     "assetIdEmpty": "ID asset không được để trống.",
     "styleMaxItems": "{{label}} được chứa tối đa {{max}} mục.",
-    "styleItemMaxChars": "Mỗi mục trong {{label}} tối đa {{max}} ký tự."
+    "styleItemMaxChars": "Mỗi mục trong {{label}} tối đa {{max}} ký tự.",
+    "sourceFormatMaxChars": "Định dạng nguồn tối đa {{max}} ký tự.",
+    "fieldMaxChars": "{{label}} tối đa {{max}} ký tự.",
+    "assetIdMaxChars": "ID asset tối đa {{max}} ký tự.",
+    "maxReferenceAssets": "Chỉ gắn được tối đa {{max}} ảnh tham chiếu.",
+    "mutableAttributesTooLarge": "Thuộc tính thay đổi vượt quá {{max}} ký tự JSON.",
+    "unsupportedImageType": "Chỉ hỗ trợ ảnh tham chiếu PNG, JPEG và WebP.",
+    "invalidValue": "Giá trị không hợp lệ."
   },
   "errors": {
     "saveFailed": "Không thể lưu mục Story Bible: {{message}}",
@@ -206,5 +256,32 @@
     "style": "Phong cách",
     "prop": "Đạo cụ",
     "unknown": "Loại chưa biết ({{type}})"
+  },
+  "preview": {
+    "tooLarge": "Tệp quá lớn",
+    "missing": "Không còn asset",
+    "unavailable": "Không xem trước được",
+    "retry": "Thử lại",
+    "retryAria": "Thử lại tải {{label}}",
+    "loadingAria": "Đang tải {{label}}",
+    "nonImage": "Không phải ảnh ({{type}})",
+    "unknownType": "không rõ"
+  },
+  "sourceFormats": {
+    "museflow": "MuseFlow (khối SCENE / SHOT)",
+    "markdown": "Kịch bản Markdown",
+    "plaintext": "Văn xuôi thuần"
+  },
+  "attributes": {
+    "current_outfit": "Trang phục hiện tại",
+    "time_of_day": "Thời điểm trong ngày",
+    "lighting_rule": "Quy tắc ánh sáng",
+    "color_palette": "Bảng màu chủ đạo",
+    "negative_constraints": "Ràng buộc phủ định",
+    "forbidden_terms": "Thuật ngữ cấm"
+  },
+  "resources": {
+    "shots": "danh sách shot",
+    "storyBible": "Story Bible"
   }
 }

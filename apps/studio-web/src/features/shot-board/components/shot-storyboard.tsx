@@ -1,6 +1,12 @@
 import { ArrowRight, Dot, ImageOff } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
-import { shotGenerationLabel, shotLabel, type ProjectShot } from "@/features/shot-board/state";
+import {
+  groupShotsByScene,
+  shotGenerationLabel,
+  shotLabel,
+  type ProjectShot,
+} from "@/features/shot-board/state";
 import { FRAME_PREVIEW_MAX_BYTES } from "@/features/shot-board/takes";
 import { filterSceneGroups, formatSeconds, type ShotFilter } from "@/features/shot-board/workspace";
 import { useMediaAspect } from "@/lib/media/aspect";
@@ -19,13 +25,17 @@ interface ShotStoryboardProps {
  * where a shot's first frame is chained from the shot before it.
  */
 export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotStoryboardProps) {
+  const { t } = useTranslation("shot-board");
   const aspect = useMediaAspect();
   const groups = filterSceneGroups(shots, filter);
+  const sceneNumbers = new Map(
+    groupShotsByScene(shots).map((group, index) => [group.sceneId, index + 1]),
+  );
 
   if (groups.length === 0) {
     return (
       <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-        No shots match this filter.
+        {t("storyboard.noMatch")}
       </p>
     );
   }
@@ -38,12 +48,16 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
           0,
         );
         return (
-          <section key={group.sceneId} aria-label={`Scene ${group.sceneId} storyboard`}>
+          <section
+            key={group.sceneId}
+            aria-label={t("rail.sceneNumber", { number: sceneNumbers.get(group.sceneId) ?? 1 })}
+          >
             <h3 className="mb-3 flex flex-wrap items-baseline gap-3">
-              <span className="text-base font-semibold break-all">Scene {group.sceneId}</span>
+              <span className="text-base font-semibold break-all">
+                {t("rail.sceneNumber", { number: sceneNumbers.get(group.sceneId) ?? 1 })}
+              </span>
               <span className="font-mono text-xs text-muted-foreground">
-                {group.shots.length} {group.shots.length === 1 ? "shot" : "shots"} ·{" "}
-                {formatSeconds(seconds)}
+                {t("shotCount", { count: group.shots.length })} · {formatSeconds(seconds)}
               </span>
             </h3>
             <ol className="flex flex-wrap items-center gap-y-4">
@@ -68,7 +82,7 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                       {hasFrame ? (
                         <TakeMedia
                           assetId={shot.last_frame_asset_id}
-                          label={`${shotLabel(shot)} storyboard frame`}
+                          label={t("storyboard.frame", { label: shotLabel(shot) })}
                           maxBytes={FRAME_PREVIEW_MAX_BYTES}
                           variant="cover"
                         />
@@ -78,7 +92,7 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                         </span>
                       )}
                       <span className="absolute top-2 left-2 rounded-md bg-black/55 px-1.5 font-mono text-xs font-semibold text-white">
-                        <span className="sr-only">Shot </span>
+                        <span className="sr-only">{t("storyboard.shotPrefix")}</span>
                         {String(shot.sequence_index).padStart(2, "0")}
                       </span>
                       <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-2.5 pt-8 text-white">
@@ -98,10 +112,10 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                           "mx-2 flex w-6 justify-center",
                           chained ? "text-foreground" : "text-transparent",
                         )}
-                        title={chained ? "Last frame continues into the next shot" : undefined}
+                        title={chained ? t("storyboard.chainedTitle") : undefined}
                       >
                         <ArrowRight className="size-4" aria-hidden="true" />
-                        {chained && <span className="sr-only">Frame chained to the next shot</span>}
+                        {chained && <span className="sr-only">{t("storyboard.chained")}</span>}
                       </span>
                     )}
                   </li>

@@ -124,7 +124,7 @@ describe("ProjectsPage", () => {
     expect(options).toEqual([...PROJECT_ASPECT_RATIO_OPTIONS]);
     for (const value of options) expect(value).toMatch(BACKEND_ASPECT_RATIO);
     expect(within(form).queryByRole("option", { name: "4k_h264" })).toBeNull();
-    expect(within(form).getByText(/export does not apply output profiles yet/i)).toBeVisible();
+    expect(within(form).getByText(/bước xuất chưa áp dụng cấu hình xuất/i)).toBeVisible();
   });
 
   it("creates a project with a valid body and points to the script as the first step", async () => {
@@ -191,7 +191,7 @@ describe("ProjectsPage", () => {
     await userEvent.click(within(form).getByRole("button", { name: "Tạo dự án" }));
     await waitFor(() =>
       expect(within(form).getByRole("alert")).toHaveTextContent(
-        "Không thể create project: Project name cannot be blank.",
+        "Không thể tạo dự án: Project name cannot be blank.",
       ),
     );
     expect(screen.queryByRole("status")).toBeNull();

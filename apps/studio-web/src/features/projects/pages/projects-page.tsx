@@ -17,7 +17,6 @@ import {
   PROJECT_CREATE_DEFAULTS,
   PROJECT_FPS_OPTIONS,
   PROJECT_LANGUAGE_OPTIONS,
-  PROJECT_OUTPUT_PROFILE_HINT,
   PROJECT_STYLE_PRESET_OPTIONS,
 } from "@/entities/project/options";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
@@ -208,14 +207,18 @@ export function ProjectsPage() {
                   <span className="font-mono text-foreground">
                     {PROJECT_CREATE_DEFAULTS.output_profile}
                   </span>{" "}
-                  — {PROJECT_OUTPUT_PROFILE_HINT}
+                  — {t("form.outputProfileHint")}
                 </p>
               </div>
             </div>
 
             {createMutation.isError && (
               <p role="alert" className="text-xs text-destructive">
-                {actionErrorMessage(createMutation.error, activeAdminToken, "create project")}
+                {actionErrorMessage(
+                  createMutation.error,
+                  activeAdminToken,
+                  t("actions.createProject"),
+                )}
               </p>
             )}
 
@@ -242,10 +245,7 @@ export function ProjectsPage() {
       </Dialog>
 
       <section
-        aria-label={t("allProjects.title", {
-          count: projects.length,
-          defaultValue: "All projects",
-        })}
+        aria-label={t("allProjects.title", { count: projects.length })}
         className="glass space-y-3 rounded-3xl p-4"
       >
         <h2 className="px-1 text-lg font-semibold tracking-tight">
@@ -257,7 +257,11 @@ export function ProjectsPage() {
           isEmpty={projects.length === 0}
           hasData={projects.length > 0}
           loadingMessage={t("allProjects.loading")}
-          errorMessage={authErrorMessage(projectsQuery.error, activeAdminToken, "projects")}
+          errorMessage={authErrorMessage(
+            projectsQuery.error,
+            activeAdminToken,
+            t("resources.projects"),
+          )}
           emptyTitle={t("allProjects.emptyTitle")}
           emptyDescription={t("allProjects.emptyDescription")}
           onRetry={() => void projectsQuery.refetch()}

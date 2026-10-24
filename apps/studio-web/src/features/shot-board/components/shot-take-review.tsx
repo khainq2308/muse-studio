@@ -1,8 +1,9 @@
-import { Columns2, LoaderCircle, RefreshCw } from "lucide-react";
+import { Columns2, LoaderCircle, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   useCompareTakes,
   useFlagTakeContinuity,
@@ -29,6 +30,7 @@ import {
   type ShotTakeSelection,
 } from "@/features/shot-board/takes";
 import { authErrorMessage, isAuthError } from "@/lib/api/errors";
+import i18n from "@/lib/i18n";
 import { useMediaAspect } from "@/lib/media/aspect";
 import { useSessionStore } from "@/lib/stores/session-store";
 import { cn } from "@/lib/utils";
@@ -42,8 +44,10 @@ interface ShotTakeReviewProps {
   connection: Connection | undefined;
   modelId: string;
   regenerateDisabledReason: string | null;
-  /** Generate composer and its confirmation, shown right under the take strip. */
+  /** Generate composer and its confirmation, docked at the bottom of the stage. */
   composer?: ReactNode;
+  /** Starts a new take (the "+" tile); null when generating is not possible right now. */
+  onNewTake?: (() => void) | null;
 }
 
 /**
@@ -58,6 +62,7 @@ export function ShotTakeReview({
   modelId,
   regenerateDisabledReason,
   composer,
+  onNewTake = null,
 }: ShotTakeReviewProps) {
   const { t } = useTranslation("shot-board");
   const headingId = useId();
@@ -69,6 +74,8 @@ export function ShotTakeReview({
 
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
+  /** Picking two takes for A/B: the strip shows A/B checkboxes. */
+  const [compareMode, setCompareMode] = useState(false);
   const [previewTakeId, setPreviewTakeId] = useState<string | null>(null);
   const [flagTakeId, setFlagTakeId] = useState<string | null>(null);
   /** Take shown in the viewer and the detail card; defaults to the selected take. */
@@ -158,6 +165,14 @@ export function ShotTakeReview({
     focusCompareButtonNext.current = true;
     setCompareOpen(false);
   };
+  useEffect(() => {
+    if (!compareMode) setCompareIds([]);
+  }, [compareMode]);
+  // With fewer than two takes there is nothing to compare: leave the mode.
+  const takeCount = takesQuery.data?.length ?? 0;
+  useEffect(() => {
+    if (takesQuery.data && takeCount < 2) setCompareMode(false);
+  }, [takeCount, takesQuery.data]);
   // Closing the compare (Close or Esc) returns focus to the "Compare A/B" button.
   useEffect(() => {
     if (compareOpen || !focusCompareButtonNext.current) return;
@@ -218,213 +233,81 @@ export function ShotTakeReview({
 
   const refresh = () => void takesQuery.refetch({ cancelRefetch: true });
 
+  const viewerSize = aspect.portrait
+    ? "h-[min(52vh,520px)] lg:h-full"
+    : "w-full max-w-3xl lg:h-full lg:w-auto lg:max-w-full";
+
   return (
     <section
       ref={panelRef}
       aria-labelledby={headingId}
       data-testid={`shot-take-review-${shot.id}`}
-      className="flex min-w-0 flex-col gap-4"
+      className="flex min-w-0 flex-col gap-3 lg:h-full lg:min-h-0"
     >
       <h4 id={headingId} className="sr-only">
-        Takes for {shotLabel(shot)}
+        {t("takes.heading", { label: shotLabel(shot) })}
       </h4>
 
-      <div
-        data-testid="shot-viewer"
-        className={cn(
-          "relative mx-auto flex max-w-full items-center justify-center",
-          aspect.portrait ? "h-[min(46vh,480px)]" : "max-h-[48vh] w-full",
-        )}
-        style={aspect.portrait ? undefined : { aspectRatio: aspect.ratio }}
-      >
-        {playing && focusedTake ? (
-          <TakeMedia
-            assetId={focusedTake.asset_id}
-            label={`${takeLabel(focusedTake)} media`}
-            maxBytes={TAKE_PREVIEW_MAX_BYTES}
-            variant="hero"
-            still={false}
-          />
-        ) : focusedTake ? (
-          <TakeMedia
-            assetId={focusedTake.last_frame_asset_id}
-            label={`Viewer: ${takeLabel(focusedTake)} last frame`}
-            maxBytes={FRAME_PREVIEW_MAX_BYTES}
-            variant="hero"
-            still
-            emptyText="No last frame"
-          />
-        ) : (
-          <TakeMedia
-            assetId={shot.selected_take_id ? shot.last_frame_asset_id : null}
-            label={`Viewer: ${shotLabel(shot)} last frame`}
-            maxBytes={FRAME_PREVIEW_MAX_BYTES}
-            variant="hero"
-            still
-            emptyText="No take yet"
-          />
-        )}
-        {focusedTake && (
-          <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/55 px-2 py-1 font-mono text-xs text-white backdrop-blur">
-            {takeLabel(focusedTake)}
-            {focusedTake.is_selected ? " · selected" : ""}
-          </span>
-        )}
-      </div>
-
-      <div className="glass space-y-3 rounded-2xl p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-            Takes {takesQuery.data ? `· ${takes.length}` : ""}
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            ref={compareButtonRef}
-            disabled={compareIds.length !== 2}
-            aria-expanded={compareOpen}
-            onClick={() => setCompareOpen(true)}
-            className="ml-auto"
-          >
-            <Columns2 aria-hidden="true" />
-            Compare A/B
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={refresh}
-            aria-busy={takesQuery.isFetching}
-            aria-label={`Refresh takes for ${shotLabel(shot)}`}
-          >
-            <RefreshCw className={cn(takesQuery.isFetching && "animate-spin")} aria-hidden="true" />
-          </Button>
-        </div>
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          {displayIds.length === 2
-            ? `A: ${takeLabelFor(takeById, displayIds[0]!)} · B: ${takeLabelFor(takeById, displayIds[1]!)}`
-            : `Choose two takes to compare (${compareIds.length}/2). Selecting a take sets this shot's last frame; frame-chained shots that follow it are re-pointed to the new frame.`}
-        </p>
-
-        <QueryState
-          isLoading={takesQuery.isPending}
-          isError={takesQuery.isError}
-          hasData={Boolean(takesQuery.data)}
-          isEmpty={takes.length === 0}
-          loadingMessage={t("loadingTakes")}
-          errorMessage={
-            takesQuery.isError && !isAuthError(takesQuery.error)
-              ? takeActionErrorMessage(takesQuery.error, "load")
-              : authErrorMessage(takesQuery.error, activeAdminToken, "takes")
-          }
-          emptyTitle={t("takes.emptyTitle")}
-          emptyDescription={t("takes.emptyDescription")}
-          onRetry={refresh}
+      <div className="flex min-h-0 justify-center lg:flex-1">
+        <div
+          data-testid="shot-viewer"
+          className={cn(
+            "relative flex max-h-full items-center justify-center overflow-hidden rounded-2xl bg-media-well shadow-[0_40px_100px_rgba(0,0,0,0.55)]",
+            viewerSize,
+          )}
+          style={{ aspectRatio: aspect.ratio }}
         >
-          <TakeStrip
-            locked={flagTakeId !== null}
-            takes={takes}
-            focusedTakeId={focusedTake?.id ?? null}
-            compareIds={displayIds}
-            onFocus={focusTake}
-            onToggleCompare={toggleCompare}
-          />
-        </QueryState>
-      </div>
-
-      {composer}
-
-      {comparePair && (
-        <div>
-          {compareQuery.isPending && (
-            <p role="status" className="text-sm text-muted-foreground">
-              Loading comparison...
-            </p>
-          )}
-          {compareQuery.isError && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-            >
-              {takeActionErrorMessage(compareQuery.error, "compare")}
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => void compareQuery.refetch()}
-              >
-                Retry
-              </Button>
-            </div>
-          )}
-          {comparison && (
-            <TakeCompare
-              comparison={comparison}
-              selectingTakeId={selectMutation.isPending ? selectTakeId : null}
-              canSelect={!actionPending}
-              onSelect={select}
-              onSwap={() => setSwapped((current) => !current)}
-              onClose={closeCompare}
+          {playing && focusedTake ? (
+            <TakeMedia
+              assetId={focusedTake.asset_id}
+              label={t("frames.mediaOf", { label: takeLabel(focusedTake) })}
+              maxBytes={TAKE_PREVIEW_MAX_BYTES}
+              variant="hero"
+              still={false}
+            />
+          ) : focusedTake ? (
+            <TakeMedia
+              assetId={focusedTake.last_frame_asset_id}
+              label={t("frames.viewerLastOf", { label: takeLabel(focusedTake) })}
+              maxBytes={FRAME_PREVIEW_MAX_BYTES}
+              variant="hero"
+              still
+              emptyText={t("frames.noLast")}
+            />
+          ) : (
+            <TakeMedia
+              assetId={shot.selected_take_id ? shot.last_frame_asset_id : null}
+              label={t("frames.viewerLastOf", { label: shotLabel(shot) })}
+              maxBytes={FRAME_PREVIEW_MAX_BYTES}
+              variant="hero"
+              still
+              emptyText={t("frames.noTakeYet")}
             />
           )}
+          {focusedTake && !playing && (
+            <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/45 px-2 py-0.5 font-mono text-xs text-white/80 backdrop-blur">
+              T{focusedTake.take_number}
+              {focusedTake.is_selected ? ` · ${t("takes.selected")}` : ""}
+            </span>
+          )}
         </div>
-      )}
-
-      {selectMutation.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          <LoaderCircle className="mr-2 inline size-4 animate-spin" aria-hidden="true" />
-          Selecting {takeLabelFor(takeById, selectTakeId)}...
-        </p>
-      )}
-      {selectMutation.data && (
-        <SelectionResult
-          selection={selectMutation.data}
-          takeName={takeLabelFor(takeById, selectMutation.data.selected_take_id)}
-          shots={shots}
-          onDismiss={resetSelect}
-        />
-      )}
-      {selectMutation.error && (
-        <p
-          role="alert"
-          className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-        >
-          {takeActionErrorMessage(selectMutation.error, "select")}
-        </p>
-      )}
-      {flagMutation.data && (
-        <FlagResult
-          projectId={projectId}
-          result={flagMutation.data}
-          takeName={takeLabelFor(takeById, flagMutation.data.take_id)}
-          onDismiss={resetFlag}
-        />
-      )}
-      {flagFeedback && flagTakeId === null && (
-        <p
-          role="alert"
-          className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-        >
-          {flagFeedback.message}
-        </p>
-      )}
+      </div>
 
       {focusedTake && (
-        <div className="glass rounded-2xl p-4">
-          <TakeDetail
-            take={focusedTake}
-            previewOpen={playing}
-            busy={busyTakeId === focusedTake.id}
-            actionsEnabled={!actionPending}
-            onTogglePreview={() =>
-              setPreviewTakeId((current) => (current === focusedTake.id ? null : focusedTake.id))
-            }
-            onSelect={() => select(focusedTake.id)}
-            onFlag={() => openFlag(focusedTake.id)}
-            onClearFlag={() => clearFlag(focusedTake)}
-          >
-            {flagTakeId === focusedTake.id && (
+        <TakeDetail
+          take={focusedTake}
+          previewOpen={playing}
+          busy={busyTakeId === focusedTake.id}
+          actionsEnabled={!actionPending}
+          onTogglePreview={() =>
+            setPreviewTakeId((current) => (current === focusedTake.id ? null : focusedTake.id))
+          }
+          onSelect={() => select(focusedTake.id)}
+          onFlag={() => openFlag(focusedTake.id)}
+          onClearFlag={() => clearFlag(focusedTake)}
+        >
+          {flagTakeId === focusedTake.id && (
+            <div className="glass mx-auto max-w-2xl rounded-2xl p-4">
               <ContinuityFlagForm
                 projectId={projectId}
                 take={focusedTake}
@@ -443,18 +326,203 @@ export function ShotTakeReview({
                   closeFlagForm(focusedTake.id);
                 }}
               />
-            )}
-          </TakeDetail>
-        </div>
+            </div>
+          )}
+        </TakeDetail>
       )}
+
+      <QueryState
+        isLoading={takesQuery.isPending}
+        isError={takesQuery.isError}
+        hasData={Boolean(takesQuery.data)}
+        isEmpty={false}
+        loadingMessage={t("loadingTakes")}
+        errorMessage={
+          takesQuery.isError && !isAuthError(takesQuery.error)
+            ? takeActionErrorMessage(takesQuery.error, "load")
+            : authErrorMessage(takesQuery.error, activeAdminToken, t("resources.takes"))
+        }
+        emptyTitle={t("takes.emptyTitle")}
+        emptyDescription={t("takes.emptyDescription")}
+        onRetry={refresh}
+      >
+        <TakeStrip
+          locked={flagTakeId !== null}
+          takes={takes}
+          focusedTakeId={focusedTake?.id ?? null}
+          compareMode={compareMode}
+          compareIds={displayIds}
+          onFocus={focusTake}
+          onToggleCompare={toggleCompare}
+          trailing={
+            <>
+              <li className="shrink-0">
+                <button
+                  type="button"
+                  onClick={onNewTake ?? undefined}
+                  disabled={!onNewTake}
+                  aria-label={t("takes.newTake")}
+                  title={t("takes.newTake")}
+                  className={cn(
+                    "grid place-items-center rounded-lg border-2 border-dashed border-border text-lg text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-40",
+                    aspect.portrait ? "w-12" : "w-24",
+                  )}
+                  style={{ aspectRatio: aspect.ratio }}
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                </button>
+              </li>
+              <li className="flex shrink-0 items-center gap-1 self-center pl-1">
+                {takes.length > 1 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-full"
+                    ref={compareButtonRef}
+                    aria-pressed={compareMode}
+                    aria-expanded={compareOpen}
+                    onClick={() => {
+                      if (!compareMode) setCompareMode(true);
+                      else if (compareIds.length === 2) setCompareOpen(true);
+                      else setCompareMode(false);
+                    }}
+                  >
+                    <Columns2 aria-hidden="true" />
+                    {compareMode && compareIds.length === 2
+                      ? t("takes.openCompare")
+                      : t("takes.compareAB")}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-8 rounded-full"
+                  onClick={refresh}
+                  aria-busy={takesQuery.isFetching}
+                  aria-label={t("takes.refreshNamed", { label: shotLabel(shot) })}
+                >
+                  <RefreshCw
+                    className={cn(takesQuery.isFetching && "animate-spin")}
+                    aria-hidden="true"
+                  />
+                </Button>
+              </li>
+            </>
+          }
+        />
+        {compareMode && (
+          <p className="text-center text-xs text-muted-foreground" aria-live="polite">
+            {displayIds.length === 2
+              ? t("takes.pair", {
+                  a: takeLabelFor(takeById, displayIds[0]!),
+                  b: takeLabelFor(takeById, displayIds[1]!),
+                })
+              : t("takes.chooseTwo", { count: compareIds.length })}
+          </p>
+        )}
+        {takesQuery.data && takes.length === 0 && (
+          <p className="text-center text-xs text-muted-foreground">{t("takes.emptyDescription")}</p>
+        )}
+      </QueryState>
+
+      <div className="space-y-2 empty:hidden" aria-live="polite">
+        {selectMutation.isPending && (
+          <p role="status" className="text-center text-sm text-muted-foreground">
+            <LoaderCircle className="mr-2 inline size-4 animate-spin" aria-hidden="true" />
+            {t("takes.selecting", { take: takeLabelFor(takeById, selectTakeId) })}
+          </p>
+        )}
+        {selectMutation.data && (
+          <SelectionResult
+            selection={selectMutation.data}
+            takeName={takeLabelFor(takeById, selectMutation.data.selected_take_id)}
+            shots={shots}
+            onDismiss={resetSelect}
+          />
+        )}
+        {selectMutation.error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          >
+            {takeActionErrorMessage(selectMutation.error, "select")}
+          </p>
+        )}
+        {flagMutation.data && (
+          <FlagResult
+            projectId={projectId}
+            result={flagMutation.data}
+            takeName={takeLabelFor(takeById, flagMutation.data.take_id)}
+            onDismiss={resetFlag}
+          />
+        )}
+        {flagFeedback && flagTakeId === null && (
+          <p
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          >
+            {flagFeedback.message}
+          </p>
+        )}
+      </div>
+
+      {composer}
+
+      <Dialog
+        open={comparePair !== null}
+        onOpenChange={(open) => {
+          if (!open) closeCompare();
+        }}
+      >
+        <DialogContent
+          className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl"
+          closeLabel={t("takes.closeCompare")}
+          aria-describedby={undefined}
+        >
+          <DialogTitle className="sr-only">{t("takes.compareAB")}</DialogTitle>
+          {compareQuery.isPending && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("takes.loadingComparison")}
+            </p>
+          )}
+          {compareQuery.isError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+            >
+              {takeActionErrorMessage(compareQuery.error, "compare")}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void compareQuery.refetch()}
+              >
+                {t("retry")}
+              </Button>
+            </div>
+          )}
+          {comparison && (
+            <TakeCompare
+              comparison={comparison}
+              selectingTakeId={selectMutation.isPending ? selectTakeId : null}
+              canSelect={!actionPending}
+              onSelect={select}
+              onSwap={() => setSwapped((current) => !current)}
+              onClose={closeCompare}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
 
 function takeLabelFor(takes: Map<string, ShotTake>, takeId: string | null): string {
-  if (!takeId) return "the take";
+  if (!takeId) return i18n.t("shot-board:takes.theTake");
   const take = takes.get(takeId);
-  return take ? takeLabel(take) : `take ${takeId}`;
+  return take ? takeLabel(take) : i18n.t("shot-board:takes.takeById", { id: takeId });
 }
 
 function SelectionResult({
@@ -468,6 +536,7 @@ function SelectionResult({
   shots: readonly ProjectShot[];
   onDismiss: () => void;
 }) {
+  const { t } = useTranslation("shot-board");
   const downstream = downstreamShotLabels(selection.propagated_downstream_shots, shots);
   return (
     <div
@@ -475,18 +544,18 @@ function SelectionResult({
       data-testid="take-selection-result"
       className="space-y-2 rounded-md border border-success/30 bg-success/5 p-3 text-sm"
     >
-      <p className="font-medium text-success">{takeName} selected.</p>
+      <p className="font-medium text-success">{t("selection.selected", { take: takeName })}</p>
       <p>
-        Shot last frame:{" "}
+        {t("selection.lastFrame")}{" "}
         {selection.last_frame_asset_id ? (
           <span className="break-all font-mono text-xs">{selection.last_frame_asset_id}</span>
         ) : (
-          "none (this take has no last frame, so frame-chained shots cannot continue from it)"
+          t("selection.noLastFrame")
         )}
       </p>
       {downstream.length > 0 ? (
         <div>
-          <p>Re-pointed frame-chained downstream shots:</p>
+          <p>{t("selection.downstream")}</p>
           <ul className="ml-5 list-disc" data-testid="take-selection-downstream">
             {downstream.map((label) => (
               <li key={label}>{label}</li>
@@ -494,10 +563,10 @@ function SelectionResult({
           </ul>
         </div>
       ) : (
-        <p className="text-muted-foreground">No downstream shots were re-pointed.</p>
+        <p className="text-muted-foreground">{t("selection.noDownstream")}</p>
       )}
       <Button type="button" size="sm" variant="ghost" onClick={onDismiss}>
-        Dismiss
+        {t("dismiss")}
       </Button>
     </div>
   );
@@ -514,6 +583,7 @@ function FlagResult({
   takeName: string;
   onDismiss: () => void;
 }) {
+  const { t } = useTranslation("shot-board");
   return (
     <div
       role="status"
@@ -522,12 +592,12 @@ function FlagResult({
     >
       <p className="font-medium">
         {result.continuity_flagged
-          ? `Continuity flag saved on ${takeName}.`
-          : `Continuity flag cleared on ${takeName}.`}
+          ? t("flagResult.saved", { take: takeName })
+          : t("flagResult.cleared", { take: takeName })}
       </p>
       {result.regenerated_task_id ? (
         <p>
-          Regeneration queued as task{" "}
+          {t("flagResult.regenQueued")}{" "}
           <span className="break-all font-mono text-xs" data-testid="regenerated-task-id">
             {result.regenerated_task_id}
           </span>
@@ -536,10 +606,10 @@ function FlagResult({
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         {result.regenerated_task_id && (
-          <QueueMonitorLink projectId={projectId} label="Follow regeneration in Generation Queue" />
+          <QueueMonitorLink projectId={projectId} label={t("flagResult.followRegen")} />
         )}
         <Button type="button" size="sm" variant="ghost" onClick={onDismiss}>
-          Dismiss
+          {t("dismiss")}
         </Button>
       </div>
     </div>

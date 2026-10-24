@@ -1,4 +1,5 @@
 import { RotateCcw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { queueTaskStateLabel, queueTaskStateTone, type QueueTask } from "@/entities/task/state";
 import { QueueMonitorLink } from "@/features/shot-board/components/queue-monitor-link";
@@ -22,6 +23,7 @@ export function ShotLatestTask({
   retryDisabledReason,
   onRetry,
 }: ShotLatestTaskProps) {
+  const { t } = useTranslation("shot-board");
   const ended = RETRYABLE_END_STATES.has(task.state);
   return (
     <div
@@ -36,7 +38,7 @@ export function ShotLatestTask({
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">Latest generation</span>
+        <span className="font-medium">{t("latestTask.title")}</span>
         <span
           className={cn(
             "rounded-full px-2 py-0.5 text-xs font-medium",
@@ -46,36 +48,26 @@ export function ShotLatestTask({
           {queueTaskStateLabel(task.state)}
         </span>
         <span className="text-xs text-muted-foreground">
-          {task.task_type} · <span className="break-all font-mono">{task.model_id}</span> on{" "}
-          <span className="break-all font-mono">{task.connection_id}</span> · automatic tries{" "}
-          {task.attempt_count} of {task.max_attempts} ·{" "}
+          {task.task_type} · <span className="break-all font-mono">{task.model_id}</span>{" "}
+          {t("latestTask.on")} <span className="break-all font-mono">{task.connection_id}</span> ·{" "}
+          {t("latestTask.tries", { attempt: task.attempt_count, max: task.max_attempts })} ·{" "}
           <span className="break-all font-mono">{task.id}</span>
         </span>
       </div>
 
       {task.state === "awaiting_input" && (
-        <p className="text-warning">
-          The provider is waiting for an answer. Reply in the Generation Queue to continue.
-        </p>
+        <p className="text-warning">{t("latestTask.awaiting")}</p>
       )}
       {(task.state === "failed" || task.state === "poll_timeout") && (
         <p className="text-destructive" data-testid="shot-latest-task-error">
-          {task.error_message_redacted || "The provider reported no error details."}
+          {task.error_message_redacted || t("latestTask.noErrorDetails")}
           {task.error_category ? ` (${task.error_category})` : ""}
         </p>
       )}
       {(task.state === "failed" || task.state === "poll_timeout") && !task.retryable && (
-        <p className="text-xs text-muted-foreground">
-          The backend marked this error as permanent: retrying unchanged will likely fail again.
-          Check the shot or the generation setup first.
-        </p>
+        <p className="text-xs text-muted-foreground">{t("latestTask.permanent")}</p>
       )}
-      {ended && (
-        <p className="text-xs text-muted-foreground">
-          While the shot, model and connection are unchanged, Generate returns this task again.
-          Start a new task always creates one, with the current generation setup.
-        </p>
-      )}
+      {ended && <p className="text-xs text-muted-foreground">{t("latestTask.dedupeHint")}</p>}
 
       <div className="flex flex-wrap items-center gap-3">
         {ended && (
@@ -89,7 +81,7 @@ export function ShotLatestTask({
             onClick={onRetry}
           >
             <RotateCcw className="size-4" aria-hidden="true" />
-            Start a new task
+            {t("latestTask.startNew")}
           </Button>
         )}
         <QueueMonitorLink projectId={projectId} />

@@ -1,4 +1,5 @@
 import { ImageOff, LoaderCircle, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
@@ -76,11 +77,12 @@ function TakeMediaBody({
   label,
   maxBytes,
   variant,
-  emptyText = "No asset",
+  emptyText,
   still,
   previewErrorMessage,
   enabled,
 }: TakeMediaProps & { enabled: boolean }) {
+  const { t } = useTranslation();
   const adminToken = useSessionStore((state) => state.adminToken);
   const frame = still ?? (variant === "frame" || variant === "thumb");
   const thumb = variant === "thumb";
@@ -99,17 +101,18 @@ function TakeMediaBody({
   );
 
   if (!assetId) {
+    const emptyLabel = emptyText ?? t("media.noAsset");
     return (
       <div
         className={boxClass}
         style={shape}
         data-testid="take-media-empty"
         role="img"
-        aria-label={`${label}: ${emptyText}`}
+        aria-label={t("media.labelState", { label, state: emptyLabel })}
       >
         <span className="flex flex-col items-center gap-1 p-2 text-center" aria-hidden="true">
           <ImageOff className={thumb ? "size-3.5" : "size-4"} />
-          {!thumb && emptyText}
+          {!thumb && emptyLabel}
         </span>
       </div>
     );
@@ -118,7 +121,12 @@ function TakeMediaBody({
   if (query.isError && thumb) {
     // Too small for an explanation: the full frame and its error show in the shot panel.
     return (
-      <div className={boxClass} style={shape} role="img" aria-label={`${label}: unavailable`}>
+      <div
+        className={boxClass}
+        style={shape}
+        role="img"
+        aria-label={t("media.labelState", { label, state: t("media.unavailable") })}
+      >
         <ImageOff className="size-3.5" aria-hidden="true" />
       </div>
     );
@@ -133,12 +141,12 @@ function TakeMediaBody({
         <span>
           {frame
             ? tooLarge
-              ? "Frame too large to preview"
+              ? t("media.frameTooLarge")
               : query.error instanceof ApiError && query.error.status === 404
-                ? "Frame asset missing"
-                : "Frame unavailable"
+                ? t("media.frameMissing")
+                : t("media.frameUnavailable")
             : (previewErrorMessage?.(query.error) ??
-              actionErrorMessage(query.error, adminToken, "load the preview"))}
+              actionErrorMessage(query.error, adminToken, t("media.loadPreviewAction")))}
         </span>
         {!final && (
           <Button
@@ -146,10 +154,10 @@ function TakeMediaBody({
             size="sm"
             variant="outline"
             onClick={() => void query.refetch()}
-            aria-label={`Retry loading ${label}`}
+            aria-label={t("media.retryAria", { label })}
           >
             <RefreshCw aria-hidden="true" />
-            Retry
+            {t("media.retry")}
           </Button>
         )}
       </div>
@@ -158,12 +166,17 @@ function TakeMediaBody({
 
   if (!query.data || !url) {
     return (
-      <div className={boxClass} style={shape} role="status" aria-label={`Loading ${label}`}>
+      <div
+        className={boxClass}
+        style={shape}
+        role="status"
+        aria-label={t("media.loadingAria", { label })}
+      >
         <LoaderCircle
           className={cn(thumb ? "size-3" : "size-4", "animate-spin")}
           aria-hidden="true"
         />
-        {!frame && <span className="ml-2">Loading preview...</span>}
+        {!frame && <span className="ml-2">{t("media.loadingPreview")}</span>}
       </div>
     );
   }
@@ -203,7 +216,7 @@ function TakeMediaBody({
   return (
     <div className={boxClass} style={shape} role="note">
       <span className="p-2 text-center">
-        Preview not available for this media type ({type || "unknown"}).
+        {t("media.unsupportedType", { type: type || t("media.unknownType") })}
       </span>
     </div>
   );

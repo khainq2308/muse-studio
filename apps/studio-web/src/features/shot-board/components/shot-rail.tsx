@@ -1,5 +1,6 @@
 import { ChevronDown, Clapperboard, Film, ImageOff, Link2 } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { StateBadge } from "@/features/shot-board/components/shot-badges";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
 import { useMediaAspect } from "@/lib/media/aspect";
@@ -12,10 +13,10 @@ import {
 } from "@/features/shot-board/state";
 import { FRAME_PREVIEW_MAX_BYTES } from "@/features/shot-board/takes";
 import {
-  SHOT_FILTER_LABELS,
   filterSceneGroups,
   formatSeconds,
   isShotBlocked,
+  shotFilterLabel,
   shotLintSummary,
   type ShotFilter,
 } from "@/features/shot-board/workspace";
@@ -37,6 +38,7 @@ const NAV_ITEM_SELECTOR = "[data-shot-nav]";
  * Below `lg` the list collapses behind a toggle so the selected shot stays on screen.
  */
 export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailProps) {
+  const { t } = useTranslation("shot-board");
   const listId = useId();
   const [open, setOpen] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -53,6 +55,9 @@ export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailPr
         ),
       },
     ]),
+  );
+  const sceneNumbers = new Map(
+    groupShotsByScene(shots).map((group, index) => [group.sceneId, index + 1]),
   );
   const selectedShot = shots.find((shot) => shot.id === selectedShotId);
   const selectedHidden =
@@ -79,17 +84,16 @@ export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailPr
 
   return (
     <nav
-      aria-label="Shot navigator"
+      aria-label={t("rail.navigator")}
       data-testid="shot-rail"
-      className="glass rounded-2xl lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100vh-7rem)] lg:flex-col"
+      className="glass rounded-3xl lg:flex lg:h-full lg:min-h-0 lg:flex-col"
       data-layout="filmstrip"
     >
       <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-1">
-        <h3 className="flex items-center gap-1.5 font-mono text-xs tracking-wider text-muted-foreground uppercase">
-          <Clapperboard className="size-3.5" aria-hidden="true" />
-          Shots
-          <span className="tabular-nums">{shots.length}</span>
+        <h3 className="sr-only">
+          {t("rail.heading")} {shots.length}
         </h3>
+        <Clapperboard className="size-3.5 text-muted-foreground lg:hidden" aria-hidden="true" />
         <button
           type="button"
           aria-expanded={open}
@@ -97,7 +101,7 @@ export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailPr
           onClick={() => setOpen((current) => !current)}
           className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
         >
-          {open ? "Hide shot list" : "Show shot list"}
+          {open ? t("rail.hideList") : t("rail.showList")}
           <ChevronDown
             className={cn("size-3.5 transition-transform", open && "rotate-180")}
             aria-hidden="true"
@@ -108,20 +112,22 @@ export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailPr
       <div
         id={listId}
         className={cn(
-          "space-y-3 p-2 lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto [scrollbar-width:thin]",
+          "space-y-3 px-2 pb-2 lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto [scrollbar-width:none]",
           open ? "block" : "hidden",
         )}
       >
         {selectedHidden && selectedShot && (
           <p role="note" className="text-xs text-muted-foreground">
-            {shotLabel(selectedShot)} is open but hidden by the &quot;{SHOT_FILTER_LABELS[filter]}
-            &quot; filter.
+            {t("rail.hiddenByFilter", {
+              shot: shotLabel(selectedShot),
+              filter: shotFilterLabel(filter),
+            })}
           </p>
         )}
 
         {groups.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
-            No shots match the &quot;{SHOT_FILTER_LABELS[filter]}&quot; filter.
+            {t("rail.noMatch", { filter: shotFilterLabel(filter) })}
           </p>
         ) : (
           <div ref={listRef} onKeyDown={moveFocus} className="space-y-4">
@@ -130,20 +136,21 @@ export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailPr
               return (
                 <section
                   key={group.sceneId}
-                  aria-label={`Scene ${group.sceneId}`}
+                  aria-label={t("rail.sceneNumber", {
+                    number: sceneNumbers.get(group.sceneId) ?? 1,
+                  })}
                   data-testid={`shot-scene-${group.sceneId}`}
                   className="space-y-1.5"
                 >
-                  <h4 className="px-1 font-mono text-xs text-muted-foreground">
-                    <span className="block truncate" title={`Scene ${group.sceneId}`}>
-                      Scene {group.sceneId}
-                    </span>
-                    {totals && (
-                      <span className="block">
-                        {totals.count} {totals.count === 1 ? "shot" : "shots"} ·{" "}
-                        {formatSeconds(totals.seconds)}
-                      </span>
-                    )}
+                  <h4
+                    className="px-1.5 font-mono text-xs tracking-wider text-muted-foreground uppercase"
+                    title={
+                      totals
+                        ? `${t("shotCount", { count: totals.count })} · ${formatSeconds(totals.seconds)}`
+                        : undefined
+                    }
+                  >
+                    {t("rail.sceneNumber", { number: sceneNumbers.get(group.sceneId) ?? 1 })}
                   </h4>
                   <ul className="grid gap-2">
                     {group.shots.map((shot) => (
@@ -178,6 +185,7 @@ function ShotRailItem({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const { t } = useTranslation("shot-board");
   const statusId = useId();
   const label = shotLabel(shot);
   const lint = shotLintSummary(shot);
@@ -207,16 +215,16 @@ function ShotRailItem({
       onClick={onSelect}
       title={label}
       className={cn(
-        "group flex w-full flex-col items-center gap-1 rounded-xl p-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        selected ? "bg-accent" : "hover:bg-accent/60",
+        "group flex w-full justify-center rounded-xl p-0.5 transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
       )}
     >
       <span
         className={cn(
           "relative block overflow-hidden rounded-lg border-2 bg-media-well",
-          aspect.portrait ? "w-16" : "w-full",
+          aspect.portrait ? "w-[4.75rem]" : "w-full",
           selected ? "border-primary" : "border-transparent",
-          !shot.selected_take_id && "border-dashed border-border bg-transparent",
+          !shot.selected_take_id &&
+            "bg-[repeating-linear-gradient(135deg,transparent_0_8px,var(--border)_8px_9px)]",
           blocked && "border-destructive",
         )}
         style={{ aspectRatio: aspect.ratio }}
@@ -224,7 +232,7 @@ function ShotRailItem({
         {hasSelectedFrame && (
           <TakeMedia
             assetId={shot.last_frame_asset_id}
-            label={`${label} selected take last frame`}
+            label={t("rail.selectedFrame", { label })}
             maxBytes={FRAME_PREVIEW_MAX_BYTES}
             variant="cover"
           />
@@ -249,9 +257,6 @@ function ShotRailItem({
           )}
         />
       </span>
-      <span className="line-clamp-2 w-full text-xs text-muted-foreground group-aria-[current=true]:text-foreground">
-        {shot.title.trim() || label}
-      </span>
       {/* Full status for assistive technology; the dot carries it visually. */}
       <span id={statusId} className="sr-only">
         <StateBadge size="sm" tone="" testId="shot-generation-state">
@@ -268,10 +273,12 @@ function ShotRailItem({
         {shot.continuity_mode === "frame_chain" && (
           <StateBadge size="sm" tone="" testId="shot-continuity">
             <Link2 className="size-3" aria-hidden="true" />
-            Frame chain
+            {t("frameChain")}
           </StateBadge>
         )}
-        {!shot.selected_take_id && <span data-testid="shot-take-status">No selected take</span>}
+        {!shot.selected_take_id && (
+          <span data-testid="shot-take-status">{t("noSelectedTake")}</span>
+        )}
       </span>
     </button>
   );

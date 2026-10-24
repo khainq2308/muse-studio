@@ -63,38 +63,46 @@ test("a failed shot explains why and starts a new task only after confirmation",
 
   await page.goto(`/projects/${PROJECT_ID}/shot-board?shot=shot-1`);
 
-  const activity = page.getByTestId("generation-activity");
-  await expect(activity).toContainText("1 shot's latest generation failed");
-  await expect(activity.getByRole("link", { name: /Open Generation Queue/ })).toHaveAttribute(
-    "href",
-    `/projects/${PROJECT_ID}/queue-monitor`,
-  );
-
+  // The page has no activity bar: the selected shot's latest task explains the failure and
+  // links to the queue.
   const latest = page.getByTestId("shot-latest-task");
-  await expect(latest).toContainText("Failed");
+  await expect(latest).toContainText(/Failed|Thất bại/);
   await expect(latest).toContainText("Upstream returned HTTP 503 three times. (provider_error)");
+  await expect(
+    latest.getByRole("link", {
+      name: /Open Generation Queue|Mở Hàng đợi sinh media/,
+    }),
+  ).toHaveAttribute("href", `/projects/${PROJECT_ID}/queue-monitor`);
 
-  // Two connections exist, so the user picks one before generating.
-  const retry = latest.getByRole("button", { name: "Start a new task" });
+  // Two connections exist, so the user picks one before generating, from the composer's
+  // model chip.
+  const retry = latest.getByRole("button", { name: /^(?:Start a new task|Bắt đầu tác vụ mới)$/ });
   await expect(retry).toBeDisabled();
-  await page
-    .getByTestId("generation-setup")
-    .getByRole("button", { name: "Set up generation" })
+  const composer = page.getByTestId("shot-composer");
+  await composer
+    .getByRole("button", { name: /^(?:No provider chosen|Chưa chọn provider)$/ })
     .click();
-  await page.getByLabel("Connection").selectOption("conn-mock");
-  await page.getByLabel("Model").fill("muse-video-mock-v1");
-  await expect(page.getByTestId("generation-setup-summary")).toContainText(
-    "Generating with Mock provider (mock, no provider cost)",
+  const setup = page.getByRole("dialog", { name: /^(?:Generation setup|Cấu hình sinh take)$/ });
+  await expect(setup.getByTestId("generation-setup")).toBeVisible();
+  await setup.getByLabel(/^(?:Connection|Kết nối)$/).selectOption("conn-mock");
+  await setup.getByLabel("Model").fill("muse-video-mock-v1");
+  await expect(setup.getByTestId("connection-cost-label")).toContainText(
+    /Mock provider: no provider cost\.|Provider mock: không tốn chi phí provider\./,
   );
+  await setup.getByRole("button", { name: /^(?:Done|Xong)$/ }).click();
+  await expect(setup).toBeHidden();
+  await expect(
+    composer.getByRole("button", { name: "muse-video-mock-v1 · Mock provider", exact: true }),
+  ).toBeVisible();
 
   await retry.click();
   const confirm = page.getByRole("alertdialog");
-  await expect(confirm).toContainText("always creates a new task");
+  await expect(confirm).toContainText(/always creates a new task|luôn tạo tác vụ mới/);
   expect(requests.filter((r) => r.method === "POST")).toEqual([]);
-  await confirm.getByRole("button", { name: "Confirm new task" }).click();
+  await confirm.getByRole("button", { name: /^(?:Confirm new task|Xác nhận tác vụ mới)$/ }).click();
 
   await expect(page.getByTestId("shot-enqueue-result")).toContainText(
-    "Queued video task task-new-1",
+    /Queued video task task-new-1|Đã đưa tác vụ video vào hàng đợi: task-new-1/,
   );
   expect(
     requests

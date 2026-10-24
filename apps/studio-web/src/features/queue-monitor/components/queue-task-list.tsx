@@ -10,6 +10,7 @@ import {
   type QueueTaskAction,
   type QueueTaskReply,
 } from "@/features/queue-monitor/state";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 interface QueueTaskListProps {
@@ -29,6 +30,7 @@ export function QueueTaskList({
   replyError = null,
   onReply,
 }: QueueTaskListProps) {
+  const { t } = useTranslation("queue-monitor");
   const [cancelConfirmationId, setCancelConfirmationId] = useState<string | null>(null);
   const cancelButtons = useRef(new Map<string, HTMLButtonElement>());
   const keepTaskButton = useRef<HTMLButtonElement | null>(null);
@@ -115,11 +117,12 @@ export function QueueTaskList({
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Shot <span className="break-all font-medium text-foreground">{task.shot_id}</span>
+                  {t("task.shot")}{" "}
+                  <span className="break-all font-medium text-foreground">{task.shot_id}</span>
                   <span className="mx-2" aria-hidden="true">
                     ·
                   </span>
-                  {task.task_type} generation
+                  {t("task.generation", { type: task.task_type })}
                 </p>
               </div>
 
@@ -130,12 +133,12 @@ export function QueueTaskList({
                     variant="outline"
                     size="sm"
                     className="rounded-full"
-                    aria-label={`Pause task ${task.id}`}
+                    aria-label={t("task.pauseLabel", { id: task.id })}
                     disabled={busy}
                     onClick={() => runAction(task.id, "pause")}
                   >
                     <Pause className="size-4" aria-hidden="true" />
-                    Pause
+                    {t("task.pause")}
                   </Button>
                 )}
                 {canResume && (
@@ -144,12 +147,12 @@ export function QueueTaskList({
                     variant="outline"
                     size="sm"
                     className="rounded-full"
-                    aria-label={`Resume task ${task.id}`}
+                    aria-label={t("task.resumeLabel", { id: task.id })}
                     disabled={busy}
                     onClick={() => runAction(task.id, "resume")}
                   >
                     <Play className="size-4" aria-hidden="true" />
-                    Resume
+                    {t("task.resume")}
                   </Button>
                 )}
                 {canCancel && cancelConfirmationId !== task.id && (
@@ -158,7 +161,7 @@ export function QueueTaskList({
                     variant="outline"
                     size="sm"
                     className="rounded-full"
-                    aria-label={`Cancel task ${task.id}`}
+                    aria-label={t("task.cancelLabel", { id: task.id })}
                     aria-haspopup="dialog"
                     disabled={busy}
                     ref={(element) => {
@@ -168,7 +171,7 @@ export function QueueTaskList({
                     onClick={() => openCancelConfirmation(task.id)}
                   >
                     <XCircle className="size-4" aria-hidden="true" />
-                    Cancel
+                    {t("task.cancel")}
                   </Button>
                 )}
               </div>
@@ -176,35 +179,39 @@ export function QueueTaskList({
 
             <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
               <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">Connection</dt>
+                <dt className="text-xs text-muted-foreground">{t("task.connection")}</dt>
                 <dd className="break-all font-medium">{task.connection_id}</dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">Model</dt>
+                <dt className="text-xs text-muted-foreground">{t("task.model")}</dt>
                 <dd className="break-all font-medium">{task.model_id}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Attempts / polls</dt>
+                <dt className="text-xs text-muted-foreground">{t("task.attemptsPolls")}</dt>
                 <dd className="font-medium tabular-nums">
-                  {task.attempt_count}/{task.max_attempts} attempts · {task.poll_count}/
-                  {task.max_polls} polls
+                  {t("task.attemptsPollsValue", {
+                    attempts: task.attempt_count,
+                    maxAttempts: task.max_attempts,
+                    polls: task.poll_count,
+                    maxPolls: task.max_polls,
+                  })}
                 </dd>
               </div>
               {task.external_task_id && (
                 <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">Provider task</dt>
+                  <dt className="text-xs text-muted-foreground">{t("task.providerTask")}</dt>
                   <dd className="break-all font-medium">{task.external_task_id}</dd>
                 </div>
               )}
               {task.account_used && (
                 <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">Account</dt>
+                  <dt className="text-xs text-muted-foreground">{t("task.account")}</dt>
                   <dd className="break-all font-medium">{task.account_used}</dd>
                 </div>
               )}
               {task.result_asset_id && (
                 <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">Result asset</dt>
+                  <dt className="text-xs text-muted-foreground">{t("task.resultAsset")}</dt>
                   <dd className="break-all font-medium">{task.result_asset_id}</dd>
                 </div>
               )}
@@ -222,8 +229,7 @@ export function QueueTaskList({
                 />
               ) : (
                 <p className="mt-4 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm">
-                  The provider is waiting for input but did not send a question yet. Refresh to
-                  check again.
+                  {t("task.waitingNoQuestion")}
                 </p>
               ))}
 
@@ -234,20 +240,23 @@ export function QueueTaskList({
                   "text-sm text-destructive",
                 )}
               >
-                <span className="font-semibold">Last error:</span> {task.error_message_redacted}
+                <span className="font-semibold">{t("task.lastError")}</span>{" "}
+                {task.error_message_redacted}
               </p>
             )}
 
             {task.history_log.length > 0 && (
               <p className="mt-3 text-xs text-muted-foreground">
-                Latest event: {task.history_log[task.history_log.length - 1]}
+                {t("task.latestEvent", {
+                  event: task.history_log[task.history_log.length - 1],
+                })}
               </p>
             )}
 
             {cancelConfirmationId === task.id && canCancel && (
               <div
                 role="alertdialog"
-                aria-label={`Confirm cancellation for task ${task.id}`}
+                aria-label={t("task.confirmCancelLabel", { id: task.id })}
                 aria-describedby={`cancel-confirmation-${task.id}`}
                 onKeyDown={(event) => onConfirmationKeyDown(event, task.id)}
                 className={cn(
@@ -256,7 +265,7 @@ export function QueueTaskList({
                 )}
               >
                 <p id={`cancel-confirmation-${task.id}`} className="text-sm">
-                  Cancel this task? This cannot be undone and may stop generation.
+                  {t("task.confirmCancelText")}
                 </p>
                 <div className="flex items-center gap-2">
                   <Button
@@ -268,7 +277,7 @@ export function QueueTaskList({
                       onAction(task.id, "cancel");
                     }}
                   >
-                    Confirm cancel
+                    {t("task.confirmCancel")}
                   </Button>
                   <Button
                     type="button"
@@ -277,7 +286,7 @@ export function QueueTaskList({
                     ref={keepTaskButton}
                     onClick={() => dismissCancelConfirmation(task.id)}
                   >
-                    Keep task
+                    {t("task.keepTask")}
                   </Button>
                 </div>
               </div>

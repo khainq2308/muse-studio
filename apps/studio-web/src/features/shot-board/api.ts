@@ -53,7 +53,8 @@ export function useUpdateShot(projectId: string) {
   });
   const { mutate: rawMutate } = mutation;
   const mutate = useCallback(
-    (variables: ShotUpdateVariables) => rawMutate({ ...variables, projectId, sessionVersion }),
+    (variables: ShotUpdateVariables, options?: { onSuccess?: () => void }) =>
+      rawMutate({ ...variables, projectId, sessionVersion }, { onSuccess: options?.onSuccess }),
     [projectId, rawMutate, sessionVersion],
   );
   return { ...mutation, mutate };

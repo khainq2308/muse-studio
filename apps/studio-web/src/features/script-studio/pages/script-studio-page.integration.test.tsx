@@ -516,9 +516,9 @@ describe("ScriptStudioPage", () => {
     expect(applyDraftBtn).toBeInTheDocument();
 
     const revisionsList = await within(importPanel).findByTestId("script-revisions-list");
-    expect(revisionsList).toHaveTextContent("Saved Script Revisions (1)");
+    expect(revisionsList).toHaveTextContent("Các revision kịch bản đã lưu (1)");
     expect(within(revisionsList).getByTestId("script-revision-scr_draft01")).toHaveTextContent(
-      "Draft",
+      "Bản nháp",
     );
 
     await user.click(applyDraftBtn);
@@ -612,7 +612,7 @@ describe("ScriptStudioPage", () => {
     );
     const warning = within(importPanel).getByTestId("existing-pipeline-overwrite-warning");
     expect(warning).toBeInTheDocument();
-    expect(warning).toHaveTextContent(/Project already has 1 shot/);
+    expect(warning).toHaveTextContent(/Dự án đã có 1 shot/);
   });
 
   it("shows unverified pipeline status warning when pipeline query fails and Apply is checked", async () => {
@@ -642,7 +642,7 @@ describe("ScriptStudioPage", () => {
       "pipeline-check-unverified-warning",
     );
     expect(unverifiedWarning).toBeInTheDocument();
-    expect(unverifiedWarning).toHaveTextContent(/Could not verify current pipeline status/);
+    expect(unverifiedWarning).toHaveTextContent(/Không kiểm tra được trạng thái pipeline hiện tại/);
   });
 
   it("shows checking status and disables submit button while verifying pipeline data", async () => {
@@ -679,7 +679,9 @@ describe("ScriptStudioPage", () => {
     );
 
     expect(within(importPanel).getByTestId("pipeline-checking-status")).toBeInTheDocument();
-    const submitBtn = within(importPanel).getByRole("button", { name: "Verifying pipeline..." });
+    const submitBtn = within(importPanel).getByRole("button", {
+      name: "Đang kiểm tra pipeline...",
+    });
     expect(submitBtn).toBeDisabled();
 
     resolveShots();
@@ -753,7 +755,7 @@ describe("ScriptStudioPage", () => {
     await waitFor(() => expect(importPanel).toBeVisible());
     await waitFor(() => {
       expect(within(importPanel).getByTestId("active-shots-count")).toHaveTextContent(
-        "— active shots",
+        "— shot đang hoạt động",
       );
     });
   });
@@ -769,7 +771,7 @@ describe("ScriptStudioPage", () => {
     // Without a view in the URL both views stay hidden until the page derives one.
     await waitFor(() => expect(importPanel).toBeVisible());
     expect(within(importPanel).getByTestId("local-outline-disclaimer")).toHaveTextContent(
-      "Local outline preview — not analyzer output",
+      "Dàn ý xem trước cục bộ — không phải kết quả phân tích",
     );
     await user.type(
       within(importPanel).getByLabelText("Nội dung kịch bản"),
@@ -779,13 +781,13 @@ describe("ScriptStudioPage", () => {
     const outline = within(importPanel).getByTestId("local-scene-outline");
     const items = within(outline).getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent("Before first scene");
+    expect(items[0]).toHaveTextContent("Trước cảnh đầu tiên");
     expect(items[1]).toHaveTextContent("#1");
     expect(items[1]).toHaveTextContent("SCENE 1: Neon Alley");
     expect(within(outline).queryByRole("button")).not.toBeInTheDocument();
     expect(importPanel).not.toHaveTextContent(/Opening Sequence/);
     expect(within(importPanel).getByTestId("local-scene-count")).toHaveTextContent(
-      "Local preview: 1 scene",
+      "Xem trước cục bộ: 1 cảnh",
     );
   });
 
@@ -808,10 +810,10 @@ describe("ScriptStudioPage", () => {
     mount();
 
     const errorBox = await screen.findByTestId("reference-asset-error-ast_ref1");
-    expect(errorBox).toHaveTextContent("Preview unavailable");
+    expect(errorBox).toHaveTextContent("Không xem trước được");
     await user.click(
       within(errorBox).getByRole("button", {
-        name: "Retry loading Ảnh tham chiếu của Detective Linh",
+        name: "Thử lại tải Ảnh tham chiếu của Detective Linh",
       }),
     );
     expect(await screen.findByTestId("reference-asset-image-ast_ref1")).toBeInTheDocument();

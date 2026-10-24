@@ -78,7 +78,7 @@ describe("ShotDetails", () => {
     expect(field(details, "Shot sau")).toHaveTextContent("shot-gone");
     expect(screen.getByTestId("shot-first-frame")).toHaveTextContent("asset-ff");
     expect(field(details, "Take đã chọn")).toHaveTextContent("take-7");
-    expect(field(details, "Chế độ nhất quán")).toHaveTextContent("Nối khung hình");
+    expect(field(details, "Chế độ continuity")).toHaveTextContent("Nối frame");
   });
 });
 
@@ -90,11 +90,15 @@ describe("ShotPromptLint", () => {
       ],
     });
     render(<ShotPromptLint shot={shot} />);
+    expect(screen.getByRole("heading", { name: /^Prompt(?! Linter)/ })).toBeInTheDocument();
     expect(screen.getByTestId("shot-prompt-final")).toHaveTextContent(
       "wide static shot of the hero walking into the hall",
     );
     expect(screen.getByTestId("shot-prompt-final").tagName).toBe("P");
+    expect(screen.getByTestId("shot-prompt-lint-state")).toHaveTextContent(/^1 lỗi chặn$/);
+    // The negative prompt and hash fold away in a disclosure.
     expect(screen.getByTestId("shot-negative-prompt")).toHaveTextContent(/^—$/);
+    expect(screen.getByTestId("shot-negative-prompt").closest("details")).not.toBeNull();
     expect(
       within(
         screen.getByRole("list", { name: "Prompt Linter cho Shot 1 · Hero enters" }),
@@ -104,6 +108,8 @@ describe("ShotPromptLint", () => {
 
     render(<ShotPromptLint shot={bareShot} />);
     expect(screen.getByTestId("shot-prompt-final")).toHaveTextContent(/^—$/);
-    expect(screen.getByText("Prompt Linter: không có vấn đề")).toBeInTheDocument();
+    expect(screen.getByTestId("shot-prompt-lint-state")).toHaveTextContent(/Không có lỗi lint$/);
+    // Without issues there is no linter list.
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 });

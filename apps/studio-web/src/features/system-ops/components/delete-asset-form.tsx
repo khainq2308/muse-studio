@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import { useDeleteAsset } from "@/features/system-ops/api";
@@ -9,16 +10,20 @@ import { useSessionStore } from "@/lib/stores/session-store";
 
 /** Delete one asset by its global ID, with an explicit confirmation (forced or not). */
 export function DeleteAssetForm() {
+  const { t } = useTranslation("system-ops");
   const activeAdminToken = useSessionStore((state) => state.adminToken);
   const deleteAsset = useDeleteAsset();
   const [deleteAssetIdInput, setDeleteAssetIdInput] = useState("");
   const [forceDeleteAsset, setForceDeleteAsset] = useState(false);
   const [confirmDeleteAsset, setConfirmDeleteAsset] = useState(false);
-  const [deleteAssetStatus, setDeleteAssetStatus] = useState<string | null>(null);
+  const [deleteAssetStatus, setDeleteAssetStatus] = useState<{
+    id: string;
+    force: boolean;
+  } | null>(null);
 
   return (
     <form
-      aria-label="Delete asset by ID"
+      aria-label={t("deleteAsset.formAria")}
       className="space-y-2.5"
       onSubmit={(event) => {
         event.preventDefault();
@@ -27,19 +32,16 @@ export function DeleteAssetForm() {
         setConfirmDeleteAsset(true);
       }}
     >
-      <p className="text-xs text-muted-foreground">
-        The Orchestrator has no asset listing endpoint, so assets are deleted by ID. Asset IDs are
-        global: the asset is removed from whichever project owns it.
-      </p>
+      <p className="text-xs text-muted-foreground">{t("deleteAsset.hint")}</p>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
-          aria-label="Asset ID to delete"
+          aria-label={t("deleteAsset.idLabel")}
           value={deleteAssetIdInput}
           onChange={(event) => {
             setDeleteAssetIdInput(event.target.value);
             setConfirmDeleteAsset(false);
           }}
-          placeholder="Asset ID to delete"
+          placeholder={t("deleteAsset.idLabel")}
           className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 font-mono text-xs sm:flex-1"
         />
         <label className="flex items-center gap-1.5 text-xs">
@@ -52,7 +54,7 @@ export function DeleteAssetForm() {
             }}
             className="rounded border-input"
           />
-          <span>Force</span>
+          <span>{t("deleteAsset.force")}</span>
         </label>
         <Button
           type="submit"
@@ -61,22 +63,22 @@ export function DeleteAssetForm() {
           disabled={!deleteAssetIdInput.trim() || deleteAsset.isPending || confirmDeleteAsset}
         >
           <Trash2 className="size-3.5" aria-hidden="true" />
-          Delete asset
+          {t("deleteAsset.submit")}
         </Button>
       </div>
       {confirmDeleteAsset && deleteAssetIdInput.trim() && (
         <ConfirmActionDialog
           title={
             forceDeleteAsset
-              ? `Force delete asset ${deleteAssetIdInput.trim()}?`
-              : `Delete asset ${deleteAssetIdInput.trim()}?`
+              ? t("deleteAsset.forceConfirmTitle", { id: deleteAssetIdInput.trim() })
+              : t("deleteAsset.confirmTitle", { id: deleteAssetIdInput.trim() })
           }
           confirmLabel={
             deleteAsset.isPending
-              ? "Deleting..."
+              ? t("deleting")
               : forceDeleteAsset
-                ? "Force delete asset"
-                : "Delete asset"
+                ? t("deleteAsset.forceConfirmAction")
+                : t("deleteAsset.confirmAction")
           }
           destructive
           isSubmitting={deleteAsset.isPending}
@@ -90,35 +92,27 @@ export function DeleteAssetForm() {
                   setDeleteAssetIdInput("");
                   setConfirmDeleteAsset(false);
                   setForceDeleteAsset(false);
-                  setDeleteAssetStatus(`Asset ${assetId} was ${force ? "force " : ""}deleted.`);
+                  setDeleteAssetStatus({ id: assetId, force });
                 },
               },
             );
           }}
           onCancel={() => setConfirmDeleteAsset(false)}
         >
-          {forceDeleteAsset ? (
-            <p>
-              Force deletes even if referenced by takes/shots, Story Bible entries or timeline
-              clips; those references are detached. The file is removed permanently.
-            </p>
-          ) : (
-            <p>
-              The asset file is removed permanently. The delete is refused if takes, shots or
-              timeline clips still reference it.
-            </p>
-          )}
-          <p>The asset is removed from whichever project owns it, not only one project.</p>
+          {forceDeleteAsset ? <p>{t("deleteAsset.forceBody")}</p> : <p>{t("deleteAsset.body")}</p>}
+          <p>{t("deleteAsset.scope")}</p>
         </ConfirmActionDialog>
       )}
       {deleteAsset.isError && (
         <ActionError
-          message={actionErrorMessage(deleteAsset.error, activeAdminToken, "delete the asset")}
+          message={actionErrorMessage(deleteAsset.error, activeAdminToken, t("deleteAsset.action"))}
         />
       )}
       {deleteAssetStatus && !deleteAsset.isError && (
         <p role="status" className="text-xs text-success">
-          {deleteAssetStatus}
+          {t(deleteAssetStatus.force ? "deleteAsset.forceDeleted" : "deleteAsset.deleted", {
+            id: deleteAssetStatus.id,
+          })}
         </p>
       )}
     </form>

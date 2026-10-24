@@ -63,11 +63,15 @@ test("production build deep link renders the Generation Queue and uses the same-
   await expect(route).toHaveAttribute("data-project-id", "test-project");
   await expect(route).toHaveAttribute("data-module", "queue-monitor");
   await expect(page.getByRole("link", { name: /^MuseStudio/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Generation Queue" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^(?:Generation Queue|Hàng đợi sinh media)$/i }),
+  ).toBeVisible();
   await expect(page.getByTestId("queue-monitor-page")).toBeVisible();
-  await expect(page.getByText("No queue tasks yet", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Provider connections" })).toHaveCount(0);
+  await expect(page.getByText(/^(?:No queue tasks yet|Chưa có tác vụ nào)$/i)).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(?:Projects|Dự án)$/i })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: /^(?:Provider connections|Connections|Kết nối)$/i }),
+  ).toHaveCount(0);
   await expect.poll(() => requestedFetchUrls.map(({ pathname }) => pathname)).toContain("/healthz");
   expect(requestedFetchUrls.map(({ pathname }) => pathname)).toContain("/api/v1/queue/tasks");
   // The project list is the only contract for validating that a deep-linked project exists.

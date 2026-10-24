@@ -119,26 +119,36 @@ test("an operator answers a provider question with an option", async ({ page }) 
   await page.goto("/projects/test-project/queue-monitor");
 
   const task = page.getByTestId("queue-task-task-awaiting-1");
-  await expect(task.getByTestId("queue-task-state")).toHaveText("Awaiting input");
-  await expect(page.getByTestId("queue-awaiting-input-banner")).toContainText(
-    "1 task in this project is waiting for your answer.",
+  await expect(task.getByTestId("queue-task-state")).toHaveText(
+    /^(?:Awaiting input|Chờ phản hồi)$/i,
   );
-  const question = page.getByRole("region", { name: "Question" });
+  await expect(page.getByTestId("queue-awaiting-input-banner")).toContainText(
+    /1 (?:task in this project is waiting for your answer|tác vụ trong dự án này đang chờ bạn trả lời)\./,
+  );
+  const question = page.getByRole("region", { name: /^(?:Question|Câu hỏi)$/i });
   await expect(question).toContainText(QUESTION_TEXT);
   await expect(question.locator("img")).toHaveCount(0);
   expect(
     await page.evaluate(() => (window as { __injected?: boolean }).__injected),
   ).toBeUndefined();
-  await expect(task.getByRole("button", { name: "Pause task task-awaiting-1" })).toHaveCount(0);
-  await expect(task.getByRole("button", { name: "Cancel task task-awaiting-1" })).toBeEnabled();
+  await expect(
+    task.getByRole("button", {
+      name: /^(?:Pause task|Tạm dừng tác vụ) task-awaiting-1$/i,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    task.getByRole("button", {
+      name: /^(?:Cancel task|Huỷ tác vụ) task-awaiting-1$/i,
+    }),
+  ).toBeEnabled();
 
   await page.screenshot({ path: "test-results/queue-monitor-awaiting-input.png", fullPage: true });
 
   await question.getByRole("button", { name: "Anime" }).click();
 
   await expect.poll(() => replyBodies).toEqual([{ choice: "Anime" }]);
-  await expect(task.getByTestId("queue-task-state")).toHaveText("Running");
-  await expect(page.getByRole("region", { name: "Question" })).toHaveCount(0);
+  await expect(task.getByTestId("queue-task-state")).toHaveText(/^(?:Running|Đang chạy)$/i);
+  await expect(page.getByRole("region", { name: /^(?:Question|Câu hỏi)$/i })).toHaveCount(0);
   await expect(page.getByTestId("queue-awaiting-input-banner")).toHaveCount(0);
 });
 
@@ -146,13 +156,15 @@ test("a reply to a question that is no longer pending explains the conflict", as
   const { replyBodies } = await mockApi(page, 409);
   await page.goto("/projects/test-project/queue-monitor");
 
-  const question = page.getByRole("region", { name: "Question" });
-  await question.getByRole("textbox", { name: "Or write an answer" }).fill("  Noir  ");
-  await question.getByRole("button", { name: "Send answer" }).click();
+  const question = page.getByRole("region", { name: /^(?:Question|Câu hỏi)$/i });
+  await question
+    .getByRole("textbox", { name: /^(?:Or write an answer|Hoặc viết câu trả lời)$/i })
+    .fill("  Noir  ");
+  await question.getByRole("button", { name: /^(?:Send answer|Gửi câu trả lời)$/i }).click();
 
   await expect.poll(() => replyBodies).toEqual([{ text: "Noir" }]);
   await expect(page.getByRole("alert")).toContainText(
-    "This question is no longer waiting for an answer.",
+    /This question is no longer waiting for an answer\.|Câu hỏi này không còn chờ trả lời\./,
   );
-  await expect(page.getByTestId("queue-task-state")).toHaveText("Running");
+  await expect(page.getByTestId("queue-task-state")).toHaveText(/^(?:Running|Đang chạy)$/i);
 });

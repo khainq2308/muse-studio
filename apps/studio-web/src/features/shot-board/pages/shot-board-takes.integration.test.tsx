@@ -179,7 +179,7 @@ async function openReview(shotLabel: string) {
 
 /** Shows a take in the viewer and its detail card. */
 async function focusTake(user: ReturnType<typeof userEvent.setup>, label: string) {
-  await user.click(await screen.findByRole("button", { name: `Show ${label}` }));
+  await user.click(await screen.findByRole("button", { name: `Xem ${label}` }));
   return screen.findByTestId(/^take-detail-/);
 }
 
@@ -191,39 +191,63 @@ describe("Shot Board take review", () => {
 
     const user = await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
-    const items = await within(panel).findAllByRole("listitem");
-    expect(items.map((item) => item.getAttribute("data-testid"))).toEqual([
-      "take-take-1",
-      "take-take-2",
-    ]);
+    const strip = await within(panel).findByRole("list", { name: "Các take" });
+    await within(strip).findByTestId("take-take-1");
+    expect(
+      within(strip)
+        .getAllByRole("listitem")
+        .map((item) => item.getAttribute("data-testid"))
+        .filter(Boolean),
+    ).toEqual(["take-take-1", "take-take-2"]);
+    // A/B checkboxes only appear in compare mode; the "+" tile starts a new take.
+    expect(within(strip).queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(within(strip).getByRole("button", { name: "Sinh take mới" })).toBeEnabled();
 
-    // The selected take opens in the viewer and the detail card.
+    // The selected take opens in the viewer and the detail bar.
     const first = within(panel).getByTestId("take-detail-take-1");
-    expect(within(panel).getByRole("button", { name: "Show Take 1" })).toHaveAttribute(
+    expect(within(panel).getByRole("button", { name: "Xem Take 1" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(within(first).getByTestId("take-selected-badge")).toHaveTextContent("Selected");
-    expect(within(first).getByTestId("take-created-at")).toHaveAttribute(
+    expect(within(first).getByTestId("take-selected-badge")).toHaveTextContent("Đã chọn");
+    // An already selected take offers no Select action.
+    expect(within(first).queryByRole("button", { name: "Chọn Take 1" })).not.toBeInTheDocument();
+    // Provenance lives in the info popover.
+    expect(screen.queryByTestId("take-info-take-1")).not.toBeInTheDocument();
+    await user.click(within(first).getByRole("button", { name: "Thông tin Take 1" }));
+    const firstInfo = await screen.findByTestId("take-info-take-1");
+    expect(within(firstInfo).getByTestId("take-created-at")).toHaveAttribute(
       "datetime",
       "2026-10-23T10:15:30.000Z",
     );
-    expect(within(first).getByRole("button", { name: "Take 1 is selected" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("take-info-take-1")).not.toBeInTheDocument());
 
-    const thumb = await within(first).findByRole("img", { name: "Take 1 first frame" });
+    // Strip tiles show each take's last frame as a decorative still (the tile button names the
+    // take), downloaded with the admin token.
+    const thumb = await within(within(strip).getByTestId("take-take-1")).findByTestId(
+      "take-media-cover",
+    );
     expect(thumb.getAttribute("src")).toMatch(/^blob:media-/);
+    expect(thumb.parentElement).toHaveAttribute("data-asset-id", "frame-1-last");
     const frameRequest = requests.find(
-      (request) => request.pathname === "/api/v1/assets/frame-1-first/download",
+      (request) => request.pathname === "/api/v1/assets/frame-1-last/download",
     );
     expect(frameRequest?.token).toBe("test-token");
+    const secondThumb = await within(within(strip).getByTestId("take-take-2")).findByTestId(
+      "take-media-cover",
+    );
+    expect(secondThumb.parentElement).toHaveAttribute("data-asset-id", "frame-2-last");
     // Videos are not downloaded for the strip or the viewer; only frames are.
     expect(requests.some((request) => request.pathname.startsWith("/api/v1/assets/video-"))).toBe(
       false,
     );
 
     // Play shows the take's video in the viewer.
-    await user.click(within(first).getByRole("button", { name: "Preview Take 1" }));
-    const video = await within(screen.getByTestId("shot-viewer")).findByLabelText("Take 1 media");
+    await user.click(within(first).getByRole("button", { name: "Xem trước Take 1" }));
+    const video = await within(screen.getByTestId("shot-viewer")).findByLabelText(
+      "Media của Take 1",
+    );
     expect(video.tagName).toBe("VIDEO");
     expect(create.mock.calls.some(([blob]) => (blob as Blob).type === "video/mp4")).toBe(true);
     const videoUrl = video.getAttribute("src");
@@ -232,19 +256,20 @@ describe("Shot Board take review", () => {
     const second = await focusTake(user, "Take 2");
     expect(second).toHaveAttribute("data-testid", "take-detail-take-2");
     await waitFor(() => expect(revoke.mock.calls.map(([url]) => url)).toContain(videoUrl));
-    expect(within(second).getByTestId("take-created-at")).toHaveAttribute(
+    expect(within(second).getByTestId("take-continuity-badge")).toHaveTextContent(
+      "Đã gắn cờ continuity",
+    );
+    expect(within(second).getByTestId("take-notes")).toHaveTextContent("Scarf switches shoulders.");
+    expect(within(second).getByRole("button", { name: "Chọn Take 2" })).toBeEnabled();
+    await user.click(within(second).getByRole("button", { name: "Thông tin Take 2" }));
+    const secondInfo = await screen.findByTestId("take-info-take-2");
+    expect(within(secondInfo).getByTestId("take-created-at")).toHaveAttribute(
       "datetime",
       "2026-10-23T10:20:00.000Z",
     );
-    expect(within(second).getByTestId("take-continuity-badge")).toHaveTextContent(
-      "Continuity flagged",
-    );
-    expect(within(second).getByTestId("take-notes")).toHaveTextContent("Scarf switches shoulders.");
-    expect(second).toHaveTextContent("muse-video-v2");
-    expect(second).toHaveTextContent("task-2");
-    expect(
-      within(second).getByRole("img", { name: "Take 2 first frame: No first frame" }),
-    ).toBeInTheDocument();
+    expect(secondInfo).toHaveTextContent("muse-video-v2");
+    expect(secondInfo).toHaveTextContent("task-2");
+    await user.keyboard("{Escape}");
 
     const created = create.mock.results.map((result) => result.value as string);
     // Opening another shot unmounts this shot's takes and releases every object URL they created.
@@ -262,23 +287,25 @@ describe("Shot Board take review", () => {
     const user = await openReview("Shot 1 · Hero enters");
 
     const viewer = await screen.findByTestId("shot-viewer");
-    const still = await within(viewer).findByRole("img", { name: "Viewer: Take 1 last frame" });
+    const still = await within(viewer).findByRole("img", {
+      name: "Trình xem: frame cuối của Take 1",
+    });
     expect(still.getAttribute("src")).toMatch(/^blob:media-/);
     expect(requests.some((request) => request.pathname.startsWith("/api/v1/assets/video-"))).toBe(
       false,
     );
 
-    await user.click(screen.getByRole("button", { name: "Preview Take 1" }));
-    const video = await within(viewer).findByLabelText("Take 1 media");
+    await user.click(screen.getByRole("button", { name: "Xem trước Take 1" }));
+    const video = await within(viewer).findByLabelText("Media của Take 1");
     expect(video.tagName).toBe("VIDEO");
     expect(
       requests.filter((request) => request.pathname === "/api/v1/assets/video-1/download"),
     ).toHaveLength(1);
     const videoUrl = video.getAttribute("src");
 
-    await user.click(screen.getByRole("button", { name: "Hide Take 1" }));
+    await user.click(screen.getByRole("button", { name: "Ẩn Take 1" }));
     expect(
-      await within(viewer).findByRole("img", { name: "Viewer: Take 1 last frame" }),
+      await within(viewer).findByRole("img", { name: "Trình xem: frame cuối của Take 1" }),
     ).toBeInTheDocument();
     await waitFor(() => expect(revoke.mock.calls.map(([url]) => url)).toContain(videoUrl));
   });
@@ -295,12 +322,17 @@ describe("Shot Board take review", () => {
     mount();
 
     await openReview("Shot 2 · Chase");
-    expect(await screen.findByText("Chưa có take nào")).toBeInTheDocument();
+    const empty = await screen.findByTestId("shot-take-review-shot-2");
+    expect(
+      await within(empty).findByText("Bấm Sinh take để tạo take đầu tiên cho shot này."),
+    ).toBeInTheDocument();
+    // With fewer than two takes there is nothing to compare.
+    expect(within(empty).queryByRole("button", { name: "So sánh A/B" })).not.toBeInTheDocument();
 
     await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     expect(await within(panel).findByRole("alert")).toHaveTextContent(
-      "Token quản trị cấu hình bị từ chối khi đọc takes. Hãy cập nhật token và kết nối lại.",
+      "Token quản trị cấu hình bị từ chối khi đọc danh sách take. Hãy cập nhật token và kết nối lại.",
     );
   });
 
@@ -328,35 +360,43 @@ describe("Shot Board take review", () => {
 
     const user = await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
-    await within(panel).findAllByRole("listitem");
-    const compareButton = within(panel).getByRole("button", { name: "Compare A/B" });
-    expect(compareButton).toBeDisabled();
-    await user.click(within(panel).getByRole("checkbox", { name: "Compare Take 1" }));
-    await user.click(within(panel).getByRole("checkbox", { name: "Compare Take 2" }));
+    await within(panel).findByTestId("take-take-1");
+    const compareButton = within(panel).getByRole("button", { name: "So sánh A/B" });
+    expect(compareButton).toHaveAttribute("aria-pressed", "false");
+    expect(within(panel).queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(compareButton);
+    expect(compareButton).toHaveAttribute("aria-pressed", "true");
+    expect(within(panel).getByText(/Chọn hai take để so sánh \(0\/2\)/)).toBeInTheDocument();
+    await user.click(within(panel).getByRole("checkbox", { name: "So sánh Take 1" }));
+    expect(compareButton).toHaveAccessibleName("So sánh A/B");
+    await user.click(within(panel).getByRole("checkbox", { name: "So sánh Take 2" }));
+    expect(within(panel).getByText("A: Take 1 · B: Take 2")).toBeInTheDocument();
+    // With two picked, the same button opens the compare; nothing is fetched before.
+    expect(requests.some((request) => request.pathname.endsWith("/compare-takes"))).toBe(false);
+    expect(compareButton).toHaveAccessibleName("Mở so sánh");
     await user.click(compareButton);
 
-    const compare = await within(panel).findByTestId("take-compare");
+    const dialog = await screen.findByRole("dialog");
+    const compare = await within(dialog).findByTestId("take-compare");
     expect(
-      within(compare).getByRole("heading", { name: /A\/B compare: Take 1 vs Take 2/ }),
+      within(compare).getByRole("heading", { name: /So sánh A\/B: Take 1 và Take 2/ }),
     ).toHaveFocus();
-    expect(within(compare).getByTestId("compare-same-model")).toHaveTextContent("Different model");
-    expect(within(compare).getByTestId("compare-same-prompt")).toHaveTextContent(
-      "Different prompt",
-    );
+    expect(within(compare).getByTestId("compare-same-model")).toHaveTextContent("Khác model");
+    expect(within(compare).getByTestId("compare-same-prompt")).toHaveTextContent("Khác prompt");
     expect(requests.find((request) => request.pathname.endsWith("/compare-takes"))?.search).toBe(
       "?take_a_id=take-1&take_b_id=take-2",
     );
     expect(
       within(within(compare).getByTestId("compare-side-A")).getByRole("button", {
-        name: "Take 1 is selected",
+        name: "Đã chọn Take 1",
       }),
     ).toBeDisabled();
 
     const shotLoadsBefore = requests.filter((r) => r.pathname.endsWith("/project-1/shots")).length;
-    await user.click(within(compare).getByRole("button", { name: "Select Take 2 (side B)" }));
+    await user.click(within(compare).getByRole("button", { name: "Chọn Take 2 (bên B)" }));
 
     const result = await within(panel).findByTestId("take-selection-result");
-    expect(result).toHaveTextContent("Take 2 selected.");
+    expect(result).toHaveTextContent("Đã chọn Take 2.");
     expect(result).toHaveTextContent("frame-2-last");
     expect(within(result).getByTestId("take-selection-downstream")).toHaveTextContent(
       "Shot 2 · Chase",
@@ -401,38 +441,40 @@ describe("Shot Board take review", () => {
     await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     await within(panel).findAllByRole("listitem");
-    await user.click(within(panel).getByRole("button", { name: "Flag continuity on Take 1" }));
+    await user.click(within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" }));
 
     const form = within(panel).getByTestId("continuity-flag-form-take-1");
-    const notes = within(form).getByLabelText("Director notes");
+    const notes = within(form).getByLabelText("Ghi chú của đạo diễn");
     expect(notes).toHaveFocus();
-    await user.click(within(form).getByRole("button", { name: "Flag continuity" }));
-    expect(within(form).getByText(/Describe the continuity problem/)).toBeInTheDocument();
+    await user.click(within(form).getByRole("button", { name: "Gắn cờ continuity" }));
+    expect(within(form).getByText(/Hãy mô tả vấn đề continuity/)).toBeInTheDocument();
 
     await user.type(notes, "Lamp is missing.");
-    await user.click(within(form).getByRole("checkbox", { name: "Regenerate this shot now" }));
-    await user.click(within(form).getByRole("button", { name: "Flag and regenerate" }));
+    await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
+    await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
 
     const confirm = within(form).getByRole("alertdialog");
-    expect(confirm).toHaveTextContent("Mock provider (no provider cost)");
+    expect(confirm).toHaveTextContent("Provider mock (không tốn chi phí provider)");
     expect(confirm).toHaveTextContent("muse-video-mock-v1");
-    await user.click(within(confirm).getByRole("button", { name: "Confirm and regenerate" }));
+    await user.click(within(confirm).getByRole("button", { name: "Xác nhận và sinh lại" }));
 
     expect(await within(form).findByRole("alert")).toHaveTextContent(
-      "Yêu cầu sinh lại bị từ chối: Shot has Prompt Linter blockers. Cờ báo lỗi có thể đã được lưu",
+      "Yêu cầu sinh lại bị từ chối: Shot has Prompt Linter blockers. Cờ continuity có thể đã được lưu",
     );
 
-    await user.click(within(form).getByRole("button", { name: "Flag and regenerate" }));
+    await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
     await user.click(
       within(within(form).getByRole("alertdialog")).getByRole("button", {
-        name: "Confirm and regenerate",
+        name: "Xác nhận và sinh lại",
       }),
     );
 
     const result = await within(panel).findByTestId("take-flag-result");
-    expect(result).toHaveTextContent("Continuity flag saved on Take 1.");
+    expect(result).toHaveTextContent("Đã lưu cờ continuity cho Take 1.");
     expect(within(result).getByTestId("regenerated-task-id")).toHaveTextContent("task-regen-1");
-    expect(within(result).getByText("Follow regeneration in Generation Queue")).toBeInTheDocument();
+    expect(
+      within(result).getByText("Theo dõi việc sinh lại trong Hàng đợi sinh media"),
+    ).toBeInTheDocument();
     expect(within(panel).queryByTestId("continuity-flag-form-take-1")).not.toBeInTheDocument();
 
     const flags = requests.filter((request) => request.pathname.endsWith("/flag-continuity"));
@@ -461,19 +503,19 @@ describe("Shot Board take review", () => {
     const user = await openReview("Shot 1 · Hero enters");
 
     await focusTake(user, "Take 2");
-    await user.click(screen.getByRole("button", { name: "Flag continuity on Take 2" }));
+    await user.click(screen.getByRole("button", { name: "Sửa cờ continuity của Take 2" }));
     const form = screen.getByTestId("continuity-flag-form-take-2");
-    await user.type(within(form).getByLabelText("Director notes"), "Hat changes colour.");
+    await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Hat changes colour.");
 
     // Other takes cannot replace the take whose form is open.
-    expect(screen.getByRole("button", { name: "Show Take 1" })).toBeDisabled();
-    expect(within(form).getByLabelText("Director notes")).toHaveValue(
+    expect(screen.getByRole("button", { name: "Xem Take 1" })).toBeDisabled();
+    expect(within(form).getByLabelText("Ghi chú của đạo diễn")).toHaveValue(
       "Scarf switches shoulders.Hat changes colour.",
     );
 
-    await user.click(within(form).getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Show Take 1" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Flag continuity on Take 2" })).toHaveFocus();
+    await user.click(within(form).getByRole("button", { name: "Hủy" }));
+    expect(screen.getByRole("button", { name: "Xem Take 1" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sửa cờ continuity của Take 2" })).toHaveFocus();
   });
 
   it("disables regenerate until Generation settings has a connection and flags without it", async () => {
@@ -508,16 +550,16 @@ describe("Shot Board take review", () => {
     const user = await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     await within(panel).findAllByRole("listitem");
-    await user.click(within(panel).getByRole("button", { name: "Flag continuity on Take 1" }));
+    await user.click(within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" }));
     const form = within(panel).getByTestId("continuity-flag-form-take-1");
-    expect(within(form).getByRole("checkbox", { name: "Regenerate this shot now" })).toBeDisabled();
-    expect(form).toHaveTextContent("Choose a provider connection to generate.");
+    expect(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" })).toBeDisabled();
+    expect(form).toHaveTextContent("Chọn một kết nối provider để sinh take.");
 
-    await user.type(within(form).getByLabelText("Director notes"), "Wrong prop.");
-    await user.click(within(form).getByRole("button", { name: "Flag continuity" }));
+    await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Wrong prop.");
+    await user.click(within(form).getByRole("button", { name: "Gắn cờ continuity" }));
 
     const result = await within(panel).findByTestId("take-flag-result");
-    expect(result).not.toHaveTextContent("Regeneration queued");
+    expect(result).not.toHaveTextContent("Đã đưa việc sinh lại vào hàng đợi");
     expect(requests.find((request) => request.pathname.endsWith("/flag-continuity"))?.body).toEqual(
       {
         continuity_flagged: true,
@@ -528,7 +570,9 @@ describe("Shot Board take review", () => {
       },
     );
     // A saved flag closes the form and returns focus to the take's flag button.
-    expect(within(panel).getByRole("button", { name: "Flag continuity on Take 1" })).toHaveFocus();
+    expect(
+      within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" }),
+    ).toHaveFocus();
   });
 });
 
@@ -583,7 +627,7 @@ describe("Predecessor order warning", () => {
     await user.click(screen.getByRole("button", { name: "Shot 1 · Hero enters" }));
     const first = await screen.findByTestId("shot-workspace-shot-1");
     expect(within(first).getByTestId("shot-predecessor-warning")).toHaveTextContent(
-      "Previous shot comes after this shot in the sequence: Shot 2 · Chase is #2; this shot is #1.",
+      "Shot liền trước nằm sau shot này trong thứ tự: Shot 2 · Chase là #2; shot này là #1.",
     );
     await user.click(screen.getByRole("button", { name: "Shot 2 · Chase" }));
     expect(
@@ -592,18 +636,18 @@ describe("Predecessor order warning", () => {
       ),
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: "Details" }));
-    await user.click(screen.getByRole("button", { name: "Edit Shot 2 · Chase" }));
+    await user.click(screen.getByRole("tab", { name: "Chi tiết" }));
+    await user.click(screen.getByRole("button", { name: "Chỉnh sửa Shot 2 · Chase" }));
     const panel = screen.getByTestId("shot-edit-panel-shot-2");
-    const previous = within(panel).getByLabelText("Previous shot (same scene)");
+    const previous = within(panel).getByLabelText("Shot trước (cùng scene)");
     await user.selectOptions(previous, "shot-1");
     expect(within(panel).queryByTestId("edit-predecessor-warning")).not.toBeInTheDocument();
     await user.selectOptions(previous, "shot-3");
     expect(within(panel).getByTestId("edit-predecessor-warning")).toHaveTextContent(
-      "Previous shot comes after this shot in the sequence (Shot 3 · Exit is #3; this shot is #2). You can still save.",
+      "Shot liền trước nằm sau shot này trong thứ tự (Shot 3 · Exit là #3; shot này là #2). Bạn vẫn có thể lưu.",
     );
 
-    const save = within(panel).getByRole("button", { name: "Save shot" });
+    const save = within(panel).getByRole("button", { name: "Lưu shot" });
     expect(save).toBeEnabled();
     await user.click(save);
     await waitFor(() =>
@@ -631,25 +675,25 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     await within(panel).findAllByRole("listitem");
-    await user.click(within(panel).getByRole("button", { name: "Flag continuity on Take 1" }));
+    await user.click(within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" }));
     const form = within(panel).getByTestId("continuity-flag-form-take-1");
-    await user.type(within(form).getByLabelText("Director notes"), "Lamp is missing.");
-    await user.click(within(form).getByRole("checkbox", { name: "Regenerate this shot now" }));
-    await user.click(within(form).getByRole("button", { name: "Flag and regenerate" }));
-    await user.click(within(form).getByRole("button", { name: "Confirm and regenerate" }));
+    await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Lamp is missing.");
+    await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
+    await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
+    await user.click(within(form).getByRole("button", { name: "Xác nhận và sinh lại" }));
 
     const alert = await within(form).findByRole("alert");
     expect(alert).toHaveAttribute("data-outcome-unknown", "true");
     expect(alert).toHaveTextContent(
-      "Kết quả chưa xác định: cờ báo lỗi và tác vụ sinh lại có thể đã được tạo.",
+      "Kết quả chưa xác định: cờ continuity và tác vụ sinh lại có thể đã được tạo.",
     );
     expect(alert).not.toHaveTextContent(/chưa lưu/i);
-    expect(within(alert).getByText("Check the Generation Queue")).toBeInTheDocument();
+    expect(within(alert).getByText("Kiểm tra Hàng đợi sinh media")).toBeInTheDocument();
 
     const takeLoads = () =>
       requests.filter((request) => request.pathname === "/api/v1/queue/shots/shot-1/takes").length;
     const before = takeLoads();
-    await user.click(within(alert).getByRole("button", { name: "Refresh takes" }));
+    await user.click(within(alert).getByRole("button", { name: "Làm mới các take" }));
     await waitFor(() => expect(takeLoads()).toBeGreaterThan(before));
     expect(requests.filter((request) => request.method === "POST")).toHaveLength(1);
   });
@@ -670,12 +714,12 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     await within(panel).findAllByRole("listitem");
-    await user.click(within(panel).getByRole("button", { name: "Flag continuity on Take 1" }));
+    await user.click(within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" }));
     const form = within(panel).getByTestId("continuity-flag-form-take-1");
-    await user.type(within(form).getByLabelText("Director notes"), "Lamp is missing.");
-    await user.click(within(form).getByRole("checkbox", { name: "Regenerate this shot now" }));
-    await user.click(within(form).getByRole("button", { name: "Flag and regenerate" }));
-    await user.click(within(form).getByRole("button", { name: "Confirm and regenerate" }));
+    await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Lamp is missing.");
+    await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
+    await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
+    await user.click(within(form).getByRole("button", { name: "Xác nhận và sinh lại" }));
 
     expect(await within(form).findByRole("alert")).toHaveAttribute("data-outcome-unknown", "true");
   });
@@ -693,37 +737,42 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
 
     const user = await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
-    await within(panel).findAllByRole("listitem");
-    await user.click(within(panel).getByRole("checkbox", { name: "Compare Take 1" }));
-    await user.click(within(panel).getByRole("checkbox", { name: "Compare Take 2" }));
-    const compareButton = within(panel).getByRole("button", { name: "Compare A/B" });
+    await within(panel).findByTestId("take-take-1");
+    const compareButton = within(panel).getByRole("button", { name: "So sánh A/B" });
+    await user.click(compareButton);
+    await user.click(within(panel).getByRole("checkbox", { name: "So sánh Take 1" }));
+    await user.click(within(panel).getByRole("checkbox", { name: "So sánh Take 2" }));
     await user.click(compareButton);
 
-    let compare = await within(panel).findByTestId("take-compare");
-    const heading = within(compare).getByRole("heading", { name: /A\/B compare/ });
+    let compare = await screen.findByTestId("take-compare");
+    const heading = within(compare).getByRole("heading", { name: /So sánh A\/B/ });
     expect(heading).toHaveFocus();
-    expect(heading).toHaveTextContent("Take 1 vs Take 2");
+    expect(heading).toHaveTextContent("Take 1 và Take 2");
 
-    const swap = within(compare).getByRole("button", { name: "Swap A/B" });
+    const swap = within(compare).getByRole("button", { name: "Đổi A/B" });
     await user.click(swap);
-    expect(within(panel).getByTestId("take-compare")).toBe(compare);
-    expect(heading).toHaveTextContent("Take 2 vs Take 1");
-    expect(within(compare).getByTestId("compare-side-A")).toHaveAccessibleName("Side A: Take 2");
+    expect(screen.getByTestId("take-compare")).toBe(compare);
+    expect(heading).toHaveTextContent("Take 2 và Take 1");
+    expect(within(compare).getByTestId("compare-side-A")).toHaveAccessibleName("Bên A: Take 2");
     expect(swap).toHaveFocus();
+    // The strip behind the modal compare follows the swap.
     expect(
-      within(panel).getByRole("checkbox", { name: "Compare Take 2" }).parentElement,
+      within(panel).getByRole("checkbox", { name: "So sánh Take 2", hidden: true }).parentElement,
     ).toHaveTextContent("A");
     expect(requests.filter((request) => request.pathname.endsWith("/compare-takes"))).toHaveLength(
       1,
     );
 
     await user.keyboard("{Escape}");
-    expect(within(panel).queryByTestId("take-compare")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId("take-compare")).not.toBeInTheDocument());
     expect(compareButton).toHaveFocus();
+    // The pair stays picked, so the button reopens the compare.
+    expect(compareButton).toHaveAccessibleName("Mở so sánh");
 
     await user.click(compareButton);
-    compare = await within(panel).findByTestId("take-compare");
-    await user.click(within(compare).getByRole("button", { name: "Close compare" }));
+    compare = await screen.findByTestId("take-compare");
+    await user.click(within(compare).getByRole("button", { name: "Đóng so sánh" }));
+    await waitFor(() => expect(screen.queryByTestId("take-compare")).not.toBeInTheDocument());
     expect(compareButton).toHaveFocus();
   });
 
@@ -737,22 +786,22 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     await within(panel).findAllByRole("listitem");
-    const trigger = within(panel).getByRole("button", { name: "Flag continuity on Take 1" });
+    const trigger = within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" });
     await user.click(trigger);
     const form = within(panel).getByTestId("continuity-flag-form-take-1");
-    await user.type(within(form).getByLabelText("Director notes"), "Lamp.");
-    await user.click(within(form).getByRole("checkbox", { name: "Regenerate this shot now" }));
-    await user.click(within(form).getByRole("button", { name: "Flag and regenerate" }));
+    await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Lamp.");
+    await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
+    await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
 
-    await user.click(within(form).getByRole("button", { name: "Back" }));
-    expect(within(form).getByRole("button", { name: "Flag and regenerate" })).toHaveFocus();
+    await user.click(within(form).getByRole("button", { name: "Quay lại" }));
+    expect(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" })).toHaveFocus();
 
-    await user.click(within(form).getByRole("button", { name: "Flag and regenerate" }));
+    await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
     await user.keyboard("{Escape}");
     expect(within(form).queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(within(form).getByRole("button", { name: "Flag and regenerate" })).toHaveFocus();
+    expect(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" })).toHaveFocus();
 
-    await user.click(within(form).getByRole("button", { name: "Cancel" }));
+    await user.click(within(form).getByRole("button", { name: "Hủy" }));
     expect(within(panel).queryByTestId("continuity-flag-form-take-1")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });

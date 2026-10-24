@@ -196,7 +196,7 @@ test("edits a shot, maps a 422 to the field and shows the recompiled prompt", as
     "aria-current",
     "page",
   );
-  const rail = page.getByRole("navigation", { name: "Shot navigator" });
+  const rail = page.getByRole("navigation", { name: /^(?:Shot navigator|Danh sách shot)$/ });
   await expect(rail.getByTestId("shot-scene-scene-1").getByRole("listitem")).toHaveCount(2);
   await expect(rail.getByTestId("shot-scene-scene-2").getByRole("listitem")).toHaveCount(1);
   await expect(rail.getByTestId("shot-card-shot-1")).toHaveAttribute("aria-current", "true");
@@ -208,26 +208,28 @@ test("edits a shot, maps a 422 to the field and shows the recompiled prompt", as
   const workspace = page.getByTestId("shot-workspace-shot-2");
   await expect(workspace.getByRole("heading", { level: 3, name: "Shot 2 · Chase" })).toBeVisible();
 
-  await workspace.getByRole("tab", { name: "Details" }).click();
-  await workspace.getByRole("button", { name: "Edit Shot 2 · Chase" }).click();
+  await workspace.getByRole("tab", { name: /^(?:Details|Chi tiết)$/ }).click();
+  await workspace.getByRole("button", { name: /^(?:Edit|Chỉnh sửa) Shot 2 · Chase$/ }).click();
   const panel = page.getByTestId("shot-edit-panel-shot-2");
-  await expect(panel.getByLabel("Action")).toBeFocused();
-  await panel.getByLabel("Approval").selectOption("approved");
-  await panel.getByRole("button", { name: "Save shot" }).click();
+  await expect(panel.getByLabel(/^(?:Action|Hành động)$/)).toBeFocused();
+  await panel.getByLabel(/^(?:Approval|Duyệt)$/).selectOption("approved");
+  await panel.getByRole("button", { name: /^(?:Save shot|Lưu shot)$/ }).click();
   await expect(panel.getByText(/Không thể Approve Shot/)).toBeVisible();
-  await expect(panel.getByLabel("Approval")).toHaveAttribute("aria-invalid", "true");
+  await expect(panel.getByLabel(/^(?:Approval|Duyệt)$/)).toHaveAttribute("aria-invalid", "true");
 
-  await panel.getByLabel("Approval").selectOption("needs_review");
-  await panel.getByLabel("Action").fill("The hero sprints after the thief.");
-  await panel.getByLabel("Shot size").fill("medium");
-  await panel.getByLabel("Camera motion").fill("handheld");
-  await panel.getByRole("button", { name: "Save shot" }).click();
+  await panel.getByLabel(/^(?:Approval|Duyệt)$/).selectOption("needs_review");
+  await panel.getByLabel(/^(?:Action|Hành động)$/).fill("The hero sprints after the thief.");
+  await panel.getByLabel(/^(?:Shot size|Cỡ cảnh)$/).fill("medium");
+  await panel.getByLabel(/^(?:Camera motion|Chuyển động máy quay)$/).fill("handheld");
+  await panel.getByRole("button", { name: /^(?:Save shot|Lưu shot)$/ }).click();
 
   await expect(panel.getByTestId("shot-review-prompt")).toHaveText(
     "medium handheld shot, the hero sprints after the thief",
   );
   await expect(
-    panel.getByText("Final prompt (compiled from the shot fields, read-only)"),
+    panel.getByText(
+      /^(?:Final prompt \(compiled from the shot fields, read-only\)|Prompt hoàn chỉnh \(tổng hợp từ thông số shot, chỉ đọc\))$/,
+    ),
   ).toBeVisible();
 
   const patches = requests.filter((request) => request.method === "PATCH");
@@ -243,7 +245,9 @@ test("edits a shot, maps a 422 to the field and shows the recompiled prompt", as
   await page.reload();
   await expect(page.getByTestId("shot-workspace-shot-2")).toBeVisible();
   await expect(
-    page.getByRole("navigation", { name: "Shot navigator" }).getByTestId("shot-card-shot-2"),
+    page
+      .getByRole("navigation", { name: /^(?:Shot navigator|Danh sách shot)$/ })
+      .getByTestId("shot-card-shot-2"),
   ).toHaveAttribute("aria-current", "true");
 });
 
@@ -279,37 +283,69 @@ test("launches a batch after confirmation and lists frame-chain warnings and blo
   await page.goto("/projects/test-project/shot-board");
   await expect(page.getByTestId("shot-card-shot-1")).toBeVisible();
 
-  // The only enabled connection is chosen and summarized in one line, cost included.
-  await expect(page.getByTestId("generation-setup-summary")).toContainText(
-    "Generating with Live gateway (live, may use quota) · muse-video-v1 · Video",
+  // The only enabled connection is chosen; the composer's model chip names it and the setup
+  // dialog it opens states the cost.
+  const composer = page.getByTestId("shot-composer");
+  const chip = composer.getByRole("button", {
+    name: "muse-video-v1 · Live gateway",
+    exact: true,
+  });
+  await chip.click();
+  const setup = page.getByRole("dialog", { name: /^(?:Generation setup|Cấu hình sinh take)$/ });
+  await expect(setup.getByLabel(/^(?:Connection|Kết nối)$/)).toHaveValue("conn-live");
+  await expect(setup.getByTestId("connection-cost-label")).toContainText(
+    /Live provider \(muse2api\): generation may consume quota\.|Provider thật \(muse2api\): việc sinh có thể tốn quota\./,
   );
+  await page.keyboard.press("Escape");
+  await expect(setup).toBeHidden();
 
-  // Batch launch lives behind a toolbar toggle.
-  const batchToggle = page.getByRole("button", {
+  // The focus layout has no toolbar: batch launch lives in the storyboard's dock.
+  await expect(
+    page.getByRole("button", { name: /^(?:Batch launch|Sinh media hàng loạt)$/i }),
+  ).toHaveCount(0);
+  await page
+    .getByTestId("shot-workspace-shot-1")
+    .getByRole("button", { name: "Storyboard", exact: true })
+    .click();
+  await expect(page).toHaveURL(/[?&]layout=board/);
+  await expect(page.getByRole("heading", { level: 1, name: /^(?:Shots|Shot)$/ })).toBeVisible();
+  await expect(page.getByTestId("generation-setup-summary")).toContainText(
+    "muse-video-v1 · Live gateway",
+  );
+  const batchOpen = page.getByRole("button", {
     name: /^(?:Batch launch|Sinh media hàng loạt)$/i,
   });
-  await expect(batchToggle).toHaveAttribute("aria-expanded", "false");
-  await batchToggle.click();
-  await expect(batchToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(batchOpen).toHaveAttribute("aria-haspopup", "dialog");
+  await batchOpen.click();
+  const batchDialog = page.getByRole("dialog", {
+    name: /^(?:Batch launch|Sinh media hàng loạt)$/i,
+  });
+  await expect(batchDialog.getByTestId("batch-launch-panel")).toBeVisible();
 
-  const launch = page.getByRole("button", { name: "Launch batch" });
+  const launch = batchDialog.getByRole("button", {
+    name: /^(?:Launch batch|Khởi chạy hàng loạt)$/,
+  });
   await launch.click();
 
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("Launch batch for 3 shots?");
-  await expect(dialog).toContainText("Live provider (muse2api): may consume quota");
-  await dialog.getByRole("button", { name: "Confirm launch" }).click();
+  await expect(dialog).toContainText(/Launch batch for 3 shots\?|Khởi chạy hàng loạt cho 3 shot\?/);
+  await expect(dialog).toContainText(
+    /Live provider \(muse2api\): may consume quota|Provider thật \(muse2api\): có thể tốn quota/,
+  );
+  await dialog.getByRole("button", { name: /^(?:Confirm launch|Xác nhận khởi chạy)$/ }).click();
 
   const result = page.getByTestId("batch-launch-result");
   await expect(result.getByRole("status")).toHaveText(
-    "Batch bat_e2e01: 2 queued, 0 skipped, 1 blocked of 3 shots.",
+    /^(?:Batch bat_e2e01: 2 queued, 0 skipped, 1 blocked of 3 shots\.|Đợt bat_e2e01: 2 vào hàng đợi, 0 bỏ qua, 1 bị chặn trên tổng 3 shot\.)$/,
   );
   const warning = result.getByTestId("batch-warning");
   await expect(warning).toHaveAttribute("data-code", "frame_chain_continuity_not_guaranteed");
-  await expect(warning).toContainText("Frame-chain continuity not guaranteed");
+  await expect(warning).toContainText(
+    /Frame-chain continuity not guaranteed|Không đảm bảo continuity nối frame/,
+  );
   await expect(warning.getByRole("listitem")).toHaveText(["Shot 2 · Chase"]);
   await expect(result.getByTestId("batch-blocked-shots")).toContainText(
-    "Shot 3 · Rooftop: Prompt Linter blocker MISSING_REFERENCE: Reference image required for HERO.",
+    /Shot 3 · Rooftop: (?:Prompt Linter blocker|Lỗi chặn Prompt Linter) MISSING_REFERENCE: Reference image required for HERO\./,
   );
 
   const launches = requests.filter((request) => request.pathname.endsWith("/batch/launch"));
@@ -319,7 +355,13 @@ test("launches a batch after confirmation and lists frame-chain warnings and blo
 
   await page.screenshot({ path: "test-results/shot-board-batch.png", fullPage: true });
 
-  await result.getByRole("link", { name: "Follow progress in Generation Queue" }).click();
+  await result
+    .getByRole("link", {
+      name: /^(?:Follow progress in Generation Queue|Theo dõi tiến độ trong Hàng đợi sinh media)$/,
+    })
+    .click();
   await expect(page).toHaveURL(/\/projects\/test-project\/queue-monitor$/);
-  await expect(page.getByRole("heading", { name: "Generation Queue" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^(?:Generation Queue|Hàng đợi sinh media)$/ }),
+  ).toBeVisible();
 });

@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { shotApprovalLabel, shotLabel } from "@/features/shot-board/state";
+import { takeActionErrorMessage } from "@/features/shot-board/takes";
 import { makeShot } from "@/features/shot-board/test-fixtures";
 import {
   filterSceneGroups,
@@ -6,9 +8,12 @@ import {
   isShotBlocked,
   resolveSelectedShot,
   shotFilterCounts,
+  shotFilterLabel,
   shotLintSummary,
   textOrMissing,
 } from "@/features/shot-board/workspace";
+import { ApiError } from "@/lib/api/client";
+import { changeLanguage } from "@/lib/i18n";
 
 const blocker = {
   code: "MISSING_REFERENCE",
@@ -69,6 +74,24 @@ describe("shot workspace helpers", () => {
   it("summarises lint with blockers before warnings", () => {
     expect(shotLintSummary({ lint_report: [warning, blocker] }).label).toBe("1 lỗi chặn");
     expect(shotLintSummary({ lint_report: [warning, warning] }).label).toBe("2 cảnh báo");
-    expect(shotLintSummary({ lint_report: [] }).label).toBe("Không có lỗi");
+    expect(shotLintSummary({ lint_report: [] }).label).toBe("Không có lỗi lint");
+  });
+});
+
+describe("shot board helpers in English", () => {
+  afterEach(async () => {
+    await changeLanguage("vi");
+  });
+
+  it("follows the UI language, with English plurals and translated action names", async () => {
+    await changeLanguage("en");
+    expect(shotLintSummary({ lint_report: [warning] }).label).toBe("1 lint warning");
+    expect(shotLintSummary({ lint_report: [warning, warning] }).label).toBe("2 lint warnings");
+    expect(shotApprovalLabel("needs_review")).toBe("Needs review");
+    expect(shotFilterLabel("needs_take")).toBe("Needs take");
+    expect(shotLabel({ sequence_index: 2, title: "Chase" })).toBe("Shot 2 · Chase");
+    expect(takeActionErrorMessage(new ApiError({ status: 403, detail: "no" }), "flag")).toBe(
+      "The current session does not have permission to save the continuity flag.",
+    );
   });
 });

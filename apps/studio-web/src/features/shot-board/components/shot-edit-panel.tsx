@@ -2,18 +2,18 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle, Save, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useMemo } from "react";
 import { useForm } from "react-hook-form";
+import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { ShotLintReport } from "@/features/shot-board/components/shot-lint-report";
 import {
-  SHOT_APPROVAL_LABELS,
   SHOT_APPROVAL_STATES,
-  SHOT_CONTINUITY_LABELS,
   SHOT_CONTINUITY_MODES,
   SHOT_LIMITS,
   buildShotUpdate,
   previousShotCandidates,
   shotApprovalLabel,
+  shotContinuityLabel,
   shotEditDefaults,
   shotGenerationLabel,
   shotLabel,
@@ -23,41 +23,44 @@ import {
   type ShotReview,
   type ShotUpdate,
 } from "@/features/shot-board/state";
-import { PREDECESSOR_ORDER_WARNING, isPredecessorOutOfOrder } from "@/features/shot-board/takes";
+import { isPredecessorOutOfOrder, predecessorOrderWarning } from "@/features/shot-board/takes";
+import i18n from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
  * Text fields may stay empty only if they were already empty: the backend rejects a blank
  * value when it is sent, and unchanged fields are never sent.
  */
-function editableText(original: string, maxChars: number, label: string) {
+type EditableTextField = "action" | "shotSize" | "cameraMotion" | "composition";
+
+function editableText(original: string, maxChars: number, field: EditableTextField) {
   return z
     .string()
-    .max(maxChars, `${label} must be at most ${maxChars} characters.`)
+    .max(maxChars, i18n.t(`shot-board:validation.${field}MaxChars`, { max: maxChars }))
     .refine(
       (value) => value.trim().length > 0 || original.trim().length === 0,
-      `${label} must not be blank.`,
+      i18n.t(`shot-board:validation.${field}NotBlank`),
     );
 }
 
 function shotEditSchema(shot: ProjectShot) {
   return z.object({
-    action: editableText(shot.action, SHOT_LIMITS.actionMaxChars, "Action"),
+    action: editableText(shot.action, SHOT_LIMITS.actionMaxChars, "action"),
     duration_seconds: z
-      .number({ error: "Enter a duration in seconds." })
-      .refine(Number.isFinite, "Enter a duration in seconds.")
-      .gt(0, "Duration must be greater than 0 seconds.")
+      .number({ error: i18n.t("shot-board:validation.durationInvalid") })
+      .refine(Number.isFinite, i18n.t("shot-board:validation.durationInvalid"))
+      .gt(0, i18n.t("shot-board:validation.durationGtZero"))
       .max(
         SHOT_LIMITS.maxDurationSeconds,
-        `Duration must be at most ${SHOT_LIMITS.maxDurationSeconds} seconds.`,
+        i18n.t("shot-board:validation.durationMax", { max: SHOT_LIMITS.maxDurationSeconds }),
       ),
-    shot_size: editableText(shot.shot_size, SHOT_LIMITS.shotSizeMaxChars, "Shot size"),
+    shot_size: editableText(shot.shot_size, SHOT_LIMITS.shotSizeMaxChars, "shotSize"),
     camera_motion: editableText(
       shot.camera_motion,
       SHOT_LIMITS.cameraMotionMaxChars,
-      "Camera motion",
+      "cameraMotion",
     ),
-    composition: editableText(shot.composition, SHOT_LIMITS.compositionMaxChars, "Composition"),
+    composition: editableText(shot.composition, SHOT_LIMITS.compositionMaxChars, "composition"),
     continuity_mode: z.enum(SHOT_CONTINUITY_MODES),
     previous_shot_id: z.string(),
     approval_state: z.enum(SHOT_APPROVAL_STATES),
@@ -94,7 +97,13 @@ export function ShotEditPanel({
   onSave,
   onClose,
 }: ShotEditPanelProps) {
-  const schema = useMemo(() => shotEditSchema(shot), [shot]);
+  const { t, i18n: i18nInstance } = useTranslation("shot-board");
+  // Rebuilt on a language change so validation messages follow the UI language.
+  const schema = useMemo(
+    () => shotEditSchema(shot),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shot, i18nInstance.language],
+  );
   const headingId = useId();
   const idPrefix = useId();
   const form = useForm<ShotEditValues>({
@@ -167,21 +176,19 @@ export function ShotEditPanel({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h4 id={headingId} className="font-semibold">
-            Edit {shotLabel(shot)}
+            {t("edit.title", { label: shotLabel(shot) })}
           </h4>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Only changed fields are sent. Saving recompiles the final prompt from the shot fields.
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("edit.hint")}</p>
         </div>
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={onClose}
-          aria-label={`Close editor for ${shotLabel(shot)}`}
+          aria-label={t("edit.closeNamed", { label: shotLabel(shot) })}
         >
           <X aria-hidden="true" />
-          Close
+          {t("edit.close")}
         </Button>
       </div>
 
@@ -197,7 +204,7 @@ export function ShotEditPanel({
       <form className="mt-4 grid gap-4 md:grid-cols-2" onSubmit={submit} noValidate>
         <div className="space-y-1 md:col-span-2">
           <label htmlFor={fieldId("action")} className="text-sm font-medium">
-            Action
+            {t("edit.action")}
           </label>
           <textarea
             rows={3}
@@ -211,7 +218,7 @@ export function ShotEditPanel({
 
         <div className="space-y-1">
           <label htmlFor={fieldId("duration_seconds")} className="text-sm font-medium">
-            Duration (seconds)
+            {t("edit.duration")}
           </label>
           <input
             type="number"
@@ -228,7 +235,7 @@ export function ShotEditPanel({
 
         <div className="space-y-1">
           <label htmlFor={fieldId("shot_size")} className="text-sm font-medium">
-            Shot size
+            {t("edit.shotSize")}
           </label>
           <input
             type="text"
@@ -242,7 +249,7 @@ export function ShotEditPanel({
 
         <div className="space-y-1">
           <label htmlFor={fieldId("camera_motion")} className="text-sm font-medium">
-            Camera motion
+            {t("edit.cameraMotion")}
           </label>
           <input
             type="text"
@@ -256,7 +263,7 @@ export function ShotEditPanel({
 
         <div className="space-y-1">
           <label htmlFor={fieldId("approval_state")} className="text-sm font-medium">
-            Approval
+            {t("edit.approval")}
           </label>
           <select
             className={inputClass}
@@ -265,7 +272,7 @@ export function ShotEditPanel({
           >
             {SHOT_APPROVAL_STATES.map((state) => (
               <option key={state} value={state}>
-                {SHOT_APPROVAL_LABELS[state]}
+                {shotApprovalLabel(state)}
               </option>
             ))}
           </select>
@@ -274,7 +281,7 @@ export function ShotEditPanel({
 
         <div className="space-y-1 md:col-span-2">
           <label htmlFor={fieldId("composition")} className="text-sm font-medium">
-            Composition
+            {t("edit.composition")}
           </label>
           <textarea
             rows={2}
@@ -288,7 +295,7 @@ export function ShotEditPanel({
 
         <div className="space-y-1">
           <label htmlFor={fieldId("continuity_mode")} className="text-sm font-medium">
-            Continuity mode
+            {t("edit.continuityMode")}
           </label>
           <select
             className={inputClass}
@@ -297,7 +304,7 @@ export function ShotEditPanel({
           >
             {SHOT_CONTINUITY_MODES.map((mode) => (
               <option key={mode} value={mode}>
-                {SHOT_CONTINUITY_LABELS[mode]}
+                {shotContinuityLabel(mode)}
               </option>
             ))}
           </select>
@@ -306,14 +313,14 @@ export function ShotEditPanel({
 
         <div className="space-y-1">
           <label htmlFor={fieldId("previous_shot_id")} className="text-sm font-medium">
-            Previous shot (same scene)
+            {t("edit.previousShot")}
           </label>
           <select
             className={inputClass}
             {...fieldProps("previous_shot_id")}
             {...register("previous_shot_id")}
           >
-            <option value="">No previous shot</option>
+            <option value="">{t("edit.noPrevious")}</option>
             {candidates.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
                 {shotLabel(candidate)}
@@ -322,7 +329,7 @@ export function ShotEditPanel({
             {shot.previous_shot_id &&
               !candidates.some((candidate) => candidate.id === shot.previous_shot_id) && (
                 <option value={shot.previous_shot_id}>
-                  {shot.previous_shot_id} (not in this scene)
+                  {t("edit.notInScene", { id: shot.previous_shot_id })}
                 </option>
               )}
           </select>
@@ -334,9 +341,12 @@ export function ShotEditPanel({
               className="flex items-start gap-1 text-xs text-warning"
             >
               <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-              {PREDECESSOR_ORDER_WARNING} ({shotLabel(chosenPrevious)} is #
-              {chosenPrevious.sequence_index}; this shot is #{shot.sequence_index}). You can still
-              save.
+              {t("edit.predecessorWarning", {
+                warning: predecessorOrderWarning(),
+                previous: shotLabel(chosenPrevious),
+                previousIndex: chosenPrevious.sequence_index,
+                index: shot.sequence_index,
+              })}
             </p>
           )}
         </div>
@@ -346,7 +356,7 @@ export function ShotEditPanel({
             role="note"
             className="rounded-md border border-warning/30 bg-warning/5 p-2 text-xs text-warning md:col-span-2"
           >
-            Changing the continuity mode or previous shot clears this shot&apos;s first-frame asset.
+            {t("edit.continuityClears")}
           </p>
         )}
 
@@ -357,40 +367,42 @@ export function ShotEditPanel({
             ) : (
               <Save aria-hidden="true" />
             )}
-            {isSaving ? "Saving..." : "Save shot"}
+            {isSaving ? t("saving") : t("edit.save")}
           </Button>
           <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
-            Cancel
+            {t("cancel")}
           </Button>
         </div>
       </form>
 
       {review && (
         <section
-          aria-label="Saved shot review"
+          aria-label={t("edit.reviewRegion")}
           data-testid="shot-review-result"
           className="mt-5 space-y-3 border-t border-border pt-4"
         >
           <p role="status" className="text-sm font-medium text-success">
-            Shot saved. Approval: {shotApprovalLabel(review.approval_state)} · Generation:{" "}
-            {shotGenerationLabel(review.generation_state)}
+            {t("edit.saved", {
+              approval: shotApprovalLabel(review.approval_state),
+              generation: shotGenerationLabel(review.generation_state),
+            })}
           </p>
           <div className="space-y-1">
             <p id={`${idPrefix}-prompt-label`} className="text-sm font-medium">
-              Final prompt (compiled from the shot fields, read-only)
+              {t("details.finalPrompt")}
             </p>
             <p
               aria-labelledby={`${idPrefix}-prompt-label`}
               data-testid="shot-review-prompt"
               className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 p-3 text-sm"
             >
-              {review.prompt_final || "The compiler returned an empty prompt."}
+              {review.prompt_final || t("edit.emptyPrompt")}
             </p>
             <p className="text-xs text-muted-foreground">
-              Prompt hash <code className="break-all">{review.prompt_hash}</code>
+              {t("details.promptHash")} <code className="break-all">{review.prompt_hash}</code>
             </p>
           </div>
-          <ShotLintReport issues={review.lint_report} label="Prompt Linter after save" />
+          <ShotLintReport issues={review.lint_report} label={t("edit.linterAfterSave")} />
         </section>
       )}
     </section>

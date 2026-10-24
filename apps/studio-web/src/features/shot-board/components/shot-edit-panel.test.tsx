@@ -37,16 +37,16 @@ describe("ShotEditPanel", () => {
     const user = userEvent.setup();
     const { onSave } = renderPanel();
 
-    const duration = screen.getByLabelText("Duration (seconds)");
+    const duration = screen.getByLabelText("Thời lượng (giây)");
     await user.clear(duration);
     await user.type(duration, "6.5");
-    await user.selectOptions(screen.getByLabelText("Continuity mode"), "frame_chain");
-    const previous = screen.getByLabelText("Previous shot (same scene)");
+    await user.selectOptions(screen.getByLabelText("Chế độ continuity"), "frame_chain");
+    const previous = screen.getByLabelText("Shot trước (cùng scene)");
     expect(
       Array.from((previous as HTMLSelectElement).options).map((option) => option.value),
     ).toEqual(["", "shot-1"]);
     await user.selectOptions(previous, "shot-1");
-    await user.click(screen.getByRole("button", { name: "Save shot" }));
+    await user.click(screen.getByRole("button", { name: "Lưu shot" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave).toHaveBeenCalledWith({
@@ -60,28 +60,28 @@ describe("ShotEditPanel", () => {
     const user = userEvent.setup();
     const { onSave } = renderPanel();
 
-    await user.clear(screen.getByLabelText("Action"));
-    const duration = screen.getByLabelText("Duration (seconds)");
+    await user.clear(screen.getByLabelText("Hành động"));
+    const duration = screen.getByLabelText("Thời lượng (giây)");
     await user.clear(duration);
     await user.type(duration, "601");
-    await user.click(screen.getByRole("button", { name: "Save shot" }));
+    await user.click(screen.getByRole("button", { name: "Lưu shot" }));
 
-    expect(await screen.findByText("Action must not be blank.")).toBeInTheDocument();
-    expect(screen.getByText("Duration must be at most 600 seconds.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Action")).toHaveAttribute("aria-invalid", "true");
+    expect(await screen.findByText("Hành động không được để trống.")).toBeInTheDocument();
+    expect(screen.getByText("Thời lượng tối đa 600 giây.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Hành động")).toHaveAttribute("aria-invalid", "true");
     expect(onSave).not.toHaveBeenCalled();
   });
 
   it("shows API field errors inline and other errors above the form", async () => {
     renderPanel({
       fieldErrors: { duration_seconds: "Input should be less than or equal to 600" },
-      formError: "The shot was not saved: reference_asset_ids: Too many items",
+      formError: "Không thể lưu shot: reference_asset_ids: Too many items",
     });
 
     expect(
       await screen.findByText("Input should be less than or equal to 600"),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Duration (seconds)")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Thời lượng (giây)")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("alert")).toHaveTextContent("reference_asset_ids: Too many items");
   });
 
@@ -96,13 +96,13 @@ describe("ShotEditPanel", () => {
     });
 
     expect(
-      screen.getByText("Final prompt (compiled from the shot fields, read-only)"),
+      screen.getByText("Prompt hoàn chỉnh (tổng hợp từ thông số shot, chỉ đọc)"),
     ).toBeVisible();
     const prompt = screen.getByTestId("shot-review-prompt");
     expect(prompt.tagName).toBe("P");
     expect(prompt).toHaveTextContent("close-up handheld shot of the hero running");
-    expect(screen.getByRole("status")).toHaveTextContent("Approval: Cần xem lại");
-    expect(screen.getByRole("list", { name: "Prompt Linter after save" })).toHaveTextContent(
+    expect(screen.getByRole("status")).toHaveTextContent("Duyệt: Cần xem lại");
+    expect(screen.getByRole("list", { name: "Prompt Linter sau khi lưu" })).toHaveTextContent(
       "MISSING_REF",
     );
   });
@@ -123,7 +123,7 @@ describe("ShotEditPanel", () => {
     );
 
     expect(screen.queryByRole("note")).toBeNull();
-    await user.selectOptions(screen.getByLabelText("Continuity mode"), "frame_chain");
-    expect(screen.getByRole("note")).toHaveTextContent("clears this shot's first-frame asset");
+    await user.selectOptions(screen.getByLabelText("Chế độ continuity"), "frame_chain");
+    expect(screen.getByRole("note")).toHaveTextContent("sẽ xóa asset frame đầu của shot này");
   });
 });

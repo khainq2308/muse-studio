@@ -174,8 +174,8 @@ describe("Script Studio state helpers", () => {
       },
     });
     expect(summarizeMutableAttributes(style)).toEqual([
-      { label: "Color palette", value: "amber noir" },
-      { label: "Negative constraints", value: "3d cgi, blurry" },
+      { label: "Bảng màu chủ đạo", value: "amber noir" },
+      { label: "Ràng buộc phủ định", value: "3d cgi, blurry" },
     ]);
   });
 

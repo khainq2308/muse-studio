@@ -36,9 +36,13 @@ const MAX_CONCURRENCY_LIMITS = { min: 1, max: 20 } as const;
 const TIMEOUT_SECONDS_LIMITS = { min: 5, max: 120 } as const;
 const PRIORITY_LIMITS = { min: 0, max: 10000 } as const;
 
+/** Row-level actions whose failures are shown under the row; labels live in `connections:actions`. */
+type RowAction =
+  "testConnection" | "enableAccount" | "disableAccount" | "testAccount" | "removeAccount";
+
 interface RowError {
   id: string;
-  action: string;
+  action: RowAction;
   error: unknown;
 }
 
@@ -230,7 +234,11 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
 
           {createAccount.isError && (
             <p role="alert" className="text-xs text-destructive">
-              {actionErrorMessage(createAccount.error, activeAdminToken, "create account")}
+              {actionErrorMessage(
+                createAccount.error,
+                activeAdminToken,
+                t("actions.createAccount"),
+              )}
             </p>
           )}
 
@@ -258,7 +266,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
         errorMessage={authErrorMessage(
           accountsQuery.error,
           activeAdminToken,
-          "connection accounts",
+          t("resources.accounts"),
         )}
         emptyTitle={t("pool.accounts.emptyTitle")}
         emptyDescription={t("pool.accounts.emptyDescription")}
@@ -278,7 +286,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
                         healthBadgeClass(account.health_state),
                       )}
                     >
-                      {account.health_state}
+                      {t(`healthStates.${account.health_state}`)}
                     </span>
                     <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                       {t("pool.accounts.priority", { priority: account.priority })}
@@ -313,7 +321,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
                           onError: (error) =>
                             setAccountError({
                               id: account.id,
-                              action: account.enabled ? "disable account" : "enable account",
+                              action: account.enabled ? "disableAccount" : "enableAccount",
                               error,
                             }),
                         },
@@ -334,7 +342,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
                         onSuccess: () => setTestingAccountId(null),
                         onError: (error) => {
                           setTestingAccountId(null);
-                          setAccountError({ id: account.id, action: "test account", error });
+                          setAccountError({ id: account.id, action: "testAccount", error });
                         },
                       });
                     }}
@@ -386,7 +394,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
                       onError: (error) => {
                         setDeletingAccountId(null);
                         setConfirmDeleteAccountId(null);
-                        setAccountError({ id: account.id, action: "remove account", error });
+                        setAccountError({ id: account.id, action: "removeAccount", error });
                       },
                     });
                   }}
@@ -397,7 +405,11 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
 
               {accountError?.id === account.id && (
                 <p role="alert" className="text-xs text-destructive">
-                  {actionErrorMessage(accountError.error, activeAdminToken, accountError.action)}
+                  {actionErrorMessage(
+                    accountError.error,
+                    activeAdminToken,
+                    t(`actions.${accountError.action}`),
+                  )}
                 </p>
               )}
             </li>
@@ -575,7 +587,11 @@ export function ConnectionsPage() {
 
           {createConnection.isError && (
             <p role="alert" className="text-xs text-destructive">
-              {actionErrorMessage(createConnection.error, activeAdminToken, "create connection")}
+              {actionErrorMessage(
+                createConnection.error,
+                activeAdminToken,
+                t("actions.createConnection"),
+              )}
             </p>
           )}
 
@@ -603,7 +619,7 @@ export function ConnectionsPage() {
         errorMessage={authErrorMessage(
           connectionsQuery.error,
           activeAdminToken,
-          "provider connections",
+          t("resources.connections"),
         )}
         emptyTitle={t("list.emptyTitle")}
         emptyDescription={t("list.emptyDescription")}
@@ -666,7 +682,7 @@ export function ConnectionsPage() {
                           conn.health_state === "unavailable" ? (
                           <ShieldAlert className="size-3" aria-hidden="true" />
                         ) : null}
-                        {conn.health_state}
+                        {t(`healthStates.${conn.health_state}`)}
                       </span>
                       <span className="mt-1 block font-mono text-muted-foreground">
                         {formatLatency(conn.latency_ms)}
@@ -699,7 +715,7 @@ export function ConnectionsPage() {
                           onSuccess: () => setTestingId(null),
                           onError: (error) => {
                             setTestingId(null);
-                            setConnectionError({ id: conn.id, action: "test connection", error });
+                            setConnectionError({ id: conn.id, action: "testConnection", error });
                           },
                         });
                       }}
@@ -718,7 +734,7 @@ export function ConnectionsPage() {
                       {actionErrorMessage(
                         connectionError.error,
                         activeAdminToken,
-                        connectionError.action,
+                        t(`actions.${connectionError.action}`),
                       )}
                     </p>
                   )}

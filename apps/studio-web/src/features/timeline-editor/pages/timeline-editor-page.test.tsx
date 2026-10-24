@@ -526,9 +526,9 @@ describe("TimelineEditorPage clip editing", () => {
     expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Khớp bản đã lưu");
     expect(saveButton()).toBeDisabled();
 
-    setNumber("Trim start (s)", "0.5");
-    setNumber("Trim end (s)", "1");
-    expect(screen.getByTestId("clip-effective-duration")).toHaveTextContent("2.5s of 4s source");
+    setNumber("Trim đầu (s)", "0.5");
+    setNumber("Trim cuối (s)", "1");
+    expect(screen.getByTestId("clip-effective-duration")).toHaveTextContent("2.5s trên 4s nguồn");
     expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Thay đổi chưa lưu");
     expect(screen.getByText(/Nháp · tổng 00:00:11/)).toBeInTheDocument();
 
@@ -579,13 +579,13 @@ describe("TimelineEditorPage clip editing", () => {
     const { fetchMock } = await mountEditor({ timeline });
 
     fireEvent.click(screen.getByRole("button", { name: /Shot: shot-3/ }));
-    expect(screen.getByLabelText("Gap before clip (s)")).toHaveValue(2);
-    expect(screen.getByRole("button", { name: "Move right" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Move left" }));
-    fireEvent.click(screen.getByRole("button", { name: "Move left" }));
-    expect(screen.getByRole("button", { name: "Move left" })).toBeDisabled();
+    expect(screen.getByLabelText("Khoảng trống trước clip (s)")).toHaveValue(2);
+    expect(screen.getByRole("button", { name: "Chuyển sang phải" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Chuyển sang trái" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chuyển sang trái" }));
+    expect(screen.getByRole("button", { name: "Chuyển sang trái" })).toBeDisabled();
     expect(screen.getByRole("tabpanel", { name: "Clip" })).toHaveTextContent(
-      "#1 of 3 (saved as #3)",
+      "#1 / 3 (đã lưu ở #3)",
     );
 
     const trackOrder = screen
@@ -609,10 +609,10 @@ describe("TimelineEditorPage clip editing", () => {
   it("blocks saving while trims exceed the source duration", async () => {
     const { fetchMock } = await mountEditor();
 
-    setNumber("Trim start (s)", "3");
-    setNumber("Trim end (s)", "1");
+    setNumber("Trim đầu (s)", "3");
+    setNumber("Trim cuối (s)", "1");
 
-    expect(screen.getByText(/must leave at least 0.1 s of the 4 s source/)).toBeInTheDocument();
+    expect(screen.getByText(/chừa lại ít nhất 0.1 s của nguồn 4 s/)).toBeInTheDocument();
     expect(screen.getByText(/1 clip cần sửa trước khi lưu/)).toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
     fireEvent.click(saveButton());
@@ -623,21 +623,21 @@ describe("TimelineEditorPage clip editing", () => {
   it("forces the first clip to a hard cut and validates later dissolves", async () => {
     const { fetchMock } = await mountEditor();
 
-    expect(screen.getByLabelText("Transition in")).toBeDisabled();
-    expect(screen.getByLabelText("Transition in")).toHaveValue("hard_cut");
-    expect(screen.getByText(/first clip always opens with a hard cut/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Chuyển cảnh vào")).toBeDisabled();
+    expect(screen.getByLabelText("Chuyển cảnh vào")).toHaveValue("hard_cut");
+    expect(screen.getByText(/Clip đầu tiên luôn mở bằng cắt thẳng/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Shot: shot-2/ }));
-    fireEvent.change(screen.getByLabelText("Transition in"), {
+    fireEvent.change(screen.getByLabelText("Chuyển cảnh vào"), {
       target: { value: "cross_dissolve" },
     });
-    setNumber("Dissolve (s)", "4.5");
-    expect(screen.getByText(/shorter than this clip and the previous clip/)).toBeInTheDocument();
+    setNumber("Hoà tan (s)", "4.5");
+    expect(screen.getByText(/ngắn hơn clip này và clip trước/)).toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
 
-    setNumber("Dissolve (s)", "1");
+    setNumber("Hoà tan (s)", "1");
     // Move the dissolving clip to the front: it must be sent as a hard cut.
-    fireEvent.click(screen.getByRole("button", { name: "Move left" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chuyển sang trái" }));
     fireEvent.click(saveButton());
     await advance(0);
 
@@ -653,7 +653,7 @@ describe("TimelineEditorPage clip editing", () => {
     const { fetchMock } = await mountEditor();
 
     fireEvent.click(screen.getByRole("button", { name: /Shot: shot-2/ }));
-    setNumber("Gap before clip (s)", "1.5");
+    setNumber("Khoảng trống trước clip (s)", "1.5");
     expect(screen.getByRole("tabpanel", { name: "Clip" })).toHaveTextContent("00:00:05:12");
     fireEvent.click(saveButton());
     await advance(0);
@@ -667,7 +667,7 @@ describe("TimelineEditorPage clip editing", () => {
     timeline.manifest.has_subtitles = true;
     const { fetchMock } = await mountEditor({ timeline });
 
-    setNumber("Trim start (s)", "1");
+    setNumber("Trim đầu (s)", "1");
     fireEvent.click(saveButton());
     await advance(0);
 
@@ -694,7 +694,7 @@ describe("TimelineEditorPage clip editing", () => {
     fireEvent.change(screen.getByLabelText(/Phụ đề \(nội dung/i), {
       target: { value: "1\n00:00:00,000 --> 00:00:02,000\nHi" },
     });
-    setNumber("Trim start (s)", "1");
+    setNumber("Trim đầu (s)", "1");
     fireEvent.click(saveButton());
     await advance(0);
 
@@ -708,21 +708,21 @@ describe("TimelineEditorPage clip editing", () => {
     const { fetchMock } = await mountEditor();
 
     fireEvent.click(screen.getByRole("button", { name: /Shot: shot-2/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove from sequence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gỡ khỏi sequence" }));
     fireEvent.click(screen.getByRole("button", { name: /cancel|hủy/i }));
     expect(screen.getAllByTestId("timeline-clip")).toHaveLength(3);
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove from sequence" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove clip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gỡ khỏi sequence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gỡ clip" }));
     expect(screen.getAllByTestId("timeline-clip")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /Shot: shot-2/ })).toBeNull();
-    setNumber("Trim end (s)", "1");
+    setNumber("Trim cuối (s)", "1");
     expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Thay đổi chưa lưu");
 
     fireEvent.click(screen.getByRole("button", { name: "Bỏ thay đổi" }));
     expect(screen.getAllByTestId("timeline-clip")).toHaveLength(3);
     expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Khớp bản đã lưu");
-    expect(screen.getByLabelText("Trim end (s)")).toHaveValue(0);
+    expect(screen.getByLabelText("Trim cuối (s)")).toHaveValue(0);
     expect(assembleBodies(fetchMock)).toHaveLength(0);
   });
 
@@ -732,7 +732,7 @@ describe("TimelineEditorPage clip editing", () => {
         json({ detail: "custom_clips[1]: take_id không thuộc shot_id đã chọn." }, 422),
     });
 
-    setNumber("Trim start (s)", "1");
+    setNumber("Trim đầu (s)", "1");
     fireEvent.click(saveButton());
     await advance(0);
 
@@ -742,7 +742,7 @@ describe("TimelineEditorPage clip editing", () => {
     expect(alert).toHaveTextContent(/custom_clips\[1\]: take_id không thuộc shot_id/);
     fireEvent.click(screen.getByRole("button", { name: "Chọn clip #2" }));
     expect(screen.getByRole("tabpanel", { name: "Clip" })).toHaveTextContent(
-      "Server rejected this clip: take_id không thuộc shot_id đã chọn.",
+      "Máy chủ từ chối clip này: take_id không thuộc shot_id đã chọn.",
     );
     expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Thay đổi chưa lưu");
   });
@@ -761,7 +761,7 @@ describe("TimelineEditorPage clip editing", () => {
     await advance(0);
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 
-    setNumber("Trim start (s)", "1");
+    setNumber("Trim đầu (s)", "1");
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
     expect(screen.getByRole("button", { name: REASSEMBLE })).toBeDisabled();
@@ -776,7 +776,7 @@ describe("TimelineEditorPage clip editing", () => {
 
   it("exposes a keyboard-operable drag handle for every clip", async () => {
     await mountEditor();
-    const handles = screen.getAllByRole("button", { name: /^Reorder clip \d/ });
+    const handles = screen.getAllByRole("button", { name: /^Sắp xếp lại clip \d/ });
     expect(handles).toHaveLength(3);
     expect(handles[0]).toHaveAttribute("aria-roledescription", "sortable");
     expect(handles[0]).toHaveAttribute("tabindex", "0");

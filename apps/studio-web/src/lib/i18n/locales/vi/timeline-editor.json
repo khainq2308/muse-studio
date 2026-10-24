@@ -10,7 +10,8 @@
     "missing": "{{count}} shot chưa có take được chọn sẽ không vào timeline.",
     "allReady": "Mọi shot đều đã có take được chọn.",
     "openShots": "Mở stage Shot",
-    "loading": "Đang tải shot…"
+    "loading": "Đang tải shot…",
+    "frameLabel": "Frame take đã chọn của {{label}}"
   },
   "viewer": {
     "region": "Xem clip",
@@ -135,7 +136,8 @@
     "bgmVolume": "Âm lượng (0.0 – 1.0)",
     "subtitleFormat": "Định dạng phụ đề",
     "subtitleCues": "Phụ đề (nội dung SRT / VTT, tuỳ chọn)",
-    "subtitleNote": "Phụ đề được lưu cùng timeline; MP4 khi xuất chưa burn-in hay nhúng phụ đề."
+    "subtitleNote": "Phụ đề được lưu cùng timeline; MP4 khi xuất chưa burn-in hay nhúng phụ đề.",
+    "subtitlePlaceholderLine": "Lời thoại cảnh mở đầu..."
   },
   "features": {
     "clip_audio": "âm thanh của clip (MP4 mang một track AAC câm)",
@@ -166,5 +168,71 @@
       "canceled": "Đã huỷ"
     },
     "shotsError": "Không tải được danh sách shot."
+  },
+  "clipInspector": {
+    "clip": "Clip",
+    "position": "#{{n}} / {{count}}",
+    "savedAs": " (đã lưu ở #{{n}})",
+    "shot": "Shot",
+    "take": "Take",
+    "unassigned": "chưa gán",
+    "startsAt": "Bắt đầu tại",
+    "effectiveDuration": "Thời lượng thực",
+    "effectiveValue": "{{effective}} trên {{source}} nguồn",
+    "trim": "Trim",
+    "trimStart": "Trim đầu (s)",
+    "trimEnd": "Trim cuối (s)",
+    "placement": "Chuyển cảnh và vị trí",
+    "transitionIn": "Chuyển cảnh vào",
+    "hardCut": "Cắt thẳng",
+    "crossDissolve": "Hoà tan (cross dissolve)",
+    "dissolve": "Hoà tan (s)",
+    "firstClipHardCut": "Clip đầu tiên luôn mở bằng cắt thẳng.",
+    "gapBefore": "Khoảng trống trước clip (s)",
+    "gapHintFirst": "Đoạn đen trước clip đầu tiên. 0 nghĩa là sequence bắt đầu tại 00:00:00.",
+    "gapHint": "Khoảng đen sau khi clip trước kết thúc. 0 đặt clip ngay sau clip trước.",
+    "serverRejected": "Máy chủ từ chối clip này: {{message}}",
+    "moveLeft": "Chuyển sang trái",
+    "moveRight": "Chuyển sang phải",
+    "remove": "Gỡ khỏi sequence",
+    "removeTitle": "Gỡ clip #{{n}} khỏi bản nháp?",
+    "removeConfirm": "Gỡ clip",
+    "removeBody": "Shot {{shot}} chỉ bị gỡ khỏi timeline khi bạn lưu thay đổi clip. “Bỏ thay đổi” khôi phục mọi clip đã lưu. Shot và các take của nó không bị xoá.",
+    "custom": "tuỳ chỉnh",
+    "moveNote": "Di chuyển clip sẽ đặt nó ngay sau clip kề mới; khoảng trống bạn nhập trong bản nháp đi theo clip. Không có xem trước trong trình duyệt: hãy xuất và tải MP4 đã kiểm tra để xem bản dựng."
+  },
+  "clipValidation": {
+    "source": "Thời lượng nguồn đã lưu phải nằm trong khoảng {{min}} đến {{max}} s; không thể lưu lại clip này.",
+    "enterSeconds": "Nhập số giây.",
+    "trimStartRange": "Trim đầu phải nằm trong khoảng 0 đến {{max}} s.",
+    "trimEndRange": "Trim cuối phải nằm trong khoảng 0 đến {{max}} s.",
+    "trims": "Trim đầu + trim cuối phải chừa lại ít nhất {{min}} s của nguồn {{source}} (tổng trim tối đa {{maxTrim}}).",
+    "gapNumber": "Nhập số giây (0 nếu không có khoảng trống).",
+    "gapNegative": "Khoảng trống không được âm.",
+    "gapTooShort": "Dùng 0 hoặc ít nhất {{min}} s; khoảng trống ngắn hơn sẽ không được render.",
+    "startTooLate": "Clip sẽ bắt đầu sau {{max}} s.",
+    "dissolveNumber": "Nhập thời lượng hoà tan bằng giây.",
+    "dissolvePositive": "Hoà tan cần thời lượng lớn hơn 0 s.",
+    "dissolveMax": "Hoà tan dài tối đa {{max}} s.",
+    "dissolveLimit": "Hoà tan phải ngắn hơn clip này và clip trước (tối đa {{limit}}).",
+    "dissolveGap": "Hoà tan cần clip nối liền clip trước. Đặt khoảng trống về 0 hoặc dùng cắt thẳng.",
+    "serverRejected": "Bị máy chủ từ chối."
+  },
+  "trackClip": {
+    "label": "clip {{n}} (shot {{shot}})",
+    "labelNoShot": "clip {{n}}",
+    "pickedUp": "Đã nhấc {{clip}}.",
+    "over": "{{clip}} đang ở vị trí {{n}}.",
+    "droppedAt": "Đã thả {{clip}} tại vị trí {{n}}.",
+    "dropped": "Đã thả {{clip}}.",
+    "cancelled": "Đã huỷ sắp xếp; {{clip}} giữ nguyên vị trí.",
+    "instructions": "Để sắp xếp lại clip, nhấn Space hoặc Enter trên tay nắm, dùng phím mũi tên trái và phải để di chuyển, rồi nhấn Space hoặc Enter lần nữa để thả, hoặc Escape để huỷ.",
+    "frame": "Frame của clip {{n}}",
+    "sourceVideo": "Video nguồn của clip {{n}}",
+    "invalid": "có lỗi cần sửa",
+    "shot": "Shot: {{shot}}",
+    "take": "Take: {{take}} · {{transition}}",
+    "gap": " · trống {{gap}}",
+    "reorder": "Sắp xếp lại clip {{n}} (shot {{shot}})"
   }
 }

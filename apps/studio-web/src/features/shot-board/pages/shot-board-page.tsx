@@ -1,9 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Focus, LayoutGrid, RefreshCw, Rocket } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Focus, LayoutGrid, Rocket } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useConnections } from "@/entities/connection/api";
 import { useProjects } from "@/entities/project/api";
 import { useRecentProjectTasks } from "@/entities/task/api";
@@ -16,9 +23,10 @@ import {
   useUpdateShot,
 } from "@/features/shot-board/api";
 import { BatchLaunchPanel } from "@/features/shot-board/components/batch-launch-panel";
-import { GenerationActivityBar } from "@/features/shot-board/components/generation-activity";
-import type { GenerationSettingsValue } from "@/features/shot-board/components/generation-settings";
-import { GenerationSetup } from "@/features/shot-board/components/generation-setup";
+import {
+  GenerationSettings,
+  type GenerationSettingsValue,
+} from "@/features/shot-board/components/generation-settings";
 import { ShotLatestTask } from "@/features/shot-board/components/shot-latest-task";
 import {
   EMPTY_GENERATION_SETTINGS,
@@ -26,7 +34,6 @@ import {
   withDefaultConnection,
 } from "@/features/shot-board/generation-settings-store";
 import { latestTaskByShot, summarizeGenerationActivity } from "@/features/shot-board/queue-status";
-import { QueueMonitorLink } from "@/features/shot-board/components/queue-monitor-link";
 import { ShotEditPanel } from "@/features/shot-board/components/shot-edit-panel";
 import {
   ShotEnqueueResult,
@@ -55,6 +62,8 @@ import {
   type ShotUpdate,
 } from "@/features/shot-board/state";
 import {
+  formatSeconds,
+  isShotBlocked,
   orderedShots,
   resolveSelectedShot,
   type ShotFilter,
@@ -105,7 +114,6 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
   const updateMutation = useUpdateShot(projectId);
   const enqueueMutation = useEnqueueShotTask(projectId);
   const batchMutation = useLaunchBatch(projectId);
-  const batchPanelId = useId();
 
   const storedSettings = useGenerationSettingsStore(
     (state) => state.byProject[projectId] ?? EMPTY_GENERATION_SETTINGS,
@@ -114,8 +122,6 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
   const settings = withDefaultConnection(storedSettings, connectionsQuery.data);
   const setSettings = (value: GenerationSettingsValue) => setStoredSettings(projectId, value);
   const [setupOpen, setSetupOpen] = useState(false);
-  /** Bumped to move focus to the generation setup (from the shortcut next to Generate). */
-  const [setupFocusRequest, setSetupFocusRequest] = useState(0);
   const [editingShotId, setEditingShotId] = useState<string | null>(null);
   /** The shot whose generate confirmation is open; `forceRetry` for a new attempt. */
   const [generateRequest, setGenerateRequest] = useState<{
@@ -195,9 +201,9 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
   }, [resetBatch, resetEnqueue, resetUpdate, sessionVersion]);
 
   const generateDisabledReason = !connection
-    ? "Choose a provider connection to generate."
+    ? t("workspace.noConnectionReason")
     : !settings.modelId.trim()
-      ? "Enter a model ID to generate."
+      ? t("workspace.noModelReason")
       : null;
 
   const updateShotId = updateMutation.variables?.shotId ?? null;
@@ -233,6 +239,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
 
   const openEditor = (shotId: string) => {
     resetUpdate();
+    setComposerShotId(null);
     setGenerateRequest(null);
     setEditingShotId(shotId);
   };
@@ -244,9 +251,9 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
     updateMutation.mutate({ shotId, update });
   };
 
+  // Opening the confirmation leaves an open shot editor (and its unsaved draft) alone.
   const openGenerate = (shotId: string, forceRetry = false) => {
     resetEnqueue();
-    setEditingShotId((current) => (current === shotId ? null : current));
     setGenerateRequest({ shotId, forceRetry });
   };
   const { resetPollingWindow } = tasksQuery;
@@ -277,12 +284,71 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
   };
 
   const generationSummary = connection
-    ? `${settings.modelId.trim() || "no model"} · ${connection.name}`
+    ? t("workspace.generationSummary", {
+        model: settings.modelId.trim() || t("workspace.noModel"),
+        connection: connection.name,
+      })
     : null;
-  const openSetup = () => {
-    setSetupOpen(true);
-    setSetupFocusRequest((current) => current + 1);
+  const shotPosition = (shot: ProjectShot) => ({
+    scene: Math.max(1, sceneIds.indexOf(shot.scene_id) + 1),
+    index: navigatorOrder.indexOf(shot) + 1,
+    total: navigatorOrder.length,
+  });
+  const withoutTake = shots.filter((shot) => !shot.selected_take_id).length;
+  const blockedCount = shots.filter(isShotBlocked).length;
+  const totalSeconds = shots.reduce(
+    (sum, shot) => sum + (Number.isFinite(shot.duration_seconds) ? shot.duration_seconds : 0),
+    0,
+  );
+  // The setup and batch dialogs are opened from several places without a Radix trigger, so the
+  // element that opened them is remembered and gets focus back when they close.
+  const dialogOpener = useRef<HTMLElement | null>(null);
+  const rememberOpener = () => {
+    dialogOpener.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
   };
+  const returnFocusToOpener = (event: Event) => {
+    // The opener can be gone (the disabled-reason link disappears once a connection is chosen);
+    // then focus goes to the model chip, which opens the same setup.
+    const target = dialogOpener.current?.isConnected
+      ? dialogOpener.current
+      : document.querySelector<HTMLElement>(
+          '[data-testid="shot-composer"] button[aria-haspopup="dialog"], [data-testid="generation-setup-summary"]',
+        );
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  };
+  const openSetup = () => {
+    rememberOpener();
+    setSetupOpen(true);
+  };
+
+  // Generate from the composer: a changed action is saved first (the backend recompiles the
+  // prompt from it), then the usual confirmation opens. A failed save is shown on the composer.
+  const [composerShotId, setComposerShotId] = useState<string | null>(null);
+  const generateWithAction = (shot: ProjectShot, action: string) => {
+    const next = action.trim();
+    if (next === shot.action.trim()) {
+      openGenerate(shot.id);
+      return;
+    }
+    resetUpdate();
+    setComposerShotId(shot.id);
+    updateMutation.mutate(
+      { shotId: shot.id, update: { action: next } },
+      { onSuccess: () => openGenerate(shot.id) },
+    );
+  };
+  const composerSaving = (shotId: string) =>
+    composerShotId === shotId && updateShotId === shotId && updateMutation.isPending;
+  const composerError = (shotId: string) =>
+    composerShotId === shotId && updateShotId === shotId && updateErrors && editingShotId !== shotId
+      ? (updateErrors.fieldErrors.action ??
+        updateErrors.formError ??
+        Object.values(updateErrors.fieldErrors)[0] ??
+        null)
+      : null;
 
   const renderLatestTask = (shot: ProjectShot) =>
     latestTasks.get(shot.id) ? (
@@ -290,7 +356,8 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
         projectId={projectId}
         task={latestTasks.get(shot.id)!}
         retryDisabledReason={
-          generateDisabledReason ?? (enqueueMutation.isPending ? "A request is in progress." : null)
+          generateDisabledReason ??
+          (enqueueMutation.isPending ? t("workspace.requestInProgress") : null)
         }
         onRetry={() => openGenerate(shot.id, true)}
       />
@@ -329,7 +396,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
       )}
       {enqueueShotId === shot.id && enqueueMutation.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
-          Queueing generation...
+          {t("workspace.queueing")}
         </p>
       )}
       {enqueueShotId === shot.id && enqueueMutation.data && (
@@ -351,118 +418,77 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
     </>
   );
 
+  const modelChip = (
+    <button
+      type="button"
+      onClick={openSetup}
+      aria-haspopup="dialog"
+      data-testid="generation-setup-summary"
+      className="inline-flex h-9 max-w-full items-center gap-2 rounded-full border border-border bg-[var(--glass-strong)] px-3.5 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      <span
+        aria-hidden="true"
+        className={cn("size-2 rounded-full", connection ? "bg-success" : "bg-warning")}
+      />
+      <span className="truncate">{generationSummary ?? t("workspace.noProvider")}</span>
+      <span aria-hidden="true">⌄</span>
+    </button>
+  );
+
   return (
     <MediaAspectContext.Provider value={mediaAspect}>
       <section
         data-testid="shot-board-page"
         data-project-id={projectId}
         aria-labelledby="shot-board-heading"
-        className="relative isolate space-y-3"
+        className="relative isolate"
       >
         <ShotAmbient
           assetId={selectedShot?.selected_take_id ? selectedShot.last_frame_asset_id : null}
         />
-        <h1 id="shot-board-heading" className="sr-only">
-          {t("title")}
-        </h1>
+        {/* The storyboard shows its own visible heading once shots are listed. */}
+        {(layout === "focus" || shots.length === 0) && (
+          <h1 id="shot-board-heading" className="sr-only">
+            {t("title")}
+          </h1>
+        )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label={t("layout.label")}
-            className="flex gap-0.5 rounded-xl border border-border bg-secondary/60 p-1"
+        <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
+          <DialogContent
+            className="sm:max-w-xl"
+            closeLabel={t("setup.done")}
+            onCloseAutoFocus={returnFocusToOpener}
           >
-            {(["board", "focus"] as const).map((value) => {
-              const Icon = value === "board" ? LayoutGrid : Focus;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={layout === value}
-                  onClick={() => changeLayout(value)}
-                  className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                    layout === value
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                  {t(`layout.${value}`)}
-                </button>
-              );
-            })}
-          </div>
-          {shots.length > 0 && (
-            <ShotFilterBar shots={shots} filter={filter} onFilterChange={setFilter} />
-          )}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <QueueMonitorLink projectId={projectId} />
-            {shots.length > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-expanded={batchOpen}
-                aria-controls={batchPanelId}
-                onClick={() => setBatchOpen((current) => !current)}
-              >
-                <Rocket aria-hidden="true" />
-                {t("batchLaunch")}
-                <ChevronDown
-                  className={cn("transition-transform", batchOpen && "rotate-180")}
-                  aria-hidden="true"
-                />
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={refresh}
-              aria-busy={shotsQuery.isFetching}
-            >
-              <RefreshCw
-                className={cn(shotsQuery.isFetching && "animate-spin")}
-                aria-hidden="true"
+            <DialogHeader>
+              <DialogTitle>{t("setup.title")}</DialogTitle>
+              <DialogDescription>{t("setup.description")}</DialogDescription>
+            </DialogHeader>
+            <div data-testid="generation-setup" data-setup-panel>
+              <GenerationSettings
+                connections={connectionsQuery.data ?? []}
+                isLoading={connectionsQuery.isPending}
+                isError={connectionsQuery.isError}
+                errorMessage={authErrorMessage(
+                  connectionsQuery.error,
+                  activeAdminToken,
+                  t("resources.connections"),
+                )}
+                onRetry={() => void connectionsQuery.refetch()}
+                value={settings}
+                onChange={setSettings}
               />
-              {t("refresh")}
-            </Button>
-          </div>
-        </div>
+            </div>
+          </DialogContent>
+        </Dialog>
 
-        <GenerationSetup
-          connections={connectionsQuery.data ?? []}
-          isLoading={connectionsQuery.isPending}
-          isError={connectionsQuery.isError}
-          errorMessage={authErrorMessage(
-            connectionsQuery.error,
-            activeAdminToken,
-            "provider connections",
-          )}
-          onRetry={() => void connectionsQuery.refetch()}
-          value={settings}
-          onChange={setSettings}
-          connection={connection}
-          open={setupOpen}
-          onOpenChange={setSetupOpen}
-          focusRequest={setupFocusRequest}
-        />
-
-        <GenerationActivityBar
-          projectId={projectId}
-          activity={activity}
-          autoRefreshStopped={Boolean(activity && activity.active > 0 && !tasksQuery.isPolling)}
-          loadError={
-            tasksQuery.isError
-              ? authErrorMessage(tasksQuery.error, activeAdminToken, "generation status")
-              : null
-          }
-          onRefresh={refresh}
-        />
-
-        {shots.length > 0 && batchOpen && (
-          <div id={batchPanelId}>
+        <Dialog open={batchOpen} onOpenChange={setBatchOpen}>
+          <DialogContent
+            className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"
+            closeLabel={t("setup.done")}
+            aria-describedby={undefined}
+            onCloseAutoFocus={returnFocusToOpener}
+          >
+            <DialogTitle>{t("batchLaunch")}</DialogTitle>
             <BatchLaunchPanel
               projectId={projectId}
               shots={shots}
@@ -480,37 +506,108 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
                 batchMutation.mutate(request);
               }}
             />
-          </div>
+          </DialogContent>
+        </Dialog>
+
+        {activity && activity.active > 0 && !tasksQuery.isPolling && !tasksQuery.isError && (
+          <p
+            role="status"
+            data-testid="shot-board-refresh-stopped"
+            className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
+          >
+            {t("activity.stopped")}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-full"
+              onClick={refresh}
+            >
+              {t("refresh")}
+            </Button>
+          </p>
+        )}
+        {tasksQuery.isError && (
+          <p
+            role="alert"
+            className="mb-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          >
+            {authErrorMessage(tasksQuery.error, activeAdminToken, t("resources.generationStatus"))}
+          </p>
         )}
 
-        <section aria-label="Shots">
+        <section aria-label={t("shotsRegion")}>
           <QueryState
             isLoading={shotsQuery.isPending}
             isError={shotsQuery.isError}
             hasData={Boolean(shotsQuery.data)}
             isEmpty={shots.length === 0}
             loadingMessage={t("loading")}
-            errorMessage={authErrorMessage(shotsQuery.error, activeAdminToken, "shots")}
+            errorMessage={authErrorMessage(
+              shotsQuery.error,
+              activeAdminToken,
+              t("resources.shots"),
+            )}
             emptyTitle={t("workspace.emptyListTitle")}
             emptyDescription={t("workspace.emptyListDescription")}
             onRetry={refresh}
           >
             {layout === "board" ? (
-              <ShotStoryboard
-                shots={shots}
-                filter={filter}
-                selectedShotId={selectedShot?.id}
-                onOpen={openShotAndFocus}
-              />
+              <div className="space-y-6 pb-24">
+                <div className="flex flex-wrap items-end justify-between gap-3 px-1 pt-1">
+                  <div>
+                    <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+                      {t("board.eyebrow", {
+                        count: shots.length,
+                        seconds: formatSeconds(totalSeconds),
+                      })}
+                    </p>
+                    <h1
+                      id="shot-board-heading"
+                      className="mt-1 text-4xl font-semibold tracking-tight"
+                    >
+                      {t("board.title")}
+                    </h1>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {modelChip}
+                    <ShotFilterBar shots={shots} filter={filter} onFilterChange={setFilter} />
+                    <LayoutToggle layout={layout} onChange={changeLayout} />
+                  </div>
+                </div>
+                <ShotStoryboard
+                  shots={shots}
+                  filter={filter}
+                  selectedShotId={selectedShot?.id}
+                  onOpen={openShotAndFocus}
+                />
+                <div className="glass fixed bottom-5 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl py-2.5 pr-2.5 pl-5">
+                  <span className="text-sm text-muted-foreground">
+                    {t("board.dock", { count: withoutTake, blocked: blockedCount })}
+                  </span>
+                  <Button
+                    type="button"
+                    className="rounded-full"
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      rememberOpener();
+                      setBatchOpen(true);
+                    }}
+                  >
+                    <Rocket aria-hidden="true" />
+                    {t("batchLaunch")}
+                  </Button>
+                </div>
+              </div>
             ) : (
-              <div className="grid items-start gap-3 lg:grid-cols-[7rem_minmax(0,1fr)]">
+              <div className="grid gap-4 lg:h-[calc(100dvh-7.5rem)] lg:min-h-[34rem] lg:grid-cols-[7.5rem_minmax(0,1fr)]">
                 <ShotRail
                   shots={shots}
                   selectedShotId={selectedShot?.id}
-                  filter={filter}
+                  filter="all"
                   onSelect={selectShot}
                 />
-                <div className="min-w-0 space-y-3">
+                <div className="min-w-0 space-y-3 lg:min-h-0">
                   {missingShotId && (
                     <p role="note" className="rounded-xl bg-warning/10 p-2.5 text-xs text-warning">
                       {t("workspace.missingShotNote", { shotId: missingShotId })}
@@ -521,6 +618,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
                       key={selectedShot.id}
                       shot={selectedShot}
                       shots={shots}
+                      position={shotPosition(selectedShot)}
                       previousInOrder={
                         selectedIndex > 0 ? navigatorOrder[selectedIndex - 1] : undefined
                       }
@@ -528,14 +626,19 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
                         selectedIndex >= 0 ? navigatorOrder[selectedIndex + 1] : undefined
                       }
                       onSelectShot={openShotAndFocus}
+                      onOpenBoard={() => changeLayout("board")}
                       focusOnMount={focusWorkspaceNext.current}
                       tab={tab}
                       onTabChange={changeTab}
                       canGenerate={!generateDisabledReason && !enqueueMutation.isPending}
                       generateDisabledReason={generateDisabledReason}
                       onSetUpGeneration={openSetup}
-                      onGenerate={() => openGenerate(selectedShot.id)}
+                      onGenerate={(action) => generateWithAction(selectedShot, action)}
+                      composerError={composerError(selectedShot.id)}
+                      confirmOpen={generateShotId === selectedShot.id}
+                      isSavingAction={composerSaving(selectedShot.id)}
                       generationSummary={generationSummary}
+                      aspectRatio={projectAspectRatio}
                       isEditing={editingShotId === selectedShot.id}
                       onEdit={() => {
                         openEditor(selectedShot.id);
@@ -554,6 +657,13 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
                           modelId={settings.modelId}
                           regenerateDisabledReason={generateDisabledReason}
                           composer={composer}
+                          onNewTake={
+                            generateDisabledReason ||
+                            enqueueMutation.isPending ||
+                            editingShotId === selectedShot.id
+                              ? null
+                              : () => openGenerate(selectedShot.id)
+                          }
                         />
                       )}
                     />
@@ -565,6 +675,45 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
         </section>
       </section>
     </MediaAspectContext.Provider>
+  );
+}
+
+/** Storyboard / Focus switch, as the segmented control of the prototype. */
+function LayoutToggle({
+  layout,
+  onChange,
+}: {
+  layout: "focus" | "board";
+  onChange: (layout: "focus" | "board") => void;
+}) {
+  const { t } = useTranslation("shot-board");
+  return (
+    <div
+      role="group"
+      aria-label={t("layout.label")}
+      className="flex gap-0.5 rounded-xl border border-border bg-[var(--glass-strong)] p-1"
+    >
+      {(["board", "focus"] as const).map((value) => {
+        const Icon = value === "board" ? LayoutGrid : Focus;
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={layout === value}
+            onClick={() => onChange(value)}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              layout === value
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Icon className="size-4" aria-hidden="true" />
+            {t(`layout.${value}`)}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

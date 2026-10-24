@@ -168,5 +168,32 @@
       "description": "The token stays in this tab's memory only and is never stored in the browser."
     },
     "close": "Close"
+  },
+  "taskStates": {
+    "queued": "Queued",
+    "paused": "Paused",
+    "running": "Running",
+    "awaiting_input": "Awaiting input",
+    "succeeded": "Succeeded",
+    "failed": "Failed",
+    "poll_timeout": "Timed out",
+    "canceled": "Canceled",
+    "unknown": "Unknown state ({{state}})",
+    "empty": "empty"
+  },
+  "media": {
+    "noAsset": "No asset",
+    "labelState": "{{label}}: {{state}}",
+    "unavailable": "unavailable",
+    "frameTooLarge": "Frame too large to preview",
+    "frameMissing": "Frame asset missing",
+    "frameUnavailable": "Frame unavailable",
+    "loadPreviewAction": "load the preview",
+    "retry": "Retry",
+    "retryAria": "Retry loading {{label}}",
+    "loadingAria": "Loading {{label}}",
+    "loadingPreview": "Loading preview...",
+    "unsupportedType": "Preview not available for this media type ({{type}}).",
+    "unknownType": "unknown"
   }
 }

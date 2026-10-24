@@ -1,5 +1,6 @@
 import { Flag, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { QueueMonitorLink } from "@/features/shot-board/components/queue-monitor-link";
 import { isMockConnection, type Connection } from "@/features/shot-board/state";
@@ -54,6 +55,7 @@ export function ContinuityFlagForm({
   onCancel,
   onRefreshTakes,
 }: ContinuityFlagFormProps) {
+  const { t } = useTranslation("shot-board");
   const idPrefix = useId();
   const [notes, setNotes] = useState(take.director_notes);
   const [regenerate, setRegenerate] = useState(false);
@@ -101,7 +103,7 @@ export function ContinuityFlagForm({
 
   const submit = () => {
     if (!notes.trim()) {
-      setNotesError("Describe the continuity problem for the director notes.");
+      setNotesError(t("flagForm.notesRequired"));
       notesRef.current?.focus();
       return;
     }
@@ -130,7 +132,7 @@ export function ContinuityFlagForm({
     >
       <div className="flex items-start justify-between gap-3">
         <h5 id={`${idPrefix}-title`} className="font-semibold">
-          Flag continuity on {label}
+          {t("flagForm.title", { label })}
         </h5>
         <Button
           type="button"
@@ -138,7 +140,7 @@ export function ContinuityFlagForm({
           size="sm"
           onClick={onCancel}
           disabled={isSubmitting}
-          aria-label={`Close continuity flag for ${label}`}
+          aria-label={t("flagForm.close", { label })}
         >
           <X aria-hidden="true" />
         </Button>
@@ -153,10 +155,10 @@ export function ContinuityFlagForm({
           <p>{error.message}</p>
           {error.outcomeUnknown && (
             <div className="flex flex-wrap items-center gap-3">
-              <QueueMonitorLink projectId={projectId} label="Check the Generation Queue" />
+              <QueueMonitorLink projectId={projectId} label={t("flagForm.checkQueue")} />
               <Button type="button" size="sm" variant="outline" onClick={onRefreshTakes}>
                 <RefreshCw aria-hidden="true" />
-                Refresh takes
+                {t("flagForm.refreshTakes")}
               </Button>
             </div>
           )}
@@ -173,7 +175,7 @@ export function ContinuityFlagForm({
       >
         <div className="space-y-1">
           <label htmlFor={notesId} className="text-sm font-medium">
-            Director notes
+            {t("flagForm.notes")}
           </label>
           <textarea
             id={notesId}
@@ -185,7 +187,7 @@ export function ContinuityFlagForm({
             aria-describedby={notesError ? `${notesId}-error` : undefined}
             onChange={(event) => setNotes(event.target.value)}
             className={controlClass}
-            placeholder="What breaks continuity in this take?"
+            placeholder={t("flagForm.notesPlaceholder")}
           />
           {notesError && (
             <p id={`${notesId}-error`} className="text-xs text-destructive">
@@ -203,11 +205,10 @@ export function ContinuityFlagForm({
               onChange={(event) => setRegenerate(event.target.checked)}
               className="size-4 accent-primary"
             />
-            Regenerate this shot now
+            {t("flagForm.regenerate")}
           </label>
           <p className="text-xs text-muted-foreground">
-            {regenerateDisabledReason ??
-              "Starts a new video generation with the connection and model from Generation settings."}
+            {regenerateDisabledReason ?? t("flagForm.regenerateHint")}
           </p>
         </div>
 
@@ -220,10 +221,10 @@ export function ContinuityFlagForm({
                 <Flag aria-hidden="true" />
               )}
               {isSubmitting
-                ? "Saving..."
+                ? t("saving")
                 : wantsRegenerate
-                  ? "Flag and regenerate"
-                  : "Flag continuity"}
+                  ? t("flagForm.submitRegen")
+                  : t("flagForm.submit")}
             </Button>
             <Button
               type="button"
@@ -232,7 +233,7 @@ export function ContinuityFlagForm({
               onClick={onCancel}
               disabled={isSubmitting}
             >
-              Cancel
+              {t("cancel")}
             </Button>
           </div>
         )}
@@ -246,22 +247,20 @@ export function ContinuityFlagForm({
           className="space-y-3 rounded-lg border border-warning/40 bg-background p-4"
         >
           <p id={`${idPrefix}-confirm-title`} className="font-semibold">
-            Flag {label} and regenerate {shotLabel}?
+            {t("flagForm.confirmTitle", { take: label, shot: shotLabel })}
           </p>
           <div id={`${idPrefix}-confirm-body`} className="space-y-1 text-sm">
             <p>
-              Connection: <span className="font-medium">{connection.name}</span> ·{" "}
+              {t("confirm.connection")} <span className="font-medium">{connection.name}</span> ·{" "}
               {isMockConnection(connection)
-                ? "Mock provider (no provider cost)"
-                : `Live provider (${connection.provider_type}): may consume quota`}
+                ? t("confirm.mockCost")
+                : t("confirm.liveCost", { provider: connection.provider_type })}
             </p>
             <p>
-              Model: <span className="break-all font-medium">{modelId.trim()}</span> · 1 shot ·
-              video
+              {t("confirm.model")} <span className="break-all font-medium">{modelId.trim()}</span> ·{" "}
+              {t("flagForm.scopeVideo")}
             </p>
-            <p className="text-xs text-muted-foreground">
-              Regeneration always starts a new take, even if an identical request ran before.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("flagForm.alwaysNew")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -274,7 +273,7 @@ export function ContinuityFlagForm({
                 onSubmit(request());
               }}
             >
-              Confirm and regenerate
+              {t("flagForm.confirm")}
             </Button>
             <Button
               type="button"
@@ -283,7 +282,7 @@ export function ContinuityFlagForm({
               ref={confirmCancelRef}
               onClick={leaveConfirm}
             >
-              Back
+              {t("flagForm.back")}
             </Button>
           </div>
         </div>

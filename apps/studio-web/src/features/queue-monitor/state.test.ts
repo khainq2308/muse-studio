@@ -57,7 +57,7 @@ describe("queue monitor polling policy", () => {
 describe("awaiting-input helpers", () => {
   it("labels and filters the awaiting_input state", () => {
     expect(QUEUE_TASK_STATES).toContain("awaiting_input");
-    expect(queueTaskStateLabel("awaiting_input")).toBe("Awaiting input");
+    expect(queueTaskStateLabel("awaiting_input")).toBe("Chờ phản hồi");
   });
 
   it("offers free text except for an approval that has options", () => {

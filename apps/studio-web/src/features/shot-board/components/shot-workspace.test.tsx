@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -41,59 +42,171 @@ const following = makeShot({
   previous_shot_id: "shot-2",
 });
 
-function renderWorkspace(tab: ShotBoardTab, overrides: { disabledReason?: string | null } = {}) {
+function renderWorkspace(
+  tab: ShotBoardTab,
+  overrides: {
+    disabledReason?: string | null;
+    composerError?: string | null;
+    isSavingAction?: boolean;
+    isEditing?: boolean;
+    confirmOpen?: boolean;
+    actions?: ReactNode;
+    shot?: typeof shot;
+  } = {},
+) {
   const onGenerate = vi.fn();
   const onTabChange = vi.fn();
   const onSelectShot = vi.fn();
   const onSetUpGeneration = vi.fn();
-  render(
+  const onOpenBoard = vi.fn();
+  const element = (current: typeof shot) => (
     <MediaAspectContext.Provider value={parseMediaAspect("9:16")}>
       <ShotWorkspace
-        shot={shot}
+        shot={current}
         shots={[previous, shot, following]}
+        position={{ scene: 1, index: 2, total: 3 }}
         previousInOrder={previous}
         nextInOrder={following}
         onSelectShot={onSelectShot}
+        onOpenBoard={onOpenBoard}
         tab={tab}
         onTabChange={onTabChange}
         canGenerate={!overrides.disabledReason}
         generateDisabledReason={overrides.disabledReason ?? null}
         onSetUpGeneration={onSetUpGeneration}
         onGenerate={onGenerate}
+        composerError={overrides.composerError ?? null}
+        isSavingAction={overrides.isSavingAction ?? false}
+        confirmOpen={overrides.confirmOpen ?? false}
         generationSummary="muse-video-v1 · Primary"
-        isEditing={false}
+        isEditing={overrides.isEditing ?? false}
         onEdit={() => {}}
-        actions={null}
+        actions={overrides.actions ?? null}
         stage={(composer) => <div data-testid="stage-slot">{composer}</div>}
       />
-    </MediaAspectContext.Provider>,
+    </MediaAspectContext.Provider>
   );
-  return { onGenerate, onTabChange, onSelectShot, onSetUpGeneration };
+  const view = render(element(overrides.shot ?? shot));
+  const rerenderWith = (next: typeof shot) => view.rerender(element(next));
+  return { onGenerate, onTabChange, onSelectShot, onSetUpGeneration, onOpenBoard, rerenderWith };
 }
 
 describe("ShotWorkspace", () => {
   it("puts the take stage in the centre and generates from the composer", async () => {
     const user = userEvent.setup();
-    const { onGenerate, onSetUpGeneration } = renderWorkspace("prompt");
+    const { onGenerate, onSetUpGeneration, onOpenBoard } = renderWorkspace("prompt");
 
     const workspace = screen.getByTestId("shot-workspace-shot-2");
     expect(within(workspace).getByTestId("stage-slot")).toBeInTheDocument();
-    expect(within(workspace).getByRole("heading", { level: 3 })).toHaveTextContent(
-      "Shot 2 · Terrace",
-    );
+    // The title is shown; the full label stays the heading's accessible name.
+    expect(
+      within(workspace).getByRole("heading", { level: 3, name: "Shot 2 · Terrace" }),
+    ).toBeInTheDocument();
+    expect(workspace).toHaveTextContent("Cảnh 1");
+    expect(workspace).toHaveTextContent("Shot 2 / 3");
+    expect(screen.getByTestId("shot-take-status")).toHaveTextContent("Đã chọn take");
     expect(workspace).toHaveTextContent("Wide, slow pan over the terrace at dawn.");
 
-    await user.click(screen.getByRole("button", { name: "Generate Shot 2 · Terrace" }));
+    // The composer starts from the shot's action and generates with the edited text.
+    const composer = within(screen.getByTestId("shot-composer"));
+    const action = composer.getByRole("textbox", { name: "Mô tả hành động của shot" });
+    expect(action).toHaveValue(shot.action);
+    await user.click(screen.getByRole("button", { name: "Sinh take Shot 2 · Terrace" }));
+    expect(onGenerate).toHaveBeenLastCalledWith(shot.action);
+    await user.clear(action);
+    // Typing a "g" in the composer does not trigger the G shortcut.
+    await user.type(action, "Slow glide at dusk");
     expect(onGenerate).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: /muse-video-v1 · Primary/ }));
+    await user.click(screen.getByRole("button", { name: "Sinh take Shot 2 · Terrace" }));
+    expect(onGenerate).toHaveBeenLastCalledWith("Slow glide at dusk");
+    expect(onGenerate).toHaveBeenCalledTimes(2);
+
+    // Outside text fields, G generates.
+    await user.keyboard("g");
+    expect(onGenerate).toHaveBeenCalledTimes(3);
+    expect(onGenerate).toHaveBeenLastCalledWith("Slow glide at dusk");
+
+    await user.click(composer.getByRole("button", { name: "muse-video-v1 · Primary" }));
     expect(onSetUpGeneration).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Storyboard" }));
+    expect(onOpenBoard).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a failed action save on the composer and blocks generating while saving", async () => {
+    renderWorkspace("prompt", { composerError: "Hành động không hợp lệ" });
+    expect(within(screen.getByTestId("shot-composer")).getByRole("alert")).toHaveTextContent(
+      "Hành động không hợp lệ",
+    );
+    cleanup();
+
+    renderWorkspace("prompt", { isSavingAction: true });
+    expect(screen.getByRole("textbox", { name: "Mô tả hành động của shot" })).toHaveAttribute(
+      "readonly",
+    );
+    expect(screen.getByRole("button", { name: /Đang lưu… Shot 2 · Terrace/ })).toBeDisabled();
+  });
+
+  it("follows an action saved elsewhere unless the user has edited the draft", async () => {
+    const user = userEvent.setup();
+    const { rerenderWith } = renderWorkspace("prompt");
+    const action = screen.getByRole("textbox", { name: "Mô tả hành động của shot" });
+    // Saved from the shot editor: the untouched draft follows it, so Generate keeps it.
+    rerenderWith({ ...shot, action: "Saved from the editor" });
+    expect(action).toHaveValue("Saved from the editor");
+
+    await user.clear(action);
+    await user.type(action, "My own draft");
+    expect(screen.getByText(/sẽ được lưu vào shot/)).toBeVisible();
+    // A later server change does not overwrite the user's own edit.
+    rerenderWith({ ...shot, action: "Changed again" });
+    expect(action).toHaveValue("My own draft");
+  });
+
+  it("checks the action before saving it", async () => {
+    const user = userEvent.setup();
+    const { onGenerate } = renderWorkspace("prompt");
+    await user.clear(screen.getByRole("textbox", { name: "Mô tả hành động của shot" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Mô tả hành động không được để trống.");
+    expect(screen.getByRole("button", { name: "Sinh take Shot 2 · Terrace" })).toBeDisabled();
+    expect(onGenerate).not.toHaveBeenCalled();
+  });
+
+  it("freezes the composer and ignores G while the editor or the confirmation is open", async () => {
+    const user = userEvent.setup();
+    const editing = renderWorkspace("prompt", { isEditing: true });
+    expect(screen.getByRole("textbox", { name: "Mô tả hành động của shot" })).toHaveAttribute(
+      "readonly",
+    );
+    expect(screen.getByText(/Trình sửa shot đang mở/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sinh take Shot 2 · Terrace" })).toBeDisabled();
+    await user.keyboard("g");
+    expect(editing.onGenerate).not.toHaveBeenCalled();
+    cleanup();
+
+    const confirming = renderWorkspace("prompt", {
+      confirmOpen: true,
+      actions: (
+        <div role="alertdialog" aria-label="Confirm">
+          <button type="button">Huỷ</button>
+        </div>
+      ),
+    });
+    expect(screen.getByRole("textbox", { name: "Mô tả hành động của shot" })).toHaveAttribute(
+      "readonly",
+    );
+    // G inside the confirmation (or anywhere while it is open) does not reopen it.
+    screen.getByRole("button", { name: "Huỷ" }).focus();
+    await user.keyboard("g");
+    document.body.focus();
+    await user.keyboard("g");
+    expect(confirming.onGenerate).not.toHaveBeenCalled();
   });
 
   it("explains why generating is disabled and offers the setup next to it", () => {
-    renderWorkspace("prompt", { disabledReason: "Choose a provider connection to generate." });
-    expect(screen.getByRole("button", { name: "Generate Shot 2 · Terrace" })).toBeDisabled();
-    expect(screen.getByText("Choose a provider connection to generate.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Set up generation" })).toBeInTheDocument();
+    renderWorkspace("prompt", { disabledReason: "Chọn một kết nối provider để sinh take." });
+    expect(screen.getByRole("button", { name: "Sinh take Shot 2 · Terrace" })).toBeDisabled();
+    expect(screen.getByText("Chọn một kết nối provider để sinh take.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cài đặt sinh media" })).toBeInTheDocument();
   });
 
   it("switches inspector tabs with the arrow keys", async () => {
@@ -118,11 +231,11 @@ describe("ShotWorkspace", () => {
     const { onSelectShot } = renderWorkspace("continuity");
 
     const panel = screen.getByRole("tabpanel");
-    expect(within(panel).getByLabelText("Shot 2 · Terrace first frame")).toHaveAttribute(
+    expect(within(panel).getByLabelText("Frame đầu của Shot 2 · Terrace")).toHaveAttribute(
       "data-asset-id",
       "frame-first",
     );
-    expect(within(panel).getByLabelText("Shot 2 · Terrace last frame")).toHaveAttribute(
+    expect(within(panel).getByLabelText("Frame cuối của Shot 2 · Terrace")).toHaveAttribute(
       "data-asset-id",
       "frame-last",
     );

@@ -249,10 +249,10 @@ async function mockApi(page: Page) {
  */
 async function openTakes(page: Page, shotLabel: string) {
   await page
-    .getByRole("navigation", { name: "Shot navigator" })
+    .getByRole("navigation", { name: /^(?:Shot navigator|Danh sách shot)$/ })
     .getByRole("button", { name: shotLabel, exact: true })
     .click();
-  await expect(page.getByRole("tab", { name: /^Takes/ })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /^(?:Takes|Các take)/ })).toHaveCount(0);
 }
 
 test("selects a take from the A/B compare and reports re-pointed downstream shots", async ({
@@ -263,55 +263,82 @@ test("selects a take from the A/B compare and reports re-pointed downstream shot
 
   await openTakes(page, "Shot 1 · Hero enters");
   const panel = page.getByTestId("shot-take-review-shot-1");
-  await expect(panel.getByRole("listitem")).toHaveCount(2);
+  const strip = panel.getByRole("list", { name: /^(?:Takes|Các take)$/ });
+  await expect(strip.getByTestId(/^take-take-/)).toHaveCount(2);
   const detail = panel.getByTestId("take-detail-take-1");
-  await expect(detail.getByTestId("take-created-at")).toHaveAttribute(
+  // Provenance is in the take's info popover.
+  await detail.getByRole("button", { name: /^(?:Info for|Thông tin) Take 1$/ }).click();
+  await expect(page.getByTestId("take-info-take-1").getByTestId("take-created-at")).toHaveAttribute(
     "datetime",
     "2026-10-23T10:15:30.000Z",
   );
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("take-info-take-1")).toBeHidden();
 
   // Frames are fetched with the admin header path and rendered from blob: URLs.
-  const firstFrame = detail.getByRole("img", { name: "Take 1 first frame" });
-  // Frames load lazily near the viewport; the detail card sits below the viewer.
-  await detail.scrollIntoViewIfNeeded();
-  await expect(firstFrame).toHaveAttribute("src", /^blob:/);
+  const viewerFrame = panel.getByTestId("shot-viewer").getByRole("img", {
+    name: /^(?:Viewer: Take 1 last frame|Trình xem: frame cuối của Take 1)$/,
+  });
+  await expect(viewerFrame).toHaveAttribute("src", /^blob:/);
   await expect
-    .poll(() => firstFrame.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .poll(() => viewerFrame.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBe(1);
+  await expect(strip.getByTestId("take-take-1").getByTestId("take-media-cover")).toHaveAttribute(
+    "src",
+    /^blob:/,
+  );
 
-  // Keyboard-only A/B selection.
-  await panel.getByRole("checkbox", { name: "Compare Take 1" }).focus();
+  // Keyboard-only A/B selection: the strip's A/B toggle shows the checkboxes, and with two
+  // picked the same button opens the compare.
+  await expect(panel.getByRole("checkbox")).toHaveCount(0);
+  const compareToggle = panel.getByRole("button", { name: /^(?:Compare A\/B|So sánh A\/B)$/ });
+  await compareToggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(compareToggle).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("checkbox", { name: /^(?:Compare|So sánh) Take 1$/ }).focus();
   await page.keyboard.press("Space");
-  await panel.getByRole("checkbox", { name: "Compare Take 2" }).focus();
+  await panel.getByRole("checkbox", { name: /^(?:Compare|So sánh) Take 2$/ }).focus();
   await page.keyboard.press("Space");
-  await panel.getByRole("button", { name: "Compare A/B" }).focus();
+  const openCompare = panel.getByRole("button", { name: /^(?:Open compare|Mở so sánh)$/ });
+  await openCompare.focus();
   await page.keyboard.press("Enter");
 
-  const compare = panel.getByTestId("take-compare");
+  const compareDialog = page.getByRole("dialog");
+  const compare = compareDialog.getByTestId("take-compare");
   await expect(
-    compare.getByRole("heading", { name: /A\/B compare: Take 1 vs Take 2/ }),
+    compare.getByRole("heading", {
+      name: /A\/B compare: Take 1 vs Take 2|So sánh A\/B: Take 1 và Take 2/,
+    }),
   ).toBeFocused();
-  await expect(compare.getByTestId("compare-same-model")).toHaveText("Different model");
-  await expect(compare.getByTestId("compare-side-A").getByLabel("Take 1 media")).toHaveAttribute(
-    "src",
-    /^blob:/,
+  await expect(compare.getByTestId("compare-same-model")).toHaveText(
+    /^(?:Different model|Khác model)$/,
   );
-  await expect(compare.getByTestId("compare-side-B").getByLabel("Take 2 media")).toHaveAttribute(
-    "src",
-    /^blob:/,
-  );
+  await expect(
+    compare.getByTestId("compare-side-A").getByLabel(/^(?:Take 1 media|Media của Take 1)$/),
+  ).toHaveAttribute("src", /^blob:/);
+  await expect(
+    compare.getByTestId("compare-side-B").getByLabel(/^(?:Take 2 media|Media của Take 2)$/),
+  ).toHaveAttribute("src", /^blob:/);
 
   await page.screenshot({ path: "test-results/shot-board-take-compare.png", fullPage: true });
 
-  await compare.getByRole("button", { name: "Select Take 2 (side B)" }).focus();
+  await compare
+    .getByRole("button", {
+      name: /^(?:Select Take 2 \(side B\)|Chọn Take 2 \(bên B\))$/,
+    })
+    .focus();
   await page.keyboard.press("Enter");
 
   const result = panel.getByTestId("take-selection-result");
-  await expect(result).toContainText("Take 2 selected.");
+  await expect(result).toContainText(/Take 2 selected\.|Đã chọn Take 2\./);
   await expect(result.getByTestId("take-selection-downstream")).toHaveText("Shot 2 · Chase");
   // The refreshed takes now mark take 2 as selected in both the compare and the list.
   await expect(compare.getByTestId("compare-side-B").getByTestId("compare-selected")).toBeVisible();
-  await panel.getByRole("button", { name: "Show Take 2" }).click();
+  // Closing the compare returns focus to the button that opened it.
+  await page.keyboard.press("Escape");
+  await expect(compareDialog).toBeHidden();
+  await expect(openCompare).toBeFocused();
+  await panel.getByRole("button", { name: /^(?:Show|Xem) Take 2$/ }).click();
   await expect(
     panel.getByTestId("take-detail-take-2").getByTestId("take-selected-badge"),
   ).toBeVisible();
@@ -332,31 +359,52 @@ test("flags continuity with regenerate after confirmation and links to the Gener
   const requests = await mockApi(page);
   await page.goto("/projects/test-project/shot-board");
 
-  await expect(page.getByTestId("generation-setup-summary")).toContainText(
-    "Generating with Mock studio (mock, no provider cost) · muse-video-mock-v1",
-  );
+  // The only enabled connection is chosen; the composer's model chip names it.
+  await expect(
+    page
+      .getByTestId("shot-composer")
+      .getByRole("button", { name: "muse-video-mock-v1 · Mock studio", exact: true }),
+  ).toBeVisible();
 
   await openTakes(page, "Shot 1 · Hero enters");
   const panel = page.getByTestId("shot-take-review-shot-1");
-  await panel.getByRole("button", { name: "Show Take 2" }).click();
-  await panel.getByRole("button", { name: "Flag continuity on Take 2" }).click();
+  await panel.getByRole("button", { name: /^(?:Show|Xem) Take 2$/ }).click();
+  await panel
+    .getByRole("button", {
+      name: /^(?:Flag continuity on|Gắn cờ continuity cho) Take 2$/,
+    })
+    .click();
 
   const form = panel.getByTestId("continuity-flag-form-take-2");
-  await expect(form.getByLabel("Director notes")).toBeFocused();
-  await form.getByLabel("Director notes").fill("Scarf switches shoulders.");
-  await form.getByRole("checkbox", { name: "Regenerate this shot now" }).check();
-  await form.getByRole("button", { name: "Flag and regenerate" }).click();
+  await expect(form.getByLabel(/^(?:Director notes|Ghi chú của đạo diễn)$/)).toBeFocused();
+  await form
+    .getByLabel(/^(?:Director notes|Ghi chú của đạo diễn)$/)
+    .fill("Scarf switches shoulders.");
+  await form
+    .getByRole("checkbox", {
+      name: /^(?:Regenerate this shot now|Sinh lại shot này ngay)$/,
+    })
+    .check();
+  await form.getByRole("button", { name: /^(?:Flag and regenerate|Gắn cờ và sinh lại)$/ }).click();
 
   const confirm = form.getByRole("alertdialog");
-  await expect(confirm).toContainText("Mock provider (no provider cost)");
+  await expect(confirm).toContainText(
+    /Mock provider \(no provider cost\)|Provider mock \(không tốn chi phí provider\)/,
+  );
   await expect(confirm).toContainText("muse-video-mock-v1");
-  await confirm.getByRole("button", { name: "Confirm and regenerate" }).click();
+  await confirm
+    .getByRole("button", {
+      name: /^(?:Confirm and regenerate|Xác nhận và sinh lại)$/,
+    })
+    .click();
 
   const result = panel.getByTestId("take-flag-result");
-  await expect(result).toContainText("Continuity flag saved on Take 2.");
+  await expect(result).toContainText(
+    /Continuity flag saved on Take 2\.|Đã lưu cờ continuity cho Take 2\./,
+  );
   await expect(result.getByTestId("regenerated-task-id")).toHaveText("task-regen-1");
   await expect(panel.getByTestId("take-detail-take-2").getByTestId("take-notes")).toHaveText(
-    "Scarf switches shoulders.",
+    /^(?:Director notes|Ghi chú của đạo diễn): Scarf switches shoulders\.$/,
   );
 
   const flags = requests.filter((request) => request.pathname.endsWith("/flag-continuity"));
@@ -372,7 +420,13 @@ test("flags continuity with regenerate after confirmation and links to the Gener
 
   await page.screenshot({ path: "test-results/shot-board-flag-continuity.png", fullPage: true });
 
-  await result.getByRole("link", { name: "Follow regeneration in Generation Queue" }).click();
+  await result
+    .getByRole("link", {
+      name: /^(?:Follow regeneration in Generation Queue|Theo dõi việc sinh lại trong Hàng đợi sinh media)$/,
+    })
+    .click();
   await expect(page).toHaveURL(/\/projects\/test-project\/queue-monitor$/);
-  await expect(page.getByRole("heading", { name: "Generation Queue" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^(?:Generation Queue|Hàng đợi sinh media)$/ }),
+  ).toBeVisible();
 });

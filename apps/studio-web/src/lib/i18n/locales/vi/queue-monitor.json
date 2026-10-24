@@ -1,45 +1,92 @@
 {
   "title": "Hàng đợi sinh media",
-  "description": "Theo dõi các tác vụ sinh media đang chờ, đang chạy, thành công hoặc thất bại.",
+  "description": "Mọi tác vụ sinh media của dự án này: theo dõi tiến trình, trả lời câu hỏi của nhà cung cấp và tạm dừng, tiếp tục hoặc huỷ tác vụ.",
   "refresh": "Làm mới",
-  "loading": "Đang tải hàng đợi...",
   "summary": {
-    "inFlight": "Đang xử lý",
-    "waitingInput": "Chờ phản hồi",
-    "failed": "Thất bại",
-    "completed": "Hoàn thành"
+    "label": "Tổng quan hàng đợi",
+    "total": "Tác vụ trong dự án",
+    "active": "Đang hoạt động (chờ, đang chạy, chờ phản hồi)",
+    "failed": "Thất bại / hết thời gian"
   },
-  "tabs": {
-    "all": "Tất cả tác vụ ({{count}})",
-    "inFlight": "Đang xử lý ({{count}})",
-    "awaitingInput": "Cần phản hồi ({{count}})",
-    "failed": "Thất bại ({{count}})"
+  "filter": {
+    "label": "Lọc theo trạng thái",
+    "all": "Mọi trạng thái"
   },
-  "list": {
-    "emptyTitle": "Không có tác vụ nào trong hàng đợi",
-    "emptyDescription": "Khởi chạy một lượt sinh từ Shot Board để theo dõi tiến trình tác vụ tại đây.",
-    "taskHeading": "Tác vụ #{{id}} · {{type}}",
-    "status": "Trạng thái: {{status}}",
-    "retries": "Thử lại {{count}}/{{max}}",
-    "providerMeta": "Nhà cung cấp: {{provider}} · Mô hình: {{model}}",
-    "cancel": "Hủy tác vụ",
-    "canceling": "Đang hủy...",
-    "pause": "Tạm dừng hàng đợi",
-    "resume": "Tiếp tục hàng đợi"
+  "actionError": "Không thể cập nhật tác vụ: {{message}}",
+  "actionErrorFallback": "Không thể cập nhật tác vụ trong hàng đợi.",
+  "replyErrorBefore": "Câu trả lời cho tác vụ ",
+  "replyErrorAfter": " chưa được gửi: {{message}}",
+  "awaitingBanner": "{{count}} tác vụ trong dự án này đang chờ bạn trả lời.",
+  "showAwaitingOnly": "Chỉ hiện tác vụ chờ phản hồi",
+  "tasks": {
+    "label": "Tác vụ trong hàng đợi",
+    "heading": "Tác vụ sinh media",
+    "autoRefresh": "Tự làm mới giãn dần từ 2 giây đến 10 giây và dừng sau 30 phút hoặc khi dự án không còn tác vụ nào đang hoạt động.",
+    "loading": "Đang tải tác vụ trong hàng đợi...",
+    "resource": "tác vụ trong hàng đợi",
+    "emptyTitle": "Chưa có tác vụ nào",
+    "emptyDescription": "Tác vụ sinh media của dự án này sẽ hiện ở đây khi có việc được đưa vào hàng đợi.",
+    "emptyFilteredTitle": "Không có tác vụ phù hợp",
+    "emptyFilteredDescription": "Thử bộ lọc trạng thái khác hoặc làm mới để kiểm tra tác vụ phù hợp."
+  },
+  "pagination": {
+    "label": "Phân trang hàng đợi",
+    "status": "Đang hiện {{from}}–{{to}} trên {{total}} tác vụ phù hợp",
+    "previous": "Trang trước",
+    "next": "Trang sau"
+  },
+  "task": {
+    "shot": "Shot",
+    "generation": "Sinh {{type}}",
+    "pause": "Tạm dừng",
+    "pauseLabel": "Tạm dừng tác vụ {{id}}",
+    "resume": "Tiếp tục",
+    "resumeLabel": "Tiếp tục tác vụ {{id}}",
+    "cancel": "Huỷ",
+    "cancelLabel": "Huỷ tác vụ {{id}}",
+    "connection": "Kết nối",
+    "model": "Mô hình",
+    "attemptsPolls": "Lần thử / lượt kiểm tra",
+    "attemptsPollsValue": "{{attempts}}/{{maxAttempts}} lần thử · {{polls}}/{{maxPolls}} lượt kiểm tra",
+    "providerTask": "Tác vụ phía nhà cung cấp",
+    "account": "Tài khoản",
+    "resultAsset": "Asset kết quả",
+    "waitingNoQuestion": "Nhà cung cấp đang chờ phản hồi nhưng chưa gửi câu hỏi. Hãy làm mới để kiểm tra lại.",
+    "lastError": "Lỗi gần nhất:",
+    "latestEvent": "Sự kiện gần nhất: {{event}}",
+    "confirmCancelLabel": "Xác nhận huỷ tác vụ {{id}}",
+    "confirmCancelText": "Huỷ tác vụ này? Không thể hoàn tác và có thể dừng quá trình sinh.",
+    "confirmCancel": "Xác nhận huỷ",
+    "keepTask": "Giữ tác vụ"
   },
   "question": {
-    "title": "Cần người vận hành phản hồi cho Tác vụ #{{id}}",
-    "prompt": "Câu hỏi từ hệ thống:",
-    "choices": "Chọn một phương án:",
-    "textResponse": "Hoặc nhập câu trả lời:",
-    "submit": "Gửi phản hồi",
-    "submitting": "Đang gửi..."
+    "kinds": {
+      "question": "Câu hỏi",
+      "approval": "Yêu cầu phê duyệt",
+      "stalled": "Quá trình sinh bị treo"
+    },
+    "askedAt": "Hỏi lúc",
+    "askedUnknown": "Không rõ thời điểm hỏi",
+    "noText": "Nhà cung cấp không gửi kèm nội dung câu hỏi.",
+    "options": "Các phương án trả lời",
+    "orWrite": "Hoặc viết câu trả lời",
+    "yourAnswer": "Câu trả lời của bạn",
+    "send": "Gửi câu trả lời"
+  },
+  "notifications": {
+    "on": "Đã bật thông báo cho câu hỏi mới",
+    "blocked": "Thông báo bị chặn trong cài đặt trình duyệt",
+    "enable": "Bật thông báo",
+    "title": "MuseStudio cần bạn trả lời",
+    "body": "{{count}} tác vụ đang chờ bạn trả lời. Nhà cung cấp sẽ bỏ cuộc sau 30 phút.",
+    "tabTitle": "({{count}}) Chờ phản hồi · {{title}}"
   },
   "errors": {
-    "questionExpired": "Câu hỏi này không còn chờ phản hồi nữa. Hàng đợi đã được làm mới để hiển thị trạng thái hiện tại của tác vụ.",
+    "questionExpired": "Câu hỏi này không còn chờ trả lời. Hàng đợi đã được làm mới để hiện trạng thái hiện tại của tác vụ.",
     "taskNotFound": "Tác vụ này không còn tồn tại. Hàng đợi đã được làm mới.",
     "answerRejected": "Câu trả lời bị từ chối: {{message}}",
     "replyAuthRequired": "Token quản trị bị từ chối khi gửi câu trả lời. Hãy cập nhật token và thử lại.",
-    "replyFailed": "Không thể gửi câu trả lời: {{message}}"
+    "replyFailed": "Không thể gửi câu trả lời: {{message}}",
+    "replyFailedGeneric": "Không thể gửi câu trả lời."
   }
 }

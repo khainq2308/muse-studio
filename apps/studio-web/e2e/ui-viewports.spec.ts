@@ -54,7 +54,11 @@ const PAGES: PageCase[] = [
     name: "system",
     path: "/system",
     ready: async (page) => {
-      await expect(page.getByRole("region", { name: "Observability summary" })).toBeVisible();
+      await expect(
+        page.getByRole("region", {
+          name: /^(?:Observability summary|Tổng quan quan sát hệ thống)$/i,
+        }),
+      ).toBeVisible();
     },
   },
   {
@@ -63,9 +67,9 @@ const PAGES: PageCase[] = [
     module: "settings",
     ready: async (page) => {
       await expect(page.getByText("Imported script revision v2")).toBeVisible();
-      await expect(page.getByRole("region", { name: "Project backups" })).toContainText(
-        "Project Backups (2)",
-      );
+      await expect(
+        page.getByRole("region", { name: /^(?:Project backups|Bản sao lưu của dự án)$/i }),
+      ).toContainText(/Project Backups \(2\)|Bản sao lưu dự án \(2\)/);
     },
   },
   {
@@ -73,7 +77,9 @@ const PAGES: PageCase[] = [
     path: `/projects/${PROJECT_ID}/workflow-canvas`,
     module: "workflow-canvas",
     ready: async (page) => {
-      await page.getByRole("button", { name: "Create pipeline workflow" }).click();
+      await page
+        .getByRole("button", { name: /^(?:Create pipeline workflow|Tạo workflow pipeline)$/i })
+        .click();
       await expect(page.locator(".react-flow__node")).toHaveCount(7);
     },
   },
@@ -98,15 +104,20 @@ const PAGES: PageCase[] = [
     path: `/projects/${PROJECT_ID}/shot-board`,
     module: "shot-board",
     ready: async (page) => {
-      // Shot 1 opens with its selected take in the viewer and the detail card, frames loaded.
+      // Shot 1 opens with its selected take in the viewer (last frame loaded) and its action bar.
       const panel = page.getByTestId("shot-workspace-shot-1");
-      // Frames load lazily near the viewport; on narrow screens the detail starts below it.
+      // Frames load lazily near the viewport.
+      const still = panel.getByTestId("shot-viewer").getByRole("img", {
+        name: /^(?:Viewer: Take 1 last frame|Trình xem: frame cuối của Take 1)$/,
+      });
+      await still.scrollIntoViewIfNeeded();
+      await expect(still).toHaveAttribute("src", /^blob:/);
       const take = panel.getByTestId("take-detail-take-1");
       await take.scrollIntoViewIfNeeded();
-      await expect(take.getByRole("img", { name: "Take 1 first frame" })).toHaveAttribute(
-        "src",
-        /^blob:/,
-      );
+      await expect(
+        take.getByRole("button", { name: /^(?:Preview|Xem trước) Take 1$/ }),
+      ).toBeVisible();
+      await expect(panel.getByTestId("shot-composer")).toBeAttached();
       await page.evaluate(() => window.scrollTo(0, 0));
     },
   },

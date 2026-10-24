@@ -140,7 +140,7 @@ test.describe("Connections module", () => {
     const backup = page.getByRole("listitem").filter({ hasText: "Backup account" });
     await expect(primary).toContainText(/priority 10|ưu tiên 10/i);
     await expect(primary).toContainText("proxy: proxy.example:8080");
-    await expect(backup).toContainText("auth_error");
+    await expect(backup).toContainText(/auth_error|Lỗi xác thực/);
     await expect(backup).toContainText("HTTP 401: invalid API key");
 
     await primary.getByRole("button", { name: /^(?:Remove|Xóa)$/i }).click();
@@ -188,11 +188,15 @@ test.describe("Workflow Canvas module", () => {
       page.getByRole("heading", { name: /^(?:Workflow Automation|Tự động hóa workflow)$/i }),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Create pipeline workflow" }).click();
-    const canvas = page.getByRole("region", { name: "Workflow DAG canvas" });
+    await page
+      .getByRole("button", { name: /^(?:Create pipeline workflow|Tạo workflow pipeline)$/i })
+      .click();
+    const canvas = page.getByRole("region", {
+      name: /^(?:Workflow DAG canvas|Canvas DAG của workflow)$/i,
+    });
     await expect(canvas.locator(".react-flow__node")).toHaveCount(7);
     await expect(canvas.getByTestId("workflow-node-n_approval")).toContainText("ManualApproval");
-    await expect(page.getByText("7 nodes · 6 edges")).toBeVisible();
+    await expect(page.getByText(/^(?:7 nodes · 6 edges|7 nút · 6 cạnh)$/)).toBeVisible();
     expect(
       requests.filter((r) => r.method === "POST" && r.pathname === base).map((r) => r.body),
     ).toEqual([
@@ -204,31 +208,40 @@ test.describe("Workflow Canvas module", () => {
       },
     ]);
 
-    await page.getByLabel("Run mode").selectOption("full");
-    const execute = page.getByRole("button", { name: "Execute (full)" });
+    await page.getByLabel(/^(?:Run mode|Chế độ chạy)$/i).selectOption("full");
+    const execute = page.getByRole("button", { name: /^(?:Execute|Thực thi) \(full\)$/ });
     await expect(execute).toBeDisabled();
     await page
-      .getByRole("checkbox", { name: /Confirm full DAG execution across all 7 nodes/ })
+      .getByRole("checkbox", {
+        name: /Confirm full DAG execution across all 7 nodes|Xác nhận chạy toàn bộ DAG trên cả 7 nút/,
+      })
       .check();
     await execute.click();
-    await expect(page.getByRole("region", { name: "Execution run summary" })).toContainText(
-      "waiting approval",
-    );
+    await expect(
+      page.getByRole("region", { name: /^(?:Execution run summary|Tóm tắt lần chạy)$/i }),
+    ).toContainText(/waiting approval|Chờ duyệt/);
     expect(requests.filter((r) => r.pathname.endsWith("/runs")).map((r) => r.body)).toEqual([
       { run_mode: "full", force_rerun: false, start_node_id: null },
     ]);
 
     const approvals = () => requests.filter((r) => r.pathname.endsWith("/approve"));
-    await page.getByRole("button", { name: "Review gate n_approval" }).click();
+    await page.getByRole("button", { name: /^(?:Review gate|Xem xét cổng) n_approval$/ }).click();
     const dialog = page.getByRole("alertdialog");
-    await expect(dialog).toContainText("Approve manual gate n_approval?");
-    await expect(dialog).toContainText("Approval cannot be undone.");
+    await expect(dialog).toContainText(
+      /Approve manual gate n_approval\?|Duyệt cổng thủ công n_approval\?/,
+    );
+    await expect(dialog).toContainText(
+      /Approval cannot be undone\.|Không thể hoàn tác việc duyệt\./,
+    );
     await dialog.getByRole("button", { name: /^(?:Cancel|Hủy)$/i }).click();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     expect(approvals()).toEqual([]);
 
-    await page.getByRole("button", { name: "Review gate n_approval" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Approve & resume" }).click();
+    await page.getByRole("button", { name: /^(?:Review gate|Xem xét cổng) n_approval$/ }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: /^(?:Approve & resume|Duyệt & tiếp tục)$/i })
+      .click();
     await expect(canvas.getByTestId("workflow-node-n_approval")).toHaveAttribute(
       "data-state",
       "succeeded",
@@ -349,9 +362,11 @@ test.describe("Timeline Editor clip editing", () => {
 
     // Trim the second clip (5 s source) to 3.5 s.
     await tracks.getByRole("button", { name: /Shot: shot-2/ }).click();
-    await inspector.getByLabel("Trim start (s)").fill("0.5");
-    await inspector.getByLabel("Trim end (s)").fill("1");
-    await expect(inspector.getByTestId("clip-effective-duration")).toHaveText("3.5s of 5s source");
+    await inspector.getByLabel(/^(?:Trim start|Trim đầu) \(s\)$/i).fill("0.5");
+    await inspector.getByLabel(/^(?:Trim end|Trim cuối) \(s\)$/i).fill("1");
+    await expect(inspector.getByTestId("clip-effective-duration")).toHaveText(
+      /^3\.5s (?:of|trên) 5s (?:source|nguồn)$/,
+    );
     await expect(edits.getByTestId("clip-edit-status")).toHaveText("Thay đổi chưa lưu");
 
     // Leaving the stage with unsaved edits asks first; staying keeps the draft.
@@ -366,7 +381,9 @@ test.describe("Timeline Editor clip editing", () => {
     await expect(edits.getByTestId("clip-edit-status")).toHaveText("Thay đổi chưa lưu");
 
     // Keyboard reorder through dnd-kit: pick up clip 3, move it left twice, drop it.
-    const handle = tracks.getByRole("button", { name: "Reorder clip 3 (shot shot-3)" });
+    const handle = tracks.getByRole("button", {
+      name: /^(?:Reorder clip|Sắp xếp lại clip) 3 \(shot shot-3\)$/i,
+    });
     // Tabbing to the grip scrolls it into view; programmatic focus does not, so do it here.
     await handle.scrollIntoViewIfNeeded();
     await handle.focus();
@@ -374,13 +391,15 @@ test.describe("Timeline Editor clip editing", () => {
     const announcement = page.locator("[id^='DndLiveRegion']");
     await page.keyboard.press("Space");
     // The drag is ready for arrow keys once dnd-kit has measured it over its own position.
-    await expect(announcement).toHaveText("clip 3 (shot shot-3) is over position 3.");
+    await expect(announcement).toHaveText(
+      /^clip 3 \(shot shot-3\) (?:is over position|đang ở vị trí) 3\.$/,
+    );
     await page.keyboard.press("ArrowLeft");
-    await expect(announcement).toContainText("is over position 2.");
+    await expect(announcement).toContainText(/(?:is over position|đang ở vị trí) 2\./);
     await page.keyboard.press("ArrowLeft");
-    await expect(announcement).toContainText("is over position 1.");
+    await expect(announcement).toContainText(/(?:is over position|đang ở vị trí) 1\./);
     await page.keyboard.press("Space");
-    await expect(announcement).toContainText("dropped at position 1.");
+    await expect(announcement).toContainText(/(?:dropped at position|tại vị trí) 1\./);
     await expect(tracks.getByRole("button", { name: /Shot: shot-/ })).toHaveText([
       /shot-3/,
       /shot-1/,
@@ -492,59 +511,70 @@ test.describe("Project backups and System maintenance", () => {
 
     await page.goto(`/projects/${PROJECT_ID}/settings`);
 
-    const backupsRegion = page.getByRole("region", { name: "Project backups" });
-    await expect(backupsRegion).toContainText("Project Backups (2)");
+    const backupsRegion = page.getByRole("region", {
+      name: /^(?:Project backups|Bản sao lưu của dự án)$/i,
+    });
+    await expect(backupsRegion).toContainText(/Project Backups \(2\)|Bản sao lưu dự án \(2\)/);
     for (const backup of backups) {
       await expect(backupsRegion.getByText(backup.filename)).toBeVisible();
     }
     const deletes = () => requests.filter((r) => r.method === "DELETE");
-    await backupsRegion
-      .getByRole("button", { name: `Delete backup ${backups[0].filename}` })
-      .click();
+    const backupFile = backups[0].filename.replace(/\./g, "\\.");
+    const deleteBackupName = new RegExp(`^(?:Delete backup|Xóa bản sao lưu) ${backupFile}$`);
+    const deleteBackupTitle = new RegExp(`(?:Delete backup|Xóa bản sao lưu) ${backupFile}\\?`);
+    await backupsRegion.getByRole("button", { name: deleteBackupName }).click();
     const dialog = backupsRegion.getByRole("alertdialog");
-    await expect(dialog).toContainText(`Delete backup ${backups[0].filename}?`);
+    await expect(dialog).toContainText(deleteBackupTitle);
     await dialog.getByRole("button", { name: /^(?:Cancel|Hủy)$/i }).click();
     await expect(backupsRegion.getByRole("alertdialog")).toHaveCount(0);
     expect(deletes()).toEqual([]);
 
-    await backupsRegion
-      .getByRole("button", { name: `Delete backup ${backups[0].filename}` })
-      .click();
+    await backupsRegion.getByRole("button", { name: deleteBackupName }).click();
     await backupsRegion
       .getByRole("alertdialog")
-      .getByRole("button", { name: "Delete backup", exact: true })
+      .getByRole("button", { name: /^(?:Delete backup|Xóa bản sao lưu)$/i })
       .click();
     await expect.poll(() => deletes().map((r) => r.pathname)).toEqual(["/api/v1/backups/bak-1"]);
 
     // Orphan cleanup touches every project, so it lives on the workspace System page.
-    await expect(page.getByRole("region", { name: "Orphan media maintenance" })).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: /^(?:Orphan media maintenance|Bảo trì media mồ côi)$/i }),
+    ).toHaveCount(0);
     await page.goto("/system");
-    await expect(page.getByRole("region", { name: "Observability summary" })).toContainText(
-      "2 archives",
-    );
-    const orphans = page.getByRole("region", { name: "Orphan media maintenance" });
-    const realCleanup = orphans.getByRole("button", { name: "Delete Orphan Files" });
+    await expect(
+      page.getByRole("region", {
+        name: /^(?:Observability summary|Tổng quan quan sát hệ thống)$/i,
+      }),
+    ).toContainText(/2 archives|2 bản sao lưu/);
+    const orphans = page.getByRole("region", {
+      name: /^(?:Orphan media maintenance|Bảo trì media mồ côi)$/i,
+    });
+    const realCleanup = orphans.getByRole("button", {
+      name: /^(?:Delete Orphan Files|Xóa file mồ côi)$/,
+    });
     await expect(realCleanup).toBeDisabled();
     await expect(orphans).toContainText(
-      "Run a dry-run with the current retention window before deleting orphan files.",
+      /Run a dry-run with the current retention window before deleting orphan files\.|Hãy chạy dry-run với khoảng lưu giữ hiện tại trước khi xóa file mồ côi\./,
     );
 
-    await orphans.getByRole("button", { name: "Dry-Run Cleanup" }).click();
+    await orphans
+      .getByRole("button", { name: /^(?:Dry-Run Cleanup|Dọn dẹp thử \(dry-run\))$/i })
+      .click();
     await expect(orphans.getByTestId("dry-run-report")).toContainText(
-      "Dry-run report: 2 orphan files would be deleted",
+      /Dry-run report: 2 orphan files would be deleted|Báo cáo dry-run: 2 file mồ côi sẽ bị xóa/,
     );
     await expect(realCleanup).toBeEnabled();
 
     await realCleanup.click();
     const cleanupDialog = orphans.getByRole("alertdialog");
     await expect(cleanupDialog).toContainText(
-      "Delete orphan files older than 24h across all projects?",
+      /Delete orphan files older than 24h across all projects\?|Xóa các file mồ côi cũ hơn 24 giờ trên mọi dự án\?/,
     );
     await cleanupDialog.getByRole("button", { name: /^(?:Cancel|Hủy)$/i }).click();
     await expect(orphans.getByRole("alertdialog")).toHaveCount(0);
 
     // Changing the retention window invalidates the preview and disables real cleanup again.
-    await orphans.getByLabel("Retention window (hours)").fill("48");
+    await orphans.getByLabel(/^(?:Retention window \(hours\)|Khoảng lưu giữ \(giờ\))$/i).fill("48");
     await expect(realCleanup).toBeDisabled();
 
     const cleanups = requests.filter((r) => r.pathname === "/api/v1/maintenance/orphans/cleanup");

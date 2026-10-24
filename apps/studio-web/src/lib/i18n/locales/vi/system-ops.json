@@ -1,49 +1,166 @@
 {
-  "title": "Hệ thống",
-  "description": "Dung lượng lưu trữ, sao lưu, bảo trì, dọn dẹp asset mồ côi và sức khỏe hệ thống.",
   "refresh": "Làm mới",
-  "tabs": {
-    "maintenance": "Bảo trì",
-    "backups": "Bản sao lưu",
-    "projectData": "Dữ liệu dự án"
+  "deleting": "Đang xóa...",
+  "system": {
+    "title": "Hệ thống & bảo trì",
+    "description": "Công cụ dùng chung cho toàn workspace. Phục hồi bản sao lưu sẽ tạo một dự án mới, còn dọn dẹp file mồ côi quét thư mục media dùng chung của mọi dự án. Muốn sao lưu riêng một dự án, hãy vào trang Cài đặt của dự án đó."
   },
-  "maintenance": {
-    "title": "Dọn dẹp file mồ côi",
-    "description": "Quét ổ đĩa tìm các file media không còn được tham chiếu bởi bất kỳ take hoặc Story Bible nào.",
-    "dryRun": "Quét thử (Dry run)",
-    "dryRunning": "Đang quét...",
-    "execute": "Xóa vĩnh viễn file mồ côi",
-    "executing": "Đang dọn dẹp...",
-    "scanResult": "Tìm thấy {{count}} file mồ côi ({{size}}).",
-    "cleanupResult": "Đã dọn dẹp {{count}} file. Thu hồi {{size}} dung lượng."
-  },
-  "backups": {
-    "title": "Sao lưu hệ thống",
-    "create": "Tạo bản sao lưu mới",
-    "creating": "Đang tạo sao lưu...",
-    "restore": "Phục hồi",
-    "restoring": "Đang phục hồi...",
-    "empty": "Chưa có bản sao lưu nào.",
-    "meta": "Tạo lúc {{time}} ({{size}})"
-  },
-  "projectData": {
-    "title": "Quản lý dữ liệu & Asset",
-    "deleteAsset": {
-      "title": "Xóa asset theo ID",
-      "idLabel": "ID của asset",
-      "idPlaceholder": "Nhập UUID của asset...",
-      "submit": "Xóa vĩnh viễn asset",
-      "submitting": "Đang xóa asset...",
-      "confirmTitle": "Xác nhận xóa vĩnh viễn asset {{id}}?",
-      "confirmDesc": "Hành động này sẽ xóa file vật lý trên đĩa và bản ghi trong cơ sở dữ liệu."
+  "metrics": {
+    "ariaLabel": "Tổng quan quan sát hệ thống",
+    "loading": "Đang tải tổng quan quan sát hệ thống...",
+    "resource": "tổng quan chỉ số",
+    "emptyTitle": "Chưa có chỉ số",
+    "emptyDescription": "Orchestrator không trả về tổng quan chỉ số nào.",
+    "storage": {
+      "title": "Lưu trữ media",
+      "files_one": "{{count}} file trên đĩa",
+      "files_other": "{{count}} file trên đĩa",
+      "dbAssets_one": "{{count}} asset trong CSDL",
+      "dbAssets_other": "{{count}} asset trong CSDL"
+    },
+    "backups": {
+      "title": "Kho bản sao lưu",
+      "archives_one": "{{count}} bản sao lưu",
+      "archives_other": "{{count}} bản sao lưu",
+      "totalSize": "Tổng dung lượng sao lưu: {{size}}"
+    },
+    "queue": {
+      "title": "Hàng đợi & bản xuất",
+      "active_one": "{{count}} đang chạy",
+      "active_other": "{{count}} đang chạy",
+      "exports_one": "{{count}} bản xuất",
+      "exports_other": "{{count}} bản xuất",
+      "generationTasks_one": "Tổng {{count}} task sinh",
+      "generationTasks_other": "Tổng {{count}} task sinh"
+    },
+    "runtime": {
+      "title": "Runtime của Orchestrator",
+      "detail": "môi trường: {{environment}} · đã chạy {{uptime}}s"
     }
   },
-  "errors": {
-    "loadFailed": "Không thể nạp dữ liệu hệ thống: {{message}}",
-    "scanFailed": "Quét file mồ côi thất bại: {{message}}",
-    "cleanupFailed": "Dọn dẹp file thất bại: {{message}}",
-    "backupFailed": "Tạo bản sao lưu thất bại: {{message}}",
-    "restoreFailed": "Phục hồi dữ liệu thất bại: {{message}}",
-    "deleteAssetFailed": "Xóa asset thất bại: {{message}}"
+  "restore": {
+    "title": "Phục hồi bản sao lưu",
+    "formAria": "Phục hồi dự án từ file ZIP sao lưu",
+    "hint": "Archive được nhập thành một dự án mới; các dự án hiện có không bị thay đổi.",
+    "fileLabel": "File ZIP sao lưu",
+    "submit": "Phục hồi ZIP",
+    "restoring": "Đang phục hồi...",
+    "confirmTitle": "Phục hồi {{filename}}?",
+    "confirmAction": "Phục hồi bản sao lưu",
+    "confirmBody": "Thao tác phục hồi nhập archive thành một dự án mới. Các task đang chờ và bản xuất sẽ bị vô hiệu hóa, còn các dòng không ánh xạ được sẽ bị bỏ qua.",
+    "action": "phục hồi bản sao lưu"
+  },
+  "orphans": {
+    "ariaLabel": "Bảo trì media mồ côi",
+    "title": "Quét & dọn dẹp media mồ côi",
+    "description": "Quét các file trên đĩa không còn được tham chiếu và cũ hơn khoảng lưu giữ trước khi chạy dọn dẹp thử (dry-run) hoặc xóa thật. Phạm vi: thư mục media dùng chung của mọi dự án.",
+    "retentionLabel": "Khoảng lưu giữ (giờ)",
+    "retentionError": "Khoảng lưu giữ phải từ {{min}} đến {{max}} giờ.",
+    "scan": "Quét file mồ côi (chỉ đọc)",
+    "dryRun": "Dọn dẹp thử (dry-run)",
+    "realCleanupReady_one": "Xóa vĩnh viễn {{count}} file mồ côi mà lượt dry-run đã liệt kê (cũ hơn {{hours}} giờ).",
+    "realCleanupReady_other": "Xóa vĩnh viễn {{count}} file mồ côi mà lượt dry-run đã liệt kê (cũ hơn {{hours}} giờ).",
+    "realCleanupBlocked": "Hãy chạy dry-run với khoảng lưu giữ hiện tại trước khi xóa file mồ côi.",
+    "delete": "Xóa file mồ côi",
+    "confirmTitle": "Xóa các file mồ côi cũ hơn {{hours}} giờ trên mọi dự án?",
+    "confirmAction": "Xóa vĩnh viễn file mồ côi",
+    "confirmBody": "Dọn dẹp áp dụng toàn cục: quét thư mục media dùng chung của mọi dự án, không chỉ dự án này. Các file không còn được tham chiếu và cũ hơn {{hours}} giờ sẽ bị xóa vĩnh viễn (<code>dry_run: false</code>); danh sách có thể khác kết quả dry-run nếu file đã thay đổi kể từ đó.",
+    "scanAction": "quét file mồ côi",
+    "cleanupAction": "dọn dẹp file mồ côi",
+    "scanResult_one": "Lượt quét tìm thấy {{count}} file mồ côi ({{size}}) cũ hơn {{hours}} giờ",
+    "scanResult_other": "Lượt quét tìm thấy {{count}} file mồ côi ({{size}}) cũ hơn {{hours}} giờ"
+  },
+  "reports": {
+    "orphanFiles": "File mồ côi",
+    "orphanAge": "{{size}} · cũ {{hours}} giờ",
+    "more": "+{{count}} mục nữa",
+    "restored": "Đã phục hồi dự án “{{name}}” ({{projectId}})",
+    "restoredWithWarnings": "Đã phục hồi dự án “{{name}}” ({{projectId}}) kèm cảnh báo",
+    "media": "File media đã phục hồi: {{restored}} · Media bị thiếu: {{missing}}",
+    "neutralized": "Task bị vô hiệu hóa: {{tasks}} · Bản xuất bị vô hiệu hóa: {{exports}} · Task dùng kết nối giữ chỗ: {{placeholder}}",
+    "rowsSkipped": "Dòng bị bỏ qua: {{rows}}",
+    "skippedRows": "Dòng bị bỏ qua",
+    "missingMedia": "File media bị thiếu:",
+    "dryRunTitle_one": "Báo cáo dry-run: {{count}} file mồ côi sẽ bị xóa ({{size}})",
+    "dryRunTitle_other": "Báo cáo dry-run: {{count}} file mồ côi sẽ bị xóa ({{size}})",
+    "cleanupWithErrors_one": "Dọn dẹp kết thúc với {{count}} lỗi: đã xóa {{deleted}}/{{scanned}} file (giải phóng {{freed}})",
+    "cleanupWithErrors_other": "Dọn dẹp kết thúc với {{count}} lỗi: đã xóa {{deleted}}/{{scanned}} file (giải phóng {{freed}})",
+    "cleanupDone": "Dọn dẹp hoàn tất: đã xóa {{deleted}}/{{scanned}} file (giải phóng {{freed}})",
+    "cleanupErrors": "Lỗi dọn dẹp"
+  },
+  "deleteAsset": {
+    "title": "Xóa một asset",
+    "formAria": "Xóa asset theo ID",
+    "hint": "Orchestrator không có endpoint liệt kê asset, nên asset được xóa theo ID. ID asset là toàn cục: asset sẽ bị gỡ khỏi bất kỳ dự án nào đang sở hữu nó.",
+    "idLabel": "ID asset cần xóa",
+    "force": "Cưỡng bức",
+    "submit": "Xóa asset",
+    "confirmTitle": "Xóa asset {{id}}?",
+    "forceConfirmTitle": "Xóa cưỡng bức asset {{id}}?",
+    "confirmAction": "Xóa asset",
+    "forceConfirmAction": "Xóa cưỡng bức asset",
+    "forceBody": "Xóa cưỡng bức kể cả khi asset đang được take/shot, mục Story Bible hoặc clip timeline tham chiếu; các tham chiếu đó sẽ bị tách ra. File bị xóa vĩnh viễn.",
+    "body": "File asset bị xóa vĩnh viễn. Yêu cầu xóa sẽ bị từ chối nếu take, shot hoặc clip timeline vẫn còn tham chiếu tới nó.",
+    "scope": "Asset bị gỡ khỏi bất kỳ dự án nào đang sở hữu nó, không chỉ một dự án.",
+    "deleted": "Đã xóa asset {{id}}.",
+    "forceDeleted": "Đã xóa cưỡng bức asset {{id}}.",
+    "action": "xóa asset"
+  },
+  "logs": {
+    "ariaLabel": "Log vận hành có cấu trúc",
+    "title": "Log có cấu trúc gần đây ({{count}})",
+    "loading": "Đang tải log có cấu trúc...",
+    "resource": "log hệ thống",
+    "emptyTitle": "Chưa có log có cấu trúc",
+    "emptyDescription": "Các sự kiện vận hành và audit trail được ẩn thông tin nhạy cảm khi lưu và liệt kê tại đây."
+  },
+  "projectData": {
+    "title": "Sao lưu & asset",
+    "description": "Chụp snapshot dự án này thành file ZIP có thể tải về, và tải lên hoặc gỡ asset media của dự án.",
+    "createBackup": "Tạo bản sao lưu",
+    "creatingBackup": "Đang tạo bản sao lưu...",
+    "createBackupAction": "tạo bản sao lưu",
+    "backups": {
+      "ariaLabel": "Bản sao lưu của dự án",
+      "title": "Bản sao lưu dự án ({{count}})",
+      "loading": "Đang tải bản sao lưu của dự án...",
+      "resource": "bản sao lưu của dự án",
+      "emptyTitle": "Chưa có bản sao lưu nào",
+      "emptyDescription": "Dùng “Tạo bản sao lưu” để chụp snapshot bản ghi cơ sở dữ liệu và file media thành một file ZIP có thể tải về.",
+      "download": "Tải về",
+      "delete": "Xóa",
+      "deleteAria": "Xóa bản sao lưu {{filename}}",
+      "confirmTitle": "Xóa bản sao lưu {{filename}}?",
+      "confirmAction": "Xóa bản sao lưu",
+      "confirmBody": "File ZIP <mono>{{filename}}</mono> sẽ bị xóa vĩnh viễn khỏi máy chủ. Không thể hoàn tác thao tác này.",
+      "downloadAction": "tải bản sao lưu về",
+      "deleteAction": "xóa bản sao lưu"
+    },
+    "assets": {
+      "ariaLabel": "Tải lên và xóa asset",
+      "title": "Quản lý asset media của dự án",
+      "formAria": "Tải lên asset cho dự án",
+      "formTitle": "Tải lên asset media / tham chiếu",
+      "type": "Loại asset",
+      "types": {
+        "reference": "tham chiếu",
+        "audio": "âm thanh",
+        "video": "video"
+      },
+      "lockReference": "Khóa làm asset tham chiếu chuẩn",
+      "file": "File asset",
+      "upload": "Tải lên asset",
+      "uploading": "Đang tải lên...",
+      "uploadAction": "tải lên asset",
+      "recent": "Đã tải lên trong phiên này:"
+    },
+    "logs": {
+      "ariaLabel": "Log của dự án",
+      "title": "Log gần đây của dự án này ({{count}})",
+      "loading": "Đang tải log của dự án...",
+      "resource": "log của dự án",
+      "emptyTitle": "Chưa có log có cấu trúc cho dự án này",
+      "emptyDescription": "Các sự kiện vận hành của dự án này được ẩn thông tin nhạy cảm khi lưu và liệt kê tại đây."
+    }
   }
 }

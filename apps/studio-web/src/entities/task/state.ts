@@ -1,4 +1,5 @@
 import type { components } from "@/lib/api/schema";
+import i18n from "@/lib/i18n";
 
 /**
  * Generation queue task types, state labels and the shared polling policy. Shared by the
@@ -15,16 +16,17 @@ export const QUEUE_TERMINAL_TASK_STATES: readonly QueueTaskState[] = [
   "canceled",
 ];
 
-export const QUEUE_TASK_STATE_LABELS: Record<QueueTaskState, string> = {
-  queued: "Queued",
-  paused: "Paused",
-  running: "Running",
-  awaiting_input: "Awaiting input",
-  succeeded: "Succeeded",
-  failed: "Failed",
-  poll_timeout: "Timed out",
-  canceled: "Canceled",
-};
+/** i18n keys (namespace `common`) of the known task states; labels follow the UI language. */
+export const QUEUE_TASK_STATE_LABEL_KEYS = {
+  queued: "taskStates.queued",
+  paused: "taskStates.paused",
+  running: "taskStates.running",
+  awaiting_input: "taskStates.awaiting_input",
+  succeeded: "taskStates.succeeded",
+  failed: "taskStates.failed",
+  poll_timeout: "taskStates.poll_timeout",
+  canceled: "taskStates.canceled",
+} as const satisfies Record<QueueTaskState, string>;
 
 export const QUEUE_TASK_STATE_TONES: Record<QueueTaskState, string> = {
   queued: "border border-primary/30 bg-primary/10 text-primary",
@@ -44,9 +46,11 @@ const UNKNOWN_STATE_TONE = "border border-border bg-muted text-muted-foreground"
  * show the raw value rather than an empty badge.
  */
 export function queueTaskStateLabel(state: QueueTaskState): string {
-  return Object.prototype.hasOwnProperty.call(QUEUE_TASK_STATE_LABELS, state)
-    ? QUEUE_TASK_STATE_LABELS[state]
-    : `Unknown state (${String(state) || "empty"})`;
+  return Object.prototype.hasOwnProperty.call(QUEUE_TASK_STATE_LABEL_KEYS, state)
+    ? i18n.t(QUEUE_TASK_STATE_LABEL_KEYS[state], { ns: "common" })
+    : i18n.t("common:taskStates.unknown", {
+        state: String(state) || i18n.t("common:taskStates.empty"),
+      });
 }
 
 export function queueTaskStateTone(state: QueueTaskState): string {

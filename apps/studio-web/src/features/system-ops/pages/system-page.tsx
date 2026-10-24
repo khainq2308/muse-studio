@@ -1,5 +1,6 @@
 import { Activity, RefreshCw, Search, ShieldAlert, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { DeleteAssetForm } from "@/features/system-ops/components/delete-asset-form";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { QueryState } from "@/components/shared/query-state";
@@ -27,11 +28,13 @@ import {
   parseRetentionHours,
 } from "@/features/system-ops/format";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
+import { formatTime } from "@/lib/i18n/formatters";
 import { useSessionStore } from "@/lib/stores/session-store";
 import { PageHeader } from "@/components/shared/page-header";
 
 /** Workspace-level operations that are not scoped to one project. */
 export function SystemPage() {
+  const { t } = useTranslation("system-ops");
   const activeAdminToken = useSessionStore((state) => state.adminToken);
   const metricsQuery = useMetricsSummary();
   const logsQuery = useSystemLogs();
@@ -63,8 +66,8 @@ export function SystemPage() {
   return (
     <div data-testid="system-page" className="space-y-6">
       <PageHeader
-        title="System & maintenance"
-        description="Workspace-wide tools. Restoring a backup creates a new project, and orphan cleanup scans the media root shared by every project. Back up a single project from its Settings page."
+        title={t("system.title")}
+        description={t("system.description")}
         actions={
           <>
             <Button
@@ -77,7 +80,7 @@ export function SystemPage() {
               }}
             >
               <RefreshCw className="size-4" aria-hidden="true" />
-              Refresh
+              {t("refresh")}
             </Button>
           </>
         }
@@ -88,46 +91,62 @@ export function SystemPage() {
         isError={metricsQuery.isError}
         isEmpty={!metrics}
         hasData={Boolean(metrics)}
-        loadingMessage="Loading observability summary..."
-        errorMessage={authErrorMessage(metricsQuery.error, activeAdminToken, "metrics summary")}
-        emptyTitle="No metrics available"
-        emptyDescription="The Orchestrator returned no metrics summary."
+        loadingMessage={t("metrics.loading")}
+        errorMessage={authErrorMessage(metricsQuery.error, activeAdminToken, t("metrics.resource"))}
+        emptyTitle={t("metrics.emptyTitle")}
+        emptyDescription={t("metrics.emptyDescription")}
         onRetry={() => void metricsQuery.refetch()}
       >
         {metrics && (
           <section
-            aria-label="Observability summary"
+            aria-label={t("metrics.ariaLabel")}
             className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
             <div className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4">
-              <p className="text-xs font-medium text-muted-foreground">Media Storage</p>
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("metrics.storage.title")}
+              </p>
               <p className="mt-1 text-lg font-bold">{formatBytes(metrics.storage.total_bytes)}</p>
               <p className="text-xs text-muted-foreground">
-                {metrics.storage.file_count} files on disk · {metrics.assets.total} DB assets
+                {t("metrics.storage.files", { count: metrics.storage.file_count })} ·{" "}
+                {t("metrics.storage.dbAssets", { count: metrics.assets.total })}
               </p>
             </div>
             <div className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4">
-              <p className="text-xs font-medium text-muted-foreground">Backups Archive</p>
-              <p className="mt-1 text-lg font-bold">{metrics.backups.total} archives</p>
-              <p className="text-xs text-muted-foreground">
-                {formatBytes(metrics.backups.total_bytes)} total backup size
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("metrics.backups.title")}
               </p>
-            </div>
-            <div className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4">
-              <p className="text-xs font-medium text-muted-foreground">Queue & Exports</p>
               <p className="mt-1 text-lg font-bold">
-                {metrics.queue.depth} active · {metrics.exports.total} exports
+                {t("metrics.backups.archives", { count: metrics.backups.total })}
               </p>
               <p className="text-xs text-muted-foreground">
-                {metrics.queue.generation_tasks_total} total generation tasks
+                {t("metrics.backups.totalSize", { size: formatBytes(metrics.backups.total_bytes) })}
               </p>
             </div>
             <div className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4">
-              <p className="text-xs font-medium text-muted-foreground">Orchestrator Runtime</p>
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("metrics.queue.title")}
+              </p>
+              <p className="mt-1 text-lg font-bold">
+                {t("metrics.queue.active", { count: metrics.queue.depth })} ·{" "}
+                {t("metrics.queue.exports", { count: metrics.exports.total })}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t("metrics.queue.generationTasks", {
+                  count: metrics.queue.generation_tasks_total,
+                })}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("metrics.runtime.title")}
+              </p>
               <p className="mt-1 text-lg font-bold">v{metrics.service.version}</p>
               <p className="text-xs text-muted-foreground">
-                env: {metrics.service.environment} · up {Math.round(metrics.service.uptime_seconds)}
-                s
+                {t("metrics.runtime.detail", {
+                  environment: metrics.service.environment,
+                  uptime: Math.round(metrics.service.uptime_seconds),
+                })}
               </p>
             </div>
           </section>
@@ -136,13 +155,13 @@ export function SystemPage() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
-          <section aria-label="Restore a backup" className="space-y-4 glass rounded-3xl p-5">
+          <section aria-label={t("restore.title")} className="space-y-4 glass rounded-3xl p-5">
             <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold">
               <Upload className="size-4 shrink-0 text-primary" aria-hidden="true" />
-              <span>Restore a backup</span>
+              <span>{t("restore.title")}</span>
             </h3>
             <form
-              aria-label="Restore project from backup ZIP"
+              aria-label={t("restore.formAria")}
               className="space-y-3"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -150,14 +169,12 @@ export function SystemPage() {
                 setConfirmRestore(true);
               }}
             >
-              <p className="text-xs text-muted-foreground">
-                The archive is imported as a new project; existing projects are not changed.
-              </p>
+              <p className="text-xs text-muted-foreground">{t("restore.hint")}</p>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <input
                   key={restoreInputKey}
                   type="file"
-                  aria-label="Backup ZIP file"
+                  aria-label={t("restore.fileLabel")}
                   accept=".zip,application/zip"
                   onChange={(event) => {
                     setRestoreFile(event.target.files?.[0] ?? null);
@@ -172,13 +189,15 @@ export function SystemPage() {
                   disabled={!restoreFile || restoreBackup.isPending || confirmRestore}
                 >
                   <Upload className="size-3.5" aria-hidden="true" />
-                  {restoreBackup.isPending ? "Restoring..." : "Restore ZIP"}
+                  {restoreBackup.isPending ? t("restore.restoring") : t("restore.submit")}
                 </Button>
               </div>
               {confirmRestore && restoreFile && (
                 <ConfirmActionDialog
-                  title={`Restore ${restoreFile.name}?`}
-                  confirmLabel={restoreBackup.isPending ? "Restoring..." : "Restore backup"}
+                  title={t("restore.confirmTitle", { filename: restoreFile.name })}
+                  confirmLabel={
+                    restoreBackup.isPending ? t("restore.restoring") : t("restore.confirmAction")
+                  }
                   isSubmitting={restoreBackup.isPending}
                   onConfirm={() =>
                     restoreBackup.mutate(
@@ -195,10 +214,7 @@ export function SystemPage() {
                   }
                   onCancel={() => setConfirmRestore(false)}
                 >
-                  <p>
-                    Restoring imports the archive as a new project. Queued tasks and exports are
-                    neutralized and rows that cannot be mapped are skipped.
-                  </p>
+                  <p>{t("restore.confirmBody")}</p>
                 </ConfirmActionDialog>
               )}
               {restoreBackup.isError && (
@@ -206,7 +222,7 @@ export function SystemPage() {
                   message={actionErrorMessage(
                     restoreBackup.error,
                     activeAdminToken,
-                    "restore the backup",
+                    t("restore.action"),
                   )}
                 />
               )}
@@ -214,23 +230,17 @@ export function SystemPage() {
             </form>
           </section>
 
-          <section
-            aria-label="Orphan media maintenance"
-            className="space-y-4 glass rounded-3xl p-5"
-          >
+          <section aria-label={t("orphans.ariaLabel")} className="space-y-4 glass rounded-3xl p-5">
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-base font-semibold">
                 <ShieldAlert className="size-4 text-warning" aria-hidden="true" />
-                Orphan Media Scan & Cleanup
+                {t("orphans.title")}
               </h3>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Scan for unreferenced files on disk older than the retention window before running
-              dry-run or destructive cleanup. Scope: the media root shared by every project.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("orphans.description")}</p>
 
             <label className="block space-y-1 text-xs font-medium">
-              <span>Retention window (hours)</span>
+              <span>{t("orphans.retentionLabel")}</span>
               <input
                 type="number"
                 min={MIN_RETENTION_HOURS}
@@ -249,7 +259,10 @@ export function SystemPage() {
             </label>
             {retentionHours === null && (
               <p role="alert" className="text-xs text-destructive">
-                Retention must be between {MIN_RETENTION_HOURS} and {MAX_RETENTION_HOURS} hours.
+                {t("orphans.retentionError", {
+                  min: MIN_RETENTION_HOURS,
+                  max: MAX_RETENTION_HOURS,
+                })}
               </p>
             )}
 
@@ -268,7 +281,7 @@ export function SystemPage() {
                 }}
               >
                 <Search className="size-3.5" aria-hidden="true" />
-                Scan Orphans (Read-only)
+                {t("orphans.scan")}
               </Button>
 
               <Button
@@ -285,15 +298,18 @@ export function SystemPage() {
                   );
                 }}
               >
-                Dry-Run Cleanup
+                {t("orphans.dryRun")}
               </Button>
             </div>
 
             <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
               <p className="text-xs">
                 {canRunRealCleanup
-                  ? `Permanently delete the ${dryRunResult.scanned_orphans} orphan files previewed by the dry-run (older than ${retentionHours}h).`
-                  : "Run a dry-run with the current retention window before deleting orphan files."}
+                  ? t("orphans.realCleanupReady", {
+                      count: dryRunResult.scanned_orphans,
+                      hours: retentionHours,
+                    })
+                  : t("orphans.realCleanupBlocked")}
               </p>
               <Button
                 type="button"
@@ -303,12 +319,14 @@ export function SystemPage() {
                 onClick={() => setConfirmCleanupDelete(true)}
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
-                Delete Orphan Files
+                {t("orphans.delete")}
               </Button>
               {confirmCleanupDelete && canRunRealCleanup && (
                 <ConfirmActionDialog
-                  title={`Delete orphan files older than ${retentionHours}h across all projects?`}
-                  confirmLabel={cleanupOrphans.isPending ? "Deleting..." : "Delete orphan files"}
+                  title={t("orphans.confirmTitle", { hours: retentionHours })}
+                  confirmLabel={
+                    cleanupOrphans.isPending ? t("deleting") : t("orphans.confirmAction")
+                  }
                   destructive
                   isSubmitting={cleanupOrphans.isPending}
                   onConfirm={() =>
@@ -326,10 +344,12 @@ export function SystemPage() {
                   onCancel={() => setConfirmCleanupDelete(false)}
                 >
                   <p>
-                    Cleanup is global: it scans the shared media root of every project, not only
-                    this one. Unreferenced files older than {retentionHours}h are permanently
-                    deleted (<code className="font-mono">dry_run: false</code>); the set may differ
-                    from the dry-run if files changed since.
+                    <Trans
+                      t={t}
+                      i18nKey="orphans.confirmBody"
+                      values={{ hours: retentionHours }}
+                      components={{ code: <code className="font-mono" /> }}
+                    />
                   </p>
                 </ConfirmActionDialog>
               )}
@@ -340,7 +360,7 @@ export function SystemPage() {
                 message={actionErrorMessage(
                   scanOrphans.error,
                   activeAdminToken,
-                  "scan orphan files",
+                  t("orphans.scanAction"),
                 )}
               />
             )}
@@ -349,7 +369,7 @@ export function SystemPage() {
                 message={actionErrorMessage(
                   cleanupOrphans.error,
                   activeAdminToken,
-                  "clean up orphan files",
+                  t("orphans.cleanupAction"),
                 )}
               />
             )}
@@ -357,8 +377,11 @@ export function SystemPage() {
             {scanResult && (
               <div className="rounded-lg border border-border bg-secondary/40 p-3 text-xs">
                 <p className="font-semibold">
-                  Scan found {scanResult.count} orphan files ({formatBytes(scanResult.total_bytes)})
-                  older than {scanResult.retention_hours}h
+                  {t("orphans.scanResult", {
+                    count: scanResult.count,
+                    size: formatBytes(scanResult.total_bytes),
+                    hours: scanResult.retention_hours,
+                  })}
                 </p>
                 <OrphanFileList orphans={scanResult.orphans} />
               </div>
@@ -368,24 +391,21 @@ export function SystemPage() {
             {cleanupResult && <CleanupReport result={cleanupResult} />}
           </section>
 
-          <section aria-label="Delete an asset" className="space-y-4 glass rounded-3xl p-5">
+          <section aria-label={t("deleteAsset.title")} className="space-y-4 glass rounded-3xl p-5">
             <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold">
               <Trash2 className="size-4 shrink-0 text-destructive" aria-hidden="true" />
-              <span>Delete an asset</span>
+              <span>{t("deleteAsset.title")}</span>
             </h3>
             <DeleteAssetForm />
           </section>
         </div>
 
         <div className="space-y-6 lg:col-span-5">
-          <section
-            aria-label="Structured operational logs"
-            className="space-y-3 glass rounded-3xl p-5"
-          >
+          <section aria-label={t("logs.ariaLabel")} className="space-y-3 glass rounded-3xl p-5">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
               <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold">
                 <Activity className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span>Recent Structured Logs ({logs.length})</span>
+                <span>{t("logs.title", { count: logs.length })}</span>
               </h3>
             </div>
 
@@ -394,10 +414,10 @@ export function SystemPage() {
               isError={logsQuery.isError}
               isEmpty={logs.length === 0}
               hasData={logs.length > 0}
-              loadingMessage="Loading structured logs..."
-              errorMessage={authErrorMessage(logsQuery.error, activeAdminToken, "system logs")}
-              emptyTitle="No structured logs yet"
-              emptyDescription="Operational events and audit trails are redacted at rest and listed here."
+              loadingMessage={t("logs.loading")}
+              errorMessage={authErrorMessage(logsQuery.error, activeAdminToken, t("logs.resource"))}
+              emptyTitle={t("logs.emptyTitle")}
+              emptyDescription={t("logs.emptyDescription")}
               onRetry={() => void logsQuery.refetch()}
             >
               <ul className="max-h-72 space-y-2 overflow-y-auto pr-1 text-xs">
@@ -414,7 +434,7 @@ export function SystemPage() {
                     </div>
                     <p className="mt-1 font-mono text-xs text-muted-foreground">
                       corr: {log.correlation_id}
-                      {log.created_at ? ` · ${new Date(log.created_at).toLocaleTimeString()}` : ""}
+                      {log.created_at ? ` · ${formatTime(log.created_at)}` : ""}
                     </p>
                   </li>
                 ))}

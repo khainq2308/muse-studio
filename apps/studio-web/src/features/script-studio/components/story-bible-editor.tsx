@@ -3,16 +3,17 @@ import { CheckCircle2, LoaderCircle, Plus, Save, Trash2, Upload, X } from "lucid
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { ReferenceAssetPreview } from "@/features/script-studio/components/reference-asset-preview";
 import {
   BIBLE_ENTRY_LIMITS,
-  STORY_BIBLE_ENTRY_LABELS,
   STORY_BIBLE_ENTRY_TYPES,
   bibleEntryFormDefaults,
   buildBibleEntryCreateRequest,
   parseListText,
+  storyBibleEntryLabel,
   type BibleEntryCreateRequest,
   type BibleEntryField,
   type BibleEntryFormValues,
@@ -22,23 +23,29 @@ import {
 } from "@/features/script-studio/state";
 import { cn } from "@/lib/utils";
 
-function styleListRefinement(label: string) {
+type ScriptStudioT = TFunction<"script-studio">;
+
+function styleListRefinement(t: ScriptStudioT, label: string) {
   return z
     .string()
     .refine(
       (value) => parseListText(value).length <= BIBLE_ENTRY_LIMITS.styleMaxListItems,
-      `${label} may contain at most ${BIBLE_ENTRY_LIMITS.styleMaxListItems} items.`,
+      t("validation.styleMaxItems", { label, max: BIBLE_ENTRY_LIMITS.styleMaxListItems }),
     )
     .refine(
       (value) =>
         parseListText(value).every(
           (item) => item.length <= BIBLE_ENTRY_LIMITS.styleListItemMaxChars,
         ),
-      `Each item in ${label.toLowerCase()} must be at most ${BIBLE_ENTRY_LIMITS.styleListItemMaxChars} characters.`,
+      t("validation.styleItemMaxChars", {
+        label: label.toLowerCase(),
+        max: BIBLE_ENTRY_LIMITS.styleListItemMaxChars,
+      }),
     );
 }
 
-function buildBibleEntryFormSchema(existingEntry: StoryBibleEntry | null) {
+function buildBibleEntryFormSchema(t: ScriptStudioT, existingEntry: StoryBibleEntry | null) {
+  const maxChars = (label: string, max: number) => t("validation.fieldMaxChars", { label, max });
   return z
     .object({
       entry_type: z.enum(STORY_BIBLE_ENTRY_TYPES),
@@ -47,68 +54,68 @@ function buildBibleEntryFormSchema(existingEntry: StoryBibleEntry | null) {
         .trim()
         .min(
           BIBLE_ENTRY_LIMITS.codeNameMinChars,
-          `Code name must be at least ${BIBLE_ENTRY_LIMITS.codeNameMinChars} characters.`,
+          t("validation.codeNameMinChars", { min: BIBLE_ENTRY_LIMITS.codeNameMinChars }),
         )
         .max(
           BIBLE_ENTRY_LIMITS.codeNameMaxChars,
-          `Code name must be at most ${BIBLE_ENTRY_LIMITS.codeNameMaxChars} characters.`,
+          t("validation.codeNameMaxChars", { max: BIBLE_ENTRY_LIMITS.codeNameMaxChars }),
         ),
       display_name: z
         .string()
         .trim()
-        .min(BIBLE_ENTRY_LIMITS.displayNameMinChars, "Display name is required.")
+        .min(BIBLE_ENTRY_LIMITS.displayNameMinChars, t("validation.displayNameRequired"))
         .max(
           BIBLE_ENTRY_LIMITS.displayNameMaxChars,
-          `Display name must be at most ${BIBLE_ENTRY_LIMITS.displayNameMaxChars} characters.`,
+          t("validation.displayNameMaxChars", { max: BIBLE_ENTRY_LIMITS.displayNameMaxChars }),
         ),
-      immutable_traits: z
-        .string()
-        .max(
-          BIBLE_ENTRY_LIMITS.immutableTraitsMaxChars,
-          `Immutable traits must be at most ${BIBLE_ENTRY_LIMITS.immutableTraitsMaxChars} characters.`,
-        ),
+      immutable_traits: z.string().max(
+        BIBLE_ENTRY_LIMITS.immutableTraitsMaxChars,
+        t("validation.immutableTraitsMaxChars", {
+          max: BIBLE_ENTRY_LIMITS.immutableTraitsMaxChars,
+        }),
+      ),
       requires_reference_lock: z.boolean(),
       reference_asset_ids: z
         .array(
           z
             .string()
             .trim()
-            .min(1, "Asset ID must not be empty.")
+            .min(1, t("validation.assetIdEmpty"))
             .max(
               BIBLE_ENTRY_LIMITS.referenceAssetIdMaxChars,
-              `Asset ID must be at most ${BIBLE_ENTRY_LIMITS.referenceAssetIdMaxChars} characters.`,
+              t("validation.assetIdMaxChars", { max: BIBLE_ENTRY_LIMITS.referenceAssetIdMaxChars }),
             ),
         )
         .max(
           BIBLE_ENTRY_LIMITS.maxReferenceAssets,
-          `At most ${BIBLE_ENTRY_LIMITS.maxReferenceAssets} reference assets may be attached.`,
+          t("validation.maxReferenceAssets", { max: BIBLE_ENTRY_LIMITS.maxReferenceAssets }),
         ),
       current_outfit: z
         .string()
         .max(
           BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars,
-          `Current outfit must be at most ${BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars} characters.`,
+          maxChars(t("attributes.current_outfit"), BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars),
         ),
       time_of_day: z
         .string()
         .max(
           BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars,
-          `Time of day must be at most ${BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars} characters.`,
+          maxChars(t("attributes.time_of_day"), BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars),
         ),
       lighting_rule: z
         .string()
         .max(
           BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars,
-          `Lighting rule must be at most ${BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars} characters.`,
+          maxChars(t("attributes.lighting_rule"), BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars),
         ),
       color_palette: z
         .string()
         .max(
           BIBLE_ENTRY_LIMITS.styleColorPaletteMaxChars,
-          `Color palette must be at most ${BIBLE_ENTRY_LIMITS.styleColorPaletteMaxChars} characters.`,
+          maxChars(t("attributes.color_palette"), BIBLE_ENTRY_LIMITS.styleColorPaletteMaxChars),
         ),
-      negative_constraints_text: styleListRefinement("Negative constraints"),
-      forbidden_terms_text: styleListRefinement("Forbidden terms"),
+      negative_constraints_text: styleListRefinement(t, t("attributes.negative_constraints")),
+      forbidden_terms_text: styleListRefinement(t, t("attributes.forbidden_terms")),
     })
     .superRefine((values, ctx) => {
       const request = buildBibleEntryCreateRequest(values, existingEntry);
@@ -117,7 +124,9 @@ function buildBibleEntryFormSchema(existingEntry: StoryBibleEntry | null) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["immutable_traits"],
-          message: `Mutable attributes exceed ${BIBLE_ENTRY_LIMITS.mutableAttributesMaxJsonChars.toLocaleString()} JSON characters.`,
+          message: t("validation.mutableAttributesTooLarge", {
+            max: BIBLE_ENTRY_LIMITS.mutableAttributesMaxJsonChars.toLocaleString(),
+          }),
         });
       }
     }) satisfies z.ZodType<BibleEntryFormValues>;
@@ -161,7 +170,7 @@ export function StoryBibleEditor({
   const headingId = useId();
   const idPrefix = useId();
   const initialEntryRef = useRef(entry);
-  const schema = useMemo(() => buildBibleEntryFormSchema(entry), [entry]);
+  const schema = useMemo(() => buildBibleEntryFormSchema(t, entry), [t, entry]);
   const defaults = useMemo(() => bibleEntryFormDefaults(initialEntryRef.current), []);
 
   const form = useForm<BibleEntryFormValues>({
@@ -254,7 +263,9 @@ export function StoryBibleEditor({
     if (trimmed.length > BIBLE_ENTRY_LIMITS.referenceAssetIdMaxChars) {
       setError("reference_asset_ids", {
         type: "manual",
-        message: `Asset ID must be at most ${BIBLE_ENTRY_LIMITS.referenceAssetIdMaxChars} characters.`,
+        message: t("validation.assetIdMaxChars", {
+          max: BIBLE_ENTRY_LIMITS.referenceAssetIdMaxChars,
+        }),
       });
       return;
     }
@@ -265,7 +276,7 @@ export function StoryBibleEditor({
     if (referenceAssetIds.length >= BIBLE_ENTRY_LIMITS.maxReferenceAssets) {
       setError("reference_asset_ids", {
         type: "manual",
-        message: `At most ${BIBLE_ENTRY_LIMITS.maxReferenceAssets} reference assets may be attached.`,
+        message: t("validation.maxReferenceAssets", { max: BIBLE_ENTRY_LIMITS.maxReferenceAssets }),
       });
       return;
     }
@@ -292,7 +303,7 @@ export function StoryBibleEditor({
     const allowedMimeTypes: readonly string[] = BIBLE_ENTRY_LIMITS.allowedReferenceMimeTypes;
     if (!allowedMimeTypes.includes(file.type)) {
       setSelectedFile(null);
-      setClientUploadError("Only PNG, JPEG and WebP reference images are supported.");
+      setClientUploadError(t("validation.unsupportedImageType"));
       return;
     }
     setClientUploadError(null);
@@ -303,7 +314,7 @@ export function StoryBibleEditor({
     if (!selectedFile || isUploadingAsset) return;
     const allowedMimeTypes: readonly string[] = BIBLE_ENTRY_LIMITS.allowedReferenceMimeTypes;
     if (!allowedMimeTypes.includes(selectedFile.type)) {
-      setClientUploadError("Only PNG, JPEG and WebP reference images are supported.");
+      setClientUploadError(t("validation.unsupportedImageType"));
       return;
     }
     setClientUploadError(null);
@@ -384,7 +395,7 @@ export function StoryBibleEditor({
           >
             {STORY_BIBLE_ENTRY_TYPES.map((type) => (
               <option key={type} value={type}>
-                {STORY_BIBLE_ENTRY_LABELS[type]}
+                {storyBibleEntryLabel(type)}
               </option>
             ))}
           </select>
@@ -571,7 +582,10 @@ export function StoryBibleEditor({
                   key={assetId}
                   className="flex flex-col items-start gap-1.5 rounded-md border border-border bg-background p-2"
                 >
-                  <ReferenceAssetPreview assetId={assetId} label={`Reference asset ${assetId}`} />
+                  <ReferenceAssetPreview
+                    assetId={assetId}
+                    label={t("bible.editor.referenceAssetLabel", { id: assetId })}
+                  />
                   <div className="flex w-28 items-center justify-between gap-1">
                     <span className="truncate font-mono text-xs text-muted-foreground">
                       {assetId}

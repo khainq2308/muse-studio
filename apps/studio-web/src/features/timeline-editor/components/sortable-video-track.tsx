@@ -17,9 +17,11 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { AlertTriangle, GripVertical } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { TakeMedia } from "@/components/shared/take-media";
 import type { ClipLayout, DraftClip } from "@/features/timeline-editor/clip-draft";
 import { transitionFor } from "@/features/timeline-editor/clip-draft";
+import i18n from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /** Clips only move along the track. */
@@ -30,7 +32,12 @@ function formatSeconds(value: number): string {
 }
 
 function clipLabel(clip: DraftClip | undefined, position: number): string {
-  return clip ? `clip ${position} (shot ${clip.shotId ?? "custom"})` : `clip ${position}`;
+  return clip
+    ? i18n.t("timeline-editor:trackClip.label", {
+        n: position,
+        shot: clip.shotId ?? i18n.t("timeline-editor:clipInspector.custom"),
+      })
+    : i18n.t("timeline-editor:trackClip.labelNoShot", { n: position });
 }
 
 interface SortableVideoTrackProps {
@@ -60,6 +67,7 @@ export function SortableVideoTrack({
   frameFor,
   frameMaxBytes = 20 * 1024 * 1024,
 }: SortableVideoTrackProps) {
+  const { t } = useTranslation("timeline-editor");
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -71,14 +79,16 @@ export function SortableVideoTrack({
     return clipLabel(clips[index], index + 1);
   };
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${describe(active.id)}.`,
+    onDragStart: ({ active }) => t("trackClip.pickedUp", { clip: describe(active.id) }),
     onDragOver: ({ active, over }) =>
-      over ? `${describe(active.id)} is over position ${positionOf(over.id) + 1}.` : undefined,
+      over
+        ? t("trackClip.over", { clip: describe(active.id), n: positionOf(over.id) + 1 })
+        : undefined,
     onDragEnd: ({ active, over }) =>
       over
-        ? `${describe(active.id)} dropped at position ${positionOf(over.id) + 1}.`
-        : `${describe(active.id)} dropped.`,
-    onDragCancel: ({ active }) => `Reorder cancelled; ${describe(active.id)} stayed in place.`,
+        ? t("trackClip.droppedAt", { clip: describe(active.id), n: positionOf(over.id) + 1 })
+        : t("trackClip.dropped", { clip: describe(active.id) }),
+    onDragCancel: ({ active }) => t("trackClip.cancelled", { clip: describe(active.id) }),
   };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -96,8 +106,7 @@ export function SortableVideoTrack({
       accessibility={{
         announcements,
         screenReaderInstructions: {
-          draggable:
-            "To reorder a clip, press Space or Enter on its grip, use the left and right arrow keys to move it, then press Space or Enter again to drop it, or Escape to cancel.",
+          draggable: t("trackClip.instructions"),
         },
       }}
       onDragEnd={handleDragEnd}
@@ -147,6 +156,8 @@ function SortableClip({
   frameAssetId,
   frameMaxBytes,
 }: SortableClipProps) {
+  const { t } = useTranslation("timeline-editor");
+  const shotText = clip.shotId ?? t("clipInspector.custom");
   const {
     attributes,
     listeners,
@@ -189,7 +200,7 @@ function SortableClip({
         {frameAssetId && (
           <TakeMedia
             assetId={frameAssetId}
-            label={`Clip ${index + 1} frame`}
+            label={t("trackClip.frame", { n: index + 1 })}
             maxBytes={frameMaxBytes}
             variant="cover"
           />
@@ -205,7 +216,7 @@ function SortableClip({
               {isInvalid && (
                 <>
                   <AlertTriangle className="size-3 text-destructive" aria-hidden="true" />
-                  <span className="sr-only">has validation errors</span>
+                  <span className="sr-only">{t("trackClip.invalid")}</span>
                 </>
               )}
             </span>
@@ -213,11 +224,16 @@ function SortableClip({
           </span>
           <span className="min-w-0">
             <span className="block truncate font-mono text-xs font-semibold drop-shadow">
-              Shot: {clip.shotId ?? "custom"}
+              {t("trackClip.shot", { shot: shotText })}
             </span>
             <span className="block truncate font-mono text-xs text-white/70">
-              Take: {clip.takeId ?? "unassigned"} · {transitionType}
-              {clip.gapBeforeSeconds > 0 ? ` · gap ${formatSeconds(clip.gapBeforeSeconds)}` : ""}
+              {t("trackClip.take", {
+                take: clip.takeId ?? t("clipInspector.unassigned"),
+                transition: transitionType,
+              })}
+              {clip.gapBeforeSeconds > 0
+                ? t("trackClip.gap", { gap: formatSeconds(clip.gapBeforeSeconds) })
+                : ""}
             </span>
           </span>
         </span>
@@ -227,7 +243,7 @@ function SortableClip({
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        aria-label={`Reorder clip ${index + 1} (shot ${clip.shotId ?? "custom"})`}
+        aria-label={t("trackClip.reorder", { n: index + 1, shot: shotText })}
         className="absolute top-1 right-1 flex h-7 w-5 cursor-grab touch-none items-center justify-center rounded bg-black/40 text-white/80 hover:bg-black/70 hover:text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing"
       >
         <GripVertical className="size-3.5" aria-hidden="true" />

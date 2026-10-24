@@ -70,6 +70,53 @@
       "proposalNotice": "Draft revision saved. You can review it before applying to the project.",
       "viewStoryBible": "View Story Bible",
       "dismiss": "Dismiss"
+    },
+    "desk": {
+      "title": "Script Import & Screenplay Desk",
+      "subtitle": "3-pane screenplay breakdown · MuseFlow, Markdown & plaintext analyzer",
+      "localSceneCountHint": "Counted locally from scene headings in the text box; the server analyzer may detect a different number.",
+      "localSceneCount_one": "Local preview: {{count}} scene",
+      "localSceneCount_other": "Local preview: {{count}} scenes",
+      "activeShotsChecking": "Checking existing shots...",
+      "activeShotsError": "Could not load existing shots.",
+      "activeShotsUnknown": "— active shots",
+      "activeShots_one": "{{count}} active shot",
+      "activeShots_other": "{{count}} active shots",
+      "rawPreserved": "Original raw script preserved verbatim.",
+      "outlineHeading": "Scene Outline",
+      "outlineSceneCount_one": "{{count}} Scene",
+      "outlineSceneCount_other": "{{count}} Scenes",
+      "outlineDisclaimer": "Local outline preview — not analyzer output. The server analyzer reports detected scenes after import.",
+      "noHeadingsTitle": "No scene headings found yet",
+      "noHeadingsBefore": "Paste your screenplay or click ",
+      "noHeadingsAfter": " to preview its scene headings here.",
+      "beforeFirstScene": "Before first scene",
+      "keyElements": {
+        "title": "Key Elements Tracked",
+        "boundaries": "SCENE / SHOT boundaries & durations",
+        "characters": "Character traits & reference locks",
+        "locations": "Locations & lighting continuity",
+        "actions": "Action start/end & camera motion"
+      },
+      "snippetType": "Type:",
+      "charCount": "{{count}} / {{max}} chars",
+      "analyzerControls": "Analyzer & Pipeline Controls",
+      "pipelineChecking": "Verifying existing scenes and shots before applying...",
+      "pipelineUnverifiedTitle": "Could not verify current pipeline status.",
+      "pipelineUnverifiedBody": "Active scenes, Story Bible entries, or shots on the server will be replaced if applied. Confirm replacement below if this project was already populated.",
+      "existingSummary": "Project already has {{items}}.",
+      "existingBoth": "{{entries}} and {{shots}}",
+      "existingEntries_one": "{{count}} Story Bible entry",
+      "existingEntries_other": "{{count}} Story Bible entries",
+      "existingShots_one": "{{count}} shot",
+      "existingShots_other": "{{count}} shots",
+      "overwriteWarning": "Applying this script will replace active scenes, Story Bible locks, and shots.",
+      "confirmReplaceHelp": "Required when re-applying a script to a project that already has active Story Bible entries, shots, or generated takes.",
+      "verifyingPipeline": "Verifying pipeline...",
+      "savedRevisions": "Saved Script Revisions ({{count}})",
+      "revisionApplied": "Applied",
+      "revisionDraft": "Draft",
+      "loadRevisionAria": "Load v{{version}} into the editor"
     }
   },
   "bible": {
@@ -139,7 +186,8 @@
       "cancel": "Cancel",
       "save": "Save entry",
       "saving": "Saving...",
-      "savedSuccess": "Story Bible entry saved successfully."
+      "savedSuccess": "Story Bible entry saved successfully.",
+      "referenceAssetLabel": "Reference asset {{id}}"
     }
   },
   "validation": {
@@ -153,7 +201,14 @@
     "immutableTraitsMaxChars": "Immutable traits must be at most {{max}} characters.",
     "assetIdEmpty": "Asset ID must not be empty.",
     "styleMaxItems": "{{label}} may contain at most {{max}} items.",
-    "styleItemMaxChars": "Each item in {{label}} must be at most {{max}} characters."
+    "styleItemMaxChars": "Each item in {{label}} must be at most {{max}} characters.",
+    "sourceFormatMaxChars": "Source format must be at most {{max}} characters.",
+    "fieldMaxChars": "{{label}} must be at most {{max}} characters.",
+    "assetIdMaxChars": "Asset ID must be at most {{max}} characters.",
+    "maxReferenceAssets": "At most {{max}} reference assets may be attached.",
+    "mutableAttributesTooLarge": "Mutable attributes exceed {{max}} JSON characters.",
+    "unsupportedImageType": "Only PNG, JPEG and WebP reference images are supported.",
+    "invalidValue": "Invalid value."
   },
   "errors": {
     "saveFailed": "Could not save the Story Bible entry: {{message}}",
@@ -213,5 +268,32 @@
     "style": "Style",
     "prop": "Prop",
     "unknown": "Unknown type ({{type}})"
+  },
+  "preview": {
+    "tooLarge": "Too large",
+    "missing": "Asset missing",
+    "unavailable": "Preview unavailable",
+    "retry": "Retry",
+    "retryAria": "Retry loading {{label}}",
+    "loadingAria": "Loading {{label}}",
+    "nonImage": "Non-image ({{type}})",
+    "unknownType": "unknown"
+  },
+  "sourceFormats": {
+    "museflow": "MuseFlow (SCENE / SHOT blocks)",
+    "markdown": "Markdown screenplay",
+    "plaintext": "Plaintext prose"
+  },
+  "attributes": {
+    "current_outfit": "Current outfit",
+    "time_of_day": "Time of day",
+    "lighting_rule": "Lighting rule",
+    "color_palette": "Color palette",
+    "negative_constraints": "Negative constraints",
+    "forbidden_terms": "Forbidden terms"
+  },
+  "resources": {
+    "shots": "shots",
+    "storyBible": "Story Bible"
   }
 }

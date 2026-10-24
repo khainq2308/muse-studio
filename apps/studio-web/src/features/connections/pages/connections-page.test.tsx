@@ -137,6 +137,18 @@ describe("ConnectionsPage", () => {
     expect(primary).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("labels connection and account health states in the active language", async () => {
+    installFetch([makeAccount({ health_state: "auth_error" })]);
+    renderPage();
+
+    const card = await screen.findByTestId("connection-card-conn-1");
+    expect(within(card).getByText("Hoạt động tốt")).toBeVisible();
+    const account = (await screen.findByText("Account #01")).closest("li");
+    expect(account).not.toBeNull();
+    expect(within(account!).getByText("Lỗi xác thực")).toBeVisible();
+    expect(within(account!).queryByText("auth_error")).toBeNull();
+  });
+
   it("creates a pool account with the expected body and clears the API key afterwards", async () => {
     const user = userEvent.setup();
     installFetch([]);
@@ -225,7 +237,7 @@ describe("ConnectionsPage", () => {
     await user.click(await screen.findByRole("button", { name: "Vô hiệu hóa" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/Không thể disable account/i);
+    expect(alert).toHaveTextContent(/Không thể vô hiệu hóa tài khoản/i);
     expect(alert).toHaveTextContent(/Upstream provider rejected the request/i);
   });
 
@@ -237,7 +249,7 @@ describe("ConnectionsPage", () => {
 
     await user.click(await screen.findByRole("button", { name: /Kiểm tra kết nối/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Không thể test connection/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Không thể kiểm tra kết nối/i);
   });
 
   it("keeps the base URL empty by default and clamps connection limits to the API schema", async () => {

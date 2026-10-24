@@ -151,7 +151,7 @@ export function SequenceSettings({
             rows={3}
             value={value.subtitleContent}
             onChange={(event) => onChange({ subtitleContent: event.target.value })}
-            placeholder={"1\n00:00:00,000 --> 00:00:04,000\nOpening scene dialogue..."}
+            placeholder={`1\n00:00:00,000 --> 00:00:04,000\n${t("settings.subtitlePlaceholderLine")}`}
             className="w-full rounded-lg border border-input bg-secondary/40 px-2.5 py-1.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>

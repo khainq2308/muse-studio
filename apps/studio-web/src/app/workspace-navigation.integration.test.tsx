@@ -253,7 +253,7 @@ describe("Workspace navigation", () => {
       "aria-current",
     );
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "System & maintenance" })).toBeVisible(),
+      expect(screen.getByRole("heading", { name: "Hệ thống & bảo trì" })).toBeVisible(),
     );
     expect(screen.queryByRole("navigation", { name: "Project modules" })).toBeNull();
   });
@@ -278,7 +278,7 @@ describe("Workspace navigation", () => {
         screen.getByRole("heading", { name: /Project settings|Cài đặt dự án/i }),
       ).toBeVisible(),
     );
-    expect(screen.getByRole("heading", { name: "Backups & assets" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Sao lưu & asset" })).toBeVisible();
     const nav = screen.getByRole("navigation", { name: /Project modules|Module dự án/i });
     expect(within(nav).getByRole("link", { name: "Cài đặt dự án" })).toHaveAttribute(
       "aria-current",

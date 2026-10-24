@@ -1,5 +1,6 @@
 import { AlertTriangle, LoaderCircle, OctagonAlert, Rocket } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { QueueMonitorLink } from "@/features/shot-board/components/queue-monitor-link";
 import {
@@ -15,6 +16,7 @@ import {
   type Connection,
   type ProjectShot,
 } from "@/features/shot-board/state";
+import i18n from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface BatchLaunchPanelProps {
@@ -49,6 +51,7 @@ export function BatchLaunchPanel({
   errorMessage,
   onLaunch,
 }: BatchLaunchPanelProps) {
+  const { t } = useTranslation("shot-board");
   const idPrefix = useId();
   const [sceneId, setSceneId] = useState("");
   const [runAll, setRunAll] = useState(false);
@@ -62,13 +65,13 @@ export function BatchLaunchPanel({
   const targetCount = batchTargetShots(shots, scope).length;
   const trimmedModel = modelId.trim();
   const blockedReason = !connection
-    ? "Choose a provider connection in the generation setup to launch a batch."
+    ? t("batch.noConnection")
     : taskType !== "video"
-      ? "Batch launch renders video. Switch the output to Video and choose a video model."
+      ? t("batch.notVideo")
       : !trimmedModel
-        ? "Enter a model ID in the generation setup."
+        ? t("batch.noModel")
         : targetCount === 0
-          ? "There are no shots in this scope."
+          ? t("batch.noShots")
           : null;
 
   useEffect(() => {
@@ -104,20 +107,17 @@ export function BatchLaunchPanel({
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3 id={`${idPrefix}-heading`} className="font-semibold">
-            Batch launch
+            {t("batch.title")}
           </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Queues video generation for every shot in scope. Unchanged shots with a matching
-            selected take are skipped unless you choose to run all.
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("batch.description")}</p>
         </div>
-        <QueueMonitorLink projectId={projectId} label="Track progress in Generation Queue" />
+        <QueueMonitorLink projectId={projectId} label={t("batch.trackProgress")} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-1">
           <label htmlFor={`${idPrefix}-scope`} className="text-sm font-medium">
-            Scope
+            {t("batch.scope")}
           </label>
           <select
             id={`${idPrefix}-scope`}
@@ -126,10 +126,13 @@ export function BatchLaunchPanel({
             onChange={(event) => setSceneId(event.target.value)}
             className={controlClass}
           >
-            <option value="">All shots in project ({shots.length})</option>
+            <option value="">{t("batch.allShots", { count: shots.length })}</option>
             {sceneIds.map((id) => (
               <option key={id} value={id}>
-                Scene {id} ({batchTargetShots(shots, { kind: "scene", sceneId: id }).length})
+                {t("batch.sceneOption", {
+                  scene: id,
+                  count: batchTargetShots(shots, { kind: "scene", sceneId: id }).length,
+                })}
               </option>
             ))}
           </select>
@@ -144,10 +147,8 @@ export function BatchLaunchPanel({
             className="mt-0.5 size-4 accent-primary"
           />
           <label htmlFor={`${idPrefix}-run-all`} className="text-sm">
-            <span className="font-medium">Run all regardless of changes</span>
-            <span className="block text-xs text-muted-foreground">
-              Also rerenders shots whose selected take already matches the current prompt.
-            </span>
+            <span className="font-medium">{t("batch.runAll")}</span>
+            <span className="block text-xs text-muted-foreground">{t("batch.runAllHint")}</span>
           </label>
         </div>
       </div>
@@ -167,7 +168,7 @@ export function BatchLaunchPanel({
           ) : (
             <Rocket aria-hidden="true" />
           )}
-          {isLaunching ? "Launching batch..." : "Launch batch"}
+          {isLaunching ? t("batch.launching") : t("batch.launch")}
         </Button>
       )}
 
@@ -184,24 +185,23 @@ export function BatchLaunchPanel({
           className="space-y-3 rounded-lg border border-warning/40 bg-warning/5 p-4"
         >
           <p id={`${idPrefix}-confirm-title`} className="font-semibold">
-            Launch batch for {targetCount} {targetCount === 1 ? "shot" : "shots"}?
+            {t("batch.confirmTitle", { count: targetCount })}
           </p>
           <div id={`${idPrefix}-confirm-body`} className="space-y-1 text-sm">
             <p>
-              Connection: <span className="font-medium">{connection.name}</span> ·{" "}
+              {t("confirm.connection")} <span className="font-medium">{connection.name}</span> ·{" "}
               {isMockConnection(connection)
-                ? "Mock provider (no provider cost)"
-                : `Live provider (${connection.provider_type}): may consume quota`}
+                ? t("confirm.mockCost")
+                : t("confirm.liveCost", { provider: connection.provider_type })}
             </p>
             <p>
-              Model: <span className="break-all font-medium">{trimmedModel}</span> · Scope:{" "}
-              {scope.kind === "scene" ? `scene ${scope.sceneId}` : "all shots in project"}
+              {t("confirm.model")} <span className="break-all font-medium">{trimmedModel}</span> ·{" "}
+              {t("batch.scopeLabel")}{" "}
+              {scope.kind === "scene"
+                ? t("batch.scopeScene", { scene: scope.sceneId })
+                : t("batch.scopeAll")}
             </p>
-            <p>
-              {runAll
-                ? `All ${targetCount} shots in scope will be rendered again, including unchanged shots.`
-                : "Shots that are unchanged since their selected take will be skipped."}
-            </p>
+            <p>{runAll ? t("batch.runAllNote", { count: targetCount }) : t("batch.skipNote")}</p>
           </div>
           {runAll && (
             <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
@@ -213,8 +213,7 @@ export function BatchLaunchPanel({
                 className="mt-0.5 size-4 accent-primary"
               />
               <label htmlFor={`${idPrefix}-run-all-ack`} className="text-sm">
-                I understand that all {targetCount} shots will be rerun and new takes may consume
-                provider quota.
+                {t("batch.acknowledge", { count: targetCount })}
               </label>
             </div>
           )}
@@ -225,7 +224,7 @@ export function BatchLaunchPanel({
               onClick={confirmLaunch}
               disabled={isLaunching || (runAll && !runAllAcknowledged)}
             >
-              Confirm launch
+              {t("batch.confirm")}
             </Button>
             <Button
               type="button"
@@ -234,7 +233,7 @@ export function BatchLaunchPanel({
               ref={keepButton}
               onClick={closeConfirmation}
             >
-              Keep editing
+              {t("batch.keepEditing")}
             </Button>
           </div>
         </div>
@@ -255,11 +254,13 @@ export function BatchLaunchPanel({
 }
 
 function blockedShotReason(shot: ProjectShot | undefined): string {
-  if (!shot) return "Shot not found in the current shot list.";
+  if (!shot) return i18n.t("shot-board:batchResult.shotNotFound");
   const blockers = shotLintBlockers(shot.lint_report);
   if (blockers.length > 0) {
     return blockers
-      .map((issue) => `Prompt Linter blocker ${issue.code}: ${issue.message}`)
+      .map((issue) =>
+        i18n.t("shot-board:batchResult.lintBlocker", { code: issue.code, message: issue.message }),
+      )
       .join("; ");
   }
   if (
@@ -268,7 +269,9 @@ function blockedShotReason(shot: ProjectShot | undefined): string {
   ) {
     return shotGenerationLabel(shot.generation_state);
   }
-  return `The batch response does not include a reason. Current state: ${shotGenerationLabel(shot.generation_state)}.`;
+  return i18n.t("shot-board:batchResult.noReason", {
+    state: shotGenerationLabel(shot.generation_state),
+  });
 }
 
 interface BatchLaunchResultViewProps {
@@ -278,6 +281,7 @@ interface BatchLaunchResultViewProps {
 }
 
 export function BatchLaunchResultView({ result, shots, projectId }: BatchLaunchResultViewProps) {
+  const { t } = useTranslation("shot-board");
   const shotsById = new Map(shots.map((shot) => [shot.id, shot]));
   const describeShot = (shotId: string) => {
     const shot = shotsById.get(shotId);
@@ -287,14 +291,18 @@ export function BatchLaunchResultView({ result, shots, projectId }: BatchLaunchR
 
   return (
     <section
-      aria-label="Batch launch result"
+      aria-label={t("batchResult.region")}
       data-testid="batch-launch-result"
       className="space-y-3 border-t border-border pt-4"
     >
-      <p role="status" className="text-sm font-medium">
-        Batch <span className="break-all">{result.batch_id}</span>: {result.enqueued_count} queued,{" "}
-        {result.skipped_unchanged_count} skipped, {result.blocked_count} blocked of{" "}
-        {result.total_shots} {result.total_shots === 1 ? "shot" : "shots"}.
+      <p role="status" className="text-sm font-medium break-words">
+        {t("batchResult.summary", {
+          id: result.batch_id,
+          queued: result.enqueued_count,
+          skipped: result.skipped_unchanged_count,
+          blocked: result.blocked_count,
+          count: result.total_shots,
+        })}
       </p>
 
       {warnings.map((warning, index) => (
@@ -307,13 +315,13 @@ export function BatchLaunchResultView({ result, shots, projectId }: BatchLaunchR
           <p className="flex items-center gap-2 font-semibold text-warning">
             <AlertTriangle className="size-4" aria-hidden="true" />
             {warning.code === "frame_chain_continuity_not_guaranteed"
-              ? "Frame-chain continuity not guaranteed"
+              ? t("batchResult.frameChainWarning")
               : warning.code}
           </p>
           <p className="break-words">{warning.message}</p>
           {warning.shot_ids.length > 0 && (
             <div>
-              <p className="text-xs text-muted-foreground">Affected shots</p>
+              <p className="text-xs text-muted-foreground">{t("batchResult.affected")}</p>
               <ul className="mt-1 list-inside list-disc text-sm">
                 {warning.shot_ids.map((shotId) => (
                   <li key={shotId} className="break-all">
@@ -333,7 +341,7 @@ export function BatchLaunchResultView({ result, shots, projectId }: BatchLaunchR
         >
           <p className="flex items-center gap-2 font-semibold text-destructive">
             <OctagonAlert className="size-4" aria-hidden="true" />
-            Blocked shots
+            {t("batchResult.blockedShots")}
           </p>
           <ul className="space-y-1">
             {result.blocked_shot_ids.map((shotId) => (
@@ -348,12 +356,11 @@ export function BatchLaunchResultView({ result, shots, projectId }: BatchLaunchR
 
       {result.skipped_shot_ids.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          Skipped (unchanged or an existing task already covers them):{" "}
-          {result.skipped_shot_ids.map(describeShot).join(", ")}
+          {t("batchResult.skipped")} {result.skipped_shot_ids.map(describeShot).join(", ")}
         </p>
       )}
 
-      <QueueMonitorLink projectId={projectId} label="Follow progress in Generation Queue" />
+      <QueueMonitorLink projectId={projectId} label={t("batchResult.follow")} />
     </section>
   );
 }

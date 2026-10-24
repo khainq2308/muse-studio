@@ -54,7 +54,7 @@ export function ClipViewer({ clip, index, startSeconds, fps, frameAssetId }: Cli
         ) : playing && clip.assetId ? (
           <TakeMedia
             assetId={clip.assetId}
-            label={`Clip ${index + 1} source video`}
+            label={t("trackClip.sourceVideo", { n: index + 1 })}
             maxBytes={VIDEO_MAX_BYTES}
             variant="hero"
             still={false}
@@ -62,7 +62,7 @@ export function ClipViewer({ clip, index, startSeconds, fps, frameAssetId }: Cli
         ) : (
           <TakeMedia
             assetId={frameAssetId}
-            label={`Clip ${index + 1} frame`}
+            label={t("trackClip.frame", { n: index + 1 })}
             maxBytes={FRAME_MAX_BYTES}
             variant="hero"
             still

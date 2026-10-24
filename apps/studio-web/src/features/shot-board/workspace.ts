@@ -28,19 +28,15 @@ export { isShotBlocked };
 export const SHOT_FILTERS = ["all", "needs_take", "blocked", "approved"] as const;
 export type ShotFilter = (typeof SHOT_FILTERS)[number];
 
-export const SHOT_FILTER_LABELS: Record<ShotFilter, string> = {
-  all: "All",
-  needs_take: "Needs take",
-  blocked: "Blocked",
-  approved: "Approved",
-};
+/** Short label of a rail filter. */
+export function shotFilterLabel(filter: ShotFilter): string {
+  return i18n.t(`shot-board:filters.labels.${filter}`);
+}
 
-export const SHOT_FILTER_DESCRIPTIONS: Record<ShotFilter, string> = {
-  all: "Every shot in the project",
-  needs_take: "Shots without a selected take",
-  blocked: "Shots blocked by a missing reference, a missing upstream frame or a lint blocker",
-  approved: "Shots whose approval state is Approved",
-};
+/** What a rail filter keeps, shown as its tooltip. */
+export function shotFilterDescription(filter: ShotFilter): string {
+  return i18n.t(`shot-board:filters.descriptions.${filter}`);
+}
 
 export function shotMatchesFilter(shot: ProjectShot, filter: ShotFilter): boolean {
   switch (filter) {
@@ -110,10 +106,7 @@ export function shotLintSummary(shot: Pick<ProjectShot, "lint_report">): ShotLin
   if (blockers > 0) {
     return {
       level: "blocker",
-      label: i18n.t("shot-board:lint.blockerCount", {
-        count: blockers,
-        defaultValue: `${blockers} lint ${blockers === 1 ? "blocker" : "blockers"}`,
-      }),
+      label: i18n.t("shot-board:lint.blockerCount", { count: blockers }),
       tone: "border border-destructive/30 bg-destructive/10 text-destructive",
     };
   }
@@ -121,18 +114,13 @@ export function shotLintSummary(shot: Pick<ProjectShot, "lint_report">): ShotLin
   if (warnings > 0) {
     return {
       level: "warning",
-      label: i18n.t("shot-board:lint.warningCount", {
-        count: warnings,
-        defaultValue: `${warnings} lint ${warnings === 1 ? "warning" : "warnings"}`,
-      }),
+      label: i18n.t("shot-board:lint.warningCount", { count: warnings }),
       tone: "border border-warning/30 bg-warning/10 text-warning",
     };
   }
   return {
     level: "clear",
-    label: i18n.t("shot-board:lint.clear", {
-      defaultValue: "Lint clear",
-    }),
+    label: i18n.t("shot-board:lint.clear"),
     tone: "border border-success/30 bg-success/10 text-success",
   };
 }

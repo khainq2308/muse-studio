@@ -1,37 +1,126 @@
 {
   "title": "Workflow Automation",
-  "description": "Inspect the workflow DAG and trigger automated node executions.",
-  "reload": "Reload workflow",
-  "reloading": "Reloading...",
-  "runMode": "Run mode",
-  "runModes": {
-    "dry_run": "Dry run",
-    "full": "Full run",
-    "from_here": "Run from here",
-    "downstream": "Run downstream"
+  "description": "Advanced: inspect the preset production pipeline as a graph, dry-run it to see execution order and cache hits, and step through manual approval gates. Shots themselves are generated from the Shot Board.",
+  "simulationBadge": "Simulation",
+  "persistNote": "The active workflow graph and saved node positions persist on the server and reload automatically for this project. Execution runs on this canvas are state-machine simulations; real video generation runs from the Shot Board.",
+  "retry": "Retry",
+  "loadResource": "the project workflow",
+  "create": {
+    "initializing": "Initializing DAG...",
+    "createNew": "Create a new workflow",
+    "createPipeline": "Create pipeline workflow",
+    "action": "create the workflow",
+    "replaceTitle": "Create a new workflow and replace the active one?",
+    "replaceAction": "Create new workflow",
+    "replaceBody": "<mono>{{name}}</mono> (<mono>{{id}}</mono>) stays stored on the server, and the new workflow will become the active workflow loaded for this project. Its latest run result will also be cleared from view.",
+    "emptyTitle": "Create the preset pipeline workflow",
+    "emptyDescription": "Create a project workflow instance to inspect topological execution order, node port contracts, Merkle cache keys, and interactive approval gates.",
+    "nameLabel": "Workflow name",
+    "descriptionLabel": "Description"
   },
-  "trigger": "Trigger run",
-  "triggering": "Triggering...",
+  "layout": {
+    "save": "Save canvas layout",
+    "saveAction": "save the canvas layout",
+    "saved": "Canvas layout saved (v{{version}}); Merkle cache keys are unchanged.",
+    "dragHint": "Drag a node to move it; the new layout is saved when you drop it and never changes Merkle cache keys. Use the node list for keyboard selection and node actions."
+  },
+  "summary": {
+    "nodes_one": "{{count}} node",
+    "nodes_other": "{{count}} nodes",
+    "edges_one": "{{count}} edge",
+    "edges_other": "{{count}} edges",
+    "id": "ID: {{id}}"
+  },
   "canvas": {
-    "autoLoadNotice": "Auto-loaded workflow definition from orchestrator.",
-    "loading": "Loading workflow DAG...",
-    "emptyTitle": "No workflow definition",
-    "emptyDescription": "There is no active workflow DAG loaded for this project.",
-    "nodeStates": {
-      "pending": "Pending",
-      "running": "Running",
-      "succeeded": "Succeeded",
-      "failed": "Failed",
-      "skipped": "Skipped",
-      "waiting_approval": "Waiting for manual approval"
+    "ariaLabel": "Workflow DAG canvas",
+    "controls": "Canvas controls",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitView": "Fit view",
+    "nodeDescription": "Press enter or space to select a node. You can then use the arrow keys to move the node around.",
+    "nodeMoved": "Moved selected node {{direction}}. New position, x: {{x}}, y: {{y}}",
+    "directions": {
+      "up": "up",
+      "down": "down",
+      "left": "left",
+      "right": "right"
     },
-    "approveGate": "Approve gate",
-    "approvingGate": "Approving...",
-    "gateApproved": "Gate approved"
+    "handle": "Handle",
+    "merkle": "Merkle: {{key}}",
+    "cacheHit": "Merkle cache hit"
   },
-  "errors": {
-    "loadFailed": "Could not load workflow: {{message}}",
-    "triggerFailed": "Could not trigger workflow execution: {{message}}",
-    "approveFailed": "Could not approve manual gate: {{message}}"
+  "nodeList": {
+    "ariaLabel": "Workflow nodes",
+    "title": "Nodes in execution order"
+  },
+  "nodeStates": {
+    "idle": "idle",
+    "ready": "ready",
+    "blocked": "blocked",
+    "queued": "queued",
+    "running": "running",
+    "waiting_approval": "waiting approval",
+    "succeeded": "succeeded",
+    "failed": "failed",
+    "canceled": "canceled",
+    "skipped": "skipped",
+    "notRun": "not run"
+  },
+  "runStatuses": {
+    "running": "running",
+    "succeeded": "succeeded",
+    "waiting_approval": "waiting approval",
+    "failed": "failed"
+  },
+  "controls": {
+    "ariaLabel": "Workflow execution controls",
+    "title": "Execute / Plan Workflow",
+    "runMode": "Run mode",
+    "runModes": {
+      "dry_run": "Dry run (plan only)",
+      "from_here": "From selected node",
+      "downstream": "Selected + downstream",
+      "full": "Full DAG"
+    },
+    "runModeHints": {
+      "dry_run": "Planning only: computes execution order and cache hits without running nodes. Safe default.",
+      "from_here": "Partial run that starts from the selected node.",
+      "downstream": "Partial run of the selected node and the nodes downstream of it.",
+      "full": "Runs the entire DAG simulation; stops at ManualApproval gates."
+    },
+    "startNode": "Selected start node: ",
+    "noneSelected": "None selected",
+    "forceRerun": "Force rerun (bypass Merkle cache hits)",
+    "confirmFull_one": "Confirm full DAG execution across all {{count}} node (stops at <code>ManualApproval</code> gates).",
+    "confirmFull_other": "Confirm full DAG execution across all {{count}} nodes (stops at <code>ManualApproval</code> gates).",
+    "runAction": "run the workflow",
+    "running": "Running DAG...",
+    "runDryRun": "Run Dry-Run Plan",
+    "execute": "Execute ({{mode}})"
+  },
+  "inspector": {
+    "ariaLabel": "Node inspector",
+    "title": "Node Inspector: ",
+    "cacheKey": "Merkle Cache Key",
+    "state": "State: ",
+    "logs": "Logs",
+    "runFromHere": "Run from this node",
+    "approveGate": "Approve gate",
+    "approveTitle": "Approve manual gate {{id}}?",
+    "approving": "Approving...",
+    "approveAndResume": "Approve & resume",
+    "approveBody": "Approval cannot be undone. The run resumes until the next ManualApproval gate. Approvals are not cached, so a later run stops at this gate again.",
+    "approveAction": "approve the manual gate"
+  },
+  "run": {
+    "ariaLabel": "Execution run summary",
+    "title": "Latest Run Result",
+    "runId": "Run ID",
+    "status": "Status",
+    "failed": "Run failed",
+    "failedUnknown": "The server did not report which node failed.",
+    "waiting": "Waiting for operator approval:",
+    "reviewGate": "Review gate {{id}}",
+    "planOrder": "Execution Plan Order"
   }
 }

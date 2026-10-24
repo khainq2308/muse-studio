@@ -4,12 +4,14 @@ import {
   BackgroundVariant,
   Controls,
   ReactFlow,
+  type AriaLabelConfig,
   type NodeTypes,
   type OnNodeDrag,
   type OnNodesChange,
   type ReactFlowInstance,
 } from "@xyflow/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   viewportForNodes,
   type AutoLayoutPlan,
@@ -21,6 +23,12 @@ import { useThemeStore } from "@/lib/stores/theme-store";
 
 const nodeTypes: NodeTypes = { workflowNode: WorkflowNode };
 const MIN_ZOOM = 0.3;
+
+const MOVE_DIRECTIONS = ["up", "down", "left", "right"] as const;
+
+function isMoveDirection(value: string): value is (typeof MOVE_DIRECTIONS)[number] {
+  return (MOVE_DIRECTIONS as readonly string[]).includes(value);
+}
 
 export interface CanvasSize {
   width: number;
@@ -51,7 +59,27 @@ export function WorkflowFlowCanvas({
   viewportKey,
   viewportMode,
 }: WorkflowFlowCanvasProps) {
+  const { t } = useTranslation("workflow-canvas");
   const theme = useThemeStore((state) => state.resolved);
+  // React Flow's own control and keyboard labels, localized; nodes are movable but not deletable.
+  const ariaLabelConfig = useMemo<Partial<AriaLabelConfig>>(
+    () => ({
+      "node.a11yDescription.default": t("canvas.nodeDescription"),
+      "node.a11yDescription.keyboardDisabled": t("canvas.nodeDescription"),
+      "node.a11yDescription.ariaLiveMessage": ({ direction, x, y }) =>
+        t("canvas.nodeMoved", {
+          direction: isMoveDirection(direction) ? t(`canvas.directions.${direction}`) : direction,
+          x,
+          y,
+        }),
+      "controls.ariaLabel": t("canvas.controls"),
+      "controls.zoomIn.ariaLabel": t("canvas.zoomIn"),
+      "controls.zoomOut.ariaLabel": t("canvas.zoomOut"),
+      "controls.fitView.ariaLabel": t("canvas.fitView"),
+      "handle.ariaLabel": t("canvas.handle"),
+    }),
+    [t],
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const nodesRef = useRef(nodes);
   const onSizeChangeRef = useRef(onSizeChange);
@@ -99,7 +127,7 @@ export function WorkflowFlowCanvas({
   return (
     <div
       ref={containerRef}
-      aria-label="Workflow DAG canvas"
+      aria-label={t("canvas.ariaLabel")}
       role="region"
       className="h-[420px] overflow-hidden rounded-2xl border border-border bg-[var(--media-well)]/40 sm:h-[460px] lg:h-[500px]"
     >
@@ -119,6 +147,7 @@ export function WorkflowFlowCanvas({
         minZoom={MIN_ZOOM}
         maxZoom={1.5}
         colorMode={theme}
+        ariaLabelConfig={ariaLabelConfig}
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
         <Controls showInteractive={false} fitViewOptions={{ padding: 0.12, maxZoom: 1 }} />

@@ -1,4 +1,5 @@
 import type { NodeExecutionState } from "@/features/workflow-canvas/components/flow-model";
+import i18n from "@/lib/i18n";
 
 /** Theme-token classes for a node execution state badge (text label is always rendered too). */
 export function nodeStateBadgeClass(state: NodeExecutionState | undefined): string {
@@ -36,6 +37,8 @@ export function nodeStateBorderClass(state: NodeExecutionState | undefined): str
   }
 }
 
+/** Localized label for a node execution state; nodes without a run show "not run". */
 export function nodeStateLabel(state: NodeExecutionState | undefined): string {
-  return state ? state.replace("_", " ") : "not run";
+  if (!state) return i18n.t("workflow-canvas:nodeStates.notRun");
+  return i18n.t(`workflow-canvas:nodeStates.${state}`, { defaultValue: state.replace("_", " ") });
 }

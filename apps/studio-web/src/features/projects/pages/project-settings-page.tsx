@@ -6,7 +6,6 @@ import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import { useDuplicateProject, useProjects } from "@/entities/project/api";
-import { PROJECT_DUPLICATE_SCOPE_NOTE } from "@/entities/project/options";
 import { useProjectRevisions } from "@/features/projects/api";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
 import { formatDateTime } from "@/lib/i18n/formatters";
@@ -73,7 +72,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
             {t("settings.duplicatedNotice", {
               name: duplicated.name,
               projectId: duplicated.projectId,
-              scopeNote: PROJECT_DUPLICATE_SCOPE_NOTE,
+              scopeNote: t("settings.scopeNote"),
             })}
           </span>
           <Link
@@ -88,7 +87,11 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
 
       {duplicateMutation.isError && (
         <p role="alert" className="text-xs text-destructive">
-          {actionErrorMessage(duplicateMutation.error, activeAdminToken, "duplicate project")}
+          {actionErrorMessage(
+            duplicateMutation.error,
+            activeAdminToken,
+            t("actions.duplicateProject"),
+          )}
         </p>
       )}
 
@@ -158,7 +161,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
           errorMessage={authErrorMessage(
             revisionsQuery.error,
             activeAdminToken,
-            "project revisions",
+            t("resources.revisions"),
           )}
           emptyTitle={t("settings.revisions.emptyTitle")}
           emptyDescription={t("settings.revisions.emptyDescription")}

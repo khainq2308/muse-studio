@@ -17,7 +17,7 @@
     "fpsUnit": "{{value}} fps",
     "language": "Ngôn ngữ kịch bản",
     "outputProfile": "Cấu hình xuất (Output profile)",
-    "outputProfileHint": "Cấu hình xem trước cơ bản (H.264 / AAC trong MP4, 1080p, stereo)",
+    "outputProfileHint": "Được lưu trên dự án; bước xuất chưa áp dụng cấu hình xuất.",
     "cancel": "Hủy",
     "submit": "Tạo dự án",
     "submitting": "Đang tạo...",
@@ -40,7 +40,7 @@
     "duplicate": "Nhân bản cài đặt",
     "duplicating": "Đang nhân bản...",
     "duplicatedNotice": "Đã nhân bản cài đặt dự án thành {{name}} ({{projectId}}). {{scopeNote}}",
-    "scopeNote": "Chỉ sao chép cấu hình cài đặt; các shot, take và asset không được sao chép.",
+    "scopeNote": "Chỉ sao chép cấu hình cài đặt; Story Bible, các shot và asset không được sao chép.",
     "openCopyInScript": "Mở bản sao trong Kịch bản & Story Bible →",
     "profile": {
       "ariaLabel": "Hồ sơ dự án đang hoạt động",
@@ -62,5 +62,13 @@
       "itemsCount": "{{count}} mục",
       "objectLabel": "đối tượng"
     }
+  },
+  "resources": {
+    "projects": "danh sách dự án",
+    "revisions": "lịch sử revision dự án"
+  },
+  "actions": {
+    "createProject": "tạo dự án",
+    "duplicateProject": "nhân bản dự án"
   }
 }

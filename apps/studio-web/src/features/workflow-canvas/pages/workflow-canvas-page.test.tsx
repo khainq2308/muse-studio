@@ -149,12 +149,12 @@ function renderPage() {
 }
 
 async function createWorkflow() {
-  fireEvent.click(screen.getByRole("button", { name: /Create pipeline workflow/i }));
-  await screen.findByRole("region", { name: "Workflow DAG canvas" });
+  fireEvent.click(screen.getByRole("button", { name: "Tạo workflow pipeline" }));
+  await screen.findByRole("region", { name: "Canvas DAG của workflow" });
 }
 
 function nodeList() {
-  return within(screen.getByRole("region", { name: "Workflow nodes" }));
+  return within(screen.getByRole("region", { name: "Các nút của workflow" }));
 }
 
 describe("WorkflowCanvasPage", () => {
@@ -162,7 +162,7 @@ describe("WorkflowCanvasPage", () => {
     const fetchMock = mockApi([{ method: "GET", path: BASE, status: 200, body: createdWorkflow }]);
     renderPage();
 
-    await screen.findByRole("region", { name: "Workflow DAG canvas" });
+    await screen.findByRole("region", { name: "Canvas DAG của workflow" });
     expect(requestsTo(fetchMock, "GET", BASE)).toEqual([undefined]);
     expect(screen.getByText("Script to Batch Film Pipeline")).toBeInTheDocument();
     expect(screen.getByText("v1")).toBeInTheDocument();
@@ -175,18 +175,16 @@ describe("WorkflowCanvasPage", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(
-      "Không thể tải the project workflow. Kiểm tra Orchestrator và thử lại.",
+      "Không thể tải workflow của dự án. Kiểm tra Orchestrator và thử lại.",
     );
-    expect(within(alert).getByRole("button", { name: /thử lại|retry/i })).toBeInTheDocument();
+    expect(within(alert).getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
   });
 
   it("creates the workflow with a typed POST and renders it on the React Flow canvas", async () => {
     const fetchMock = mockApi([{ method: "POST", path: BASE, status: 201, body: createdWorkflow }]);
     renderPage();
 
-    expect(screen.getByRole("note")).toHaveTextContent(
-      /persist on the server and reload automatically/i,
-    );
+    expect(screen.getByRole("note")).toHaveTextContent(/được giữ trên máy chủ và tự nạp lại/i);
     await createWorkflow();
 
     expect(requestsTo(fetchMock, "POST", BASE)).toEqual([
@@ -202,8 +200,8 @@ describe("WorkflowCanvasPage", () => {
       "not_run",
     );
     expect(document.querySelectorAll(".react-flow__node")).toHaveLength(3);
-    expect(nodeList().getByRole("button", { name: /n_approval/ })).toBeInTheDocument();
-    expect(screen.getByLabelText("Run mode")).toHaveValue("dry_run");
+    expect(nodeList().getByRole("button", { name: /n_approval/ })).toHaveTextContent("Chưa chạy");
+    expect(screen.getByLabelText("Chế độ chạy")).toHaveValue("dry_run");
   });
 
   it("asks for confirmation before replacing an existing workflow", async () => {
@@ -211,15 +209,15 @@ describe("WorkflowCanvasPage", () => {
     renderPage();
     await createWorkflow();
 
-    fireEvent.click(screen.getByRole("button", { name: /Create a new workflow/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Tạo một workflow mới" }));
     const dialog = screen.getByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: /cancel|hủy/i }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(requestsTo(fetchMock, "POST", BASE)).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole("button", { name: /Create a new workflow/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Tạo một workflow mới" }));
     fireEvent.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Create new workflow" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Tạo và thay thế" }),
     );
     await waitFor(() => expect(requestsTo(fetchMock, "POST", BASE)).toHaveLength(2));
   });
@@ -233,7 +231,7 @@ describe("WorkflowCanvasPage", () => {
     await createWorkflow();
 
     fireEvent.click(nodeList().getByRole("button", { name: /n_approval/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Run from this node" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chạy từ nút này" }));
 
     await waitFor(() =>
       expect(requestsTo(fetchMock, "POST", `${BASE}/wf-1/runs`)).toEqual([
@@ -246,6 +244,8 @@ describe("WorkflowCanvasPage", () => {
         "waiting_approval",
       ),
     );
+    expect(nodeList().getByRole("button", { name: /n_approval/ })).toHaveTextContent("Chờ duyệt");
+    expect(nodeList().getByRole("button", { name: /n_render/ })).toHaveTextContent("Bị chặn");
   });
 
   it("requires confirmation to approve a gate and merges the approval into the previous run", async () => {
@@ -271,25 +271,27 @@ describe("WorkflowCanvasPage", () => {
     ]);
     renderPage();
     await createWorkflow();
-    fireEvent.change(screen.getByLabelText("Run mode"), { target: { value: "full" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: /Confirm full DAG execution/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Execute (full)" }));
+    fireEvent.change(screen.getByLabelText("Chế độ chạy"), { target: { value: "full" } });
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /Xác nhận chạy toàn bộ DAG trên cả 3 nút/ }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Thực thi (full)" }));
 
-    const review = await screen.findByRole("button", { name: "Review gate n_approval" });
+    const review = await screen.findByRole("button", { name: "Xem xét cổng n_approval" });
     fireEvent.click(review);
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: /cancel|hủy/i }),
     );
     expect(requestsTo(fetchMock, "POST", approvePath)).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole("button", { name: "Approve gate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt cổng" }));
     fireEvent.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Approve & resume" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Duyệt & tiếp tục" }),
     );
 
     await waitFor(() => expect(requestsTo(fetchMock, "POST", approvePath)).toHaveLength(1));
-    const summary = within(screen.getByRole("region", { name: "Execution run summary" }));
-    await waitFor(() => expect(summary.getByText("succeeded")).toBeInTheDocument());
+    const summary = within(screen.getByRole("region", { name: "Tóm tắt lần chạy" }));
+    await waitFor(() => expect(summary.getByText("Thành công")).toBeInTheDocument());
     // Plan order from the run is preserved instead of being replaced by the full DAG order.
     expect(summary.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "1. n_approval",
@@ -315,14 +317,14 @@ describe("WorkflowCanvasPage", () => {
     renderPage();
     await createWorkflow();
     fireEvent.click(nodeList().getByRole("button", { name: /n_approval/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Run from this node" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Approve gate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chạy từ nút này" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Duyệt cổng" }));
     fireEvent.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Approve & resume" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Duyệt & tiếp tục" }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Không thể approve the manual gate: Node is not waiting_approval.",
+      "Không thể duyệt cổng thủ công: Node is not waiting_approval.",
     );
   });
 
@@ -342,10 +344,10 @@ describe("WorkflowCanvasPage", () => {
     ]);
     renderPage();
     await createWorkflow();
-    fireEvent.click(screen.getByRole("button", { name: "Run from this node" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chạy từ nút này" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Run failed");
+    expect(alert).toHaveTextContent("Lần chạy thất bại");
     expect(alert).toHaveTextContent("n_script_in: Script missing");
     expect(screen.getByTestId("workflow-node-n_script_in")).toHaveAttribute("data-state", "failed");
   });
@@ -363,7 +365,7 @@ describe("WorkflowCanvasPage", () => {
     ]);
     renderPage();
     await createWorkflow();
-    fireEvent.click(screen.getByRole("button", { name: "Save canvas layout" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu bố cục canvas" }));
 
     await waitFor(() =>
       expect(requestsTo(fetchMock, "PATCH", layoutPath)).toEqual([
@@ -377,7 +379,7 @@ describe("WorkflowCanvasPage", () => {
         },
       ]),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent("Canvas layout saved (v1)");
+    expect(await screen.findByRole("status")).toHaveTextContent("Đã lưu bố cục canvas (v1)");
   });
 
   it("replaces the backend default single-row layout with a wrapped grid in execution order", async () => {
@@ -402,7 +404,7 @@ describe("WorkflowCanvasPage", () => {
     ]);
     renderPage();
     await createWorkflow();
-    fireEvent.click(screen.getByRole("button", { name: "Save canvas layout" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu bố cục canvas" }));
 
     await waitFor(() =>
       expect(requestsTo(fetchMock, "PATCH", layoutPath)).toEqual([
@@ -422,24 +424,29 @@ describe("WorkflowCanvasPage", () => {
     renderPage();
     await createWorkflow();
 
-    const select = screen.getByLabelText("Run mode");
+    const select = screen.getByLabelText("Chế độ chạy");
     expect(
       within(select)
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Dry run (plan only)", "From selected node", "Selected + downstream", "Full DAG"]);
-    expect(select).toHaveAccessibleDescription(/Planning only/);
+    ).toEqual([
+      "Chạy thử (chỉ lập kế hoạch)",
+      "Từ nút đã chọn",
+      "Nút đã chọn + phía sau",
+      "Toàn bộ DAG",
+    ]);
+    expect(select).toHaveAccessibleDescription(/Chỉ lập kế hoạch/);
     fireEvent.change(select, { target: { value: "full" } });
-    expect(select).toHaveAccessibleDescription(/entire DAG simulation/);
+    expect(select).toHaveAccessibleDescription(/Chạy mô phỏng toàn bộ DAG/);
   });
 
   it("renders create errors with the action error message", async () => {
     mockApi([{ method: "POST", path: BASE, status: 422, body: { detail: "Name is too long." } }]);
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /Create pipeline workflow/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Tạo workflow pipeline" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Không thể create the workflow: Name is too long.",
+      "Không thể tạo workflow: Name is too long.",
     );
   });
 });

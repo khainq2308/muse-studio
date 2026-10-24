@@ -34,9 +34,9 @@ describe("ContinuityFlagForm confirmation", () => {
     const initial = props();
     const { rerender } = render(<ContinuityFlagForm {...initial} />);
 
-    await user.type(screen.getByLabelText("Director notes"), "Lamp is missing.");
-    await user.click(screen.getByRole("checkbox", { name: "Regenerate this shot now" }));
-    await user.click(screen.getByRole("button", { name: "Flag and regenerate" }));
+    await user.type(screen.getByLabelText("Ghi chú của đạo diễn"), "Lamp is missing.");
+    await user.click(screen.getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
+    await user.click(screen.getByRole("button", { name: "Gắn cờ và sinh lại" }));
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
 
     // The operator clears the connection while the confirmation is open.
@@ -44,18 +44,16 @@ describe("ContinuityFlagForm confirmation", () => {
       <ContinuityFlagForm
         {...initial}
         connection={undefined}
-        regenerateDisabledReason="Select a connection in Generation settings first."
+        regenerateDisabledReason="Chọn một kết nối provider để sinh take."
       />,
     );
 
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Confirm and regenerate" }),
-    ).not.toBeInTheDocument();
-    const submit = screen.getByRole("button", { name: "Flag continuity" });
+    expect(screen.queryByRole("button", { name: "Xác nhận và sinh lại" })).not.toBeInTheDocument();
+    const submit = screen.getByRole("button", { name: "Gắn cờ continuity" });
     expect(submit).toBeEnabled();
     expect(submit).toHaveFocus();
-    expect(screen.getByRole("checkbox", { name: "Regenerate this shot now" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Sinh lại shot này ngay" })).toBeDisabled();
     expect(initial.onSubmit).not.toHaveBeenCalled();
 
     // The form is not stuck: flagging without regeneration still works.
@@ -68,13 +66,13 @@ describe("ContinuityFlagForm confirmation", () => {
   it("shows the Generation Queue link and a take refresh for an unknown outcome", async () => {
     const user = userEvent.setup();
     const initial = props({
-      error: { message: "The outcome is unknown: check first.", outcomeUnknown: true },
+      error: { message: "Kết quả chưa xác định: hãy kiểm tra trước.", outcomeUnknown: true },
     });
     render(<ContinuityFlagForm {...initial} />);
 
     const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Check the Generation Queue");
-    await user.click(screen.getByRole("button", { name: "Refresh takes" }));
+    expect(alert).toHaveTextContent("Kiểm tra Hàng đợi sinh media");
+    await user.click(screen.getByRole("button", { name: "Làm mới các take" }));
     expect(initial.onRefreshTakes).toHaveBeenCalledTimes(1);
   });
 });

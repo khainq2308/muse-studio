@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,13 +103,13 @@ function mergeApproval(
   };
 }
 
-const RUN_MODE_HINTS: Record<WorkflowRunRequest["run_mode"], string> = {
-  dry_run:
-    "Planning only: computes execution order and cache hits without running nodes. Safe default.",
-  from_here: "Partial run that starts from the selected node.",
-  downstream: "Partial run of the selected node and the nodes downstream of it.",
-  full: "Runs the entire DAG simulation; stops at ManualApproval gates.",
-};
+/** Run modes in menu order; labels and hints live in the `workflow-canvas` namespace. */
+const RUN_MODES: readonly WorkflowRunRequest["run_mode"][] = [
+  "dry_run",
+  "from_here",
+  "downstream",
+  "full",
+];
 
 /** Automatic grid layout state; `null` once the server layout is custom or the user dragged. */
 interface AutoLayoutState extends AutoLayoutPlan {
@@ -121,6 +122,7 @@ interface QueuedLayout {
 }
 
 export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
+  const { t } = useTranslation("workflow-canvas");
   const activeAdminToken = useSessionStore((state) => state.adminToken);
   const workflowQuery = useProjectWorkflow(projectId);
   const createWorkflow = useCreateWorkflow(projectId);
@@ -139,7 +141,8 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
   const [forceRerun, setForceRerun] = useState(false);
   const [confirmFullRun, setConfirmFullRun] = useState(false);
   const [lastRun, setLastRun] = useState<WorkflowRunResponse | null>(null);
-  const [layoutSavedMessage, setLayoutSavedMessage] = useState<string | null>(null);
+  // Version number of the last successful layout save; the message is rendered from it.
+  const [layoutSavedVersion, setLayoutSavedVersion] = useState<number | null>(null);
   const [confirmingReplace, setConfirmingReplace] = useState(false);
   const [pendingApprovalNodeId, setPendingApprovalNodeId] = useState<string | null>(null);
   const [autoLayout, setAutoLayout] = useState<AutoLayoutState | null>(null);
@@ -165,7 +168,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
       setAutoLayout(null);
       setSelectedNodeId(null);
       setLastRun(null);
-      setLayoutSavedMessage(null);
+      setLayoutSavedVersion(null);
     }
   }, [projectId, setFlowNodes, workflow]);
 
@@ -243,7 +246,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
     (runMode !== "full" || confirmFullRun);
 
   function submitCreate() {
-    setLayoutSavedMessage(null);
+    setLayoutSavedVersion(null);
     createWorkflow.mutate(
       {
         name: workflowName.trim() || "Script to Batch Film Pipeline",
@@ -284,7 +287,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
       return;
     }
     layoutInFlight.current = true;
-    setLayoutSavedMessage(null);
+    setLayoutSavedVersion(null);
     const settle = () => {
       layoutInFlight.current = false;
       const queued = queuedLayout.current;
@@ -293,9 +296,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
     };
     saveLayout.mutate(next.workflowId, next.layout, {
       onSuccess: (saved) => {
-        setLayoutSavedMessage(
-          `Canvas layout saved (v${saved.version_number}); Merkle cache keys are unchanged.`,
-        );
+        setLayoutSavedVersion(saved.version_number);
         settle();
       },
       onError: settle,
@@ -360,11 +361,11 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
   return (
     <div data-testid="workflow-canvas-page" data-project-id={projectId} className="space-y-6">
       <PageHeader
-        title="Workflow Automation"
-        description="Advanced: inspect the preset production pipeline as a graph, dry-run it to see execution order and cache hits, and step through manual approval gates. Shots themselves are generated from the Shot Board."
+        title={t("title")}
+        description={t("description")}
         badge={
           <span className="rounded-full border border-warning/35 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning">
-            Simulation
+            {t("simulationBadge")}
           </span>
         }
         actions={
@@ -386,12 +387,12 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                 {createWorkflow.isPending ? (
                   <>
                     <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                    Initializing DAG...
+                    {t("create.initializing")}
                   </>
                 ) : (
                   <>
                     <Plus className="size-4" aria-hidden="true" />
-                    {workflow ? "Create a new workflow" : "Create pipeline workflow"}
+                    {workflow ? t("create.createNew") : t("create.createPipeline")}
                   </>
                 )}
               </Button>
@@ -411,7 +412,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                   ) : (
                     <Save className="size-4" aria-hidden="true" />
                   )}
-                  Save canvas layout
+                  {t("layout.save")}
                 </Button>
               )}
             </div>
@@ -424,11 +425,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
         className="flex items-start gap-2 rounded-lg border border-border bg-secondary/40 px-3 py-2 text-xs text-muted-foreground"
       >
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        <span>
-          The active workflow graph and saved node positions persist on the server and reload
-          automatically for this project. Execution runs on this canvas are state-machine
-          simulations; real video generation runs from the Shot Board.
-        </span>
+        <span>{t("persistNote")}</span>
       </p>
 
       {workflowQuery.isError && !isNoWorkflowYet && !workflow && (
@@ -436,55 +433,55 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
           role="alert"
           className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
         >
-          <span>
-            {authErrorMessage(workflowQuery.error, activeAdminToken, "the project workflow")}
-          </span>
+          <span>{authErrorMessage(workflowQuery.error, activeAdminToken, t("loadResource"))}</span>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => void workflowQuery.refetch()}
           >
-            Retry
+            {t("retry")}
           </Button>
         </div>
       )}
 
       {confirmingReplace && workflow && (
         <ConfirmActionDialog
-          title="Create a new workflow and replace the active one?"
-          confirmLabel="Create new workflow"
+          title={t("create.replaceTitle")}
+          confirmLabel={t("create.replaceAction")}
           isSubmitting={createWorkflow.isPending}
           onConfirm={submitCreate}
           onCancel={() => setConfirmingReplace(false)}
         >
           <p>
-            <span className="font-mono">{workflow.name}</span> (
-            <span className="font-mono">{workflow.id}</span>) stays stored on the server, and the
-            new workflow will become the active workflow loaded for this project. Its latest run
-            result will also be cleared from view.
+            <Trans
+              t={t}
+              i18nKey="create.replaceBody"
+              values={{ name: workflow.name, id: workflow.id }}
+              components={{ mono: <span className="font-mono" /> }}
+            />
           </p>
         </ConfirmActionDialog>
       )}
 
       {createWorkflow.isError && (
         <p role="alert" className="text-xs text-destructive">
-          {actionErrorMessage(createWorkflow.error, activeAdminToken, "create the workflow")}
+          {actionErrorMessage(createWorkflow.error, activeAdminToken, t("create.action"))}
         </p>
       )}
 
       {saveLayout.isError && (
         <p role="alert" className="text-xs text-destructive">
-          {actionErrorMessage(saveLayout.error, activeAdminToken, "save the canvas layout")}
+          {actionErrorMessage(saveLayout.error, activeAdminToken, t("layout.saveAction"))}
         </p>
       )}
 
-      {layoutSavedMessage && (
+      {layoutSavedVersion !== null && (
         <p
           role="status"
           className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs text-success"
         >
-          {layoutSavedMessage}
+          {t("layout.saved", { version: layoutSavedVersion })}
         </p>
       )}
 
@@ -494,15 +491,12 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
             <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <GitBranch className="size-6" aria-hidden="true" />
             </div>
-            <h3 className="text-base font-semibold">Create the preset pipeline workflow</h3>
-            <p className="text-sm text-muted-foreground">
-              Create a project workflow instance to inspect topological execution order, node port
-              contracts, Merkle cache keys, and interactive approval gates.
-            </p>
+            <h3 className="text-base font-semibold">{t("create.emptyTitle")}</h3>
+            <p className="text-sm text-muted-foreground">{t("create.emptyDescription")}</p>
 
             <div className="grid gap-3 text-left sm:grid-cols-2">
               <label className="space-y-1 text-xs font-medium">
-                <span>Workflow name</span>
+                <span>{t("create.nameLabel")}</span>
                 <input
                   value={workflowName}
                   onChange={(event) => setWorkflowName(event.target.value)}
@@ -510,7 +504,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                 />
               </label>
               <label className="space-y-1 text-xs font-medium">
-                <span>Description</span>
+                <span>{t("create.descriptionLabel")}</span>
                 <input
                   value={workflowDesc}
                   onChange={(event) => setWorkflowDesc(event.target.value)}
@@ -530,10 +524,13 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                   v{workflow.current_version}
                 </span>
                 <span className="font-mono text-xs text-muted-foreground">
-                  {nodes.length} nodes · {flowEdges.length} edges
+                  {t("summary.nodes", { count: nodes.length })} ·{" "}
+                  {t("summary.edges", { count: flowEdges.length })}
                 </span>
               </div>
-              <span className="font-mono text-xs text-muted-foreground">ID: {workflow.id}</span>
+              <span className="font-mono text-xs text-muted-foreground">
+                {t("summary.id", { id: workflow.id })}
+              </span>
             </div>
 
             <WorkflowFlowCanvas
@@ -546,14 +543,11 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
               viewportKey={`${workflow.id}:${viewportRevision}`}
               viewportMode={viewportMode}
             />
-            <p className="text-xs text-muted-foreground">
-              Drag a node to move it; the new layout is saved when you drop it and never changes
-              Merkle cache keys. Use the node list for keyboard selection and node actions.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("layout.dragHint")}</p>
 
-            <section aria-label="Workflow nodes" className="glass rounded-3xl p-4">
+            <section aria-label={t("nodeList.ariaLabel")} className="glass rounded-3xl p-4">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Nodes in execution order
+                {t("nodeList.title")}
               </h3>
               <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
                 {workflow.execution_order.map((nodeId, orderIndex) => {
@@ -597,20 +591,20 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
 
           <div className="space-y-4 lg:col-span-4">
             <section
-              aria-label="Workflow execution controls"
+              aria-label={t("controls.ariaLabel")}
               className="space-y-3.5 rounded-2xl border border-border bg-[var(--glass-strong)] p-4"
             >
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-1.5 text-sm font-semibold">
                   <Sparkles className="size-4 text-primary" aria-hidden="true" />
-                  Execute / Plan Workflow
+                  {t("controls.title")}
                 </h3>
               </div>
 
               <label className="block space-y-1 text-xs font-medium">
-                <span>Run mode</span>
+                <span>{t("controls.runMode")}</span>
                 <select
-                  aria-label="Run mode"
+                  aria-label={t("controls.runMode")}
                   aria-describedby="workflow-run-mode-hint"
                   value={runMode}
                   onChange={(event) => {
@@ -620,24 +614,26 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                   }}
                   className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <option value="dry_run">Dry run (plan only)</option>
-                  <option value="from_here">From selected node</option>
-                  <option value="downstream">Selected + downstream</option>
-                  <option value="full">Full DAG</option>
+                  {RUN_MODES.map((mode) => (
+                    <option key={mode} value={mode}>
+                      {t(`controls.runModes.${mode}`)}
+                    </option>
+                  ))}
                 </select>
                 <span
                   id="workflow-run-mode-hint"
                   className="block font-normal leading-relaxed text-muted-foreground"
                 >
-                  <code className="font-mono">{runMode}</code> — {RUN_MODE_HINTS[runMode]}
+                  <code className="font-mono">{runMode}</code> —{" "}
+                  {t(`controls.runModeHints.${runMode}`)}
                 </span>
               </label>
 
               {needsStartNode && (
                 <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs">
-                  <span className="text-muted-foreground">Selected start node: </span>
+                  <span className="text-muted-foreground">{t("controls.startNode")}</span>
                   <strong className="font-mono text-foreground">
-                    {effectiveStartNodeId ?? "None selected"}
+                    {effectiveStartNodeId ?? t("controls.noneSelected")}
                   </strong>
                 </div>
               )}
@@ -649,7 +645,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                   onChange={(event) => setForceRerun(event.target.checked)}
                   className="rounded border-input"
                 />
-                <span>Force rerun (bypass Merkle cache hits)</span>
+                <span>{t("controls.forceRerun")}</span>
               </label>
 
               {runMode === "full" && (
@@ -661,15 +657,23 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                     className="mt-0.5 rounded border-input"
                   />
                   <span>
-                    Confirm full DAG execution across all {nodes.length} nodes (stops at{" "}
-                    <code className="font-mono">ManualApproval</code> gates).
+                    <Trans
+                      t={t}
+                      i18nKey="controls.confirmFull"
+                      count={nodes.length}
+                      components={{ code: <code className="font-mono" /> }}
+                    />
                   </span>
                 </label>
               )}
 
               {executeWorkflow.isError && (
                 <p role="alert" className="text-xs text-destructive">
-                  {actionErrorMessage(executeWorkflow.error, activeAdminToken, "run the workflow")}
+                  {actionErrorMessage(
+                    executeWorkflow.error,
+                    activeAdminToken,
+                    t("controls.runAction"),
+                  )}
                 </p>
               )}
 
@@ -688,22 +692,28 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                 {executeWorkflow.isPending ? (
                   <>
                     <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                    Running DAG...
+                    {t("controls.running")}
                   </>
                 ) : (
                   <>
                     <Play className="size-4" aria-hidden="true" />
-                    {runMode === "dry_run" ? "Run Dry-Run Plan" : `Execute (${runMode})`}
+                    {runMode === "dry_run"
+                      ? t("controls.runDryRun")
+                      : t("controls.execute", { mode: runMode })}
                   </>
                 )}
               </Button>
             </section>
 
             {selectedNode && (
-              <section aria-label="Node inspector" className="space-y-3 glass rounded-3xl p-4">
+              <section
+                aria-label={t("inspector.ariaLabel")}
+                className="space-y-3 glass rounded-3xl p-4"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">
-                    Node Inspector: <span className="font-mono">{selectedNode.node_id}</span>
+                    {t("inspector.title")}
+                    <span className="font-mono">{selectedNode.node_id}</span>
                   </h3>
                   <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-xs text-primary">
                     {selectedNode.node_type}
@@ -712,13 +722,13 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
 
                 <div className="space-y-2 text-xs">
                   <div>
-                    <p className="font-medium text-muted-foreground">Merkle Cache Key</p>
+                    <p className="font-medium text-muted-foreground">{t("inspector.cacheKey")}</p>
                     <p className="mt-0.5 break-all rounded bg-secondary px-2 py-1 font-mono text-xs">
                       {workflow.cache_keys[selectedNode.node_id] ?? "—"}
                     </p>
                   </div>
                   <p>
-                    <span className="text-muted-foreground">State: </span>
+                    <span className="text-muted-foreground">{t("inspector.state")}</span>
                     <span
                       className={cn(
                         "rounded-full border px-2 py-0.5 text-xs font-semibold",
@@ -730,7 +740,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                   </p>
                   {selectedExecution && selectedExecution.logs.length > 0 && (
                     <div>
-                      <p className="font-medium text-muted-foreground">Logs</p>
+                      <p className="font-medium text-muted-foreground">{t("inspector.logs")}</p>
                       <ul className="mt-0.5 space-y-0.5 rounded bg-secondary px-2 py-1 text-xs">
                         {selectedExecution.logs.map((line, index) => (
                           <li key={`${index}-${line}`}>{line}</li>
@@ -755,7 +765,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                     }
                   >
                     <Play className="size-3.5" aria-hidden="true" />
-                    Run from this node
+                    {t("inspector.runFromHere")}
                   </Button>
                   {selectedExecution?.state === "waiting_approval" && (
                     <Button
@@ -765,23 +775,24 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                       onClick={() => requestApproval(selectedNode.node_id)}
                     >
                       <ShieldCheck className="size-3.5" aria-hidden="true" />
-                      Approve gate
+                      {t("inspector.approveGate")}
                     </Button>
                   )}
                 </div>
 
                 {pendingApprovalNodeId && executionRun && (
                   <ConfirmActionDialog
-                    title={`Approve manual gate ${pendingApprovalNodeId}?`}
-                    confirmLabel={approveGate.isPending ? "Approving..." : "Approve & resume"}
+                    title={t("inspector.approveTitle", { id: pendingApprovalNodeId })}
+                    confirmLabel={
+                      approveGate.isPending
+                        ? t("inspector.approving")
+                        : t("inspector.approveAndResume")
+                    }
                     isSubmitting={approveGate.isPending}
                     onConfirm={confirmApproval}
                     onCancel={() => setPendingApprovalNodeId(null)}
                   >
-                    <p>
-                      Approval cannot be undone. The run resumes until the next ManualApproval gate.
-                      Approvals are not cached, so a later run stops at this gate again.
-                    </p>
+                    <p>{t("inspector.approveBody")}</p>
                   </ConfirmActionDialog>
                 )}
 
@@ -790,7 +801,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                     {actionErrorMessage(
                       approveGate.error,
                       activeAdminToken,
-                      "approve the manual gate",
+                      t("inspector.approveAction"),
                     )}
                   </p>
                 )}
@@ -798,14 +809,11 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
             )}
 
             {lastRun && (
-              <section
-                aria-label="Execution run summary"
-                className="space-y-3 glass rounded-3xl p-4"
-              >
+              <section aria-label={t("run.ariaLabel")} className="space-y-3 glass rounded-3xl p-4">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="flex items-center gap-1.5 text-sm font-semibold">
                     <RunStatusIcon status={lastRun.status} />
-                    Latest Run Result
+                    {t("run.title")}
                   </h3>
                   <span className="rounded-full border border-warning/35 bg-warning/10 px-2 py-0.5 font-mono text-xs font-medium text-warning">
                     {lastRun.execution_mode}
@@ -814,12 +822,12 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
 
                 <dl className="grid grid-cols-2 gap-2 text-xs">
                   <div>
-                    <dt className="text-muted-foreground">Run ID</dt>
+                    <dt className="text-muted-foreground">{t("run.runId")}</dt>
                     <dd className="truncate font-mono">{lastRun.run_id}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted-foreground">Status</dt>
-                    <dd className="font-semibold">{lastRun.status.replace("_", " ")}</dd>
+                    <dt className="text-muted-foreground">{t("run.status")}</dt>
+                    <dd className="font-semibold">{t(`runStatuses.${lastRun.status}`)}</dd>
                   </div>
                 </dl>
 
@@ -828,7 +836,7 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                     role="alert"
                     className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
                   >
-                    <p className="font-semibold">Run failed</p>
+                    <p className="font-semibold">{t("run.failed")}</p>
                     {failedExecutions.length > 0 ? (
                       <ul className="mt-1 space-y-0.5">
                         {failedExecutions.map((item) => (
@@ -839,14 +847,14 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-1">The server did not report which node failed.</p>
+                      <p className="mt-1">{t("run.failedUnknown")}</p>
                     )}
                   </div>
                 )}
 
                 {waitingGateIds.length > 0 && (
                   <div className="space-y-1.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
-                    <p className="font-medium">Waiting for operator approval:</p>
+                    <p className="font-medium">{t("run.waiting")}</p>
                     {waitingGateIds.map((nodeId) => (
                       <Button
                         key={nodeId}
@@ -857,14 +865,14 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                         onClick={() => requestApproval(nodeId)}
                       >
                         <ShieldCheck className="size-3.5" aria-hidden="true" />
-                        Review gate {nodeId}
+                        {t("run.reviewGate", { id: nodeId })}
                       </Button>
                     ))}
                   </div>
                 )}
 
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Execution Plan Order</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("run.planOrder")}</p>
                   <ol className="mt-1.5 flex flex-wrap gap-1.5">
                     {lastRun.execution_plan_order.map((nodeId, idx) => (
                       <li

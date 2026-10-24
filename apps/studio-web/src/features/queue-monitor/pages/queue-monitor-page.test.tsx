@@ -134,10 +134,10 @@ describe("QueueMonitorPage", () => {
     });
     render(<QueueMonitorPage projectId="project-1" />);
 
-    expect(screen.getByRole("group", { name: "Queue summary" })).toBeTruthy();
-    expect(screen.getByText("Tasks in project")).toBeTruthy();
-    expect(screen.getByText("Active (queued, running, awaiting input)")).toBeTruthy();
-    expect(screen.getByText("Failed / timed out")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Tổng quan hàng đợi" })).toBeTruthy();
+    expect(screen.getByText("Tác vụ trong dự án")).toBeTruthy();
+    expect(screen.getByText("Đang hoạt động (chờ, đang chạy, chờ phản hồi)")).toBeTruthy();
+    expect(screen.getByText("Thất bại / hết thời gian")).toBeTruthy();
     expect(screen.getByText("80")).toBeTruthy();
     expect(screen.getByText("12")).toBeTruthy();
     expect(screen.getByText("4")).toBeTruthy();
@@ -154,7 +154,7 @@ describe("QueueMonitorPage", () => {
     render(<QueueMonitorPage projectId="project-1" />);
 
     expect(screen.getByRole("alert").textContent).toContain("write failed");
-    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
 
     expect(mutation.reset).toHaveBeenCalledTimes(1);
     expect(mocks.useQueueTasks).toHaveBeenLastCalledWith("project-1", "all", 50);
@@ -195,12 +195,12 @@ describe("QueueMonitorPage", () => {
     mocks.useQueueTaskAction.mockReturnValue(mutation);
     render(<QueueMonitorPage projectId="project-1" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
 
     await waitFor(() => {
       expect(mocks.useQueueTasks).toHaveBeenLastCalledWith("project-1", "all", 0);
     });
-    expect(screen.queryByText(/Showing 51–50 of 20 matching tasks/)).toBeNull();
+    expect(screen.queryByText(/Đang hiện 51–50 trên 20 tác vụ phù hợp/)).toBeNull();
   });
 
   it("clears a prior action error when the session changes", () => {
@@ -215,7 +215,7 @@ describe("QueueMonitorPage", () => {
     act(() => useSessionStore.getState().setAdminToken("session-change-" + Date.now()));
     expect(mutation.reset).toHaveBeenCalledTimes(1);
     rerender(<QueueMonitorPage projectId="project-1" />);
-    expect(screen.queryByText(/Could not update queue task: write failed/)).toBeNull();
+    expect(screen.queryByText(/Không thể cập nhật tác vụ: write failed/)).toBeNull();
   });
 
   it("clears a prior action error when the state filter changes", () => {
@@ -226,13 +226,13 @@ describe("QueueMonitorPage", () => {
     render(<QueueMonitorPage projectId="project-1" />);
 
     expect(screen.getByRole("alert").textContent).toContain("write failed");
-    fireEvent.change(screen.getByLabelText("Filter by state"), {
+    fireEvent.change(screen.getByLabelText("Lọc theo trạng thái"), {
       target: { value: "failed" },
     });
 
     expect(mutation.reset).toHaveBeenCalledTimes(1);
     expect(mocks.useQueueTasks).toHaveBeenLastCalledWith("project-1", "failed", 0);
-    expect(screen.queryByText(/Could not update queue task: write failed/)).toBeNull();
+    expect(screen.queryByText(/Không thể cập nhật tác vụ: write failed/)).toBeNull();
   });
 
   it("clears action errors and resets the polling window when Refresh is clicked", () => {
@@ -242,7 +242,7 @@ describe("QueueMonitorPage", () => {
     });
     render(<QueueMonitorPage projectId="project-1" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Làm mới" }));
 
     expect(mutation.reset).toHaveBeenCalledTimes(1);
     expect(query.resetPollingWindow).toHaveBeenCalledTimes(1);
@@ -255,10 +255,10 @@ describe("QueueMonitorPage", () => {
     });
     render(<QueueMonitorPage projectId="project-1" />);
 
-    const refresh = screen.getByRole("button", { name: "Refresh" });
+    const refresh = screen.getByRole("button", { name: "Làm mới" });
     expect(refresh).toBeEnabled();
     expect(refresh).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("button", { name: "Next page" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Trang sau" })).toBeEnabled();
 
     fireEvent.click(refresh);
     expect(query.refetch).toHaveBeenCalledWith({ cancelRefetch: true });
@@ -279,7 +279,7 @@ describe("QueueMonitorPage", () => {
     setup({ mutation: { pendingTaskIds: new Set(["task-running-1"]) } });
     render(<QueueMonitorPage projectId="project-1" />);
 
-    expect(screen.getByRole("button", { name: "Pause task task-running-1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Tạm dừng tác vụ task-running-1" })).toBeDisabled();
   });
 
   it("retries a failed queue query and restarts its polling window", () => {
@@ -299,7 +299,7 @@ describe("QueueMonitorPage", () => {
     const { mutation } = setup();
     render(<QueueMonitorPage projectId="project-1" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Pause task task-running-1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tạm dừng tác vụ task-running-1" }));
 
     expect(mutation.mutate).toHaveBeenCalledWith({
       taskId: "task-running-1",
@@ -334,11 +334,11 @@ describe("QueueMonitorPage", () => {
       render(<QueueMonitorPage projectId="project-1" />);
 
       expect(screen.getByTestId("queue-awaiting-input-banner")).toHaveTextContent(
-        "1 task in this project is waiting for your answer.",
+        "1 tác vụ trong dự án này đang chờ bạn trả lời.",
       );
-      fireEvent.click(screen.getByRole("button", { name: "Show only awaiting input" }));
+      fireEvent.click(screen.getByRole("button", { name: "Chỉ hiện tác vụ chờ phản hồi" }));
       expect(mocks.useQueueTasks).toHaveBeenLastCalledWith("project-1", "awaiting_input", 0);
-      expect(screen.getByLabelText("Filter by state")).toHaveValue("awaiting_input");
+      expect(screen.getByLabelText("Lọc theo trạng thái")).toHaveValue("awaiting_input");
     });
 
     it("counts awaiting tasks that are not on the current page", () => {
@@ -352,7 +352,7 @@ describe("QueueMonitorPage", () => {
       render(<QueueMonitorPage projectId="project-1" />);
 
       expect(screen.getByTestId("queue-awaiting-input-banner")).toHaveTextContent(
-        "2 tasks in this project are waiting for your answer.",
+        "2 tác vụ trong dự án này đang chờ bạn trả lời.",
       );
     });
 
@@ -380,7 +380,7 @@ describe("QueueMonitorPage", () => {
       render(<QueueMonitorPage projectId="project-1" />);
 
       expect(screen.getByRole("button", { name: "Cinematic" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Cancel task task-awaiting-1" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Huỷ tác vụ task-awaiting-1" })).toBeDisabled();
     });
 
     it("shows a 422 validation error next to the still-pending question", () => {
@@ -397,7 +397,7 @@ describe("QueueMonitorPage", () => {
 
       const question = screen.getByTestId("queue-task-question-task-awaiting-1");
       expect(within(question).getByRole("alert")).toHaveTextContent(
-        "The answer was rejected: Choice is not one of the pending options.",
+        "Câu trả lời bị từ chối: Choice is not one of the pending options.",
       );
       expect(screen.getAllByRole("alert")).toHaveLength(1);
     });
@@ -426,10 +426,10 @@ describe("QueueMonitorPage", () => {
 
       expect(screen.queryByTestId("queue-task-question-task-awaiting-1")).toBeNull();
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "This question is no longer waiting for an answer. The queue was refreshed",
+        "Câu hỏi này không còn chờ trả lời. Hàng đợi đã được làm mới",
       );
 
-      fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+      fireEvent.click(screen.getByRole("button", { name: "Làm mới" }));
       expect(screen.queryByRole("alert")).toBeNull();
     });
   });
