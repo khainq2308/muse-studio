@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  blocker: { status: "idle" as "idle" | "blocked", proceed: vi.fn(), reset: vi.fn() },
   params: { projectId: "project-a", module: "queue-monitor" },
   mounts: [] as string[],
   projects: {
@@ -15,6 +16,7 @@ vi.mock("@tanstack/react-router", () => ({
   useParams: () => mocks.params,
   useSearch: () => ({}),
   useNavigate: () => () => Promise.resolve(),
+  useBlocker: () => mocks.blocker,
   Link: ({
     children,
     to,
@@ -72,6 +74,9 @@ vi.mock("@/features/workflow-canvas", () => ({
 vi.mock("@/features/timeline-editor", () => ({
   default: function TimelineEditorStub({ projectId }: { projectId: string }) {
     return <div data-testid="timeline-editor-stub">{projectId}</div>;
+  },
+  DeliverPage: function DeliverStub({ projectId }: { projectId: string }) {
+    return <div data-testid="deliver-stub">{projectId}</div>;
   },
 }));
 
@@ -141,12 +146,25 @@ describe("ProjectModuleRoute", () => {
     for (const [module, testId] of [
       ["workflow-canvas", "workflow-canvas-stub"],
       ["timeline-editor", "timeline-editor-stub"],
+      ["deliver", "deliver-stub"],
     ] as const) {
       mocks.params = { projectId: "project-a", module };
       const { unmount } = render(<ProjectModuleRoute />);
       expect(screen.getByTestId(testId).textContent).toBe("project-a");
       unmount();
     }
+  });
+
+  it("asks before leaving the Edit stage with unsaved clip edits", async () => {
+    mocks.params = { projectId: "project-a", module: "timeline-editor" };
+    mocks.blocker = { status: "blocked", proceed: vi.fn(), reset: vi.fn() };
+    render(<ProjectModuleRoute />);
+
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/Rời stage Dựng và bỏ thay đổi\?/);
+    screen.getByRole("button", { name: "Bỏ thay đổi và rời đi" }).click();
+    expect(mocks.blocker.proceed).toHaveBeenCalledTimes(1);
+    mocks.blocker = { status: "idle", proceed: vi.fn(), reset: vi.fn() };
   });
 
   it("shows a not-found page instead of an empty module for an unknown project", () => {

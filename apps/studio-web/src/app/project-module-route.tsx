@@ -1,6 +1,16 @@
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useBlocker, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import NotFoundPage from "@/app/not-found-page";
 import { isProjectModule } from "@/app/project-modules";
 import { useProjects } from "@/entities/project/api";
@@ -12,7 +22,7 @@ import ShotBoardPage, {
   type ShotBoardSearch,
 } from "@/features/shot-board";
 import { ProjectDataPage } from "@/features/system-ops";
-import TimelineEditorPage from "@/features/timeline-editor";
+import TimelineEditorPage, { DeliverPage } from "@/features/timeline-editor";
 import WorkflowCanvasPage from "@/features/workflow-canvas";
 
 export default function ProjectModuleRoute() {
@@ -63,7 +73,9 @@ export default function ProjectModuleRoute() {
     ) : module === "workflow-canvas" ? (
       <WorkflowCanvasPage key={projectId} projectId={projectId} />
     ) : module === "timeline-editor" ? (
-      <TimelineEditorPage key={projectId} projectId={projectId} />
+      <EditStageModule key={projectId} projectId={projectId} />
+    ) : module === "deliver" ? (
+      <DeliverStageModule key={projectId} projectId={projectId} />
     ) : (
       <div key={projectId} className="space-y-8">
         <ProjectSettingsPage projectId={projectId} />
@@ -115,4 +127,74 @@ function ShotBoardModule({ projectId }: { projectId: string }) {
     [navigate, projectId],
   );
   return <ShotBoardPage projectId={projectId} search={search} onSearchChange={onSearchChange} />;
+}
+
+/** Opens another module of the same project. */
+function useOpenModule(projectId: string) {
+  const navigate = useNavigate();
+  return useCallback(
+    (module: "shot-board" | "timeline-editor") =>
+      void navigate({ to: "/projects/$projectId/$module", params: { projectId, module } }),
+    [navigate, projectId],
+  );
+}
+
+/**
+ * The Edit stage with a guard: unsaved clip edits live only in the page, so leaving the stage
+ * (another module, another project, reload) asks before discarding them.
+ */
+function EditStageModule({ projectId }: { projectId: string }) {
+  const { t } = useTranslation("timeline-editor");
+  const { t: tCommon } = useTranslation();
+  const openModule = useOpenModule(projectId);
+  const [dirty, setDirty] = useState(false);
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirty,
+    enableBeforeUnload: () => dirty,
+    withResolver: true,
+  });
+  return (
+    <>
+      {/* Modal, so nothing can be edited while the leave is pending; Cancel has focus. */}
+      <Dialog
+        open={blocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open && blocker.status === "blocked") blocker.reset();
+        }}
+      >
+        <DialogContent role="alertdialog" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{t("timeline.leaveTitle")}</DialogTitle>
+            <DialogDescription>{t("timeline.leaveBody")}</DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <DialogClose asChild>
+              <Button type="button" variant="outline" autoFocus>
+                {tCommon("actions.cancel")}
+              </Button>
+            </DialogClose>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (blocker.status === "blocked") blocker.proceed();
+              }}
+            >
+              {t("timeline.leaveConfirm")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <TimelineEditorPage
+        projectId={projectId}
+        onDirtyChange={setDirty}
+        onOpenShots={() => openModule("shot-board")}
+      />
+    </>
+  );
+}
+
+function DeliverStageModule({ projectId }: { projectId: string }) {
+  const openModule = useOpenModule(projectId);
+  return <DeliverPage projectId={projectId} onOpenEdit={() => openModule("timeline-editor")} />;
 }

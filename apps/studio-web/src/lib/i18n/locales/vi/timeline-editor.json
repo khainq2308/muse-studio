@@ -1,43 +1,170 @@
 {
-  "title": "Timeline & Xuất video",
-  "description": "Ghép các take đã chọn thành chuỗi hoàn chỉnh, xem trước các điểm cắt và xuất file video MP4 cuối cùng.",
-  "assemble": "Dựng timeline",
-  "assembling": "Đang dựng...",
-  "export": "Xuất video MP4",
-  "exporting": "Đang xuất video...",
-  "refresh": "Làm mới",
-  "loading": "Đang tải timeline...",
-  "track": {
-    "title": "Track Video ({{count}} clip)",
-    "emptyTitle": "Chưa có clip nào trên timeline",
-    "emptyDescription": "Hãy chọn take cho các shot trên Shot Board, sau đó bấm Dựng timeline ở trên.",
-    "clipLabel": "Clip {{index}}: Shot {{shot}}",
-    "duration": "{{seconds}} giây",
-    "dragHint": "Kéo thả để sắp xếp lại thứ tự clip"
+  "editTitle": "Dựng",
+  "deliverTitle": "Xuất video",
+  "bin": {
+    "title": "Take đã chọn",
+    "count": "{{selected}}/{{total}}",
+    "shot": "Shot {{n}}",
+    "inTimeline": "trong timeline",
+    "noTake": "chưa chọn take",
+    "missing": "{{count}} shot chưa có take được chọn sẽ không vào timeline.",
+    "allReady": "Mọi shot đều đã có take được chọn.",
+    "openShots": "Mở stage Shot",
+    "loading": "Đang tải shot…"
+  },
+  "viewer": {
+    "region": "Xem clip",
+    "clip": "Clip #{{n}} · bắt đầu {{start}}",
+    "noClip": "Chọn một clip trên timeline để xem.",
+    "noFrame": "Take của clip này không còn là take được chọn của shot, nên chưa có frame xem trước.",
+    "play": "Phát video nguồn",
+    "showFrame": "Hiện frame",
+    "sourceNote": "Phát toàn bộ video nguồn của clip, chưa áp trim và transition."
+  },
+  "tabs": {
+    "label": "Inspector",
+    "clip": "Clip",
+    "sequence": "Sequence"
+  },
+  "empty": {
+    "title": "Chưa có timeline cho dự án này",
+    "description": "Ghép timeline từ take đã chọn của các shot. Bạn có thể đổi cách ghép ở tab Sequence.",
+    "assemble": "Ghép timeline"
+  },
+  "timeline": {
+    "lanes": {
+      "video": "VIDEO",
+      "music": "NHẠC",
+      "subtitles": "PHỤ ĐỀ"
+    },
+    "musicNote": "Chỉ lưu metadata, không render vào MP4",
+    "noMusic": "Chưa có track nhạc",
+    "leaveTitle": "Rời stage Dựng và bỏ thay đổi?",
+    "leaveBody": "Các chỉnh sửa clip chưa lưu sẽ mất. Lưu trước nếu muốn giữ chúng.",
+    "leaveConfirm": "Bỏ thay đổi và rời đi"
+  },
+  "deliver": {
+    "eyebrow": "Xuất video",
+    "meta": "{{clips}} clip · {{format}} · {{duration}}",
+    "aspect": "Tỉ lệ khung hình",
+    "resolution": "Độ phân giải",
+    "fps": "Khung hình / giây",
+    "presetFull": "đầy đủ",
+    "presetLight": "nhẹ, xem nhanh",
+    "willInclude": "Sẽ có",
+    "willNotInclude": "Không có",
+    "export": "Xuất MP4",
+    "queueing": "Đang xếp export…",
+    "verifyNote": "File chỉ được báo hoàn tất sau khi FFprobe kiểm tra.",
+    "needsApi": "cần API",
+    "historyNote": "Lịch sử các lần xuất: backend chưa có endpoint liệt kê.",
+    "noTimeline": "Chưa có timeline để xuất.",
+    "noTimelineHint": "Ghép timeline ở stage Dựng trước.",
+    "noClips": "Timeline chưa có clip nào.",
+    "goEdit": "Mở stage Dựng",
+    "preview": "Xem trước: frame của clip đầu tiên",
+    "noPreview": "Chưa có frame xem trước"
+  },
+  "sequence": {
+    "assemble": "Ghép timeline",
+    "reassemble": "Ghép lại từ các shot",
+    "assembling": "Đang ghép…",
+    "reassembleBlocked": "Lưu hoặc bỏ thay đổi clip trước khi ghép lại."
+  },
+  "loadingTimeline": "Đang tải timeline…",
+  "resources": {
+    "timeline": "timeline của dự án",
+    "shots": "danh sách shot",
+    "exportStatus": "trạng thái export"
+  },
+  "actions": {
+    "assemble": "ghép timeline",
+    "save": "lưu thay đổi clip",
+    "launchExport": "khởi chạy export",
+    "download": "tải MP4 đã xuất"
   },
   "inspector": {
-    "title": "Chi tiết Clip — Shot {{shot}}",
-    "inPoint": "Điểm bắt đầu (In point)",
-    "outPoint": "Điểm kết thúc (Out point)",
-    "duration": "Thời lượng",
-    "speed": "Tốc độ phát",
-    "transition": "Hiệu ứng chuyển cảnh tiếp theo",
-    "transitionNone": "Cắt trực tiếp (Không hiệu ứng)",
-    "transitionCrossfade": "Hòa tan (Crossfade)",
-    "transitionDipToBlack": "Mờ sang đen (Dip to black)",
-    "subtitleWarning": "Phụ đề tùy chỉnh có thể không khớp với thời lượng thực tế của take."
+    "noTimeline": "Ghép timeline để xem các clip.",
+    "noClips": "Sequence này chưa có clip nào.",
+    "allRemoved": "Bạn đã gỡ mọi clip khỏi bản nháp. Bỏ thay đổi để khôi phục."
   },
-  "exportModal": {
-    "title": "Xuất video MP4",
-    "renderedNotice": "Quá trình xuất sẽ ghép các take đã sinh bằng FFmpeg trực tiếp trên máy chủ.",
-    "unrenderedWarning": "Một số shot chưa có take đã sinh hoàn tất; khung hình tạm sẽ được sử dụng.",
-    "progress": "Đang xử lý xuất video: {{percent}}%",
-    "download": "Tải về video MP4",
-    "failed": "Xuất video thất bại: {{error}}"
+  "edits": {
+    "region": "Chỉnh sửa clip",
+    "dirty": "Thay đổi chưa lưu",
+    "clean": "Khớp bản đã lưu",
+    "invalid": "{{count}} clip cần sửa trước khi lưu",
+    "discard": "Bỏ thay đổi",
+    "save": "Lưu thay đổi",
+    "saving": "Đang lưu…",
+    "explain": "Lưu sẽ tạo phiên bản mới của sequence từ các clip bên dưới (thứ tự, trim, chuyển cảnh, khoảng trống) và giữ tên, tỉ lệ khung hình, fps, title card cùng {{count}} track âm thanh.",
+    "explainSubtitles": " Không đọc lại được phụ đề đã lưu từ server: dán lại vào ô Phụ đề (tab Sequence) trước khi lưu nếu muốn giữ.",
+    "needsClip": "Sequence cần ít nhất một clip. Bỏ thay đổi để khôi phục các clip đã gỡ.",
+    "overlap": "Clip đã lưu {{clips}} chồng lên clip trước mà không có cross dissolve tương ứng, nên bộ xuất sẽ từ chối. Trình dựng đặt nó ngay sau clip trước; lưu sẽ áp dụng vị trí này.",
+    "subtitleLossTitle": "Lưu thay đổi và xoá phụ đề đã lưu?",
+    "subtitleLossConfirm": "Lưu không kèm phụ đề",
+    "subtitleLossBody": "Sequence này có phụ đề {{format}} đã lưu nhưng không thể nạp lại nội dung vào trình dựng. Lưu sẽ thay thế sequence, nên phụ đề đã lưu sẽ bị xoá trừ khi bạn huỷ và nhập lại ở ô Phụ đề.",
+    "selectClip": "Chọn clip #{{n}}"
   },
-  "errors": {
-    "loadFailed": "Không thể tải timeline: {{message}}",
-    "assembleFailed": "Không thể dựng timeline: {{message}}",
-    "exportFailed": "Không thể xuất video: {{message}}"
+  "track": {
+    "region": "Timeline",
+    "tracks": "Các track",
+    "ruler": "Thước timecode",
+    "total": "Tổng {{time}} ({{count}} clip)",
+    "draftTotal": "Nháp · tổng {{time}} ({{count}} clip)",
+    "warnings": "Cảnh báo khi ghép ({{count}})",
+    "noClips": "Sequence này chưa có clip video. Sinh và chọn take ở stage Shot rồi ghép lại.",
+    "allRemoved": "Bạn đã gỡ mọi clip khỏi bản nháp.",
+    "subtitles": "Phụ đề {{format}} đã lưu · không render vào MP4",
+    "audio": "Âm thanh khi xuất: một track AAC câm. Âm thanh của shot không có trong MP4.",
+    "audioTracks": "Track âm thanh lưu cùng timeline (chỉ metadata, không trộn vào MP4): {{tracks}}",
+    "audioTrack": "{{name}} ({{type}} · fade in {{fadeIn}}s · fade out {{fadeOut}}s · {{level}})",
+    "muted": "tắt tiếng",
+    "volume": "âm lượng {{percent}}%"
+  },
+  "settings": {
+    "name": "Tên sequence",
+    "transition": "Chuyển cảnh mặc định",
+    "transitionDuration": "Thời lượng chuyển cảnh (s)",
+    "hardCut": "Cắt thẳng",
+    "crossDissolve": "Hoà tan (cross dissolve)",
+    "transitionHint": "Cắt thẳng nối các clip liền nhau. Hoà tan trộn hai clip chồng nhau bằng hiệu ứng fade của FFmpeg (0,2 – 3 s).",
+    "allowMissing": "Cho phép ghép khi một số shot chưa có take được chọn",
+    "reserveBgm": "Dành chỗ cho track nhạc nền (chỉ metadata)",
+    "bgmWarning": "Chưa gắn được file âm thanh, và MP4 khi xuất không trộn các track âm thanh. Mục này chỉ ghi một track vào manifest của timeline.",
+    "bgmName": "Tên track nhạc",
+    "bgmVolume": "Âm lượng (0.0 – 1.0)",
+    "subtitleFormat": "Định dạng phụ đề",
+    "subtitleCues": "Phụ đề (nội dung SRT / VTT, tuỳ chọn)",
+    "subtitleNote": "Phụ đề được lưu cùng timeline; MP4 khi xuất chưa burn-in hay nhúng phụ đề."
+  },
+  "features": {
+    "clip_audio": "âm thanh của clip (MP4 mang một track AAC câm)",
+    "title_card": "title card",
+    "subtitles": "phụ đề",
+    "audio_tracks": "track âm thanh (nhạc nền)"
+  },
+  "deliverMore": {
+    "contentsClips": "{{count}} clip theo thứ tự timeline, giữ trim và khoảng trống (màu đen); cross dissolve dài hơn clip kề bên sẽ được rút ngắn",
+    "contentsFormat": "{{resolution}} ở {{fps}} fps",
+    "contentsAudio": "một track âm thanh câm",
+    "titleNote": "MP4 dài khoảng {{seconds}}s: title card {{title}}s không được render",
+    "statusLoading": "Đang tải trạng thái export…",
+    "statusStale": " Trạng thái bên dưới có thể đã cũ.",
+    "statusRetry": "Kiểm tra lại trạng thái",
+    "status": "Trạng thái export",
+    "exportId": "Mã export",
+    "codecs": "Codec",
+    "skipped": "Tính năng timeline bị bộ render bỏ qua:",
+    "verified": "Đã kiểm tra bằng FFprobe",
+    "download": "Tải MP4 đã kiểm tra ({{asset}})",
+    "previousVersion": "Bản xuất này dựng từ phiên bản sequence trước, chưa có các thay đổi đã lưu sau đó. Xuất lại để có bản mới.",
+    "states": {
+      "queued": "Đang chờ",
+      "running": "Đang chạy",
+      "succeeded": "Thành công",
+      "failed": "Thất bại",
+      "canceled": "Đã huỷ"
+    },
+    "shotsError": "Không tải được danh sách shot."
   }
 }

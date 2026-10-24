@@ -258,34 +258,43 @@ test.describe("Timeline Editor module", () => {
 
     await page.goto(`/projects/${PROJECT_ID}/timeline-editor`);
 
-    const ruler = page.getByRole("region", { name: "Timeline tracks" });
+    const ruler = page.getByRole("region", { name: "Timeline" });
     await expect(ruler.getByText("Shot: shot-1")).toBeVisible();
     await expect(ruler.getByText("Shot: shot-2")).toBeVisible();
     await expect(ruler.getByText("Shot: shot-3")).toBeVisible();
     await expect(ruler).toContainText("Shot 4 has no selected take and was skipped.");
 
-    const exportPanel = page.getByRole("region", { name: "MP4 export" });
-    const aspect = exportPanel.getByLabel("Aspect ratio");
-    const resolution = exportPanel.getByLabel("Resolution");
-    await expect(resolution.locator("option")).toHaveText(["1920x1080", "1280x720"]);
+    // Export is its own stage and renders the saved sequence.
+    await page
+      .getByRole("navigation", { name: /Project modules|Module dự án/i })
+      .getByRole("link", { name: /^(?:Xuất|Deliver)$/ })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}/deliver$`));
+    const aspect = page.getByRole("radiogroup", { name: "Tỉ lệ khung hình" });
+    const resolution = page.getByRole("radiogroup", { name: "Độ phân giải" });
+    await expect(resolution.getByRole("radio")).toHaveCount(2);
+    await expect(resolution.getByRole("radio", { name: /1920x1080/ })).toBeChecked();
+    await expect(resolution.getByRole("radio", { name: /1280x720/ })).not.toBeChecked();
 
-    await aspect.selectOption("9:16");
-    await expect(resolution.locator("option")).toHaveText(["1080x1920", "720x1280"]);
-    await expect(resolution).toHaveValue("1080x1920");
-    await resolution.selectOption("720x1280");
+    await aspect.getByText("9:16", { exact: true }).click();
+    await expect(resolution.getByRole("radio", { name: /1080x1920/ })).toBeChecked();
+    await expect(resolution.getByRole("radio", { name: /720x1280/ })).toHaveCount(1);
+    await expect(resolution.getByRole("radio", { name: /1920x1080/ })).toHaveCount(0);
+    await resolution.getByText("720x1280", { exact: true }).click();
 
-    const skipped = exportPanel.getByTestId("export-skipped-features");
+    const skipped = page.getByTestId("export-skipped-features");
     await expect(skipped).toBeVisible();
-    await expect(skipped).toContainText("It will not include:");
+    await expect(skipped).toContainText(/Không có|Will not include/);
     await expect(skipped.getByRole("listitem")).toHaveText([
-      "clip audio (output carries a silent AAC track)",
-      "subtitles",
-      "audio tracks (background music)",
+      "âm thanh của clip (MP4 mang một track AAC câm)",
+      "phụ đề",
+      "track âm thanh (nhạc nền)",
     ]);
 
-    await exportPanel.getByRole("button", { name: "Export MP4", exact: true }).click();
-    const status = page.getByRole("region", { name: "Export job status" });
-    await expect(status).toContainText("succeeded");
+    await page.getByRole("button", { name: /^(?:Xuất MP4|Export MP4)$/ }).click();
+    const status = page.getByTestId("export-job-status");
+    await expect(status).toHaveAttribute("data-state", "succeeded");
+    await expect(status).toContainText("Thành công");
     await expect(status).toContainText("subtitles, audio_tracks");
 
     const launches = requests.filter((r) => r.method === "POST" && r.pathname === base);
@@ -332,33 +341,40 @@ test.describe("Timeline Editor clip editing", () => {
     });
 
     await page.goto(`/projects/${PROJECT_ID}/timeline-editor`);
-    const tracks = page.getByRole("region", { name: "Timeline tracks" });
-    const inspector = page.getByRole("region", { name: "Selected clip" });
-    const edits = page.getByRole("region", { name: "Clip edits" });
+    const tracks = page.getByRole("region", { name: "Timeline" });
+    const inspector = page.getByRole("tabpanel", { name: "Clip" });
+    const edits = page.getByRole("region", { name: "Chỉnh sửa clip" });
     await expect(tracks.getByText("Shot: shot-1")).toBeVisible();
-    await expect(edits.getByTestId("clip-edit-status")).toHaveText("Matches saved sequence");
+    await expect(edits.getByTestId("clip-edit-status")).toHaveText("Khớp bản đã lưu");
 
     // Trim the second clip (5 s source) to 3.5 s.
     await tracks.getByRole("button", { name: /Shot: shot-2/ }).click();
     await inspector.getByLabel("Trim start (s)").fill("0.5");
     await inspector.getByLabel("Trim end (s)").fill("1");
     await expect(inspector.getByTestId("clip-effective-duration")).toHaveText("3.5s of 5s source");
-    await expect(edits.getByTestId("clip-edit-status")).toHaveText("Unsaved changes");
-    await expect(
-      page
-        .getByRole("region", { name: "MP4 export" })
-        .getByRole("button", { name: "Export MP4", exact: true }),
-    ).toBeDisabled();
+    await expect(edits.getByTestId("clip-edit-status")).toHaveText("Thay đổi chưa lưu");
+
+    // Leaving the stage with unsaved edits asks first; staying keeps the draft.
+    await page
+      .getByRole("navigation", { name: /Project modules|Module dự án/i })
+      .getByRole("link", { name: /^(?:Xuất|Deliver)$/ })
+      .click();
+    const leave = page.getByRole("alertdialog").filter({ hasText: /Rời stage Dựng|Leave Edit/ });
+    await expect(leave).toBeVisible();
+    await leave.getByRole("button", { name: /^(?:Hủy|Cancel)$/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}/timeline-editor$`));
+    await expect(edits.getByTestId("clip-edit-status")).toHaveText("Thay đổi chưa lưu");
 
     // Keyboard reorder through dnd-kit: pick up clip 3, move it left twice, drop it.
     const handle = tracks.getByRole("button", { name: "Reorder clip 3 (shot shot-3)" });
+    // Tabbing to the grip scrolls it into view; programmatic focus does not, so do it here.
+    await handle.scrollIntoViewIfNeeded();
     await handle.focus();
     // Each step waits for dnd-kit's live-region announcement before the next key.
     const announcement = page.locator("[id^='DndLiveRegion']");
     await page.keyboard.press("Space");
-    await expect(announcement).toHaveText(
-      /Picked up clip 3 \(shot shot-3\)\.|clip 3 \(shot shot-3\) is over position 3\./,
-    );
+    // The drag is ready for arrow keys once dnd-kit has measured it over its own position.
+    await expect(announcement).toHaveText("clip 3 (shot shot-3) is over position 3.");
     await page.keyboard.press("ArrowLeft");
     await expect(announcement).toContainText("is over position 2.");
     await page.keyboard.press("ArrowLeft");
@@ -372,17 +388,17 @@ test.describe("Timeline Editor clip editing", () => {
     ]);
 
     // Saved subtitles cannot be read back, so saving asks before dropping them.
-    await edits.getByRole("button", { name: "Save clip edits" }).click();
+    await edits.getByRole("button", { name: "Lưu thay đổi" }).click();
     const confirm = edits.getByRole("alertdialog");
-    await expect(confirm).toContainText("saved subtitles will be removed");
+    await expect(confirm).toContainText("phụ đề đã lưu sẽ bị xoá");
     await page.screenshot({
       path: "test-results/ui-evidence/timeline-editor-clip-edits-dirty.png",
       fullPage: true,
     });
-    await confirm.getByRole("button", { name: "Save without subtitles" }).click();
+    await confirm.getByRole("button", { name: "Lưu không kèm phụ đề" }).click();
 
-    await expect(edits.getByTestId("clip-edit-status")).toHaveText("Matches saved sequence");
-    await expect(tracks).toContainText("Total 00:00:11");
+    await expect(edits.getByTestId("clip-edit-status")).toHaveText("Khớp bản đã lưu");
+    await expect(tracks).toContainText("Tổng 00:00:11");
 
     const saves = requests.filter((r) => r.method === "POST" && r.pathname === assemblePath);
     expect(saves).toHaveLength(1);

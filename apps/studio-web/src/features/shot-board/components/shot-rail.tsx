@@ -2,7 +2,7 @@ import { ChevronDown, Clapperboard, Film, ImageOff, Link2, ListFilter } from "lu
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { StateBadge } from "@/features/shot-board/components/shot-badges";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
-import { useMediaAspect } from "@/features/shot-board/media-aspect";
+import { useMediaAspect } from "@/lib/media/aspect";
 import {
   groupShotsByScene,
   shotApprovalLabel,

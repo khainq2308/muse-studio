@@ -1,19 +1,20 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  EXPORT_STATUS_POLL_INTERVAL_MS,
-  type ExportJobStatus,
-  type TimelineSequence,
-} from "@/features/timeline-editor/api";
+import type { TimelineSequence } from "@/features/timeline-editor/api";
 import { TimelineEditorPage } from "@/features/timeline-editor/pages/timeline-editor-page";
 
 // Exercises the real hooks, polling policy and API client; only fetch is stubbed.
 
+const NO_TIMELINE = /^(?:Chưa có timeline cho dự án này|No timeline for this project yet)$/;
+const ASSEMBLE = /^(?:Ghép timeline|Assemble timeline)$/;
+const REASSEMBLE = /^(?:Ghép lại từ các shot|Re-assemble from shots)$/;
+const ANY_ASSEMBLE =
+  /^(?:Ghép timeline|Assemble timeline|Ghép lại từ các shot|Re-assemble from shots)$/;
+
 const TIMELINE_PATH = "/api/v1/projects/proj-1/timeline";
 const ASSEMBLE_PATH = "/api/v1/projects/proj-1/timeline/assemble";
 const EXPORTS_PATH = "/api/v1/projects/proj-1/timeline/exports";
-const EXPORT_STATUS_PATH = "/api/v1/projects/proj-1/timeline/exports/exp-1";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -94,22 +95,6 @@ function makeThreeClipTimeline(sequenceId = "seq-1"): TimelineSequence {
   return timeline;
 }
 
-function makeExportStatus(overrides: Partial<ExportJobStatus> = {}): ExportJobStatus {
-  return {
-    export_id: "exp-1",
-    sequence_id: "seq-1",
-    state: "running",
-    aspect_ratio: "16:9",
-    fps: 24,
-    resolution: "1920x1080",
-    video_codec: "h264",
-    audio_codec: "aac",
-    unsupported_features: [],
-    output_asset_id: null,
-    ...overrides,
-  };
-}
-
 type Handler = (init: RequestInit | undefined) => Response;
 
 /** Routes stubbed fetch calls by "METHOD /path"; unknown routes fail the test loudly. */
@@ -117,7 +102,9 @@ function stubApi(routes: Record<string, Handler>) {
   const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
     const key = `${init?.method ?? "GET"} ${url.pathname}`;
-    const handler = routes[key];
+    // The take bin reads the project's shots; tests that do not care get an empty list.
+    const handler =
+      routes[key] ?? (key === "GET /api/v1/projects/proj-1/shots" ? () => json([]) : undefined);
     if (!handler) throw new Error(`Unexpected request: ${key}`);
     return handler(init);
   });
@@ -155,34 +142,6 @@ async function advance(ms: number) {
   }
 }
 
-/** Mounts with an existing timeline, launches an export and lets the first status fetch run. */
-async function launchExport(statusResponses: Array<() => Response>) {
-  let statusCall = 0;
-  const fetchMock = stubApi({
-    [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()),
-    [`POST ${EXPORTS_PATH}`]: () =>
-      json({
-        export_id: "exp-1",
-        sequence_id: "seq-1",
-        state: "queued",
-        aspect_ratio: "16:9",
-        fps: 24,
-        resolution: "1920x1080",
-        unsupported_features: [],
-      }),
-    [`GET ${EXPORT_STATUS_PATH}`]: () => {
-      const respond = statusResponses[Math.min(statusCall, statusResponses.length - 1)]!;
-      statusCall += 1;
-      return respond();
-    },
-  });
-  const queryClient = mount();
-  await advance(0);
-  fireEvent.click(screen.getByRole("button", { name: /^Export MP4$/ }));
-  await advance(0);
-  return { fetchMock, queryClient };
-}
-
 beforeEach(() => {
   vi.useFakeTimers({
     toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
@@ -204,7 +163,8 @@ describe("TimelineEditorPage timeline loading", () => {
     expect(callsTo(fetchMock, "GET", TIMELINE_PATH)).toHaveLength(1);
     expect(screen.getByText(/Shot: shot-1/i)).toBeInTheDocument();
     expect(screen.getByText(/Shot 2 has no selected take yet/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Export MP4$/ })).toBeEnabled();
+    // Export lives in the Deliver stage.
+    expect(screen.queryByRole("button", { name: /Export MP4|Xuất MP4/ })).toBeNull();
   });
 
   it("shows the empty state, not an error, when the timeline returns 404", async () => {
@@ -212,9 +172,9 @@ describe("TimelineEditorPage timeline loading", () => {
     mount();
     await advance(0);
 
-    expect(screen.getByText(/No timeline assembled for this project yet/i)).toBeInTheDocument();
+    expect(screen.getByText(NO_TIMELINE)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Export MP4$/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: ASSEMBLE })).toBeEnabled();
   });
 
   it("shows an auth alert instead of the empty state when the timeline returns 401", async () => {
@@ -223,9 +183,9 @@ describe("TimelineEditorPage timeline loading", () => {
     await advance(0);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /(?:Admin token required to read|Cần có token quản trị để đọc) project timeline/i,
+      /Cần có token quản trị để đọc timeline của dự án/i,
     );
-    expect(screen.queryByText(/No timeline assembled/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(NO_TIMELINE)).not.toBeInTheDocument();
   });
 
   it("shows a load alert instead of the empty state when the timeline returns 500", async () => {
@@ -233,10 +193,8 @@ describe("TimelineEditorPage timeline loading", () => {
     mount();
     await advance(0);
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /(?:could not load project timeline|không thể tải project timeline)/i,
-    );
-    expect(screen.queryByText(/No timeline assembled/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/không thể tải timeline của dự án/i);
+    expect(screen.queryByText(NO_TIMELINE)).not.toBeInTheDocument();
   });
 });
 
@@ -247,8 +205,8 @@ describe("TimelineEditorPage honest sequence view", () => {
     await advance(0);
 
     const audio = screen.getByTestId("timeline-audio-summary");
-    expect(audio).toHaveTextContent(/silent AAC track/);
-    expect(audio).toHaveTextContent(/Shot audio is not included/);
+    expect(audio).toHaveTextContent(/track AAC câm/);
+    expect(audio).toHaveTextContent(/Âm thanh của shot không có trong MP4/);
     expect(screen.queryByText(/Default shot audio stream active/i)).toBeNull();
   });
 
@@ -271,7 +229,7 @@ describe("TimelineEditorPage honest sequence view", () => {
 
     const lanes = screen.getAllByTestId("timeline-subtitle-lane");
     expect(lanes).toHaveLength(1);
-    expect(lanes[0]).toHaveTextContent("Subtitles saved (SRT) — not rendered into MP4");
+    expect(lanes[0]).toHaveTextContent("Phụ đề SRT đã lưu · không render vào MP4");
     expect(screen.queryByText(/Cue #/)).toBeNull();
   });
 
@@ -291,7 +249,7 @@ describe("TimelineEditorPage honest sequence view", () => {
       "00:00:12",
     ]);
     expect(labels).not.toContain("00:00:25");
-    expect(screen.getByText(/Total 00:00:13 \(3 clips\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Tổng 00:00:13 \(3 clip\)/)).toBeInTheDocument();
   });
 
   it("shows no fabricated format, color space or monitor data before a timeline exists", async () => {
@@ -303,11 +261,13 @@ describe("TimelineEditorPage honest sequence view", () => {
     expect(screen.queryByText(/1920x1080 · 24\s?fps/)).toBeNull();
     expect(screen.queryByText(/^Full$/)).toBeNull();
     expect(screen.queryByRole("button", { name: /zoom/i })).toBeNull();
-    expect(screen.getByLabelText("Selected clip")).toHaveTextContent(/Assemble a timeline/);
-    expect(screen.getByRole("heading", { name: "Timeline & Export" })).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Clip" }));
+    expect(screen.getByRole("tabpanel", { name: "Clip" })).toHaveTextContent(
+      /Ghép timeline để xem các clip/,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: /^(?:Dựng|Edit)$/ })).toBeInTheDocument();
     expect(screen.queryByText(/not available yet/i)).toBeNull();
-    expect(screen.getByText(/adjust clips on the timeline/i)).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Clip edits" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Chỉnh sửa clip" })).toBeNull();
   });
 
   it("selects a clip through an accessible toggle button", async () => {
@@ -325,7 +285,7 @@ describe("TimelineEditorPage honest sequence view", () => {
 
     expect(first).toHaveAttribute("aria-pressed", "false");
     expect(second).toHaveAttribute("aria-pressed", "true");
-    const details = screen.getByLabelText("Selected clip");
+    const details = screen.getByRole("tabpanel", { name: "Clip" });
     expect(details).toHaveTextContent("take-2");
     expect(details).toHaveTextContent("00:00:04:00");
   });
@@ -337,7 +297,7 @@ describe("TimelineEditorPage honest sequence view", () => {
     await advance(0);
 
     fireEvent.click(screen.getByRole("button", { name: /Shot: shot-3/ }));
-    expect(screen.getByLabelText("Selected clip")).toHaveTextContent("take-3");
+    expect(screen.getByRole("tabpanel", { name: "Clip" })).toHaveTextContent("take-3");
 
     current = makeThreeClipTimeline("seq-2");
     await act(async () => {
@@ -349,72 +309,40 @@ describe("TimelineEditorPage honest sequence view", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByLabelText("Selected clip")).toHaveTextContent("take-1");
+    expect(screen.getByRole("tabpanel", { name: "Clip" })).toHaveTextContent("take-1");
   });
 });
 
-describe("TimelineEditorPage export contents and layout", () => {
-  it("lists what the MP4 will contain from the saved clips and the chosen format", async () => {
+describe("TimelineEditorPage inspector", () => {
+  it("opens on the Clip tab with a timeline and on the Sequence tab without one", async () => {
     stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeThreeClipTimeline()) });
     mount();
     await advance(0);
 
-    const contents = screen.getByTestId("export-contents");
-    expect(contents).toHaveTextContent("3 video clips in timeline order");
-    expect(contents).toHaveTextContent("a cross dissolve is shortened");
-    expect(contents).toHaveTextContent("1920x1080 at 24 fps");
-    expect(contents).toHaveTextContent("a silent audio track");
-    fireEvent.change(screen.getByLabelText("Resolution"), { target: { value: "1280x720" } });
-    expect(contents).toHaveTextContent("1280x720 at 24 fps");
-  });
+    expect(screen.getByRole("tab", { name: "Clip" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Clip" })).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    expect(screen.getByRole("tabpanel", { name: "Sequence" })).toBeVisible();
+    expect(screen.getByRole("button", { name: REASSEMBLE })).toBeEnabled();
+    cleanup();
 
-  it("hides the contents and blocks export when the sequence has no clips", async () => {
-    const empty = makeTimeline();
-    empty.manifest.video_clips = [];
-    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(empty) });
-    mount();
-    await advance(0);
-
-    expect(screen.queryByTestId("export-contents")).toBeNull();
-    expect(screen.getByRole("button", { name: /^Export MP4$/ })).toBeDisabled();
-  });
-
-  it("explains that the title card time is not in the MP4", async () => {
-    const timeline = makeThreeClipTimeline();
-    timeline.manifest.title_card = { text: "Episode 1", duration_seconds: 3 };
-    timeline.total_duration_seconds = 16;
-    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(timeline) });
-    mount();
-    await advance(0);
-
-    expect(screen.getByTestId("export-duration-note")).toHaveTextContent(
-      "MP4 about 13s: the 3s title card is not rendered",
-    );
-  });
-
-  it("puts the selected clip inspector before the assembly settings", async () => {
-    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeThreeClipTimeline()) });
-    mount();
-    await advance(0);
-
-    const inspector = screen.getByRole("region", { name: "Selected clip" });
-    const assembly = screen.getByRole("region", { name: "Assembly settings" });
-    expect(
-      inspector.compareDocumentPosition(assembly) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  it("labels the assemble action by whether a timeline exists", async () => {
     stubApi({ [`GET ${TIMELINE_PATH}`]: () => json({ detail: "Timeline not found" }, 404) });
     mount();
     await advance(0);
-    expect(screen.getByRole("button", { name: "Assemble timeline" })).toBeInTheDocument();
-    cleanup();
+    expect(screen.getByRole("tab", { name: "Sequence" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: ASSEMBLE })).toBeInTheDocument();
+  });
 
-    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()) });
+  it("keeps typed subtitle cues when switching inspector tabs", async () => {
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeThreeClipTimeline()) });
     mount();
     await advance(0);
-    expect(screen.getByRole("button", { name: "Re-assemble timeline" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    fireEvent.change(screen.getByLabelText(/Phụ đề \(nội dung/i), { target: { value: "1\nHi" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Clip" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    expect(screen.getByLabelText(/Phụ đề \(nội dung/i)).toHaveValue("1\nHi");
   });
 });
 
@@ -427,14 +355,14 @@ describe("TimelineEditorPage assemble", () => {
     mount();
     await advance(0);
 
-    fireEvent.change(screen.getByLabelText("Default transition"), {
+    fireEvent.change(screen.getByLabelText("Chuyển cảnh mặc định"), {
       target: { value: "cross_dissolve" },
     });
-    const durationInput = screen.getByLabelText("Transition duration (s)");
+    const durationInput = screen.getByLabelText("Thời lượng chuyển cảnh (s)");
     expect(durationInput).toHaveAttribute("max", "3");
     expect(durationInput).toHaveAttribute("min", "0");
     fireEvent.change(durationInput, { target: { value: "7" } });
-    fireEvent.click(screen.getByRole("button", { name: /^(Re-)?assemble timeline$/i }));
+    fireEvent.click(screen.getByRole("button", { name: ANY_ASSEMBLE }));
     await advance(0);
 
     const [call] = callsTo(fetchMock, "POST", ASSEMBLE_PATH);
@@ -451,15 +379,14 @@ describe("TimelineEditorPage assemble", () => {
     });
     mount();
     await advance(0);
-    const assemble = () =>
-      fireEvent.click(screen.getByRole("button", { name: /^(Re-)?assemble timeline$/i }));
+    const assemble = () => fireEvent.click(screen.getByRole("button", { name: ANY_ASSEMBLE }));
 
     assemble();
     await advance(0);
-    fireEvent.change(screen.getByLabelText("Default transition"), {
+    fireEvent.change(screen.getByLabelText("Chuyển cảnh mặc định"), {
       target: { value: "cross_dissolve" },
     });
-    fireEvent.change(screen.getByLabelText("Transition duration (s)"), {
+    fireEvent.change(screen.getByLabelText("Thời lượng chuyển cảnh (s)"), {
       target: { value: "-1" },
     });
     assemble();
@@ -479,11 +406,11 @@ describe("TimelineEditorPage assemble", () => {
     mount();
     await advance(0);
 
-    fireEvent.click(screen.getByRole("button", { name: /^(Re-)?assemble timeline$/i }));
+    fireEvent.click(screen.getByRole("button", { name: ANY_ASSEMBLE }));
     await advance(0);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /(?:Could not assemble the timeline|Không thể assemble the timeline): .*Project has no shots/i,
+      /Không thể ghép timeline: .*Project has no shots/i,
     );
   });
 });
@@ -497,10 +424,10 @@ describe("TimelineEditorPage audio and subtitle limits", () => {
     mount();
     await advance(0);
 
-    const subtitles = screen.getByLabelText(/Subtitle cues/i);
+    const subtitles = screen.getByLabelText(/Phụ đề \(nội dung/i);
     expect(subtitles.tagName).toBe("TEXTAREA");
     fireEvent.change(subtitles, { target: { value: "1\n00:00:00,000 --> 00:00:02,000\nHi" } });
-    fireEvent.click(screen.getByRole("button", { name: /^(Re-)?assemble timeline$/i }));
+    fireEvent.click(screen.getByRole("button", { name: ANY_ASSEMBLE }));
     await advance(0);
 
     const [call] = callsTo(fetchMock, "POST", ASSEMBLE_PATH);
@@ -508,177 +435,8 @@ describe("TimelineEditorPage audio and subtitle limits", () => {
     expect(body.audio_tracks).toEqual([]);
     expect(body.subtitle_content).toBe("1\n00:00:00,000 --> 00:00:02,000\nHi");
 
-    fireEvent.click(screen.getByLabelText(/Reserve a background music track/i));
-    expect(screen.getByText(/does not mix audio tracks/i)).toBeInTheDocument();
-  });
-
-  it("lists features the exporter will skip before the export is launched", async () => {
-    const timeline = makeTimeline();
-    timeline.manifest.has_subtitles = true;
-    timeline.manifest.audio_tracks = [
-      {
-        name: "Main Score Track",
-        track_type: "music",
-        volume: 0.8,
-        fade_in_seconds: 0.5,
-        fade_out_seconds: 1,
-        muted: false,
-        asset_id: null,
-      },
-    ];
-    const fetchMock = stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(timeline) });
-    mount();
-    await advance(0);
-
-    const skipped = screen.getByTestId("export-skipped-features");
-    expect(skipped).toHaveTextContent(/clip audio/);
-    expect(skipped).toHaveTextContent(/subtitles/);
-    expect(skipped).toHaveTextContent(/audio tracks/);
-    expect(skipped).not.toHaveTextContent(/title card/);
-    expect(callsTo(fetchMock, "POST", EXPORTS_PATH)).toHaveLength(0);
-  });
-});
-
-describe("TimelineEditorPage export", () => {
-  it("keeps the resolution consistent with the selected aspect ratio", async () => {
-    const fetchMock = stubApi({
-      [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()),
-      [`POST ${EXPORTS_PATH}`]: () => json({ detail: "not under test" }, 500),
-    });
-    mount();
-    await advance(0);
-
-    fireEvent.change(screen.getByLabelText("Aspect ratio"), { target: { value: "9:16" } });
-    const resolution = screen.getByLabelText("Resolution");
-    expect(resolution).toHaveValue("1080x1920");
-    const offered = Array.from(resolution.querySelectorAll("option")).map((o) => o.value);
-    expect(offered).toEqual(["1080x1920", "720x1280"]);
-
-    fireEvent.change(resolution, { target: { value: "720x1280" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Export MP4$/ }));
-    await advance(0);
-
-    const [call] = callsTo(fetchMock, "POST", EXPORTS_PATH);
-    expect(JSON.parse(String(call![1]!.body))).toMatchObject({
-      resolution: "720x1280",
-      aspect_ratio: "9:16",
-    });
-  });
-
-  it("posts the export request for the loaded sequence", async () => {
-    const { fetchMock, queryClient } = await launchExport([
-      () => json(makeExportStatus({ state: "succeeded" })),
-    ]);
-
-    const [call] = callsTo(fetchMock, "POST", EXPORTS_PATH);
-    expect(JSON.parse(String(call![1]!.body))).toEqual({
-      sequence_id: "seq-1",
-      resolution: "1920x1080",
-      aspect_ratio: "16:9",
-      fps: 24,
-    });
-    queryClient.clear();
-  });
-
-  it("shows an auth message when launching the export returns 401", async () => {
-    stubApi({
-      [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()),
-      [`POST ${EXPORTS_PATH}`]: () => json({ detail: "Unauthorized" }, 401),
-    });
-    mount();
-    await advance(0);
-
-    fireEvent.click(screen.getByRole("button", { name: /^Export MP4$/ }));
-    await advance(0);
-
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /(?:Admin token required to|Cần có token quản trị để) launch the timeline export/i,
-    );
-  });
-
-  it.each(["succeeded", "failed", "canceled"] as const)(
-    "stops polling export status once the job is %s",
-    async (terminalState) => {
-      const { fetchMock, queryClient } = await launchExport([
-        () => json(makeExportStatus({ state: "running" })),
-        () => json(makeExportStatus({ state: terminalState })),
-      ]);
-      expect(callsTo(fetchMock, "GET", EXPORT_STATUS_PATH)).toHaveLength(1);
-
-      await advance(EXPORT_STATUS_POLL_INTERVAL_MS + 100);
-      expect(callsTo(fetchMock, "GET", EXPORT_STATUS_PATH)).toHaveLength(2);
-      expect(screen.getByLabelText("Export job status")).toHaveTextContent(terminalState);
-
-      await advance(EXPORT_STATUS_POLL_INTERVAL_MS * 5);
-      expect(callsTo(fetchMock, "GET", EXPORT_STATUS_PATH)).toHaveLength(2);
-      queryClient.clear();
-    },
-  );
-
-  it("stops polling and shows an alert when a status refetch fails after a running state", async () => {
-    const { fetchMock, queryClient } = await launchExport([
-      () => json(makeExportStatus({ state: "running" })),
-      () => json({ detail: "boom" }, 500),
-    ]);
-
-    await advance(EXPORT_STATUS_POLL_INTERVAL_MS + 100);
-    expect(callsTo(fetchMock, "GET", EXPORT_STATUS_PATH)).toHaveLength(2);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /(?:Could not load|Không thể tải) export job status/i,
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent(/may be out of date/);
-
-    await advance(EXPORT_STATUS_POLL_INTERVAL_MS * 5);
-    expect(callsTo(fetchMock, "GET", EXPORT_STATUS_PATH)).toHaveLength(2);
-    queryClient.clear();
-  });
-
-  it("shows an alert instead of hiding the panel when the first status fetch fails", async () => {
-    const { fetchMock, queryClient } = await launchExport([() => json({ detail: "boom" }, 500)]);
-
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /(?:Could not load|Không thể tải) export job status/i,
-    );
-    expect(screen.getByRole("button", { name: "Retry status check" })).toBeEnabled();
-
-    await advance(EXPORT_STATUS_POLL_INTERVAL_MS * 5);
-    expect(callsTo(fetchMock, "GET", EXPORT_STATUS_PATH)).toHaveLength(1);
-    queryClient.clear();
-  });
-
-  it.each([
-    ["running with no asset", makeExportStatus({ state: "running", output_asset_id: null })],
-    ["succeeded with no asset", makeExportStatus({ state: "succeeded", output_asset_id: null })],
-    ["failed with an asset id", makeExportStatus({ state: "failed", output_asset_id: "asset-9" })],
-  ])("hides the download button when the export is %s", async (_label, status) => {
-    const { queryClient } = await launchExport([() => json(status)]);
-
-    expect(screen.getByLabelText("Export job status")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Download Verified MP4/i })).toBeNull();
-    queryClient.clear();
-  });
-
-  it("shows the download button only for a succeeded export with an asset and reports download errors", async () => {
-    const { fetchMock, queryClient } = await launchExport([
-      () => json(makeExportStatus({ state: "succeeded", output_asset_id: "asset-9" })),
-    ]);
-    const downloadPath = "/api/v1/assets/asset-9/download";
-    fetchMock.mockImplementation(async (input, init) => {
-      const url = new URL(String(input));
-      if ((init?.method ?? "GET") === "GET" && url.pathname === downloadPath) {
-        return json({ detail: "Asset file missing" }, 404);
-      }
-      throw new Error(`Unexpected request: ${url.pathname}`);
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /Download Verified MP4 \(asset-9\)/i }));
-    await advance(0);
-
-    expect(callsTo(fetchMock, "GET", downloadPath)).toHaveLength(1);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /(?:Could not download|Không thể download) the exported MP4: .*Asset file missing/i,
-    );
-    queryClient.clear();
+    fireEvent.click(screen.getByLabelText(/Dành chỗ cho track nhạc nền/i));
+    expect(screen.getByText(/không trộn các track âm thanh/i)).toBeInTheDocument();
   });
 });
 
@@ -747,7 +505,7 @@ function setNumber(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
-const saveButton = () => screen.getByRole("button", { name: "Save clip edits" });
+const saveButton = () => screen.getByRole("button", { name: "Lưu thay đổi" });
 
 describe("TimelineEditorPage clip editing", () => {
   it("saves trims as custom_clips with renumbered order and carried-over settings", async () => {
@@ -765,14 +523,14 @@ describe("TimelineEditorPage clip editing", () => {
       },
     ];
     const { fetchMock } = await mountEditor({ timeline });
-    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Matches saved sequence");
+    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Khớp bản đã lưu");
     expect(saveButton()).toBeDisabled();
 
     setNumber("Trim start (s)", "0.5");
     setNumber("Trim end (s)", "1");
     expect(screen.getByTestId("clip-effective-duration")).toHaveTextContent("2.5s of 4s source");
-    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Unsaved changes");
-    expect(screen.getByText(/Draft Total 00:00:11/)).toBeInTheDocument();
+    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Thay đổi chưa lưu");
+    expect(screen.getByText(/Nháp · tổng 00:00:11/)).toBeInTheDocument();
 
     fireEvent.click(saveButton());
     await advance(0);
@@ -811,7 +569,7 @@ describe("TimelineEditorPage clip editing", () => {
     expect(body!.custom_clips.map((c) => c.start_time_seconds)).toEqual([null, null, null]);
 
     // The saved sequence replaces the draft.
-    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Matches saved sequence");
+    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Khớp bản đã lưu");
   });
 
   it("reorders with the inspector buttons and sends moved clips with sequential placement", async () => {
@@ -826,7 +584,9 @@ describe("TimelineEditorPage clip editing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move left" }));
     fireEvent.click(screen.getByRole("button", { name: "Move left" }));
     expect(screen.getByRole("button", { name: "Move left" })).toBeDisabled();
-    expect(screen.getByLabelText("Selected clip")).toHaveTextContent("#1 of 3 (saved as #3)");
+    expect(screen.getByRole("tabpanel", { name: "Clip" })).toHaveTextContent(
+      "#1 of 3 (saved as #3)",
+    );
 
     const trackOrder = screen
       .getAllByRole("button", { name: /Shot: shot-/ })
@@ -853,7 +613,7 @@ describe("TimelineEditorPage clip editing", () => {
     setNumber("Trim end (s)", "1");
 
     expect(screen.getByText(/must leave at least 0.1 s of the 4 s source/)).toBeInTheDocument();
-    expect(screen.getByText(/1 clip needs fixing before saving/)).toBeInTheDocument();
+    expect(screen.getByText(/1 clip cần sửa trước khi lưu/)).toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
     fireEvent.click(saveButton());
     await advance(0);
@@ -894,7 +654,7 @@ describe("TimelineEditorPage clip editing", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Shot: shot-2/ }));
     setNumber("Gap before clip (s)", "1.5");
-    expect(screen.getByLabelText("Selected clip")).toHaveTextContent("00:00:05:12");
+    expect(screen.getByRole("tabpanel", { name: "Clip" })).toHaveTextContent("00:00:05:12");
     fireEvent.click(saveButton());
     await advance(0);
 
@@ -912,14 +672,14 @@ describe("TimelineEditorPage clip editing", () => {
     await advance(0);
 
     const dialog = screen.getByRole("alertdialog");
-    expect(dialog).toHaveTextContent(/saved subtitles will be removed unless you cancel/);
+    expect(dialog).toHaveTextContent(/phụ đề đã lưu sẽ bị xoá trừ khi bạn huỷ/);
     fireEvent.click(within(dialog).getByRole("button", { name: /cancel|hủy/i }));
     await advance(0);
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(assembleBodies(fetchMock)).toHaveLength(0);
 
     fireEvent.click(saveButton());
-    fireEvent.click(screen.getByRole("button", { name: "Save without subtitles" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu không kèm phụ đề" }));
     await advance(0);
     const bodies = assembleBodies(fetchMock);
     expect(bodies).toHaveLength(1);
@@ -931,7 +691,7 @@ describe("TimelineEditorPage clip editing", () => {
     timeline.manifest.has_subtitles = true;
     const { fetchMock } = await mountEditor({ timeline });
 
-    fireEvent.change(screen.getByLabelText(/Subtitle cues/i), {
+    fireEvent.change(screen.getByLabelText(/Phụ đề \(nội dung/i), {
       target: { value: "1\n00:00:00,000 --> 00:00:02,000\nHi" },
     });
     setNumber("Trim start (s)", "1");
@@ -957,11 +717,11 @@ describe("TimelineEditorPage clip editing", () => {
     expect(screen.getAllByTestId("timeline-clip")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /Shot: shot-2/ })).toBeNull();
     setNumber("Trim end (s)", "1");
-    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Unsaved changes");
+    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Thay đổi chưa lưu");
 
-    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ thay đổi" }));
     expect(screen.getAllByTestId("timeline-clip")).toHaveLength(3);
-    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Matches saved sequence");
+    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Khớp bản đã lưu");
     expect(screen.getByLabelText("Trim end (s)")).toHaveValue(0);
     expect(assembleBodies(fetchMock)).toHaveLength(0);
   });
@@ -978,35 +738,40 @@ describe("TimelineEditorPage clip editing", () => {
 
     const alert = screen
       .getAllByRole("alert")
-      .find((node) =>
-        /could not save clip edits|không thể save clip edits/i.test(node.textContent ?? ""),
-      );
+      .find((node) => /không thể lưu thay đổi clip/i.test(node.textContent ?? ""));
     expect(alert).toHaveTextContent(/custom_clips\[1\]: take_id không thuộc shot_id/);
-    fireEvent.click(screen.getByRole("button", { name: "Select clip #2" }));
-    expect(screen.getByLabelText("Selected clip")).toHaveTextContent(
+    fireEvent.click(screen.getByRole("button", { name: "Chọn clip #2" }));
+    expect(screen.getByRole("tabpanel", { name: "Clip" })).toHaveTextContent(
       "Server rejected this clip: take_id không thuộc shot_id đã chọn.",
     );
-    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Unsaved changes");
+    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Thay đổi chưa lưu");
   });
 
-  it("disables export and re-assembly while clip edits are unsaved", async () => {
-    await mountEditor();
-    const launch = screen.getByRole("button", { name: /^Export MP4$/ });
-    const assemble = screen.getByRole("button", { name: /^(Re-)?assemble timeline$/i });
-    expect(launch).toBeEnabled();
-    expect(screen.queryByTestId("export-unsaved-edits")).toBeNull();
+  it("disables re-assembly and reports unsaved edits to the route while dirty", async () => {
+    const onDirtyChange = vi.fn();
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeThreeClipTimeline()) });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TimelineEditorPage projectId="proj-1" onDirtyChange={onDirtyChange} />
+      </QueryClientProvider>,
+    );
+    await advance(0);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 
     setNumber("Trim start (s)", "1");
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    expect(screen.getByRole("button", { name: REASSEMBLE })).toBeDisabled();
+    expect(
+      screen.getByText(/Lưu hoặc bỏ thay đổi clip trước khi ghép lại|Save or discard clip edits/),
+    ).toBeInTheDocument();
 
-    expect(launch).toBeDisabled();
-    expect(assemble).toBeDisabled();
-    expect(screen.getByTestId("export-unsaved-edits")).toHaveTextContent(
-      /Export renders the saved sequence/,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
-    expect(launch).toBeEnabled();
-    expect(assemble).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ thay đổi" }));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole("button", { name: REASSEMBLE })).toBeEnabled();
   });
 
   it("exposes a keyboard-operable drag handle for every clip", async () => {

@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { StateBadge } from "@/features/shot-board/components/shot-badges";
 import { ShotDetails, ShotPromptLint } from "@/features/shot-board/components/shot-details";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
-import { useMediaAspect } from "@/features/shot-board/media-aspect";
+import { useMediaAspect } from "@/lib/media/aspect";
 import { SHOT_BOARD_TABS, type ShotBoardTab } from "@/features/shot-board/search";
 import {
   shotApprovalLabel,

@@ -6,6 +6,7 @@ export const MODULE_TRANSLATION_KEYS = {
   "shot-board": "nav.modules.shotBoard",
   "queue-monitor": "nav.modules.queueMonitor",
   "timeline-editor": "nav.modules.timelineEditor",
+  deliver: "nav.modules.deliver",
   "workflow-canvas": "nav.modules.workflowCanvas",
   settings: "nav.modules.settings",
 } as const satisfies Record<ProjectModule, string>;

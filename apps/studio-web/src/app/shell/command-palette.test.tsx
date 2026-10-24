@@ -81,7 +81,7 @@ describe("CommandPalette", () => {
     });
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(await screen.findByRole("option", { name: "Dựng & Xuất" }));
+    await user.click(await screen.findByRole("option", { name: "Dựng" }));
     expect(mocks.navigate).toHaveBeenLastCalledWith({
       to: "/projects/$projectId/$module",
       params: { projectId: "project-a", module: "timeline-editor" },

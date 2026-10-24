@@ -1,44 +1,173 @@
 {
-  "title": "Timeline & Export",
-  "description": "Assemble selected takes into a cohesive sequence, preview cuts, and export the final MP4.",
-  "assemble": "Assemble timeline",
-  "assembling": "Assembling...",
-  "export": "Export MP4",
-  "exporting": "Exporting...",
-  "refresh": "Refresh",
-  "loading": "Loading timeline...",
-  "track": {
-    "title_one": "Video Track ({{count}} clip)",
-    "title_other": "Video Track ({{count}} clips)",
-    "emptyTitle": "No clips on timeline",
-    "emptyDescription": "Select takes on the Shot Board, then click Assemble timeline above.",
-    "clipLabel": "Clip {{index}}: Shot {{shot}}",
-    "duration": "{{seconds}}s",
-    "dragHint": "Drag to reorder clips"
+  "editTitle": "Edit",
+  "deliverTitle": "Deliver",
+  "bin": {
+    "title": "Selected takes",
+    "count": "{{selected}}/{{total}}",
+    "shot": "Shot {{n}}",
+    "inTimeline": "in timeline",
+    "noTake": "no selected take",
+    "allReady": "Every shot has a selected take.",
+    "openShots": "Open the Shot stage",
+    "loading": "Loading shots…",
+    "missing_one": "{{count}} shot without a selected take will not be in the timeline.",
+    "missing_other": "{{count}} shots without a selected take will not be in the timeline."
+  },
+  "viewer": {
+    "region": "Clip viewer",
+    "clip": "Clip #{{n}} · starts {{start}}",
+    "noClip": "Select a clip on the timeline to view it.",
+    "noFrame": "This clip's take is no longer the shot's selected take, so there is no preview frame.",
+    "play": "Play source video",
+    "showFrame": "Show frame",
+    "sourceNote": "Plays the clip's whole source video, before trims and transitions."
+  },
+  "tabs": {
+    "label": "Inspector",
+    "clip": "Clip",
+    "sequence": "Sequence"
+  },
+  "empty": {
+    "title": "No timeline for this project yet",
+    "description": "Assemble a timeline from the shots' selected takes. Change how it is assembled in the Sequence tab.",
+    "assemble": "Assemble timeline"
+  },
+  "timeline": {
+    "lanes": {
+      "video": "VIDEO",
+      "music": "MUSIC",
+      "subtitles": "SUBTITLES"
+    },
+    "musicNote": "Metadata only, not rendered into the MP4",
+    "noMusic": "No music track",
+    "leaveTitle": "Leave Edit and discard changes?",
+    "leaveBody": "Unsaved clip edits will be lost. Save first to keep them.",
+    "leaveConfirm": "Discard and leave"
+  },
+  "deliver": {
+    "eyebrow": "Deliver",
+    "meta": "{{clips}} clips · {{format}} · {{duration}}",
+    "aspect": "Aspect ratio",
+    "resolution": "Resolution",
+    "fps": "Frames per second",
+    "presetFull": "full quality",
+    "presetLight": "light, quick review",
+    "willInclude": "Will include",
+    "willNotInclude": "Will not include",
+    "export": "Export MP4",
+    "queueing": "Queueing export…",
+    "verifyNote": "The file is reported done only after FFprobe verifies it.",
+    "needsApi": "needs API",
+    "historyNote": "Export history: the backend has no endpoint to list exports yet.",
+    "noTimeline": "No timeline to export yet.",
+    "noTimelineHint": "Assemble a timeline in the Edit stage first.",
+    "noClips": "The timeline has no clips yet.",
+    "goEdit": "Open the Edit stage",
+    "preview": "Preview: frame of the first clip",
+    "noPreview": "No preview frame yet"
+  },
+  "sequence": {
+    "assemble": "Assemble timeline",
+    "reassemble": "Re-assemble from shots",
+    "assembling": "Assembling…",
+    "reassembleBlocked": "Save or discard clip edits before re-assembling."
+  },
+  "loadingTimeline": "Loading project timeline…",
+  "resources": {
+    "timeline": "project timeline",
+    "shots": "shots",
+    "exportStatus": "export job status"
+  },
+  "actions": {
+    "assemble": "assemble the timeline",
+    "save": "save clip edits",
+    "launchExport": "launch the timeline export",
+    "download": "download the exported MP4"
   },
   "inspector": {
-    "title": "Clip Inspector — Shot {{shot}}",
-    "inPoint": "In point",
-    "outPoint": "Out point",
-    "duration": "Duration",
-    "speed": "Playback speed",
-    "transition": "Transition into next clip",
-    "transitionNone": "Cut (none)",
-    "transitionCrossfade": "Crossfade",
-    "transitionDipToBlack": "Dip to black",
-    "subtitleWarning": "Custom subtitle text might not match the take duration."
+    "noTimeline": "Assemble a timeline to inspect its clips.",
+    "noClips": "This sequence has no clips yet.",
+    "allRemoved": "Every clip was removed from the draft. Discard changes to restore them."
   },
-  "exportModal": {
-    "title": "Export MP4 Video",
-    "renderedNotice": "Exporting will stitch rendered takes using FFmpeg directly on the server.",
-    "unrenderedWarning": "Some shots have no rendered takes; placeholders will be used.",
-    "progress": "Exporting video: {{percent}}%",
-    "download": "Download MP4",
-    "failed": "Export failed: {{error}}"
+  "edits": {
+    "region": "Clip edits",
+    "dirty": "Unsaved changes",
+    "clean": "Matches saved sequence",
+    "invalid_one": "{{count}} clip needs fixing before saving",
+    "invalid_other": "{{count}} clips need fixing before saving",
+    "discard": "Discard changes",
+    "save": "Save clip edits",
+    "saving": "Saving clip edits…",
+    "explain": "Saving creates a new version of this sequence from the clips below (order, trims, transitions, gaps) and keeps its name, aspect ratio, fps, title card and {{count}} audio track entries.",
+    "explainSubtitles": " The saved subtitle text cannot be read back from the server: paste it into Subtitle cues (Sequence tab) before saving to keep it.",
+    "needsClip": "A sequence needs at least one clip. Discard changes to restore the removed clips.",
+    "overlap": "Saved clip {{clips}} overlapped the previous clip without a matching cross dissolve, which the exporter refuses. The editor places it right after the previous clip; saving applies that.",
+    "subtitleLossTitle": "Save clip edits and remove the saved subtitles?",
+    "subtitleLossConfirm": "Save without subtitles",
+    "subtitleLossBody": "This sequence has saved {{format}} subtitles, but their text cannot be loaded back into the editor. Saving replaces the sequence, so the saved subtitles will be removed unless you cancel and re-enter them in Subtitle cues.",
+    "selectClip": "Select clip #{{n}}"
   },
-  "errors": {
-    "loadFailed": "Could not load timeline: {{message}}",
-    "assembleFailed": "Could not assemble timeline: {{message}}",
-    "exportFailed": "Could not export video: {{message}}"
+  "track": {
+    "region": "Timeline",
+    "tracks": "Sequence tracks",
+    "ruler": "Timecode ruler",
+    "total": "Total {{time}} ({{count}} clips)",
+    "draftTotal": "Draft total {{time}} ({{count}} clips)",
+    "warnings": "Assembly warnings ({{count}})",
+    "noClips": "No video clips in this sequence yet. Generate and select shot takes in the Shot stage, then re-assemble.",
+    "allRemoved": "Every clip was removed from the draft.",
+    "subtitles": "Subtitles saved ({{format}}) · not rendered into MP4",
+    "audio": "Export audio: a silent AAC track. Shot audio is not included in the MP4.",
+    "audioTracks": "Audio track entries saved with this timeline (metadata only, not mixed into the MP4): {{tracks}}",
+    "audioTrack": "{{name}} ({{type}} · fade in {{fadeIn}}s · out {{fadeOut}}s · {{level}})",
+    "muted": "muted",
+    "volume": "volume {{percent}}%"
+  },
+  "settings": {
+    "name": "Sequence name",
+    "transition": "Default transition",
+    "transitionDuration": "Transition duration (s)",
+    "hardCut": "Hard cut",
+    "crossDissolve": "Cross dissolve",
+    "transitionHint": "Hard cuts join clips back to back. Cross dissolve blends overlapping clips with an FFmpeg fade (0.2 – 3 s).",
+    "allowMissing": "Allow assembling when some shots do not yet have a selected take",
+    "reserveBgm": "Reserve a background music track (metadata only)",
+    "bgmWarning": "No audio file can be attached yet, and MP4 export does not mix audio tracks. This only records a track entry in the timeline manifest.",
+    "bgmName": "BGM track name",
+    "bgmVolume": "BGM volume (0.0 – 1.0)",
+    "subtitleFormat": "Subtitle format",
+    "subtitleCues": "Subtitle cues (optional SRT / VTT content)",
+    "subtitleNote": "Subtitles are saved with the timeline; MP4 export does not burn in or embed them yet."
+  },
+  "features": {
+    "clip_audio": "clip audio (output carries a silent AAC track)",
+    "title_card": "title card",
+    "subtitles": "subtitles",
+    "audio_tracks": "audio tracks (background music)"
+  },
+  "deliverMore": {
+    "contentsClips_one": "{{count}} video clip in timeline order, with its trims and gaps (as black)",
+    "contentsClips_other": "{{count}} video clips in timeline order, with their trims and gaps (as black); a cross dissolve is shortened if it is longer than a neighbouring clip",
+    "contentsFormat": "{{resolution}} at {{fps}} fps",
+    "contentsAudio": "a silent audio track",
+    "titleNote": "MP4 about {{seconds}}s: the {{title}}s title card is not rendered",
+    "statusLoading": "Loading export job status…",
+    "statusStale": " Status shown below may be out of date.",
+    "statusRetry": "Retry status check",
+    "status": "Export status",
+    "exportId": "Export ID",
+    "codecs": "Codecs",
+    "skipped": "Timeline features skipped by the renderer:",
+    "verified": "FFprobe verification passed",
+    "download": "Download verified MP4 ({{asset}})",
+    "previousVersion": "This export was rendered from an earlier version of the sequence, before later saved edits. Export again for an up-to-date file.",
+    "states": {
+      "queued": "Queued",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "canceled": "Canceled"
+    },
+    "shotsError": "Could not load shots."
   }
 }

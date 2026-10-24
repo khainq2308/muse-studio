@@ -213,7 +213,12 @@ Cơ chế thực thi (thiết lập ở Phase 0, không dựa vào tự giác): 
 
 ### 5.6 Timeline & export (M6)
 
-- Timeline editor quản lý model clips (thứ tự, trim, transition) trong store của feature; sắp xếp bằng dnd-kit; preview bằng phần tử `<video>` với asset thật.
+- **Hai stage (redesign R3):** **Dựng** (`timeline-editor`) và **Xuất** (`deliver`) là hai route riêng của cùng feature `timeline-editor`.
+  - Dựng gồm: thùng take đã chọn của các shot; viewer clip (frame cuối của take khi clip vẫn dùng take được chọn của shot, video nguồn của clip chỉ tải khi bấm Phát); inspector có tab Clip / Sequence (cả hai panel luôn mount để giữ nội dung đang gõ); panel timeline với track sắp xếp lại được, lane nhạc và phụ đề dạng metadata, thanh lưu/bỏ thay đổi.
+  - Draft clip chỉ nằm trong trang Dựng. Route (`app/project-module-route.tsx`) dùng `useBlocker` hỏi trước khi rời stage (kể cả reload) khi còn thay đổi chưa lưu.
+  - Xuất luôn render sequence đã lưu: preset theo tỉ lệ khung hình (`RESOLUTIONS_BY_ASPECT`), fps, preflight "Sẽ có / Không có" từ `skippedExportFeatures`.
+  - Lựa chọn xuất và export đang chạy lưu trong `export-session-store.ts` (bộ nhớ, theo project) nên còn nguyên khi đổi stage. Lịch sử export cần endpoint liệt kê, UI ghi rõ "cần API".
+- Clip được sắp xếp bằng dnd-kit (chuột và bàn phím).
 - Export phía backend là **bất đồng bộ**: `POST /api/v1/projects/{id}/timeline/exports` trả `202` và một export job ở trạng thái `queued`; UI phải poll `GET /api/v1/projects/{id}/timeline/exports/{export_id}` theo quy tắc polling ở mục 5.1 cho tới trạng thái terminal (`succeeded | failed | canceled`) rồi mới thông báo kết quả và hiện liên kết tải. Cấm hiển thị "hoàn tất" ngay sau khi POST thành công.
 
 ### 5.7 Styling & icons
@@ -223,7 +228,7 @@ Cấm hard-code mã hex rải rác trong component và cấm thêm file CSS toà
 - **Ngôn ngữ thị giác (ADR-011):** chrome đơn sắc, màu đến từ footage. Bề mặt nổi trên sân khấu dùng utility `glass`/`glass-strong` (nền trong mờ + blur + viền mảnh + `shadow-float`); ánh sáng nền lấy từ khung hình hiện tại qua `components/shared/ambient-backdrop.tsx` (cường độ theo token `--ambient-opacity`). Hành động chính dùng `primary` (trắng ở dark, gần đen ở light); vùng chọn/focus dùng `selection`/`ring`; màu trạng thái (`success`, `warning`, `info`, `destructive`) chỉ dùng cho chấm/badge nhỏ, không làm nền lớn quanh media.
 - **Theme:** `lib/stores/theme-store.ts` giữ lựa chọn (`system | dark | light`) và đặt `data-theme` trên `<html>` trước lần render đầu (`initTheme()` trong `main.tsx`). CSP `script-src 'self'` không cho script inline trong `<head>`, nên trước khi bundle chạy document hiển thị theme dark mặc định; người chọn Light có thể thấy nháy tối một lần khi tải. Chỉ `lib/i18n/` và `lib/theme/storage.ts` được truy cập `localStorage` (preference không phải credential); ESLint và `check_frontend_boundaries.mjs` cưỡng chế ranh giới này.
 - **Typography:** font `Geist Variable` (UI) và `Geist Mono Variable` (timecode, độ phân giải, ID), tự host qua `@fontsource-variable`. Mức chữ tối thiểu là 12px (`text-xs`); `check_frontend_boundaries.mjs` chặn `text-[…]` nhỏ hơn 12px (px, rem/em < 0.75, kể cả dạng `length:`). Màu chữ trạng thái ở theme sáng đạt tương phản AA (≥ 4.5:1) trên `card` và `background`.
-- Mọi trang (workspace và module project) mở đầu bằng `PageHeader` từ `components/shared/page-header.tsx`; tiêu đề trùng nhãn điều hướng, mô tả viết bằng ngôn ngữ người dùng, thuật ngữ kỹ thuật (FFmpeg, Merkle, DAG...) chỉ xuất hiện trong chi tiết khi cần. Không bọc trang trong thêm một card.
+- Các stage đã dựng lại theo prototype dùng bố cục toàn màn hình thay cho `PageHeader`: Dựng có `h1` ẩn mang tên stage, Xuất dùng `h1` là tên sequence. Các trang còn lại (workspace và module chưa dựng lại) mở đầu bằng `PageHeader` từ `components/shared/page-header.tsx`; tiêu đề trùng nhãn điều hướng, mô tả viết bằng ngôn ngữ người dùng, thuật ngữ kỹ thuật (FFmpeg, Merkle, DAG...) chỉ xuất hiện trong chi tiết khi cần. Không bọc trang trong thêm một card.
 - Mọi nút bấm có icon từ lucide-react đi kèm nhãn chữ hoặc `aria-label` (với nút chỉ-icon). Badge trạng thái dùng token màu + chữ, ánh xạ nhất quán từ các state union của domain (approval/generation/node/health).
 
 ### 5.8 Accessibility

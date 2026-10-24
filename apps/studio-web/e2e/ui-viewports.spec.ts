@@ -86,6 +86,14 @@ const PAGES: PageCase[] = [
     },
   },
   {
+    name: "deliver",
+    path: `/projects/${PROJECT_ID}/deliver`,
+    module: "deliver",
+    ready: async (page) => {
+      await expect(page.getByRole("radiogroup", { name: "Độ phân giải" })).toBeVisible();
+    },
+  },
+  {
     name: "shot-board",
     path: `/projects/${PROJECT_ID}/shot-board`,
     module: "shot-board",

@@ -16,7 +16,7 @@ vi.mock("@/features/shot-board/components/take-media", () => ({
 }));
 
 import { ShotWorkspace } from "@/features/shot-board/components/shot-workspace";
-import { MediaAspectContext, parseMediaAspect } from "@/features/shot-board/media-aspect";
+import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 import { makeShot } from "@/features/shot-board/test-fixtures";
 
 afterEach(() => cleanup());

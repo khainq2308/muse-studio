@@ -7,6 +7,7 @@ export const PROJECT_MODULES = [
   "shot-board",
   "queue-monitor",
   "timeline-editor",
+  "deliver",
   "workflow-canvas",
   "settings",
 ] as const;
@@ -25,6 +26,7 @@ export const PIPELINE_STAGES = [
   "script-studio",
   "shot-board",
   "timeline-editor",
+  "deliver",
 ] as const satisfies readonly ProjectModule[];
 
 /**

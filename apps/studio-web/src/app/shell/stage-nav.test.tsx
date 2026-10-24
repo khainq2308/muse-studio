@@ -35,7 +35,7 @@ describe("StageNav", () => {
     const steps = within(within(nav).getByRole("list", { name: "Các bước sản xuất" })).getAllByRole(
       "link",
     );
-    expect(steps.map((link) => link.textContent)).toEqual(["Kịch bản", "Shot", "Dựng & Xuất"]);
+    expect(steps.map((link) => link.textContent)).toEqual(["Kịch bản", "Shot", "Dựng", "Xuất"]);
     expect(steps[1]).toHaveAttribute("aria-current", "page");
     expect(steps[1]).toHaveAttribute("href", "/projects/project-a/shot-board");
     expect(steps[0]).not.toHaveAttribute("aria-current");

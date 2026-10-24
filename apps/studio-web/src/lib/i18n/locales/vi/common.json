@@ -10,7 +10,8 @@
       "scriptStudio": "Kịch bản",
       "shotBoard": "Shot",
       "queueMonitor": "Hàng đợi",
-      "timelineEditor": "Dựng & Xuất",
+      "timelineEditor": "Dựng",
+      "deliver": "Xuất",
       "workflowCanvas": "Workflow",
       "settings": "Cài đặt dự án"
     },

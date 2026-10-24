@@ -1,31 +1,29 @@
 import {
   AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Download,
-  Film,
   LoaderCircle,
   Music,
-  Play,
   RotateCcw,
   Save,
-  SlidersHorizontal,
   Subtitles,
   Wand2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
-import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { useProjectShots } from "@/entities/shot/api";
+import { navigatorOrder } from "@/entities/shot/order";
 import {
   useAssembleTimeline,
-  useDownloadExportedAsset,
-  useLaunchTimelineExport,
   useProjectTimeline,
-  useTimelineExportStatus,
   type TimelineAssembleRequest,
   type TimelineSequence,
 } from "@/features/timeline-editor/api";
+import {
+  DEFAULT_ASSEMBLY_SETTINGS,
+  MAX_TRANSITION_DURATION_SECONDS,
+  type AssemblySettings,
+} from "@/features/timeline-editor/assembly-settings";
 import {
   carryOverAudioTracks,
   clipErrorFromApi,
@@ -42,16 +40,11 @@ import {
   type DraftClip,
 } from "@/features/timeline-editor/clip-draft";
 import { ClipInspector } from "@/features/timeline-editor/components/clip-inspector";
+import { ClipViewer } from "@/features/timeline-editor/components/clip-viewer";
+import { SequenceSettings } from "@/features/timeline-editor/components/sequence-settings";
 import { SortableVideoTrack } from "@/features/timeline-editor/components/sortable-video-track";
-import {
-  EXPORT_ASPECT_RATIOS,
-  RESOLUTIONS_BY_ASPECT,
-  defaultResolutionFor,
-  isExportAspectRatio,
-  skippedExportFeatures,
-  titleCardSeconds,
-  type ExportAspectRatio,
-} from "@/features/timeline-editor/export-options";
+import { TakeBin } from "@/features/timeline-editor/components/take-bin";
+import { isExportAspectRatio } from "@/features/timeline-editor/export-options";
 import {
   formatTimecode,
   pixelsPerSecondFor,
@@ -59,14 +52,14 @@ import {
 } from "@/features/timeline-editor/timecode";
 import { ApiError } from "@/lib/api/client";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
+import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 import { useSessionStore } from "@/lib/stores/session-store";
 import { cn } from "@/lib/utils";
 
-/** Mirrors TimelineAssembleIn.transition_duration_seconds bounds (0.0 – 3.0) in openapi.json. */
-const MAX_TRANSITION_DURATION_SECONDS = 3;
 const MIN_CROSS_DISSOLVE_DURATION_SECONDS = 0.2;
 /** Room after the last clip so the final ruler label is not clipped by the scroll edge. */
 const TRACK_END_PADDING_PX = 64;
+const LANE_LABEL = "w-16 shrink-0 pt-1 font-mono text-xs tracking-wider text-muted-foreground";
 
 function clampCrossDissolveDuration(value: number): number {
   if (!Number.isFinite(value)) return MIN_CROSS_DISSOLVE_DURATION_SECONDS;
@@ -109,34 +102,66 @@ function clipEditRequest(
   };
 }
 
+/** Request that builds the sequence from the shots' selected takes with the Sequence settings. */
+function assembleRequest(settings: AssemblySettings): TimelineAssembleRequest {
+  return {
+    name: settings.sequenceName.trim() || DEFAULT_ASSEMBLY_SETTINGS.sequenceName,
+    default_transition: settings.defaultTransition,
+    transition_duration_seconds:
+      settings.defaultTransition === "cross_dissolve"
+        ? clampCrossDissolveDuration(settings.transitionDuration)
+        : 0,
+    allow_missing_shots: settings.allowMissingShots,
+    subtitle_format: settings.subtitleFormat,
+    subtitle_content: settings.subtitleContent,
+    audio_tracks: settings.includeBgm
+      ? [
+          {
+            name: settings.bgmName.trim() || "BGM Track",
+            track_type: "music",
+            volume: settings.bgmVolume,
+            fade_in_seconds: 0.5,
+            fade_out_seconds: 1.0,
+            muted: false,
+            asset_id: null,
+          },
+        ]
+      : [],
+  };
+}
+
 const EMPTY_CLIPS: never[] = [];
+
+type InspectorTab = "clip" | "sequence";
 
 interface TimelineEditorPageProps {
   projectId: string;
+  /** Reports unsaved clip edits so the route can confirm before leaving the stage. */
+  onDirtyChange?: (dirty: boolean) => void;
+  /** Opens the Shot stage (where takes are generated and selected). */
+  onOpenShots?: () => void;
 }
 
-export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
+/**
+ * The Edit stage: the shots' selected takes, the selected clip large in the centre, its
+ * inspector, and the sequence timeline below. Export happens in the Deliver stage from the
+ * saved sequence.
+ */
+export function TimelineEditorPage({
+  projectId,
+  onDirtyChange,
+  onOpenShots,
+}: TimelineEditorPageProps) {
+  const { t } = useTranslation("timeline-editor");
+  const idPrefix = useId();
   const activeAdminToken = useSessionStore((state) => state.adminToken);
   const timelineQuery = useProjectTimeline(projectId);
+  const shotsQuery = useProjectShots(projectId);
   const assembleMutation = useAssembleTimeline(projectId);
   const saveClipsMutation = useAssembleTimeline(projectId);
-  const launchExportMutation = useLaunchTimelineExport(projectId);
-  const downloadAssetMutation = useDownloadExportedAsset(projectId);
 
-  const [sequenceName, setSequenceName] = useState("Master Cut v1");
-  const [defaultTransition, setDefaultTransition] = useState("hard_cut");
-  const [transitionDuration, setTransitionDuration] = useState(0);
-  const [allowMissingShots, setAllowMissingShots] = useState(true);
-  const [subtitleFormat, setSubtitleFormat] = useState("srt");
-  const [subtitleContent, setSubtitleContent] = useState("");
-  const [bgmName, setBgmName] = useState("Main Score Track");
-  const [bgmVolume, setBgmVolume] = useState(0.8);
-  const [includeBgm, setIncludeBgm] = useState(false);
-
-  const [exportAspectRatio, setExportAspectRatio] = useState<ExportAspectRatio>("16:9");
-  const [exportResolution, setExportResolution] = useState(defaultResolutionFor("16:9"));
-  const [exportFps, setExportFps] = useState(24);
-  const [activeExportId, setActiveExportId] = useState<string | null>(null);
+  const [settings, setSettings] = useState<AssemblySettings>(DEFAULT_ASSEMBLY_SETTINGS);
+  const [tabChoice, setTabChoice] = useState<InspectorTab | null>(null);
   // Selection and draft are scoped to the sequence they were made in, so a re-assembled or saved
   // sequence with a new id starts again from its own clips instead of a stale draft.
   const [clipSelection, setClipSelection] = useState<{
@@ -149,8 +174,6 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
   }>({ sequenceId: null, clips: null });
   const [confirmingSubtitleLoss, setConfirmingSubtitleLoss] = useState(false);
 
-  const exportStatusQuery = useTimelineExportStatus(projectId, activeExportId);
-
   const timeline = timelineQuery.data;
   const isNoTimelineYet =
     timelineQuery.isError &&
@@ -161,9 +184,6 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
   const clips = timeline?.manifest.video_clips ?? EMPTY_CLIPS;
   const audioTracks = timeline?.manifest.audio_tracks ?? [];
   const warnings = timeline?.warnings ?? [];
-  const exportStatus = exportStatusQuery.data;
-  const skippedFeatures = timeline ? skippedExportFeatures(timeline) : [];
-  const sequenceFormat = timeline ? `${timeline.resolution} · ${timeline.fps} fps` : "—";
 
   const savedDraft = useMemo(() => draftFromClips(clips), [clips]);
   const draftClips =
@@ -186,6 +206,10 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
     !saveClipsMutation.isPending;
   const isBusy = assembleMutation.isPending || saveClipsMutation.isPending;
 
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
   const selectedKey =
     clipSelection.sequenceId === sequenceId &&
     draftClips.some((clip) => clip.key === clipSelection.key)
@@ -194,12 +218,31 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
   const selectedIndex = draftClips.findIndex((clip) => clip.key === selectedKey);
   const activeClip = selectedIndex >= 0 ? draftClips[selectedIndex]! : null;
 
+  const orderedShots = useMemo(
+    () => (shotsQuery.data ? navigatorOrder(shotsQuery.data) : undefined),
+    [shotsQuery.data],
+  );
+  const shotsById = useMemo(
+    () => new Map((shotsQuery.data ?? []).map((shot) => [shot.id, shot])),
+    [shotsQuery.data],
+  );
+  // A clip's frame is its shot's last frame only while the clip still uses the selected take.
+  const frameFor = (clip: DraftClip): string | null => {
+    const shot = clip.shotId ? shotsById.get(clip.shotId) : undefined;
+    return shot && clip.takeId && shot.selected_take_id === clip.takeId
+      ? shot.last_frame_asset_id
+      : null;
+  };
+
   const commitDraft = (next: DraftClip[]) => {
     saveClipsMutation.reset();
     setConfirmingSubtitleLoss(false);
     setClipDraft({ sequenceId, clips: next });
   };
-  const selectClip = (key: string | null) => setClipSelection({ sequenceId, key });
+  const selectClip = (key: string | null) => {
+    setClipSelection({ sequenceId, key });
+    setTabChoice("clip");
+  };
   const patchClip = (key: string, patch: ClipPatch) =>
     commitDraft(updateClip(draftClips, key, patch));
   const moveDraftClip = (from: number, to: number) => {
@@ -222,18 +265,19 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
     if (!timeline) return;
     setConfirmingSubtitleLoss(false);
     saveClipsMutation.mutate(
-      clipEditRequest(timeline, draftClips, subtitleFormat, subtitleContent),
+      clipEditRequest(timeline, draftClips, settings.subtitleFormat, settings.subtitleContent),
       { onSuccess: () => setClipDraft({ sequenceId: null, clips: null }) },
     );
   };
   const requestSaveClipEdits = () => {
     if (!timeline || !canSaveClips) return;
-    if (timeline.manifest.has_subtitles && !subtitleContent.trim()) {
+    if (timeline.manifest.has_subtitles && !settings.subtitleContent.trim()) {
       setConfirmingSubtitleLoss(true);
       return;
     }
     submitClipEdits();
   };
+  const assemble = () => assembleMutation.mutate(assembleRequest(settings));
 
   const pixelsPerSecond = pixelsPerSecondFor(layouts.map((layout) => layout.effectiveSeconds));
   // The saved total also counts a title card; once the clips change, the draft defines the end.
@@ -242,126 +286,293 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
     isDirty ? 0 : (timeline?.total_duration_seconds ?? 0),
   );
   const ticks = rulerTicks(sequenceEndSeconds, pixelsPerSecond);
-  const trackWidthPx = Math.ceil(sequenceEndSeconds * pixelsPerSecond) + TRACK_END_PADDING_PX;
+  const contentWidthPx = Math.ceil(sequenceEndSeconds * pixelsPerSecond);
+  const trackWidthPx = contentWidthPx + TRACK_END_PADDING_PX;
+
+  // The Sequence tab is where a project without a timeline starts.
+  const tab: InspectorTab = tabChoice ?? (timeline ? "clip" : "sequence");
+  const tabId = (value: InspectorTab) => `${idPrefix}-tab-${value}`;
+  const panelId = (value: InspectorTab) => `${idPrefix}-panel-${value}`;
+  const assembleError = assembleMutation.isError
+    ? actionErrorMessage(assembleMutation.error, activeAdminToken, t("actions.assemble"))
+    : null;
+  const totalLabel = timeline
+    ? t(isDirty ? "track.draftTotal" : "track.total", {
+        time: formatTimecode(isDirty ? draftTotalSeconds : timeline.total_duration_seconds),
+        count: isDirty ? draftClips.length : clips.length,
+      })
+    : null;
 
   return (
-    <div data-testid="timeline-editor-page" data-project-id={projectId} className="space-y-4">
-      <PageHeader
-        title="Timeline & Export"
-        description="Assemble the selected takes into a sequence, adjust clips on the timeline, then export a verified MP4."
-        actions={
-          <>
-            <Button
-              type="button"
-              disabled={isBusy || isDirty}
-              onClick={() => {
-                assembleMutation.mutate({
-                  name: sequenceName.trim() || "Master Cut v1",
-                  default_transition: defaultTransition,
-                  transition_duration_seconds:
-                    defaultTransition === "cross_dissolve"
-                      ? clampCrossDissolveDuration(transitionDuration)
-                      : 0,
-                  allow_missing_shots: allowMissingShots,
-                  subtitle_format: subtitleFormat,
-                  subtitle_content: subtitleContent,
-                  audio_tracks: includeBgm
-                    ? [
-                        {
-                          name: bgmName.trim() || "BGM Track",
-                          track_type: "music",
-                          volume: bgmVolume,
-                          fade_in_seconds: 0.5,
-                          fade_out_seconds: 1.0,
-                          muted: false,
-                          asset_id: null,
-                        },
-                      ]
-                    : [],
-                });
-              }}
-            >
-              {assembleMutation.isPending ? (
-                <>
-                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                  Assembling...
-                </>
-              ) : (
-                <>
-                  <Wand2 className="size-4" aria-hidden="true" />
-                  {timeline ? "Re-assemble timeline" : "Assemble timeline"}
-                </>
-              )}
-            </Button>
-          </>
-        }
-      />
+    <MediaAspectContext.Provider value={parseMediaAspect(timeline?.aspect_ratio)}>
+      <div data-testid="timeline-editor-page" data-project-id={projectId}>
+        <h1 className="sr-only">{t("editTitle")}</h1>
+        {/* The stage fills the screen; when the timeline panel grows (warnings, confirmations) the
+            page grows with it instead of squeezing the bin, viewer and inspector. */}
+        <div className="grid gap-3 lg:min-h-[calc(100dvh-7.5rem)] lg:grid-rows-[minmax(26rem,1fr)_auto]">
+          <div className="grid min-h-0 gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_21rem]">
+            <TakeBin
+              shots={orderedShots}
+              errorMessage={
+                shotsQuery.isError
+                  ? authErrorMessage(shotsQuery.error, activeAdminToken, t("resources.shots"))
+                  : null
+              }
+              onRetry={() => void shotsQuery.refetch()}
+              clips={draftClips}
+              selectedKey={selectedKey}
+              onSelectClip={selectClip}
+              onOpenShots={onOpenShots}
+            />
 
-      {assembleMutation.isError && (
-        <p
-          role="alert"
-          className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"
-        >
-          {actionErrorMessage(assembleMutation.error, activeAdminToken, "assemble the timeline")}
-        </p>
-      )}
-
-      <section
-        aria-label="Timeline tracks"
-        className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950 p-4 text-slate-100 shadow-sm"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Film className="size-4 text-indigo-400" aria-hidden="true" />
-            <h3 className="text-sm font-semibold text-white">
-              {timeline ? timeline.name : "Sequence"}
-            </h3>
-            {timeline && (
-              <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-xs text-slate-300">
-                {timeline.resolution} · {timeline.fps} fps · {timeline.aspect_ratio}
-              </span>
+            {timelineQuery.isPending ? (
+              <p
+                role="status"
+                className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
+              >
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                {t("loadingTimeline")}
+              </p>
+            ) : timelineQuery.isError && !isNoTimelineYet ? (
+              <p role="alert" className="self-center text-center text-sm text-destructive">
+                {authErrorMessage(timelineQuery.error, activeAdminToken, t("resources.timeline"))}
+              </p>
+            ) : !timeline ? (
+              <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border p-8 text-center">
+                <h2 className="text-lg font-semibold">{t("empty.title")}</h2>
+                <p className="max-w-sm text-sm text-muted-foreground">{t("empty.description")}</p>
+                <Button type="button" size="lg" disabled={isBusy} onClick={assemble}>
+                  {assembleMutation.isPending ? (
+                    <LoaderCircle className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Wand2 aria-hidden="true" />
+                  )}
+                  {assembleMutation.isPending ? t("sequence.assembling") : t("empty.assemble")}
+                </Button>
+                {assembleError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {assembleError}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <ClipViewer
+                key={activeClip?.key ?? "none"}
+                clip={activeClip}
+                index={selectedIndex}
+                startSeconds={layouts[selectedIndex]?.startSeconds ?? 0}
+                fps={timeline.fps}
+                frameAssetId={activeClip ? frameFor(activeClip) : null}
+              />
             )}
+
+            <aside className="glass flex min-h-0 flex-col rounded-2xl">
+              <div
+                role="tablist"
+                aria-label={t("tabs.label")}
+                className="m-3 flex gap-1 rounded-xl border border-border bg-secondary/50 p-1"
+              >
+                {(["clip", "sequence"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    id={tabId(value)}
+                    aria-selected={tab === value}
+                    aria-controls={panelId(value)}
+                    onClick={() => setTabChoice(value)}
+                    className={cn(
+                      "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      tab === value
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {t(`tabs.${value}`)}
+                  </button>
+                ))}
+              </div>
+              {/* Both panels stay mounted so typed subtitle cues survive switching tabs. */}
+              <section
+                role="tabpanel"
+                id={panelId("clip")}
+                aria-labelledby={tabId("clip")}
+                hidden={tab !== "clip"}
+                className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+              >
+                {activeClip ? (
+                  <ClipInspector
+                    clip={activeClip}
+                    index={selectedIndex}
+                    count={draftClips.length}
+                    layout={layouts[selectedIndex]}
+                    errors={clipErrors[selectedIndex] ?? {}}
+                    serverError={
+                      serverErrorClip?.key === activeClip.key
+                        ? (serverClipError?.message ?? null)
+                        : null
+                    }
+                    fps={timeline?.fps}
+                    disabled={saveClipsMutation.isPending}
+                    onPatch={(patch) => patchClip(activeClip.key, patch)}
+                    onMove={(to) => moveDraftClip(selectedIndex, to)}
+                    onRemove={() => removeDraftClip(activeClip.key)}
+                  />
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {!timeline
+                      ? t("inspector.noTimeline")
+                      : clips.length === 0
+                        ? t("inspector.noClips")
+                        : t("inspector.allRemoved")}
+                  </p>
+                )}
+              </section>
+              <section
+                role="tabpanel"
+                id={panelId("sequence")}
+                aria-labelledby={tabId("sequence")}
+                hidden={tab !== "sequence"}
+                className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+              >
+                <SequenceSettings
+                  value={settings}
+                  onChange={(patch) => setSettings((current) => ({ ...current, ...patch }))}
+                  hasTimeline={Boolean(timeline)}
+                  isAssembling={assembleMutation.isPending}
+                  assembleDisabled={isBusy || isDirty}
+                  onAssemble={assemble}
+                  errorMessage={timeline ? assembleError : null}
+                />
+                {timeline && isDirty && (
+                  <p className="mt-2 text-xs text-warning">{t("sequence.reassembleBlocked")}</p>
+                )}
+              </section>
+            </aside>
           </div>
 
-          {timeline && (
-            <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-indigo-300">
-              <Clock className="size-3.5" aria-hidden="true" />
-              {isDirty ? "Draft " : ""}Total{" "}
-              {formatTimecode(isDirty ? draftTotalSeconds : timeline.total_duration_seconds)} (
-              {isDirty ? draftClips.length : clips.length}{" "}
-              {(isDirty ? draftClips.length : clips.length) === 1 ? "clip" : "clips"})
-            </span>
-          )}
-        </div>
+          <section aria-label={t("track.region")} className="glass min-w-0 rounded-2xl p-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <h2 className="text-sm font-semibold">{timeline ? timeline.name : "Sequence"}</h2>
+              {timeline && (
+                <span className="font-mono text-xs text-muted-foreground">
+                  {timeline.resolution} · {timeline.fps} fps · {timeline.aspect_ratio}
+                </span>
+              )}
+              {totalLabel && (
+                <span className="font-mono text-xs font-medium text-foreground">{totalLabel}</span>
+              )}
 
-        {timelineQuery.isPending ? (
-          <p role="status" className="flex items-center gap-2 py-6 text-sm text-slate-300">
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            Loading project timeline...
-          </p>
-        ) : timelineQuery.isError && !isNoTimelineYet ? (
-          <p role="alert" className="text-xs text-red-300">
-            {authErrorMessage(timelineQuery.error, activeAdminToken, "project timeline")}
-          </p>
-        ) : !timeline ? (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/50 px-4 py-8 text-center">
-            <p className="text-sm font-semibold text-white">
-              No timeline assembled for this project yet
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Use “Assemble timeline” above to build a sequence from your project shots and selected
-              takes.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
+              {timeline && clips.length > 0 && (
+                <section
+                  aria-label={t("edits.region")}
+                  className="ml-auto flex flex-wrap items-center gap-2"
+                >
+                  <h3 className="sr-only">{t("edits.region")}</h3>
+                  <span
+                    data-testid="clip-edit-status"
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-medium",
+                      isDirty ? "bg-warning/15 text-warning" : "bg-secondary text-muted-foreground",
+                    )}
+                  >
+                    {isDirty ? t("edits.dirty") : t("edits.clean")}
+                  </span>
+                  {invalidClipCount > 0 && (
+                    <span className="text-xs font-medium text-destructive">
+                      {t("edits.invalid", { count: invalidClipCount })}
+                    </span>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!isDirty || saveClipsMutation.isPending}
+                    onClick={discardDraft}
+                  >
+                    <RotateCcw aria-hidden="true" />
+                    {t("edits.discard")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!canSaveClips || confirmingSubtitleLoss}
+                    onClick={requestSaveClipEdits}
+                  >
+                    {saveClipsMutation.isPending ? (
+                      <LoaderCircle className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Save aria-hidden="true" />
+                    )}
+                    {saveClipsMutation.isPending ? t("edits.saving") : t("edits.save")}
+                  </Button>
+
+                  <div className="w-full space-y-2">
+                    {isDirty && (
+                      <p className="text-xs text-muted-foreground">
+                        {t("edits.explain", { count: audioTracks.length })}
+                        {timeline.manifest.has_subtitles && t("edits.explainSubtitles")}
+                      </p>
+                    )}
+                    {draftClips.length === 0 && (
+                      <p className="text-xs font-medium text-destructive">{t("edits.needsClip")}</p>
+                    )}
+                    {savedDraft.normalizedOverlaps.length > 0 && (
+                      <p className="text-xs text-warning">
+                        {t("edits.overlap", {
+                          clips: savedDraft.normalizedOverlaps.map((n) => `#${n}`).join(", "),
+                        })}
+                      </p>
+                    )}
+                    {confirmingSubtitleLoss && (
+                      <ConfirmActionDialog
+                        title={t("edits.subtitleLossTitle")}
+                        confirmLabel={t("edits.subtitleLossConfirm")}
+                        destructive
+                        isSubmitting={saveClipsMutation.isPending}
+                        onConfirm={submitClipEdits}
+                        onCancel={() => setConfirmingSubtitleLoss(false)}
+                      >
+                        <p>
+                          {t("edits.subtitleLossBody", {
+                            format: timeline.manifest.subtitle_format.toUpperCase(),
+                          })}
+                        </p>
+                      </ConfirmActionDialog>
+                    )}
+                    {saveClipsMutation.isError && (
+                      <div role="alert" className="space-y-1.5 text-xs text-destructive">
+                        <p>
+                          {actionErrorMessage(
+                            saveClipsMutation.error,
+                            activeAdminToken,
+                            t("actions.save"),
+                          )}
+                        </p>
+                        {serverErrorClip && serverClipError && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => selectClip(serverErrorClip.key)}
+                          >
+                            {t("edits.selectClip", { n: serverClipError.index + 1 })}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+            </div>
+
             {warnings.length > 0 && (
-              <div className="space-y-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+              <div className="mt-3 rounded-xl bg-warning/10 p-3 text-xs">
+                <p className="flex items-center gap-1.5 font-semibold text-warning">
                   <AlertTriangle className="size-3.5" aria-hidden="true" />
-                  Timeline Assembly Warnings ({warnings.length})
+                  {t("track.warnings", { count: warnings.length })}
                 </p>
-                <ul className="space-y-1 text-xs text-amber-100">
+                <ul className="mt-1 space-y-0.5 text-foreground">
                   {warnings.map((w, idx) => (
                     <li key={`${w.code}-${idx}`}>
                       <span className="font-mono font-semibold">[{w.code}]</span> {w.message}
@@ -371,746 +582,119 @@ export function TimelineEditorPage({ projectId }: TimelineEditorPageProps) {
               </div>
             )}
 
-            {clips.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-slate-800 p-4 text-xs text-slate-400">
-                No video clips in this sequence yet. Generate and select shot takes in Shot Board,
-                then re-assemble.
+            {timeline && clips.length === 0 && (
+              <p className="mt-3 rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground">
+                {t("track.noClips")}
               </p>
-            ) : (
-              <>
-                <p className="text-xs text-slate-400">
-                  Clip widths are proportional to duration. Select a clip to edit it in the
-                  inspector. Drag the grip to reorder, or focus the grip, press Space and use the
-                  arrow keys.
-                  <span className="sm:hidden"> Scroll sideways to see the whole sequence.</span>
-                </p>
+            )}
 
-                <div className="flex gap-2">
-                  <div
-                    className="w-12 shrink-0 space-y-2 font-mono text-xs text-slate-400 sm:w-20"
-                    aria-hidden="true"
-                  >
-                    <div className="flex h-5 items-end pb-1">Time</div>
-                    <div className="flex h-24 items-center rounded-lg bg-slate-900 px-2 font-bold text-indigo-400">
-                      Video
+            {timeline && clips.length > 0 && (
+              <div className="mt-3 flex gap-3">
+                <div className="space-y-2" aria-hidden="true">
+                  <div className={cn(LANE_LABEL, "h-5")} />
+                  <div className={cn(LANE_LABEL, "h-20")}>{t("timeline.lanes.video")}</div>
+                  <div className={cn(LANE_LABEL, "h-8")}>{t("timeline.lanes.music")}</div>
+                  {timeline.manifest.has_subtitles && (
+                    <div className={cn(LANE_LABEL, "h-8")}>{t("timeline.lanes.subtitles")}</div>
+                  )}
+                </div>
+                <div
+                  role="group"
+                  aria-label={t("track.tracks")}
+                  tabIndex={0}
+                  className="min-w-0 flex-1 overflow-x-auto rounded-lg pb-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="relative space-y-2" style={{ width: trackWidthPx }}>
+                    <ol
+                      aria-label={t("track.ruler")}
+                      className="relative h-5 border-b border-border font-mono text-xs text-muted-foreground"
+                    >
+                      {ticks.map((tick) => (
+                        <li
+                          key={tick}
+                          data-testid="timeline-ruler-tick"
+                          className="absolute bottom-1 border-l border-border pl-1 leading-none whitespace-nowrap"
+                          style={{ left: tick * pixelsPerSecond }}
+                        >
+                          {formatTimecode(tick)}
+                        </li>
+                      ))}
+                    </ol>
+
+                    {draftClips.length === 0 ? (
+                      <p className="flex h-20 items-center rounded-xl border border-dashed border-border px-3 text-xs text-muted-foreground">
+                        {t("track.allRemoved")}
+                      </p>
+                    ) : (
+                      <SortableVideoTrack
+                        clips={draftClips}
+                        layouts={layouts}
+                        pixelsPerSecond={pixelsPerSecond}
+                        selectedKey={selectedKey}
+                        invalidKeys={invalidKeys}
+                        disabled={saveClipsMutation.isPending}
+                        onSelect={selectClip}
+                        onMove={moveDraftClip}
+                        frameFor={frameFor}
+                      />
+                    )}
+
+                    <div
+                      data-testid="timeline-music-lane"
+                      className="flex h-8 items-center gap-2 truncate rounded-lg border border-dashed border-border px-3 text-xs text-muted-foreground"
+                      style={{ width: contentWidthPx }}
+                    >
+                      <Music className="size-3.5 shrink-0" aria-hidden="true" />
+                      {audioTracks.length > 0
+                        ? `${audioTracks.map((track) => track.name).join(", ")} · ${t("timeline.musicNote")}`
+                        : t("timeline.noMusic")}
                     </div>
+
                     {timeline.manifest.has_subtitles && (
-                      <div className="flex h-7 items-center rounded-lg bg-slate-900 px-2 font-bold text-amber-400">
-                        Subs
+                      <div
+                        data-testid="timeline-subtitle-lane"
+                        className="flex h-8 items-center truncate rounded-lg border border-dashed border-border px-3 text-xs text-muted-foreground"
+                        style={{ width: contentWidthPx }}
+                      >
+                        <Subtitles className="mr-1.5 size-3.5 shrink-0" aria-hidden="true" />
+                        {t("track.subtitles", {
+                          format: timeline.manifest.subtitle_format.toUpperCase(),
+                        })}
                       </div>
                     )}
                   </div>
-
-                  <div
-                    role="group"
-                    aria-label="Sequence tracks"
-                    tabIndex={0}
-                    className="min-w-0 flex-1 overflow-x-auto rounded-lg pb-2 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
-                  >
-                    <div className="relative space-y-2" style={{ width: trackWidthPx }}>
-                      <ol
-                        aria-label="Timecode ruler"
-                        className="relative h-5 border-b border-slate-800 font-mono text-xs text-slate-400"
-                      >
-                        {ticks.map((tick) => (
-                          <li
-                            key={tick}
-                            data-testid="timeline-ruler-tick"
-                            className="absolute bottom-1 border-l border-slate-700 pl-1 leading-none whitespace-nowrap"
-                            style={{ left: tick * pixelsPerSecond }}
-                          >
-                            {formatTimecode(tick)}
-                          </li>
-                        ))}
-                      </ol>
-
-                      {draftClips.length === 0 ? (
-                        <p className="flex h-24 items-center rounded-xl border border-dashed border-slate-800 px-3 text-xs text-slate-400">
-                          Every clip was removed from the draft.
-                        </p>
-                      ) : (
-                        <SortableVideoTrack
-                          clips={draftClips}
-                          layouts={layouts}
-                          pixelsPerSecond={pixelsPerSecond}
-                          selectedKey={selectedKey}
-                          invalidKeys={invalidKeys}
-                          disabled={saveClipsMutation.isPending}
-                          onSelect={selectClip}
-                          onMove={moveDraftClip}
-                        />
-                      )}
-
-                      {timeline.manifest.has_subtitles && (
-                        <div
-                          data-testid="timeline-subtitle-lane"
-                          className="flex h-7 items-center truncate rounded-md border border-amber-500/40 bg-amber-700/25 px-2.5 text-xs font-medium text-amber-200"
-                          style={{ width: Math.ceil(sequenceEndSeconds * pixelsPerSecond) }}
-                        >
-                          <Subtitles className="mr-1.5 size-3 shrink-0" aria-hidden="true" />
-                          Subtitles saved ({timeline.manifest.subtitle_format.toUpperCase()}) — not
-                          rendered into MP4
-                        </div>
-                      )}
-                    </div>
-                  </div>
                 </div>
-              </>
-            )}
-
-            <div
-              data-testid="timeline-audio-summary"
-              className="space-y-2 rounded-xl border border-cyan-500/30 bg-cyan-950/30 p-3 text-xs text-cyan-100"
-            >
-              <p className="flex items-start gap-1.5">
-                <Music className="mt-0.5 size-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
-                <span>
-                  Export audio: a silent AAC track. Shot audio is not included in the MP4.
-                </span>
-              </p>
-              {audioTracks.length > 0 && (
-                <>
-                  <p className="text-xs text-cyan-300/80">
-                    Audio track entries saved with this timeline (metadata only, not mixed into the
-                    MP4):
-                  </p>
-                  <ul className="grid gap-2 sm:grid-cols-2">
-                    {audioTracks.map((track, idx) => (
-                      <li
-                        key={`${track.name}-${idx}`}
-                        className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 rounded-lg border border-cyan-500/30 bg-cyan-950/50 px-3 py-2"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">{track.name}</p>
-                          <p className="font-mono text-xs text-cyan-300/80">
-                            {track.track_type} · fade in {track.fade_in_seconds}s · out{" "}
-                            {track.fade_out_seconds}s
-                          </p>
-                        </div>
-                        <span className="shrink-0 font-mono text-xs font-semibold text-cyan-300">
-                          {track.muted ? "Muted" : `Volume ${Math.round(track.volume * 100)}%`}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {timeline && clips.length > 0 && (
-        <section
-          aria-label="Clip edits"
-          className="space-y-2.5 rounded-2xl border border-border bg-card p-4 shadow-2xs"
-        >
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-bold">Clip edits</h3>
-              <span
-                data-testid="clip-edit-status"
-                className={cn(
-                  "rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-                  isDirty
-                    ? "border-warning/35 bg-warning/10 text-warning"
-                    : "border-border bg-secondary text-muted-foreground",
-                )}
-              >
-                {isDirty ? "Unsaved changes" : "Matches saved sequence"}
-              </span>
-              {invalidClipCount > 0 && (
-                <span className="text-xs font-medium text-destructive">
-                  {invalidClipCount} {invalidClipCount === 1 ? "clip needs" : "clips need"} fixing
-                  before saving
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!isDirty || saveClipsMutation.isPending}
-                onClick={discardDraft}
-              >
-                <RotateCcw aria-hidden="true" />
-                Discard changes
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={!canSaveClips || confirmingSubtitleLoss}
-                onClick={requestSaveClipEdits}
-              >
-                {saveClipsMutation.isPending ? (
-                  <LoaderCircle className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Save aria-hidden="true" />
-                )}
-                {saveClipsMutation.isPending ? "Saving clip edits..." : "Save clip edits"}
-              </Button>
-            </div>
-          </div>
-
-          <p className="text-xs text-muted-foreground">
-            Saving creates a new version of this sequence from the clips below (order, trims,
-            transitions, gaps) and keeps its name, aspect ratio, fps, title card and{" "}
-            {audioTracks.length} audio track {audioTracks.length === 1 ? "entry" : "entries"}.
-            {timeline.manifest.has_subtitles &&
-              " The saved subtitle text cannot be read back from the server: paste it into “Subtitle cues” before saving to keep it."}
-            {isDirty &&
-              " Re-assembling from shots and exporting are disabled until you save or discard."}
-          </p>
-
-          {draftClips.length === 0 && (
-            <p className="text-xs font-medium text-destructive">
-              A sequence needs at least one clip. Discard changes to restore the removed clips.
-            </p>
-          )}
-
-          {savedDraft.normalizedOverlaps.length > 0 && (
-            <p className="text-xs text-warning">
-              Saved clip {savedDraft.normalizedOverlaps.map((n) => `#${n}`).join(", ")} overlapped
-              the previous clip without a matching cross dissolve, which the exporter refuses. The
-              editor places it right after the previous clip; saving applies that.
-            </p>
-          )}
-
-          {confirmingSubtitleLoss && (
-            <ConfirmActionDialog
-              title="Save clip edits and remove the saved subtitles?"
-              confirmLabel="Save without subtitles"
-              destructive
-              isSubmitting={saveClipsMutation.isPending}
-              onConfirm={submitClipEdits}
-              onCancel={() => setConfirmingSubtitleLoss(false)}
-            >
-              <p>
-                This sequence has saved {timeline.manifest.subtitle_format.toUpperCase()} subtitles,
-                but their text cannot be loaded back into the editor. Saving replaces the sequence,
-                so the saved subtitles will be removed unless you cancel and re-enter them in
-                “Subtitle cues”.
-              </p>
-            </ConfirmActionDialog>
-          )}
-
-          {saveClipsMutation.isError && (
-            <div
-              role="alert"
-              className="space-y-1.5 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"
-            >
-              <p>
-                {actionErrorMessage(saveClipsMutation.error, activeAdminToken, "save clip edits")}
-              </p>
-              {serverErrorClip && serverClipError && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => selectClip(serverErrorClip.key)}
-                >
-                  Select clip #{serverClipError.index + 1}
-                </Button>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-12">
-        <section
-          aria-label="Selected clip"
-          className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-2xs xl:col-span-3"
-        >
-          <div className="flex items-center justify-between gap-2 border-b border-border pb-2.5">
-            <div className="flex items-center gap-2">
-              <Film className="size-4 text-primary" aria-hidden="true" />
-              <h3 className="text-sm font-bold">Selected clip</h3>
-            </div>
-            <span className="rounded bg-secondary px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {sequenceFormat}
-            </span>
-          </div>
-
-          {activeClip ? (
-            <ClipInspector
-              clip={activeClip}
-              index={selectedIndex}
-              count={draftClips.length}
-              layout={layouts[selectedIndex]}
-              errors={clipErrors[selectedIndex] ?? {}}
-              serverError={
-                serverErrorClip?.key === activeClip.key ? (serverClipError?.message ?? null) : null
-              }
-              fps={timeline?.fps}
-              disabled={saveClipsMutation.isPending}
-              onPatch={(patch) => patchClip(activeClip.key, patch)}
-              onMove={(to) => moveDraftClip(selectedIndex, to)}
-              onRemove={() => removeDraftClip(activeClip.key)}
-            />
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              {!timeline
-                ? "Assemble a timeline to inspect its clips."
-                : clips.length === 0
-                  ? "This sequence has no clips yet."
-                  : "Every clip was removed from the draft. Discard changes to restore them."}
-            </p>
-          )}
-        </section>
-        <section
-          aria-label="Assembly settings"
-          className="space-y-3.5 rounded-2xl border border-border bg-card p-4 shadow-2xs xl:col-span-4"
-        >
-          <div className="space-y-3.5">
-            <div className="flex items-center justify-between border-b border-border pb-2.5">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="size-4 text-primary" aria-hidden="true" />
-                <h3 className="text-sm font-bold">Assembly settings</h3>
-              </div>
-              <span className="rounded bg-secondary px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                {clips.length} {clips.length === 1 ? "clip" : "clips"}
-              </span>
-            </div>
-
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <label className="space-y-1 text-xs font-medium sm:col-span-2">
-                <span>Sequence name</span>
-                <input
-                  value={sequenceName}
-                  onChange={(event) => setSequenceName(event.target.value)}
-                  className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-              </label>
-
-              <label className="space-y-1 text-xs font-medium">
-                <span>Default transition</span>
-                <select
-                  value={defaultTransition}
-                  onChange={(event) => {
-                    setDefaultTransition(event.target.value);
-                    if (event.target.value === "cross_dissolve" && transitionDuration === 0) {
-                      setTransitionDuration(0.5);
-                    }
-                  }}
-                  className="h-8 w-full rounded-lg border border-input bg-background px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="hard_cut">Hard cut</option>
-                  <option value="cross_dissolve">Cross dissolve</option>
-                </select>
-              </label>
-
-              <label className="space-y-1 text-xs font-medium">
-                <span>Transition duration (s)</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min={0}
-                  max={MAX_TRANSITION_DURATION_SECONDS}
-                  disabled={defaultTransition === "hard_cut"}
-                  value={transitionDuration}
-                  onChange={(event) => setTransitionDuration(Number(event.target.value))}
-                  className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-xs outline-none disabled:opacity-50"
-                />
-              </label>
-              <p className="text-xs text-muted-foreground sm:col-span-2">
-                Hard cuts join clips back to back. Cross dissolve blends overlapping clips with an
-                FFmpeg fade (0.2 – 3 s).
-              </p>
-            </div>
-
-            <div className="space-y-2 rounded-xl border border-border bg-secondary/25 p-2.5 text-xs">
-              <label className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  checked={allowMissingShots}
-                  onChange={(event) => setAllowMissingShots(event.target.checked)}
-                  className="mt-0.5 rounded border-input"
-                />
-                <span>Allow assembling when some shots do not yet have a selected take</span>
-              </label>
-
-              <label className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  checked={includeBgm}
-                  onChange={(event) => setIncludeBgm(event.target.checked)}
-                  className="mt-0.5 rounded border-input"
-                />
-                <span>Reserve a background music track (metadata only)</span>
-              </label>
-            </div>
-
-            {includeBgm && (
-              <p className="text-xs text-warning">
-                No audio file can be attached yet, and MP4 export does not mix audio tracks. This
-                only records a track entry in the timeline manifest.
-              </p>
-            )}
-
-            {includeBgm && (
-              <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1 text-xs font-medium">
-                  <span>BGM track name</span>
-                  <input
-                    value={bgmName}
-                    onChange={(event) => setBgmName(event.target.value)}
-                    className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-xs"
-                  />
-                </label>
-                <label className="space-y-1 text-xs font-medium">
-                  <span>BGM volume (0.0 – 1.0)</span>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min={0}
-                    max={1}
-                    value={bgmVolume}
-                    onChange={(event) => setBgmVolume(Number(event.target.value))}
-                    className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-xs"
-                  />
-                </label>
               </div>
             )}
 
-            <div className="grid gap-2 sm:grid-cols-3">
-              <label className="space-y-1 text-xs font-medium">
-                <span className="flex items-center gap-1">
-                  <Subtitles className="size-3 text-primary" aria-hidden="true" />
-                  Subtitle format
-                </span>
-                <select
-                  value={subtitleFormat}
-                  onChange={(event) => setSubtitleFormat(event.target.value)}
-                  className="h-8 w-full rounded-lg border border-input bg-background px-2 text-xs"
-                >
-                  <option value="srt">SRT</option>
-                  <option value="vtt">WebVTT</option>
-                </select>
-              </label>
-              <label className="space-y-1 text-xs font-medium sm:col-span-2">
-                <span>Subtitle cues (optional SRT / VTT content)</span>
-                <textarea
-                  rows={3}
-                  value={subtitleContent}
-                  onChange={(event) => setSubtitleContent(event.target.value)}
-                  placeholder={"1\n00:00:00,000 --> 00:00:04,000\nOpening scene dialogue..."}
-                  className="w-full rounded-lg border border-input bg-background px-2.5 py-1.5 font-mono text-xs"
-                />
-              </label>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Subtitles are saved with the timeline; MP4 export does not burn in or embed them yet.
-            </p>
-          </div>
-        </section>
-
-        <div className="space-y-3.5 lg:col-span-2 xl:col-span-5">
-          <section
-            aria-label="MP4 export"
-            className="space-y-3.5 rounded-2xl border border-border bg-card p-4 shadow-2xs"
-          >
-            <div className="flex items-center justify-between border-b border-border pb-2.5">
-              <h3 className="text-sm font-bold">Export MP4</h3>
-              <span className="text-xs text-muted-foreground">Checked with FFprobe</span>
-            </div>
-
-            <dl className="space-y-1.5 rounded-xl bg-secondary/35 p-2.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-muted-foreground">Name:</dt>
-                <dd className="truncate font-semibold text-foreground">
-                  {timeline ? timeline.name : sequenceName}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-muted-foreground">Sequence format:</dt>
-                <dd className="font-mono text-xs text-foreground">{sequenceFormat}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-muted-foreground">Duration:</dt>
-                <dd className="font-mono text-xs text-foreground">
-                  {timeline ? `${Number(timeline.total_duration_seconds.toFixed(2))}s` : "—"}
-                  {timeline && titleCardSeconds(timeline) > 0 && (
-                    <span
-                      className="block text-muted-foreground"
-                      data-testid="export-duration-note"
-                    >
-                      MP4 about{" "}
-                      {Number(
-                        (timeline.total_duration_seconds - titleCardSeconds(timeline)).toFixed(2),
-                      )}
-                      s: the {titleCardSeconds(timeline)}s title card is not rendered
-                    </span>
-                  )}
-                </dd>
-              </div>
-            </dl>
-
-            <div className="grid gap-2.5">
-              <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1 text-xs font-medium">
-                  <span>Aspect ratio</span>
-                  <select
-                    value={exportAspectRatio}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      if (!isExportAspectRatio(next)) return;
-                      setExportAspectRatio(next);
-                      setExportResolution(defaultResolutionFor(next));
-                    }}
-                    className="h-8 w-full rounded-lg border border-input bg-background px-2 text-xs"
-                  >
-                    {EXPORT_ASPECT_RATIOS.map((aspect) => (
-                      <option key={aspect} value={aspect}>
-                        {aspect}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="space-y-1 text-xs font-medium">
-                  <span>Resolution</span>
-                  <select
-                    value={exportResolution}
-                    onChange={(event) => setExportResolution(event.target.value)}
-                    className="h-8 w-full rounded-lg border border-input bg-background px-2 text-xs"
-                  >
-                    {RESOLUTIONS_BY_ASPECT[exportAspectRatio].map((resolution) => (
-                      <option key={resolution} value={resolution}>
-                        {resolution}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1 text-xs font-medium">
-                  <span>FPS</span>
-                  <select
-                    value={exportFps}
-                    onChange={(event) => setExportFps(Number(event.target.value))}
-                    className="h-8 w-full rounded-lg border border-input bg-background px-2 text-xs"
-                  >
-                    <option value={24}>24 fps</option>
-                    <option value={25}>25 fps</option>
-                    <option value={30}>30 fps</option>
-                  </select>
-                </label>
-              </div>
-            </div>
-
-            {timeline && clips.length > 0 && (
-              <div
-                data-testid="export-contents"
-                className="rounded-lg border border-border bg-secondary/35 p-2.5 text-xs"
-              >
-                <p className="font-semibold">This MP4 will contain:</p>
-                <ul className="mt-1 list-inside list-disc">
-                  <li>
-                    {clips.length} video {clips.length === 1 ? "clip" : "clips"} in timeline order,
-                    with their trims and gaps (as black); a cross dissolve is shortened if it is
-                    longer than a neighbouring clip
-                  </li>
-                  <li>
-                    {exportResolution} at {exportFps} fps
-                  </li>
-                  <li>a silent audio track</li>
-                </ul>
-              </div>
-            )}
-
-            {skippedFeatures.length > 0 && (
-              <div
-                data-testid="export-skipped-features"
-                className="rounded-lg border border-warning/35 bg-warning/10 p-2.5 text-xs"
-              >
-                <p className="font-semibold text-warning">It will not include:</p>
-                <ul className="mt-1 list-inside list-disc">
-                  {skippedFeatures.map((feature) => (
-                    <li key={feature}>{feature}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {isDirty && (
+            {timeline && (
               <p
-                data-testid="export-unsaved-edits"
-                className="flex items-start gap-1.5 rounded-lg border border-warning/35 bg-warning/10 p-2.5 text-xs text-warning"
+                data-testid="timeline-audio-summary"
+                className="mt-3 text-xs text-muted-foreground"
               >
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                Export renders the saved sequence. Save or discard your clip edits before launching
-                an export.
+                {t("track.audio")}
+                {audioTracks.length > 0 &&
+                  ` ${t("track.audioTracks", {
+                    tracks: audioTracks
+                      .map((track) =>
+                        t("track.audioTrack", {
+                          name: track.name,
+                          type: track.track_type,
+                          fadeIn: track.fade_in_seconds,
+                          fadeOut: track.fade_out_seconds,
+                          level: track.muted
+                            ? t("track.muted")
+                            : t("track.volume", { percent: Math.round(track.volume * 100) }),
+                        }),
+                      )
+                      .join("; "),
+                  })}`}
               </p>
             )}
-
-            {launchExportMutation.isError && (
-              <p role="alert" className="text-xs text-destructive">
-                {actionErrorMessage(
-                  launchExportMutation.error,
-                  activeAdminToken,
-                  "launch the timeline export",
-                )}
-              </p>
-            )}
-
-            <Button
-              type="button"
-              className="w-full"
-              disabled={
-                !timeline || clips.length === 0 || isDirty || launchExportMutation.isPending
-              }
-              onClick={() => {
-                launchExportMutation.mutate(
-                  {
-                    sequence_id: timeline?.sequence_id ?? null,
-                    resolution: exportResolution,
-                    aspect_ratio: exportAspectRatio,
-                    fps: exportFps,
-                  },
-                  {
-                    onSuccess: (launched) => setActiveExportId(launched.export_id),
-                  },
-                );
-              }}
-            >
-              {launchExportMutation.isPending ? (
-                <>
-                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                  Queueing export...
-                </>
-              ) : (
-                <>
-                  <Play className="size-4" aria-hidden="true" />
-                  Export MP4
-                </>
-              )}
-            </Button>
           </section>
-
-          {activeExportId && exportStatusQuery.isPending && (
-            <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
-              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-              Loading export job status...
-            </p>
-          )}
-
-          {activeExportId && exportStatusQuery.isError && (
-            <div
-              role="alert"
-              className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"
-            >
-              <p>
-                {authErrorMessage(exportStatusQuery.error, activeAdminToken, "export job status")}
-                {exportStatus ? " Status shown below may be out of date." : ""}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={exportStatusQuery.isFetching}
-                onClick={() => void exportStatusQuery.refetch()}
-              >
-                Retry status check
-              </Button>
-            </div>
-          )}
-
-          {exportStatus && (
-            <section
-              aria-label="Export job status"
-              className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-2xs"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">Export status</h3>
-                <span
-                  className={cn(
-                    "rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold",
-                    exportStatus.state === "succeeded"
-                      ? "border-success/30 bg-success/10 text-success"
-                      : exportStatus.state === "failed"
-                        ? "border-destructive/30 bg-destructive/10 text-destructive"
-                        : "border-primary/30 bg-primary/10 text-primary",
-                  )}
-                >
-                  {exportStatus.state}
-                </span>
-              </div>
-
-              <dl className="grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <dt className="text-muted-foreground">Export ID</dt>
-                  <dd className="truncate font-mono">{exportStatus.export_id}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Codecs</dt>
-                  <dd className="font-mono">
-                    {exportStatus.video_codec} / {exportStatus.audio_codec}
-                  </dd>
-                </div>
-              </dl>
-
-              {exportStatus.message && (
-                <p className="rounded bg-secondary p-2 text-xs text-foreground">
-                  {exportStatus.message}
-                </p>
-              )}
-
-              {exportStatus.unsupported_features.length > 0 && (
-                <div className="rounded-lg border border-warning/35 bg-warning/10 p-2.5 text-xs">
-                  <p className="font-semibold text-warning">
-                    Unsupported Timeline Features Skipped by Concat Renderer:
-                  </p>
-                  <p className="mt-1 font-mono text-xs">
-                    {exportStatus.unsupported_features.join(", ")}
-                  </p>
-                </div>
-              )}
-
-              {exportStatus.state === "succeeded" && exportStatus.output_asset_id && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-full"
-                  disabled={downloadAssetMutation.isPending}
-                  onClick={() =>
-                    downloadAssetMutation.mutate({
-                      assetId: exportStatus.output_asset_id!,
-                      filename: `${projectId}-export-${exportStatus.export_id}.mp4`,
-                    })
-                  }
-                >
-                  <Download className="size-4" aria-hidden="true" />
-                  Download Verified MP4 ({exportStatus.output_asset_id})
-                </Button>
-              )}
-
-              {downloadAssetMutation.isError && (
-                <p role="alert" className="text-xs text-destructive">
-                  {actionErrorMessage(
-                    downloadAssetMutation.error,
-                    activeAdminToken,
-                    "download the exported MP4",
-                  )}
-                </p>
-              )}
-
-              {exportStatus.ffprobe_verification && (
-                <div className="rounded-lg border border-success/30 bg-success/5 p-2.5 text-xs">
-                  <p className="flex items-center gap-1 font-semibold text-success">
-                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                    FFprobe Verification Passed
-                  </p>
-                </div>
-              )}
-            </section>
-          )}
         </div>
       </div>
-    </div>
+    </MediaAspectContext.Provider>
   );
 }
 

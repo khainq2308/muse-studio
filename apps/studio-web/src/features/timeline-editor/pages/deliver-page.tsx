@@ -1,0 +1,478 @@
+import { CheckCircle2, Download, LoaderCircle, Play } from "lucide-react";
+import { useId, useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { TakeMedia } from "@/components/shared/take-media";
+import { Button } from "@/components/ui/button";
+import { useProjectShots } from "@/entities/shot/api";
+import {
+  useDownloadExportedAsset,
+  useLaunchTimelineExport,
+  useProjectTimeline,
+  useTimelineExportStatus,
+} from "@/features/timeline-editor/api";
+import {
+  EXPORT_ASPECT_RATIOS,
+  RESOLUTIONS_BY_ASPECT,
+  defaultResolutionFor,
+  skippedExportFeatures,
+  titleCardSeconds,
+} from "@/features/timeline-editor/export-options";
+import {
+  EXPORT_FPS_OPTIONS,
+  defaultExportSession,
+  useExportSessionStore,
+  type ExportSession,
+} from "@/features/timeline-editor/export-session-store";
+import { formatTimecode } from "@/features/timeline-editor/timecode";
+import { ApiError } from "@/lib/api/client";
+import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
+import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
+import { useSessionStore } from "@/lib/stores/session-store";
+import { cn } from "@/lib/utils";
+
+const EMPTY_CLIPS: never[] = [];
+const FRAME_MAX_BYTES = 20 * 1024 * 1024;
+
+const CHOICE =
+  "rounded-xl border px-3 py-2 text-left transition-colors focus-within:ring-2 focus-within:ring-ring has-[:checked]:border-primary has-[:checked]:bg-primary/10";
+
+interface DeliverPageProps {
+  projectId: string;
+  /** Opens the Edit stage, where a timeline is assembled and edited. */
+  onOpenEdit?: () => void;
+}
+
+/**
+ * The Deliver stage: render the saved sequence to an MP4. It always exports what is saved;
+ * unsaved clip edits stay in the Edit stage, which asks before they are discarded.
+ */
+export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
+  const { t } = useTranslation("timeline-editor");
+  const activeAdminToken = useSessionStore((state) => state.adminToken);
+  const timelineQuery = useProjectTimeline(projectId);
+  const shotsQuery = useProjectShots(projectId);
+  const launchExportMutation = useLaunchTimelineExport(projectId);
+  const downloadAssetMutation = useDownloadExportedAsset(projectId);
+  const idPrefix = useId();
+  const timeline = timelineQuery.data;
+  const storedSession = useExportSessionStore((state) => state.byProject[projectId]);
+  const setSession = useExportSessionStore((state) => state.set);
+  const session = storedSession ?? defaultExportSession(timeline);
+  const updateSession = (patch: Partial<ExportSession>) =>
+    setSession(projectId, { ...session, ...patch });
+  const exportStatusQuery = useTimelineExportStatus(projectId, session.activeExportId);
+  // The shown export was rendered from an earlier saved version of the sequence.
+  const exportOutdated = Boolean(
+    timeline && session.exportSequenceId && session.exportSequenceId !== timeline.sequence_id,
+  );
+  const isNoTimelineYet =
+    timelineQuery.isError &&
+    timelineQuery.error instanceof ApiError &&
+    timelineQuery.error.status === 404;
+  const clips = timeline?.manifest.video_clips ?? EMPTY_CLIPS;
+  const skippedFeatures = timeline ? skippedExportFeatures(timeline) : [];
+  const exportStatus = exportStatusQuery.data;
+  const titleSeconds = timeline ? titleCardSeconds(timeline) : 0;
+
+  // Poster: the first clip's frame, when that clip still uses its shot's selected take.
+  const posterAssetId = useMemo(() => {
+    const first = [...clips].sort((a, b) => a.order_index - b.order_index)[0];
+    const shot = shotsQuery.data?.find((candidate) => candidate.id === first?.shot_id);
+    return shot && first?.take_id && shot.selected_take_id === first.take_id
+      ? shot.last_frame_asset_id
+      : null;
+  }, [clips, shotsQuery.data]);
+
+  const launchExport = () => {
+    if (!timeline) return;
+    launchExportMutation.mutate(
+      {
+        sequence_id: timeline.sequence_id,
+        resolution: session.resolution,
+        aspect_ratio: session.aspectRatio,
+        fps: session.fps,
+      },
+      {
+        onSuccess: (launched) =>
+          updateSession({
+            activeExportId: launched.export_id,
+            exportSequenceId: timeline.sequence_id,
+          }),
+      },
+    );
+  };
+
+  return (
+    <MediaAspectContext.Provider value={parseMediaAspect(timeline?.aspect_ratio)}>
+      <div
+        data-testid="deliver-page"
+        data-project-id={projectId}
+        className="grid items-center gap-8 lg:min-h-[calc(100dvh-7.5rem)] lg:grid-cols-[minmax(0,1fr)_34rem] lg:px-6"
+      >
+        <figure className="flex flex-col items-center gap-3 lg:items-end">
+          <div className="relative h-[min(64vh,640px)] max-w-full">
+            <TakeMedia
+              assetId={posterAssetId}
+              label={t("deliver.preview")}
+              maxBytes={FRAME_MAX_BYTES}
+              variant="hero"
+              still
+              emptyText={t("deliver.noPreview")}
+            />
+            {timeline && (
+              <span className="absolute bottom-3 left-3 rounded-md bg-black/55 px-2 py-1 font-mono text-xs text-white backdrop-blur">
+                {timeline.name} · {formatTimecode(timeline.total_duration_seconds)}
+              </span>
+            )}
+          </div>
+          <figcaption className="text-xs text-muted-foreground">{t("deliver.preview")}</figcaption>
+        </figure>
+
+        <section
+          aria-labelledby="deliver-heading"
+          className="glass space-y-6 rounded-3xl p-6 sm:p-7"
+        >
+          <header className="space-y-2">
+            <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+              {t("deliver.eyebrow")}
+            </p>
+            <h1 id="deliver-heading" className="text-3xl font-semibold tracking-tight">
+              {timeline ? timeline.name : t("deliverTitle")}
+            </h1>
+            {timeline && (
+              <p className="text-sm text-muted-foreground">
+                {t("deliver.meta", {
+                  clips: clips.length,
+                  format: `${timeline.resolution} · ${timeline.fps} fps`,
+                  duration: `${Number(timeline.total_duration_seconds.toFixed(2))}s`,
+                })}
+              </p>
+            )}
+            {titleSeconds > 0 && timeline && (
+              <p className="text-xs text-muted-foreground" data-testid="export-duration-note">
+                {t("deliverMore.titleNote", {
+                  seconds: Number((timeline.total_duration_seconds - titleSeconds).toFixed(2)),
+                  title: titleSeconds,
+                })}
+              </p>
+            )}
+          </header>
+
+          {timelineQuery.isPending ? (
+            <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              {t("loadingTimeline")}
+            </p>
+          ) : timelineQuery.isError && !isNoTimelineYet ? (
+            <p role="alert" className="text-sm text-destructive">
+              {authErrorMessage(timelineQuery.error, activeAdminToken, t("resources.timeline"))}
+            </p>
+          ) : !timeline || clips.length === 0 ? (
+            <div className="space-y-3 rounded-2xl border border-dashed border-border p-5">
+              <p className="text-sm font-medium">
+                {!timeline ? t("deliver.noTimeline") : t("deliver.noClips")}
+              </p>
+              <p className="text-sm text-muted-foreground">{t("deliver.noTimelineHint")}</p>
+              {onOpenEdit && (
+                <Button type="button" variant="outline" onClick={onOpenEdit}>
+                  {t("deliver.goEdit")}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              <fieldset className="space-y-2">
+                <legend id={`${idPrefix}-aspect`} className="mb-2 text-xs text-muted-foreground">
+                  {t("deliver.aspect")}
+                </legend>
+                <div
+                  role="radiogroup"
+                  aria-labelledby={`${idPrefix}-aspect`}
+                  className="flex flex-wrap gap-1 rounded-xl border border-border bg-secondary/50 p-1"
+                >
+                  {EXPORT_ASPECT_RATIOS.map((aspect) => (
+                    <label
+                      key={aspect}
+                      className={cn(
+                        "cursor-pointer rounded-lg px-3 py-1.5 font-mono text-sm transition-colors focus-within:ring-2 focus-within:ring-ring",
+                        session.aspectRatio === aspect
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name={`${projectId}-aspect`}
+                        value={aspect}
+                        checked={session.aspectRatio === aspect}
+                        onChange={() =>
+                          updateSession({
+                            aspectRatio: aspect,
+                            resolution: defaultResolutionFor(aspect),
+                          })
+                        }
+                        className="sr-only"
+                      />
+                      {aspect}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-2">
+                <legend
+                  id={`${idPrefix}-resolution`}
+                  className="mb-2 text-xs text-muted-foreground"
+                >
+                  {t("deliver.resolution")}
+                </legend>
+                <div
+                  role="radiogroup"
+                  aria-labelledby={`${idPrefix}-resolution`}
+                  className="grid grid-cols-2 gap-2"
+                >
+                  {RESOLUTIONS_BY_ASPECT[session.aspectRatio].map((resolution, index) => (
+                    <label key={resolution} className={cn(CHOICE, "cursor-pointer border-border")}>
+                      <input
+                        type="radio"
+                        name={`${projectId}-resolution`}
+                        value={resolution}
+                        checked={session.resolution === resolution}
+                        onChange={() => updateSession({ resolution })}
+                        className="sr-only"
+                      />
+                      <span className="block font-mono text-sm font-semibold">{resolution}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {session.aspectRatio} ·{" "}
+                        {index === 0 ? t("deliver.presetFull") : t("deliver.presetLight")}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-2">
+                <legend id={`${idPrefix}-fps`} className="mb-2 text-xs text-muted-foreground">
+                  {t("deliver.fps")}
+                </legend>
+                <div
+                  role="radiogroup"
+                  aria-labelledby={`${idPrefix}-fps`}
+                  className="inline-flex gap-1 rounded-xl border border-border bg-secondary/50 p-1"
+                >
+                  {EXPORT_FPS_OPTIONS.map((fps) => (
+                    <label
+                      key={fps}
+                      className={cn(
+                        "cursor-pointer rounded-lg px-3 py-1.5 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring",
+                        session.fps === fps
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name={`${projectId}-fps`}
+                        value={fps}
+                        checked={session.fps === fps}
+                        onChange={() => updateSession({ fps })}
+                        className="sr-only"
+                      />
+                      {fps} fps
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <dl className="grid gap-2 text-sm">
+                <div data-testid="export-contents" className="grid grid-cols-[6rem_1fr] gap-3">
+                  <dt className="pt-0.5 font-mono text-xs font-semibold text-success">
+                    {t("deliver.willInclude")}
+                  </dt>
+                  <dd className="text-muted-foreground">
+                    <ul className="space-y-1">
+                      <li>{t("deliverMore.contentsClips", { count: clips.length })}</li>
+                      <li>
+                        {t("deliverMore.contentsFormat", {
+                          resolution: session.resolution,
+                          fps: session.fps,
+                        })}
+                      </li>
+                      <li>{t("deliverMore.contentsAudio")}</li>
+                    </ul>
+                  </dd>
+                </div>
+                {skippedFeatures.length > 0 && (
+                  <div
+                    data-testid="export-skipped-features"
+                    className="grid grid-cols-[6rem_1fr] gap-3"
+                  >
+                    <dt className="pt-0.5 font-mono text-xs font-semibold text-warning">
+                      {t("deliver.willNotInclude")}
+                    </dt>
+                    <dd className="text-muted-foreground">
+                      <ul className="space-y-1">
+                        {skippedFeatures.map((feature) => (
+                          <li key={feature}>{t(`features.${feature}`)}</li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={launchExportMutation.isPending}
+                  onClick={launchExport}
+                >
+                  {launchExportMutation.isPending ? (
+                    <LoaderCircle className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Play aria-hidden="true" />
+                  )}
+                  {launchExportMutation.isPending ? t("deliver.queueing") : t("deliver.export")}
+                </Button>
+                <span className="text-xs text-muted-foreground">{t("deliver.verifyNote")}</span>
+              </div>
+              {launchExportMutation.isError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {actionErrorMessage(
+                    launchExportMutation.error,
+                    activeAdminToken,
+                    t("actions.launchExport"),
+                  )}
+                </p>
+              )}
+            </>
+          )}
+
+          {session.activeExportId && exportStatusQuery.isPending && (
+            <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+              {t("deliverMore.statusLoading")}
+            </p>
+          )}
+
+          {session.activeExportId && exportStatusQuery.isError && (
+            <div role="alert" className="space-y-2 text-xs text-destructive">
+              <p>
+                {authErrorMessage(
+                  exportStatusQuery.error,
+                  activeAdminToken,
+                  t("resources.exportStatus"),
+                )}
+                {exportStatus ? t("deliverMore.statusStale") : ""}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={exportStatusQuery.isFetching}
+                onClick={() => void exportStatusQuery.refetch()}
+              >
+                {t("deliverMore.statusRetry")}
+              </Button>
+            </div>
+          )}
+
+          {exportStatus && (
+            <section
+              aria-labelledby={`${idPrefix}-status`}
+              data-testid="export-job-status"
+              data-state={exportStatus.state}
+              className="space-y-3 rounded-2xl border border-border bg-secondary/30 p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 id={`${idPrefix}-status`} className="text-sm font-semibold">
+                  {t("deliverMore.status")}
+                </h2>
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
+                    exportStatus.state === "succeeded"
+                      ? "bg-success/15 text-success"
+                      : exportStatus.state === "failed"
+                        ? "bg-destructive/15 text-destructive"
+                        : "bg-info/15 text-info",
+                  )}
+                >
+                  {t(`deliverMore.states.${exportStatus.state}`, {
+                    defaultValue: exportStatus.state,
+                  })}
+                </span>
+              </div>
+              <dl className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <dt className="text-muted-foreground">{t("deliverMore.exportId")}</dt>
+                  <dd className="truncate font-mono">{exportStatus.export_id}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t("deliverMore.codecs")}</dt>
+                  <dd className="font-mono">
+                    {exportStatus.video_codec} / {exportStatus.audio_codec}
+                  </dd>
+                </div>
+              </dl>
+              {exportOutdated && (
+                <p data-testid="export-outdated" className="text-xs font-medium text-warning">
+                  {t("deliverMore.previousVersion")}
+                </p>
+              )}
+              {exportStatus.message && <p className="text-xs">{exportStatus.message}</p>}
+              {exportStatus.unsupported_features.length > 0 && (
+                <p className="text-xs text-warning">
+                  {t("deliverMore.skipped")}{" "}
+                  <span className="font-mono">{exportStatus.unsupported_features.join(", ")}</span>
+                </p>
+              )}
+              {exportStatus.ffprobe_verification && (
+                <p className="flex items-center gap-1 text-xs font-semibold text-success">
+                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                  {t("deliverMore.verified")}
+                </p>
+              )}
+              {exportStatus.state === "succeeded" && exportStatus.output_asset_id && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={downloadAssetMutation.isPending}
+                  onClick={() =>
+                    downloadAssetMutation.mutate({
+                      assetId: exportStatus.output_asset_id!,
+                      filename: `${projectId}-export-${exportStatus.export_id}.mp4`,
+                    })
+                  }
+                >
+                  <Download aria-hidden="true" />
+                  {t("deliverMore.download", { asset: exportStatus.output_asset_id })}
+                </Button>
+              )}
+              {downloadAssetMutation.isError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {actionErrorMessage(
+                    downloadAssetMutation.error,
+                    activeAdminToken,
+                    t("actions.download"),
+                  )}
+                </p>
+              )}
+            </section>
+          )}
+
+          <p className="flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
+            <span className="rounded border border-warning/60 px-1.5 font-mono text-xs tracking-wide text-warning uppercase">
+              {t("deliver.needsApi")}
+            </span>
+            {t("deliver.historyNote")}
+          </p>
+        </section>
+      </div>
+    </MediaAspectContext.Provider>
+  );
+}
+
+export default DeliverPage;

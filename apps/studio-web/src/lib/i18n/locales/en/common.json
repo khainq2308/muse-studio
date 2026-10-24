@@ -10,7 +10,8 @@
       "scriptStudio": "Script",
       "shotBoard": "Shots",
       "queueMonitor": "Queue",
-      "timelineEditor": "Edit & Export",
+      "timelineEditor": "Edit",
+      "deliver": "Deliver",
       "workflowCanvas": "Workflow",
       "settings": "Project settings"
     },

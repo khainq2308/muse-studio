@@ -21,7 +21,7 @@ export function parseMediaAspect(value: string | null | undefined): MediaAspect 
   return { ratio: `${width} / ${height}`, portrait: height > width };
 }
 
-/** Provided by the Shot Board page; components outside it fall back to 16:9. */
+/** Provided by pages that show project media (Shot, Edit, Deliver); outside them 16:9 applies. */
 export const MediaAspectContext = createContext<MediaAspect>(DEFAULT_MEDIA_ASPECT);
 
 export function useMediaAspect(): MediaAspect {

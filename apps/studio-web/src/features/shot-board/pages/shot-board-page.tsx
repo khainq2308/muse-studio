@@ -36,7 +36,7 @@ import { ShotAmbient } from "@/features/shot-board/components/shot-ambient";
 import { ShotRail } from "@/features/shot-board/components/shot-rail";
 import { ShotTakeReview } from "@/features/shot-board/components/shot-take-review";
 import { ShotWorkspace } from "@/features/shot-board/components/shot-workspace";
-import { MediaAspectContext, parseMediaAspect } from "@/features/shot-board/media-aspect";
+import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 import {
   isShotBoardTab,
   type ShotBoardSearch,

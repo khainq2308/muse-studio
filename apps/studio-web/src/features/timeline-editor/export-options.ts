@@ -24,18 +24,22 @@ export function defaultResolutionFor(aspect: ExportAspectRatio): string {
   return RESOLUTIONS_BY_ASPECT[aspect][0];
 }
 
+/** Timeline features the MP4 exporter does not render; labels come from i18n. */
+export type SkippedExportFeature = "clip_audio" | "title_card" | "subtitles" | "audio_tracks";
+
 /**
  * Timeline features the MP4 exporter will not render, computed before launch. Mirrors
- * `_unsupported_export_features` in apps/orchestrator/muse_orchestrator/api/timeline.py.
+ * `_unsupported_export_features` in apps/orchestrator/muse_orchestrator/api/timeline.py; clip
+ * audio is always listed because the output carries a silent AAC track.
  */
-export function skippedExportFeatures(timeline: TimelineSequence): string[] {
+export function skippedExportFeatures(timeline: TimelineSequence): SkippedExportFeature[] {
   const manifest = timeline.manifest;
-  const features = ["clip audio (output carries a silent AAC track)"];
+  const features: SkippedExportFeature[] = ["clip_audio"];
   if (manifest.title_card && Object.keys(manifest.title_card).length > 0) {
-    features.push("title card");
+    features.push("title_card");
   }
   if (manifest.has_subtitles) features.push("subtitles");
-  if (manifest.audio_tracks.length > 0) features.push("audio tracks (background music)");
+  if (manifest.audio_tracks.length > 0) features.push("audio_tracks");
   return features;
 }
 
