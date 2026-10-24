@@ -1,0 +1,298 @@
+import { CheckCircle2, Flag, FlagOff, Info, LoaderCircle, Play, Square, Star } from "lucide-react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { StateBadge } from "@/features/shot-board/components/shot-badges";
+import { TakeMedia } from "@/features/shot-board/components/take-media";
+import {
+  FRAME_PREVIEW_MAX_BYTES,
+  parseTakeCreatedAt,
+  takeLabel,
+  type ShotTake,
+} from "@/features/shot-board/takes";
+import { formatDateTime } from "@/lib/i18n/formatters";
+import { useMediaAspect } from "@/lib/media/aspect";
+import { cn } from "@/lib/utils";
+
+interface TakeStripProps {
+  takes: readonly ShotTake[];
+  /** True while a continuity form is open: the focused take stays put until it closes. */
+  locked?: boolean;
+  focusedTakeId: string | null;
+  /** Choosing takes for A/B compare: tiles show their A/B checkbox. */
+  compareMode?: boolean;
+  /** Take IDs chosen for A/B compare (at most two, in A/B order). */
+  compareIds: readonly string[];
+  onFocus: (takeId: string) => void;
+  onToggleCompare: (takeId: string) => void;
+  /** Extra tiles after the takes: the new-take tile and the A/B toggle. */
+  trailing?: ReactNode;
+}
+
+/** Every take of the shot under the viewer, as small frames; the focused one is shown large. */
+export function TakeStrip({
+  locked = false,
+  takes,
+  focusedTakeId,
+  compareMode = false,
+  compareIds,
+  onFocus,
+  onToggleCompare,
+  trailing,
+}: TakeStripProps) {
+  const { t } = useTranslation("shot-board");
+  const aspect = useMediaAspect();
+  return (
+    <ul
+      className="flex max-w-full items-end justify-center-safe gap-2.5 overflow-x-auto px-1 pt-1 pb-1"
+      aria-label={t("takes.strip")}
+    >
+      {takes.map((take) => {
+        const label = takeLabel(take);
+        const focused = take.id === focusedTakeId;
+        const compareIndex = compareIds.indexOf(take.id);
+        const inCompare = compareIndex >= 0;
+        return (
+          <li
+            key={take.id}
+            data-testid={`take-${take.id}`}
+            className="flex shrink-0 flex-col items-center gap-1"
+          >
+            <button
+              type="button"
+              onClick={() => onFocus(take.id)}
+              disabled={locked && !focused}
+              title={locked && !focused ? t("takes.closeFormFirst") : undefined}
+              aria-pressed={focused}
+              aria-label={t("takes.show", { label })}
+              aria-describedby={`${take.id}-state`}
+              className={cn(
+                "relative block overflow-hidden rounded-lg border-2 bg-media-well transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-40 disabled:hover:translate-y-0",
+                aspect.portrait ? "w-12" : "w-24",
+                focused ? "border-primary" : "border-transparent",
+              )}
+              style={{ aspectRatio: aspect.ratio }}
+            >
+              <TakeMedia
+                assetId={take.last_frame_asset_id}
+                label={t("frames.lastOf", { label })}
+                maxBytes={FRAME_PREVIEW_MAX_BYTES}
+                variant="cover"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent pt-3 pb-0.5 text-center font-mono text-xs font-semibold text-white"
+              >
+                T{take.take_number}
+              </span>
+              {take.is_selected && (
+                <Star
+                  className="absolute top-1 right-1 size-3 fill-white text-white"
+                  aria-hidden="true"
+                />
+              )}
+              {take.continuity_flagged && (
+                <Flag className="absolute top-1 left-1 size-3 text-warning" aria-hidden="true" />
+              )}
+            </button>
+            <span id={`${take.id}-state`} className="sr-only">
+              {[
+                take.is_selected && t("takes.selected"),
+                take.continuity_flagged && t("takes.flagged"),
+              ]
+                .filter(Boolean)
+                .join(", ")}
+            </span>
+            {compareMode && (
+              <label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={inCompare}
+                  disabled={!inCompare && compareIds.length >= 2}
+                  onChange={() => onToggleCompare(take.id)}
+                  className="size-3.5"
+                  aria-label={t("takes.compareToggle", { label })}
+                />
+                {inCompare ? (compareIndex === 0 ? "A" : "B") : "A/B"}
+              </label>
+            )}
+          </li>
+        );
+      })}
+      {trailing}
+    </ul>
+  );
+}
+
+interface TakeDetailProps {
+  take: ShotTake;
+  previewOpen: boolean;
+  busy: boolean;
+  actionsEnabled: boolean;
+  onTogglePreview: () => void;
+  onSelect: () => void;
+  onFlag: () => void;
+  onClearFlag: () => void;
+  /** The continuity flag form, when open for this take. */
+  children?: ReactNode;
+}
+
+/**
+ * Actions of the focused take under the viewer (play, select, continuity), with its provenance
+ * (created, model, task, account, notes) in an info popover.
+ */
+export function TakeDetail({
+  take,
+  previewOpen,
+  busy,
+  actionsEnabled,
+  onTogglePreview,
+  onSelect,
+  onFlag,
+  onClearFlag,
+  children,
+}: TakeDetailProps) {
+  const { t } = useTranslation("shot-board");
+  const label = takeLabel(take);
+  const createdAt = parseTakeCreatedAt(take.created_at);
+  const pill = "h-8 rounded-full px-3";
+  return (
+    <div data-testid={`take-detail-${take.id}`} className="space-y-3">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          className={cn(pill, "w-8 px-0")}
+          onClick={onTogglePreview}
+          aria-expanded={previewOpen}
+          aria-label={
+            previewOpen ? t("takes.hideNamed", { label }) : t("takes.previewNamed", { label })
+          }
+          title={previewOpen ? t("takes.hide") : t("takes.preview")}
+        >
+          {previewOpen ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+        </Button>
+        <span className="font-mono text-xs text-muted-foreground">{label}</span>
+        {take.is_selected && (
+          <StateBadge
+            tone="border border-success/30 bg-success/10 text-success"
+            testId="take-selected-badge"
+          >
+            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+            {t("takes.selected")}
+          </StateBadge>
+        )}
+        {take.continuity_flagged && (
+          <StateBadge
+            tone="border border-warning/30 bg-warning/10 text-warning"
+            testId="take-continuity-badge"
+          >
+            <Flag className="size-3.5" aria-hidden="true" />
+            {t("takes.flagged")}
+          </StateBadge>
+        )}
+        {!take.is_selected && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className={pill}
+            onClick={onSelect}
+            disabled={!actionsEnabled}
+            aria-label={t("takes.selectNamed", { label })}
+          >
+            {busy ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 aria-hidden="true" />
+            )}
+            {t("takes.selectTake")}
+          </Button>
+        )}
+        {take.continuity_flagged && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className={pill}
+            onClick={onClearFlag}
+            disabled={!actionsEnabled}
+            aria-label={t("takes.clearFlagNamed", { label })}
+          >
+            <FlagOff aria-hidden="true" />
+            {t("takes.clearFlag")}
+          </Button>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className={pill}
+          data-flag-take={take.id}
+          onClick={onFlag}
+          disabled={!actionsEnabled}
+          aria-label={
+            take.continuity_flagged
+              ? t("takes.editFlagNamed", { label })
+              : t("takes.flagNamed", { label })
+          }
+        >
+          <Flag aria-hidden="true" />
+          {take.continuity_flagged ? t("takes.editFlag") : t("takes.flag")}
+        </Button>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className={cn(pill, "w-8 px-0")}
+              aria-label={t("takes.infoNamed", { label })}
+              title={t("takes.info")}
+            >
+              <Info aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-80">
+            <dl className="grid gap-2 text-sm" data-testid={`take-info-${take.id}`}>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{t("takes.created")}</dt>
+                <dd className="break-words">
+                  {createdAt ? (
+                    <time dateTime={createdAt.toISOString()} data-testid="take-created-at">
+                      {formatDateTime(createdAt)}
+                    </time>
+                  ) : (
+                    <span data-testid="take-created-at">
+                      {take.created_at?.trim() || t("takes.notRecorded")}
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{t("takes.model")}</dt>
+                <dd className="font-medium break-all">{take.model_id}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{t("takes.task")}</dt>
+                <dd className="font-mono text-xs break-all">{take.task_id}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{t("takes.account")}</dt>
+                <dd className="break-all">{take.account_used ?? t("takes.notRecorded")}</dd>
+              </div>
+            </dl>
+          </PopoverContent>
+        </Popover>
+      </div>
+      {take.continuity_flagged && (
+        <p className="text-center text-xs text-muted-foreground" data-testid="take-notes">
+          <span className="font-medium text-foreground">{t("takes.notes")}:</span>{" "}
+          {take.director_notes || t("takes.none")}
+        </p>
+      )}
+      {children}
+    </div>
+  );
+}

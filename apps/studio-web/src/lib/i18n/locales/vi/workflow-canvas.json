@@ -1,37 +1,126 @@
 {
   "title": "Tự động hóa workflow",
-  "description": "Kiểm tra biểu đồ DAG của workflow và kích hoạt thực thi các nút tự động.",
-  "reload": "Tải lại workflow",
-  "reloading": "Đang tải lại...",
-  "runMode": "Chế độ chạy",
-  "runModes": {
-    "dry_run": "Chạy thử (Dry run)",
-    "full": "Chạy toàn bộ (Full)",
-    "from_here": "Chạy từ nút này",
-    "downstream": "Chạy các nút phía sau"
+  "description": "Nâng cao: xem pipeline sản xuất dựng sẵn dưới dạng đồ thị, chạy thử (dry-run) để xem thứ tự thực thi và cache hit, và đi qua từng cổng duyệt thủ công. Bản thân các shot được sinh ở stage Shot.",
+  "simulationBadge": "Mô phỏng",
+  "persistNote": "Đồ thị workflow đang hoạt động và vị trí các nút đã lưu được giữ trên máy chủ và tự nạp lại cho dự án này. Các lần chạy trên canvas này là mô phỏng máy trạng thái; việc sinh video thật diễn ra ở stage Shot.",
+  "retry": "Thử lại",
+  "loadResource": "workflow của dự án",
+  "create": {
+    "initializing": "Đang khởi tạo DAG...",
+    "createNew": "Tạo một workflow mới",
+    "createPipeline": "Tạo workflow pipeline",
+    "action": "tạo workflow",
+    "replaceTitle": "Tạo workflow mới và thay thế workflow đang hoạt động?",
+    "replaceAction": "Tạo và thay thế",
+    "replaceBody": "<mono>{{name}}</mono> (<mono>{{id}}</mono>) vẫn được lưu trên máy chủ, và workflow mới sẽ trở thành workflow đang hoạt động được nạp cho dự án này. Kết quả lần chạy gần nhất cũng sẽ bị xóa khỏi màn hình.",
+    "emptyTitle": "Tạo workflow pipeline dựng sẵn",
+    "emptyDescription": "Tạo một workflow cho dự án để xem thứ tự thực thi topo, hợp đồng cổng của từng nút, khóa cache Merkle và các cổng duyệt tương tác.",
+    "nameLabel": "Tên workflow",
+    "descriptionLabel": "Mô tả"
   },
-  "trigger": "Chạy workflow",
-  "triggering": "Đang khởi chạy...",
+  "layout": {
+    "save": "Lưu bố cục canvas",
+    "saveAction": "lưu bố cục canvas",
+    "saved": "Đã lưu bố cục canvas (v{{version}}); khóa cache Merkle không thay đổi.",
+    "dragHint": "Kéo một nút để di chuyển; bố cục mới được lưu khi bạn thả nút và không bao giờ làm đổi khóa cache Merkle. Dùng danh sách nút để chọn bằng bàn phím và thao tác với nút."
+  },
+  "summary": {
+    "nodes_one": "{{count}} nút",
+    "nodes_other": "{{count}} nút",
+    "edges_one": "{{count}} cạnh",
+    "edges_other": "{{count}} cạnh",
+    "id": "ID: {{id}}"
+  },
   "canvas": {
-    "autoLoadNotice": "Đã tự động nạp cấu trúc workflow DAG từ orchestrator.",
-    "loading": "Đang nạp workflow DAG...",
-    "emptyTitle": "Chưa có định nghĩa workflow",
-    "emptyDescription": "Dự án này chưa có biểu đồ DAG workflow nào được nạp.",
-    "nodeStates": {
-      "pending": "Chờ thực thi",
-      "running": "Đang chạy",
-      "succeeded": "Thành công",
-      "failed": "Thất bại",
-      "skipped": "Đã bỏ qua",
-      "waiting_approval": "Chờ duyệt thủ công"
+    "ariaLabel": "Canvas DAG của workflow",
+    "controls": "Bảng điều khiển canvas",
+    "zoomIn": "Phóng to",
+    "zoomOut": "Thu nhỏ",
+    "fitView": "Vừa khung nhìn",
+    "nodeDescription": "Nhấn Enter hoặc phím cách để chọn nút. Sau đó dùng các phím mũi tên để di chuyển nút.",
+    "nodeMoved": "Đã di chuyển nút đang chọn {{direction}}. Vị trí mới, x: {{x}}, y: {{y}}",
+    "directions": {
+      "up": "lên trên",
+      "down": "xuống dưới",
+      "left": "sang trái",
+      "right": "sang phải"
     },
-    "approveGate": "Duyệt cổng",
-    "approvingGate": "Đang duyệt...",
-    "gateApproved": "Đã duyệt cổng thủ công"
+    "handle": "Cổng nối",
+    "merkle": "Merkle: {{key}}",
+    "cacheHit": "Trúng cache Merkle"
   },
-  "errors": {
-    "loadFailed": "Không thể tải workflow: {{message}}",
-    "triggerFailed": "Không thể kích hoạt chạy workflow: {{message}}",
-    "approveFailed": "Không thể duyệt cổng thủ công: {{message}}"
+  "nodeList": {
+    "ariaLabel": "Các nút của workflow",
+    "title": "Các nút theo thứ tự thực thi"
+  },
+  "nodeStates": {
+    "idle": "Chờ",
+    "ready": "Sẵn sàng",
+    "blocked": "Bị chặn",
+    "queued": "Trong hàng đợi",
+    "running": "Đang chạy",
+    "waiting_approval": "Chờ duyệt",
+    "succeeded": "Thành công",
+    "failed": "Thất bại",
+    "canceled": "Đã hủy",
+    "skipped": "Đã bỏ qua",
+    "notRun": "Chưa chạy"
+  },
+  "runStatuses": {
+    "running": "Đang chạy",
+    "succeeded": "Thành công",
+    "waiting_approval": "Chờ duyệt",
+    "failed": "Thất bại"
+  },
+  "controls": {
+    "ariaLabel": "Điều khiển thực thi workflow",
+    "title": "Thực thi / lập kế hoạch workflow",
+    "runMode": "Chế độ chạy",
+    "runModes": {
+      "dry_run": "Chạy thử (chỉ lập kế hoạch)",
+      "from_here": "Từ nút đã chọn",
+      "downstream": "Nút đã chọn + phía sau",
+      "full": "Toàn bộ DAG"
+    },
+    "runModeHints": {
+      "dry_run": "Chỉ lập kế hoạch: tính thứ tự thực thi và cache hit mà không chạy nút nào. Lựa chọn mặc định an toàn.",
+      "from_here": "Chạy một phần, bắt đầu từ nút đã chọn.",
+      "downstream": "Chạy một phần gồm nút đã chọn và các nút phía sau nó.",
+      "full": "Chạy mô phỏng toàn bộ DAG; dừng tại các cổng ManualApproval."
+    },
+    "startNode": "Nút bắt đầu đã chọn: ",
+    "noneSelected": "Chưa chọn nút nào",
+    "forceRerun": "Buộc chạy lại (bỏ qua cache hit Merkle)",
+    "confirmFull_one": "Xác nhận chạy toàn bộ DAG trên cả {{count}} nút (dừng tại các cổng <code>ManualApproval</code>).",
+    "confirmFull_other": "Xác nhận chạy toàn bộ DAG trên cả {{count}} nút (dừng tại các cổng <code>ManualApproval</code>).",
+    "runAction": "chạy workflow",
+    "running": "Đang chạy DAG...",
+    "runDryRun": "Chạy kế hoạch dry-run",
+    "execute": "Thực thi ({{mode}})"
+  },
+  "inspector": {
+    "ariaLabel": "Trình kiểm tra nút",
+    "title": "Kiểm tra nút: ",
+    "cacheKey": "Khóa cache Merkle",
+    "state": "Trạng thái: ",
+    "logs": "Log",
+    "runFromHere": "Chạy từ nút này",
+    "approveGate": "Duyệt cổng",
+    "approveTitle": "Duyệt cổng thủ công {{id}}?",
+    "approving": "Đang duyệt...",
+    "approveAndResume": "Duyệt & tiếp tục",
+    "approveBody": "Không thể hoàn tác việc duyệt. Lần chạy sẽ tiếp tục cho đến cổng ManualApproval kế tiếp. Việc duyệt không được lưu cache, nên lần chạy sau sẽ lại dừng ở cổng này.",
+    "approveAction": "duyệt cổng thủ công"
+  },
+  "run": {
+    "ariaLabel": "Tóm tắt lần chạy",
+    "title": "Kết quả lần chạy gần nhất",
+    "runId": "Mã lần chạy",
+    "status": "Trạng thái",
+    "failed": "Lần chạy thất bại",
+    "failedUnknown": "Máy chủ không cho biết nút nào thất bại.",
+    "waiting": "Đang chờ người vận hành duyệt:",
+    "reviewGate": "Xem xét cổng {{id}}",
+    "planOrder": "Thứ tự kế hoạch thực thi"
   }
 }

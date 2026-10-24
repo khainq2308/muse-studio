@@ -96,11 +96,11 @@ describe("QueueMonitorPage with the real query client", () => {
     await advance(0);
     expect(screen.getByTestId("queue-task-task-a")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Làm mới" }));
     await advance(100);
     // A hung request no longer disables Refresh; clicking again cancels and restarts it.
-    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(screen.getByRole("button", { name: "Làm mới" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Làm mới" }));
     await advance(100);
     const callsAfterSecondClick = fetchMock.mock.calls.length;
     expect(callsAfterSecondClick).toBeGreaterThanOrEqual(3);
@@ -113,7 +113,7 @@ describe("QueueMonitorPage with the real query client", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(/timed out|hết thời gian/i);
     expect(screen.getByTestId("queue-task-task-a")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Làm mới" })).toBeEnabled();
     queryClient.clear();
   });
 

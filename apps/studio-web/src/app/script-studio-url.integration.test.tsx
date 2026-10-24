@@ -70,45 +70,37 @@ afterEach(() => {
 describe("Script & Story Bible URL state", () => {
   it("deep-links a view, and writes the selected view back to the URL", async () => {
     const user = userEvent.setup();
-    const router = mount("/projects/project-1/script-studio?view=script");
+    const router = mount("/projects/project-1/script-studio?view=import");
 
     // The URL wins over the data-derived default (this project has entries).
-    expect(
-      await screen.findByRole("tab", { name: /Script import|Nhập kịch bản/i }),
-    ).toHaveAttribute("aria-selected", "true");
+    const importPanel = await screen.findByTestId("script-import-panel");
+    await waitFor(() => expect(importPanel).toBeVisible());
 
-    await user.click(screen.getByRole("tab", { name: /^Story Bible/i }));
+    await user.click(screen.getByRole("button", { name: /Back to script|Quay lại kịch bản/i }));
     await waitFor(() =>
-      expect(router.state.location.href).toBe("/projects/project-1/script-studio?view=bible"),
+      expect(router.state.location.href).toBe("/projects/project-1/script-studio?view=script"),
     );
     expect(await screen.findByTestId("story-bible-entry-char_linh")).toBeVisible();
 
     // Browser back returns to the previous view.
     router.history.back();
-    await waitFor(() =>
-      expect(screen.getByRole("tab", { name: /Script import|Nhập kịch bản/i })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      ),
-    );
-    expect(router.state.location.search.view).toBe("script");
+    await waitFor(() => expect(importPanel).toBeVisible());
+    expect(router.state.location.search.view).toBe("import");
   });
 
-  it("drops an unknown view and does not carry the view to other modules", async () => {
+  it("drops an unknown or retired view and does not carry the view to other modules", async () => {
     const user = userEvent.setup();
-    const router = mount("/projects/project-1/script-studio?view=bogus");
+    const router = mount("/projects/project-1/script-studio?view=bible");
 
-    // Falls back to the data-derived default: the project has a Story Bible.
-    expect(await screen.findByRole("tab", { name: /^Story Bible/i })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    // Falls back to the data-derived default: the project has a Story Bible, so its script.
+    const doc = await screen.findByTestId("script-document");
+    await waitFor(() => expect(doc).toBeVisible());
     // The unknown value is dropped and the derived default written back, replacing the entry.
-    await waitFor(() => expect(router.state.location.search.view).toBe("bible"));
-    expect(router.state.location.href).toBe("/projects/project-1/script-studio?view=bible");
+    await waitFor(() => expect(router.state.location.search.view).toBe("script"));
+    expect(router.state.location.href).toBe("/projects/project-1/script-studio?view=script");
 
     const nav = screen.getByRole("navigation", { name: /Project modules|Module dự án/i });
-    await user.click(within(nav).getByRole("link", { name: "Shot Board" }));
+    await user.click(within(nav).getByRole("link", { name: "Shot" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/projects/project-1/shot-board"),
     );

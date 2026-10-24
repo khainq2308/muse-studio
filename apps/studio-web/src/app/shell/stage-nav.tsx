@@ -1,0 +1,84 @@
+import { Link } from "@tanstack/react-router";
+import { FolderCog, GitBranch, type LucideIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { PIPELINE_STAGES, type ProjectModule } from "@/app/project-modules";
+import { MODULE_TRANSLATION_KEYS } from "@/app/shell/module-labels";
+import { cn } from "@/lib/utils";
+
+const STAGE_LINK =
+  "inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] px-3.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const STAGE_IDLE = "text-muted-foreground hover:bg-accent hover:text-foreground";
+const STAGE_ACTIVE = "bg-primary font-semibold text-primary-foreground shadow-sm";
+
+const TOOL_ICONS: Partial<Record<ProjectModule, LucideIcon>> = {
+  "workflow-canvas": GitBranch,
+  settings: FolderCog,
+};
+
+/**
+ * Project navigation inside the top island: the production stages as a segmented control,
+ * then the advanced workflow and project settings as icon links. The generation queue opens
+ * from its own status pill; workspace tools live in the project switcher.
+ */
+export function StageNav({
+  projectId,
+  activeModule,
+}: {
+  projectId: string;
+  activeModule: ProjectModule | null;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <nav
+      aria-label={t("nav.projectModules")}
+      className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
+    >
+      <ol
+        aria-label={t("nav.steps.production")}
+        className="flex items-center gap-0.5 rounded-xl border border-border bg-secondary/60 p-1"
+      >
+        {PIPELINE_STAGES.map((module) => {
+          const active = module === activeModule;
+          return (
+            <li key={module}>
+              <Link
+                to="/projects/$projectId/$module"
+                params={{ projectId, module }}
+                aria-current={active ? "page" : undefined}
+                className={cn(STAGE_LINK, active ? STAGE_ACTIVE : STAGE_IDLE)}
+              >
+                {t(MODULE_TRANSLATION_KEYS[module])}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      <ul aria-label={t("nav.steps.moreTools")} className="flex items-center gap-0.5">
+        {(["workflow-canvas", "settings"] as const).map((module) => {
+          const Icon = TOOL_ICONS[module]!;
+          const active = module === activeModule;
+          const label = t(MODULE_TRANSLATION_KEYS[module]);
+          return (
+            <li key={module}>
+              <Link
+                to="/projects/$projectId/$module"
+                params={{ projectId, module }}
+                aria-current={active ? "page" : undefined}
+                aria-label={label}
+                title={label}
+                className={cn(
+                  STAGE_LINK,
+                  "w-9 justify-center px-0",
+                  active ? STAGE_ACTIVE : STAGE_IDLE,
+                )}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

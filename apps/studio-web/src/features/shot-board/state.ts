@@ -41,29 +41,11 @@ export const SHOT_CONTINUITY_MODES = [
   "frame_chain",
 ] as const satisfies readonly ShotContinuityMode[];
 
-export const SHOT_APPROVAL_LABELS: Record<ShotApprovalState, string> = {
-  draft: "Draft",
-  needs_review: "Needs review",
-  approved: "Approved",
-  rejected: "Rejected",
-};
-
 const SHOT_APPROVAL_TONES: Record<ShotApprovalState, string> = {
   draft: "border border-border bg-secondary text-secondary-foreground",
   needs_review: "border border-warning/30 bg-warning/10 text-warning",
   approved: "border border-success/30 bg-success/10 text-success",
   rejected: "border border-destructive/30 bg-destructive/10 text-destructive",
-};
-
-export const SHOT_GENERATION_LABELS: Record<ShotGenerationState, string> = {
-  not_started: "Not started",
-  blocked_reference: "Blocked: reference missing",
-  blocked_upstream_frame: "Blocked: upstream frame missing",
-  queued: "Queued",
-  running: "Running",
-  succeeded: "Succeeded",
-  failed: "Failed",
-  canceled: "Canceled",
 };
 
 const SHOT_GENERATION_TONES: Record<ShotGenerationState, string> = {
@@ -77,22 +59,21 @@ const SHOT_GENERATION_TONES: Record<ShotGenerationState, string> = {
   canceled: "border border-border bg-muted text-muted-foreground",
 };
 
-export const SHOT_CONTINUITY_LABELS: Record<ShotContinuityMode, string> = {
-  standard: "Standard",
-  frame_chain: "Frame chain",
-};
-
 const UNKNOWN_TONE = "border border-border bg-muted text-muted-foreground";
 
 function hasKey<T extends string>(record: Record<T, string>, key: string): key is T {
   return Object.prototype.hasOwnProperty.call(record, key);
 }
 
+function rawValue(value: string): string {
+  return String(value) || i18n.t("shot-board:states.empty");
+}
+
 /** A newer backend may add a state before the client is regenerated; show the raw value. */
 export function shotApprovalLabel(state: ShotApprovalState): string {
-  return hasKey(SHOT_APPROVAL_LABELS, state)
-    ? i18n.t(`shot-board:states.approval.${state}`, { defaultValue: SHOT_APPROVAL_LABELS[state] })
-    : `Unknown approval (${String(state) || "empty"})`;
+  return hasKey(SHOT_APPROVAL_TONES, state)
+    ? i18n.t(`shot-board:states.approval.${state}`)
+    : i18n.t("shot-board:states.unknownApproval", { value: rawValue(state) });
 }
 
 export function shotApprovalTone(state: ShotApprovalState): string {
@@ -100,11 +81,9 @@ export function shotApprovalTone(state: ShotApprovalState): string {
 }
 
 export function shotGenerationLabel(state: ShotGenerationState): string {
-  return hasKey(SHOT_GENERATION_LABELS, state)
-    ? i18n.t(`shot-board:states.generation.${state}`, {
-        defaultValue: SHOT_GENERATION_LABELS[state],
-      })
-    : `Unknown state (${String(state) || "empty"})`;
+  return hasKey(SHOT_GENERATION_TONES, state)
+    ? i18n.t(`shot-board:states.generation.${state}`)
+    : i18n.t("shot-board:states.unknownGeneration", { value: rawValue(state) });
 }
 
 export function shotGenerationTone(state: ShotGenerationState): string {
@@ -113,13 +92,13 @@ export function shotGenerationTone(state: ShotGenerationState): string {
 
 /** `ProjectShotOut.continuity_mode` is an untyped string in the contract; label known values. */
 export function shotContinuityLabel(mode: string): string {
-  return hasKey(SHOT_CONTINUITY_LABELS, mode)
-    ? i18n.t(`shot-board:states.continuity.${mode}`, { defaultValue: SHOT_CONTINUITY_LABELS[mode] })
-    : mode || "Unknown";
+  return isKnownContinuityMode(mode)
+    ? i18n.t(`shot-board:states.continuity.${mode}`)
+    : mode || i18n.t("shot-board:states.unknown");
 }
 
 export function isKnownContinuityMode(mode: string): mode is ShotContinuityMode {
-  return hasKey(SHOT_CONTINUITY_LABELS, mode);
+  return (SHOT_CONTINUITY_MODES as readonly string[]).includes(mode);
 }
 
 export function shotLintBlockers(issues: readonly ShotLintIssue[]): ShotLintIssue[] {
@@ -133,7 +112,9 @@ export function shotLintWarnings(issues: readonly ShotLintIssue[]): ShotLintIssu
 /** Short operator-facing label: "Shot 3 · Hero enters". */
 export function shotLabel(shot: Pick<ProjectShot, "sequence_index" | "title">): string {
   const title = shot.title.trim();
-  return title ? `Shot ${shot.sequence_index} · ${title}` : `Shot ${shot.sequence_index}`;
+  return title
+    ? i18n.t("shot-board:shotLabelWithTitle", { number: shot.sequence_index, title })
+    : i18n.t("shot-board:shotLabel", { number: shot.sequence_index });
 }
 
 export interface ShotSceneGroup {
@@ -264,16 +245,12 @@ export function mapShotUpdateError(error: unknown): ShotUpdateErrorMapping {
   if (!(error instanceof ApiError)) {
     return {
       fieldErrors: {},
-      formError:
-        error instanceof Error
-          ? i18n.t("shot-board:errors.saveShotFailed", {
-              message: error.message,
-              defaultValue: `Could not save the shot: ${error.message}`,
-            })
-          : i18n.t("shot-board:errors.saveShotFailed", {
-              message: "",
-              defaultValue: "Could not save the shot.",
-            }),
+      formError: i18n.t("shot-board:errors.saveShotFailed", {
+        message:
+          error instanceof Error && error.message
+            ? error.message
+            : i18n.t("shot-board:errors.unknownError"),
+      }),
     };
   }
   if (error.status === 401 || error.status === 403) {
@@ -282,22 +259,17 @@ export function mapShotUpdateError(error: unknown): ShotUpdateErrorMapping {
       formError:
         error.status === 403
           ? i18n.t("common:errors.actionPermissionDenied", {
-              action: "lưu shot",
-              defaultValue: "The current session does not have permission to edit shots.",
+              action: i18n.t("shot-board:actions.saveShot"),
             })
           : i18n.t("common:errors.actionTokenRejected", {
-              action: "lưu shot",
-              defaultValue:
-                "The admin token was rejected while saving the shot. Update the token and try again.",
+              action: i18n.t("shot-board:actions.saveShot"),
             }),
     };
   }
   if (error.status === 404) {
     return {
       fieldErrors: {},
-      formError: i18n.t("shot-board:errors.shotNotFound", {
-        defaultValue: "This shot no longer exists in the project. Refresh the shot list.",
-      }),
+      formError: i18n.t("shot-board:errors.shotNotFound"),
     };
   }
 
@@ -306,7 +278,8 @@ export function mapShotUpdateError(error: unknown): ShotUpdateErrorMapping {
   if (Array.isArray(error.detail)) {
     for (const item of error.detail) {
       if (!isRecord(item)) continue;
-      const message = typeof item.msg === "string" ? item.msg : "Invalid value.";
+      const message =
+        typeof item.msg === "string" ? item.msg : i18n.t("shot-board:errors.invalidValue");
       const location = Array.isArray(item.loc) ? item.loc : [];
       const field = location[0] === "body" ? location[1] : undefined;
       if (isShotEditField(field) && !fieldErrors[field]) fieldErrors[field] = message;
@@ -323,15 +296,9 @@ export function mapShotUpdateError(error: unknown): ShotUpdateErrorMapping {
   const hasFieldErrors = Object.keys(fieldErrors).length > 0;
   let formError: string | null = null;
   if (unmapped.length > 0) {
-    formError = i18n.t("shot-board:errors.saveShotFailed", {
-      message: unmapped.join("; "),
-      defaultValue: `The shot was not saved: ${unmapped.join("; ")}`,
-    });
+    formError = i18n.t("shot-board:errors.saveShotFailed", { message: unmapped.join("; ") });
   } else if (!hasFieldErrors) {
-    formError = i18n.t("shot-board:errors.saveShotFailed", {
-      message: error.message,
-      defaultValue: `The shot was not saved: ${error.message}`,
-    });
+    formError = i18n.t("shot-board:errors.saveShotFailed", { message: error.message });
   }
   return { fieldErrors, formError };
 }
@@ -432,25 +399,24 @@ export function batchTargetShots(shots: readonly ProjectShot[], scope: BatchScop
 export function generationErrorMessage(error: unknown, action: "enqueue" | "batch"): string {
   const errorKey =
     action === "batch" ? "shot-board:errors.batchFailed" : "shot-board:errors.enqueueFailed";
-  const defaultSubject =
-    action === "batch" ? "The batch was not launched" : "The shot was not queued";
   if (!(error instanceof ApiError)) {
-    const msg = error instanceof Error ? error.message : "";
-    return i18n.t(errorKey, {
-      message: msg,
-      defaultValue: msg ? `${defaultSubject}: ${msg}` : `${defaultSubject}.`,
-    });
+    const message = error instanceof Error ? error.message : "";
+    return i18n.t(errorKey, { message: message || i18n.t("shot-board:errors.unknownError") });
   }
   if (error.status === 401) {
     return i18n.t("common:errors.actionTokenRejected", {
-      action: action === "batch" ? "khởi tạo đợt sinh" : "đưa shot vào hàng đợi",
-      defaultValue: `${defaultSubject}: the admin token was rejected. Update the token and try again.`,
+      action: i18n.t(
+        action === "batch" ? "shot-board:actions.launchBatch" : "shot-board:actions.enqueue",
+      ),
     });
   }
   if (error.status === 403) {
     return i18n.t("common:errors.actionPermissionDenied", {
-      action: action === "batch" ? "khởi tạo đợt sinh" : "bắt đầu sinh",
-      defaultValue: `${defaultSubject}: the current session does not have permission to start generation.`,
+      action: i18n.t(
+        action === "batch"
+          ? "shot-board:actions.launchBatch"
+          : "shot-board:actions.startGeneration",
+      ),
     });
   }
   if (
@@ -459,11 +425,8 @@ export function generationErrorMessage(error: unknown, action: "enqueue" | "batc
     isRecord(error.detail) &&
     error.detail.code === "queue_dispatch_unavailable"
   ) {
-    const batchId = typeof error.detail.batch_id === "string" ? ` (${error.detail.batch_id})` : "";
-    return `The batch${batchId} was saved, but some tasks could not be scheduled yet: ${error.message}`;
+    const batch = typeof error.detail.batch_id === "string" ? ` (${error.detail.batch_id})` : "";
+    return i18n.t("shot-board:errors.batchDispatchUnavailable", { batch, message: error.message });
   }
-  return i18n.t(errorKey, {
-    message: error.message,
-    defaultValue: `${defaultSubject}: ${error.message}`,
-  });
+  return i18n.t(errorKey, { message: error.message });
 }

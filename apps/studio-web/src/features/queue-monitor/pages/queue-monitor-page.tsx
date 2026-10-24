@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { MessageCircleQuestionMark, RefreshCw } from "lucide-react";
 import { QueryState } from "@/components/shared/query-state";
@@ -10,7 +11,7 @@ import { useAwaitingInputAlert } from "@/features/queue-monitor/awaiting-input-a
 import {
   QUEUE_TASKS_PAGE_SIZE,
   QUEUE_TASK_STATES,
-  QUEUE_TASK_STATE_LABELS,
+  queueTaskStateLabel,
   type QueueTaskAction,
   type QueueTaskFilter,
   type QueueTaskReply,
@@ -18,13 +19,13 @@ import {
 import { queueReplyErrorMessage } from "@/features/queue-monitor/reply-errors";
 import { authErrorMessage } from "@/lib/api/errors";
 import { useSessionStore } from "@/lib/stores/session-store";
-import { PageHeader } from "@/components/shared/page-header";
 
 interface QueueMonitorPageProps {
   projectId: string;
 }
 
 export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
+  const { t } = useTranslation("queue-monitor");
   const [stateFilter, setStateFilter] = useState<QueueTaskFilter>("all");
   const [pageState, setPageState] = useState({ scope: projectId + ":all", offset: 0 });
   const scope = projectId + ":" + stateFilter;
@@ -129,7 +130,7 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
     actionMutation.error instanceof Error
       ? actionMutation.error.message
       : actionMutation.error
-        ? "Could not update the queue task."
+        ? t("actionErrorFallback")
         : null;
 
   return (
@@ -137,49 +138,60 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
       data-testid="queue-monitor-page"
       data-project-id={projectId}
       aria-labelledby="queue-monitor-heading"
-      className="space-y-6"
+      className="space-y-4"
     >
-      <PageHeader
-        title="Generation Queue"
-        headingId="queue-monitor-heading"
-        description="Every generation task of this project: follow progress, answer provider questions, and pause, resume or cancel tasks."
-        actions={
-          <>
-            <AwaitingInputNotifications />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={refreshQueue}
-              aria-busy={tasksQuery.isFetching}
-            >
-              <RefreshCw
-                className={cn("mr-2 size-4", tasksQuery.isFetching && "animate-spin")}
-                aria-hidden="true"
-              />
-              Refresh
-            </Button>
-          </>
-        }
-      />
+      <div className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
+        <div className="min-w-0">
+          <h1
+            id="queue-monitor-heading"
+            className="text-3xl font-semibold tracking-tight sm:text-4xl"
+          >
+            {t("title")}
+          </h1>
+          <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t("description")}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <AwaitingInputNotifications />
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-full"
+            onClick={refreshQueue}
+            aria-busy={tasksQuery.isFetching}
+          >
+            <RefreshCw
+              className={cn("size-4", tasksQuery.isFetching && "animate-spin")}
+              aria-hidden="true"
+            />
+            {t("refresh")}
+          </Button>
+        </div>
+      </div>
 
-      <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Queue summary">
-        <article className="rounded-xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Tasks in project</p>
+      <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label={t("summary.label")}>
+        <article className="glass rounded-2xl p-4">
+          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+            {t("summary.total")}
+          </p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.total_tasks ?? 0}</p>
         </article>
-        <article className="rounded-xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Active (queued, running, awaiting input)</p>
+        <article className="glass rounded-2xl p-4">
+          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+            {t("summary.active")}
+          </p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.active_tasks ?? 0}</p>
         </article>
-        <article className="rounded-xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Failed / timed out</p>
+        <article className="glass rounded-2xl p-4">
+          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+            {t("summary.failed")}
+          </p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.failed_tasks ?? 0}</p>
         </article>
       </div>
 
       <div className="flex flex-col gap-2 sm:max-w-xs">
         <label htmlFor="queue-state-filter" className="text-sm font-medium">
-          Filter by state
+          {t("filter.label")}
         </label>
         <select
           id="queue-state-filter"
@@ -191,14 +203,14 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
             setPageState({ scope: projectId + ":" + nextFilter, offset: 0 });
           }}
           className={cn(
-            "rounded-md border border-input bg-background px-3 py-2 text-sm",
+            "h-9 rounded-full border border-border bg-[var(--glass-strong)] px-3.5 text-sm",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
-          <option value="all">All states</option>
+          <option value="all">{t("filter.all")}</option>
           {QUEUE_TASK_STATES.map((state) => (
             <option key={state} value={state}>
-              {QUEUE_TASK_STATE_LABELS[state]}
+              {queueTaskStateLabel(state)}
             </option>
           ))}
         </select>
@@ -212,7 +224,7 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
             "text-sm text-destructive",
           )}
         >
-          Could not update queue task: {actionError}
+          {t("actionError", { message: actionError })}
         </div>
       )}
 
@@ -224,8 +236,9 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
             "text-sm text-destructive",
           )}
         >
-          Answer for task <span className="break-all font-medium">{visibleReplyError.taskId}</span>{" "}
-          was not sent: {visibleReplyError.message}
+          {t("replyErrorBefore")}
+          <span className="break-all font-medium">{visibleReplyError.taskId}</span>
+          {t("replyErrorAfter", { message: visibleReplyError.message })}
         </div>
       )}
 
@@ -234,15 +247,13 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
           role="status"
           data-testid="queue-awaiting-input-banner"
           className={cn(
-            "flex flex-col gap-3 rounded-lg border border-warning/50 bg-warning/10 p-4",
+            "flex flex-col gap-3 rounded-2xl border border-warning/50 bg-warning/10 p-4",
             "text-sm sm:flex-row sm:items-center sm:justify-between",
           )}
         >
           <p className="flex items-center gap-2 font-medium">
             <MessageCircleQuestionMark className="size-4 text-warning" aria-hidden="true" />
-            {awaitingInputCount === 1
-              ? "1 task in this project is waiting for your answer."
-              : `${awaitingInputCount} tasks in this project are waiting for your answer.`}
+            {t("awaitingBanner", { count: awaitingInputCount })}
           </p>
           {stateFilter !== "awaiting_input" && (
             <Button
@@ -255,32 +266,29 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
                 setPageState({ scope: projectId + ":awaiting_input", offset: 0 });
               }}
             >
-              Show only awaiting input
+              {t("showAwaitingOnly")}
             </Button>
           )}
         </div>
       )}
 
-      <section aria-label="Queue tasks" className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="font-semibold">Generation tasks</h3>
-          <span className="text-xs text-muted-foreground">
-            Auto-refresh backs off from 2s to 10s and stops after 30 minutes or when no task is
-            active in this project.
-          </span>
+      <section aria-label={t("tasks.label")} className="glass space-y-3 rounded-3xl p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 px-1">
+          <h2 className="text-lg font-semibold tracking-tight">{t("tasks.heading")}</h2>
+          <span className="text-xs text-muted-foreground">{t("tasks.autoRefresh")}</span>
         </div>
         <QueryState
           isLoading={tasksQuery.isPending || isPageOutOfRange}
           isError={tasksQuery.isError}
           hasData={Boolean(tasksQuery.data)}
           isEmpty={tasks.length === 0 && !isPageOutOfRange}
-          loadingMessage="Loading queue tasks..."
-          errorMessage={authErrorMessage(tasksQuery.error, activeAdminToken, "queue tasks")}
-          emptyTitle={stateFilter === "all" ? "No queue tasks yet" : "No matching queue tasks"}
+          loadingMessage={t("tasks.loading")}
+          errorMessage={authErrorMessage(tasksQuery.error, activeAdminToken, t("tasks.resource"))}
+          emptyTitle={stateFilter === "all" ? t("tasks.emptyTitle") : t("tasks.emptyFilteredTitle")}
           emptyDescription={
             stateFilter === "all"
-              ? "Generation tasks for this project will appear here when work is queued."
-              : "Try another state filter or refresh to check for matching tasks."
+              ? t("tasks.emptyDescription")
+              : t("tasks.emptyFilteredDescription")
           }
           onRetry={refreshQueue}
         >
@@ -297,12 +305,15 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
 
         {tasksQuery.data && !isPageOutOfRange && (total > QUEUE_TASKS_PAGE_SIZE || offset > 0) && (
           <nav
-            aria-label="Queue pagination"
+            aria-label={t("pagination.label")}
             className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <p role="status" className="text-sm text-muted-foreground">
-              Showing {total === 0 ? 0 : offset + 1}–{offset + tasks.length} of {total} matching
-              tasks
+              {t("pagination.status", {
+                from: total === 0 ? 0 : offset + 1,
+                to: offset + tasks.length,
+                total,
+              })}
             </p>
             <div className="flex items-center gap-2">
               <Button
@@ -312,7 +323,7 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
                 disabled={offset === 0}
                 onClick={() => setPageOffset(offset - QUEUE_TASKS_PAGE_SIZE)}
               >
-                Previous page
+                {t("pagination.previous")}
               </Button>
               <Button
                 type="button"
@@ -321,7 +332,7 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
                 disabled={!tasksQuery.data.has_more}
                 onClick={() => setPageOffset(offset + QUEUE_TASKS_PAGE_SIZE)}
               >
-                Next page
+                {t("pagination.next")}
               </Button>
             </div>
           </nav>

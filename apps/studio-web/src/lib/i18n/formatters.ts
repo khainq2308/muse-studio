@@ -75,3 +75,33 @@ export function formatNumber(
   const locale = getIntlLocale(language);
   return new Intl.NumberFormat(locale, options).format(value);
 }
+
+const RELATIVE_UNITS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
+  ["year", 365 * 24 * 3600],
+  ["month", 30 * 24 * 3600],
+  ["week", 7 * 24 * 3600],
+  ["day", 24 * 3600],
+  ["hour", 3600],
+  ["minute", 60],
+];
+
+/**
+ * Format how long ago (or until) a moment is, e.g. "8 phút trước", in the largest whole unit.
+ * Anything under a minute reads as "now". The phrase starts lowercase so it reads mid-sentence
+ * ("Cập nhật hôm qua"); Intl capitalises some Vietnamese phrases.
+ */
+export function formatRelativeTime(
+  value: Date | string | number | null | undefined,
+  now: number = Date.now(),
+  language?: string,
+): string {
+  const date = parseDateInput(value);
+  if (!date) return "";
+  const seconds = Math.round((date.getTime() - now) / 1000);
+  const format = new Intl.RelativeTimeFormat(getIntlLocale(language), { numeric: "auto" });
+  const match = RELATIVE_UNITS.find(([, size]) => Math.abs(seconds) >= size);
+  const phrase = match
+    ? format.format(Math.trunc(seconds / match[1]), match[0])
+    : format.format(0, "second");
+  return phrase.charAt(0).toLocaleLowerCase(getIntlLocale(language)) + phrase.slice(1);
+}

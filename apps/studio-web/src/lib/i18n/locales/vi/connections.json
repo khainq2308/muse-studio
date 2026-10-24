@@ -65,5 +65,25 @@
       "removing": "Đang xóa...",
       "removeConfirmAction": "Xóa tài khoản"
     }
+  },
+  "healthStates": {
+    "unknown": "Chưa rõ",
+    "healthy": "Hoạt động tốt",
+    "degraded": "Suy giảm",
+    "auth_error": "Lỗi xác thực",
+    "unavailable": "Không khả dụng"
+  },
+  "resources": {
+    "connections": "kết nối nhà cung cấp",
+    "accounts": "tài khoản của kết nối"
+  },
+  "actions": {
+    "createConnection": "tạo kết nối",
+    "testConnection": "kiểm tra kết nối",
+    "createAccount": "tạo tài khoản",
+    "enableAccount": "kích hoạt tài khoản",
+    "disableAccount": "vô hiệu hóa tài khoản",
+    "testAccount": "kiểm tra tài khoản",
+    "removeAccount": "xóa tài khoản"
   }
 }

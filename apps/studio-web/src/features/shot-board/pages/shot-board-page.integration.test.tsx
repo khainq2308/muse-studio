@@ -18,7 +18,7 @@ import {
   makeQueueTask,
 } from "@/features/shot-board/test-fixtures";
 import { useGenerationSettingsStore } from "@/features/shot-board/generation-settings-store";
-import { chooseConnection } from "@/features/shot-board/test-actions";
+import { closeGenerationSetup, openGenerationSetup } from "@/features/shot-board/test-actions";
 import { ShotBoardHarness } from "@/features/shot-board/test-harness";
 import { useSessionStore } from "@/lib/stores/session-store";
 
@@ -129,6 +129,7 @@ describe("ShotBoardPage", () => {
 
     const sceneOne = await screen.findByTestId("shot-scene-scene-1");
     expect(within(sceneOne).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(sceneOne).getByRole("heading", { name: "Cảnh 1" })).toBeInTheDocument();
     expect(within(screen.getByTestId("shot-scene-scene-2")).getAllByRole("listitem")).toHaveLength(
       1,
     );
@@ -136,10 +137,12 @@ describe("ShotBoardPage", () => {
     const chase = screen.getByTestId("shot-card-shot-2");
     expect(chase).toHaveAccessibleName("Shot 2 · Chase");
     expect(within(chase).getByTestId("shot-generation-state")).toHaveTextContent(
-      "Bị chặn: thiếu khung hình trước",
+      "Bị chặn: thiếu frame của shot trước",
     );
     expect(within(chase).getByTestId("shot-approval-state")).toHaveTextContent("Cần xem lại");
-    expect(within(chase).getByTestId("shot-continuity")).toHaveTextContent("Frame chain");
+    expect(within(chase).getByTestId("shot-continuity")).toHaveTextContent("Nối frame");
+    // Thumbnails carry the label as their accessible name, with no title text under them.
+    expect(screen.getByTestId("shot-rail")).not.toHaveTextContent("Chase");
     // The first shot is open by default.
     expect(screen.getByTestId("shot-card-shot-1")).toHaveAttribute("aria-current", "true");
     expect(chase).not.toHaveAttribute("aria-current");
@@ -152,24 +155,27 @@ describe("ShotBoardPage", () => {
       within(panel).getByRole("heading", { level: 3, name: "Shot 2 · Chase" }),
     ).toBeInTheDocument();
     expect(within(panel).getByTestId("shot-generation-state")).toHaveTextContent(
-      "Bị chặn: thiếu khung hình trước",
+      "Bị chặn: thiếu frame của shot trước",
     );
-    // No takes: the panel opens on Details, which shows the stored fields read-only.
-    expect(await within(panel).findByRole("tab", { name: "Details" })).toHaveAttribute(
+    // The inspector opens on the compiled prompt; the stored fields are one tab away.
+    expect(within(panel).getByRole("tab", { name: /^Prompt & lint/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    await waitFor(() =>
-      expect(within(panel).getByRole("tab", { name: /^Takes/ })).toHaveTextContent("Takes0"),
-    );
+    // Takes live on the stage under the viewer, not behind a tab.
+    expect(within(panel).queryByRole("tab", { name: /^Takes/ })).not.toBeInTheDocument();
+    expect(await within(panel).findByTestId("shot-take-review-shot-2")).toBeInTheDocument();
+    await user.click(within(panel).getByRole("tab", { name: "Chi tiết" }));
     const details = within(panel).getByTestId("shot-details");
     expect(within(details).getByTestId("shot-first-frame")).toHaveTextContent("asset-ff");
-    expect(details).toHaveTextContent("Nối khung hình");
+    expect(details).toHaveTextContent("Nối frame");
     expect(details).toHaveTextContent("Shot 1 · Hero enters");
     expect(within(panel).queryByTestId("shot-predecessor-warning")).not.toBeInTheDocument();
 
-    // No dead Storyboard/Shot Editor toggle, and no implied soundtrack.
-    expect(screen.queryByRole("button", { name: "Storyboard" })).not.toBeInTheDocument();
+    // The focus layout has no toolbar: no filter, and the storyboard is one icon button away.
+    expect(screen.queryByRole("group", { name: "Lọc shot" })).not.toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Storyboard" })).toBeInTheDocument();
+    // No dead Shot Editor toggle or soundtrack.
     expect(screen.queryByRole("button", { name: "Shot Editor" })).not.toBeInTheDocument();
     // Module links live in the project navigation, not repeated inside the page.
     expect(screen.queryByRole("navigation", { name: "Related modules" })).not.toBeInTheDocument();
@@ -185,12 +191,44 @@ describe("ShotBoardPage", () => {
     );
     mount();
 
-    expect(await screen.findByText("Cần có token quản trị để đọc shots.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Cần có token quản trị để đọc danh sách shot."),
+    ).toBeInTheDocument();
     cleanup();
 
     stubApi(() => ({ status: 200, body: [] }));
     mount();
     expect(await screen.findByText("Chưa có shot nào")).toBeInTheDocument();
+  });
+
+  it("keeps an unsaved shot edit while switching inspector tabs", async () => {
+    const user = userEvent.setup();
+    stubApi(boardHandler());
+    mount();
+
+    await user.click(await screen.findByRole("tab", { name: "Chi tiết" }));
+    await user.click(await screen.findByRole("button", { name: "Chỉnh sửa Shot 1 · Hero enters" }));
+    const duration = within(screen.getByTestId("shot-edit-panel-shot-1")).getByLabelText(
+      "Thời lượng (giây)",
+    );
+    await user.clear(duration);
+    await user.type(duration, "9");
+
+    await user.click(screen.getByRole("tab", { name: /^Prompt & lint/ }));
+    await user.click(screen.getByRole("tab", { name: "Continuity" }));
+    expect(
+      within(screen.getByTestId("shot-edit-panel-shot-1")).getByLabelText("Thời lượng (giây)"),
+    ).toHaveValue(9);
+  });
+
+  it("moves focus to the new shot's heading after Next", async () => {
+    const user = userEvent.setup();
+    stubApi(boardHandler());
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: /^Shot sau: / }));
+    const panel = await screen.findByTestId("shot-workspace-shot-2");
+    expect(within(panel).getByRole("heading", { level: 3, name: "Shot 2 · Chase" })).toHaveFocus();
   });
 
   it("maps a 422 PATCH response to the field and then shows the recompiled prompt", async () => {
@@ -223,12 +261,13 @@ describe("ShotBoardPage", () => {
     });
     mount();
 
-    await user.click(await screen.findByRole("button", { name: "Edit Shot 1 · Hero enters" }));
+    await user.click(await screen.findByRole("tab", { name: "Chi tiết" }));
+    await user.click(await screen.findByRole("button", { name: "Chỉnh sửa Shot 1 · Hero enters" }));
     const panel = screen.getByTestId("shot-edit-panel-shot-1");
-    const duration = within(panel).getByLabelText("Duration (seconds)");
+    const duration = within(panel).getByLabelText("Thời lượng (giây)");
     await user.clear(duration);
     await user.type(duration, "8");
-    await user.click(within(panel).getByRole("button", { name: "Save shot" }));
+    await user.click(within(panel).getByRole("button", { name: "Lưu shot" }));
 
     expect(
       await within(panel).findByText("Input should be less than or equal to 600"),
@@ -239,7 +278,7 @@ describe("ShotBoardPage", () => {
 
     await user.clear(duration);
     await user.type(duration, "9");
-    await user.click(within(panel).getByRole("button", { name: "Save shot" }));
+    await user.click(within(panel).getByRole("button", { name: "Lưu shot" }));
     expect(await within(panel).findByTestId("shot-review-prompt")).toHaveTextContent(
       "close-up handheld shot of the hero running",
     );
@@ -273,25 +312,30 @@ describe("ShotBoardPage", () => {
     });
     mount();
 
-    const generate = await screen.findByRole("button", { name: "Generate Shot 1 · Hero enters" });
+    const generate = await screen.findByRole("button", { name: "Sinh take Shot 1 · Hero enters" });
     expect(generate).toBeDisabled();
-    await chooseConnection(user, "conn-mock");
-    expect(screen.getByLabelText("Model")).toHaveValue("muse-video-mock-v1");
-    expect(screen.getByTestId("connection-cost-label")).toHaveTextContent(
-      "Mock provider: no provider cost.",
+    const setup = await openGenerationSetup(user);
+    await user.selectOptions(setup.getByLabelText("Kết nối"), "conn-mock");
+    expect(setup.getByLabelText("Model")).toHaveValue("muse-video-mock-v1");
+    expect(setup.getByTestId("connection-cost-label")).toHaveTextContent(
+      "Provider mock: không tốn chi phí provider.",
     );
+    await closeGenerationSetup(user);
+    expect(generate).toBeEnabled();
 
     await user.click(generate);
     // The confirmation opens inside the selected shot's panel, under its header.
     const workspace = screen.getByTestId("shot-workspace-shot-1");
     const dialog = within(workspace).getByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Queue video generation for Shot 1 · Hero enters?");
-    expect(dialog).toHaveTextContent("Mock provider (no provider cost)");
-    await user.click(within(dialog).getByRole("button", { name: "Confirm and queue" }));
+    expect(dialog).toHaveTextContent(
+      "Đưa yêu cầu sinh video cho Shot 1 · Hero enters vào hàng đợi?",
+    );
+    expect(dialog).toHaveTextContent("Provider mock (không tốn chi phí provider)");
+    await user.click(within(dialog).getByRole("button", { name: "Xác nhận và đưa vào hàng đợi" }));
 
     const result = await within(workspace).findByTestId("shot-enqueue-result");
-    expect(result).toHaveTextContent("matched an existing task task-old (state: failed)");
-    expect(result).toHaveTextContent("No new generation was started.");
+    expect(result).toHaveTextContent("trùng với tác vụ đã có: task-old (trạng thái: failed)");
+    expect(result).toHaveTextContent("Không có lượt sinh mới nào được bắt đầu.");
     await waitFor(() =>
       expect(requests.find((request) => request.method === "POST")?.body).toEqual({
         shot_id: "shot-1",
@@ -306,6 +350,149 @@ describe("ShotBoardPage", () => {
   });
 });
 
+describe("ShotBoardPage composer", () => {
+  it("saves a changed action before opening the generate confirmation and shows a 422 on the composer", async () => {
+    const user = userEvent.setup();
+    let patchCount = 0;
+    const base = boardHandler();
+    const requests = stubApi((request) => {
+      if (
+        request.method === "PATCH" &&
+        request.pathname === "/api/v1/projects/project-1/shots/shot-1"
+      ) {
+        patchCount += 1;
+        return patchCount === 1
+          ? {
+              status: 422,
+              body: {
+                detail: [
+                  {
+                    type: "string_too_long",
+                    loc: ["body", "action"],
+                    msg: "String should have at most 4000 characters",
+                  },
+                ],
+                category: "validation",
+                retryable: false,
+              },
+            }
+          : { status: 200, body: makeReview({ id: "shot-1" }) };
+      }
+      if (request.method === "POST" && request.pathname === "/api/v1/queue/tasks") {
+        return { status: 201, body: makeEnqueuedTask({ id: "t-new", created_new: true }) };
+      }
+      return base(request);
+    });
+    mount();
+
+    const workspace = await screen.findByTestId("shot-workspace-shot-1");
+    const composer = within(screen.getByTestId("shot-composer"));
+    const action = composer.getByRole("textbox", { name: "Mô tả hành động của shot" });
+    expect(action).toHaveValue(shots[0]!.action);
+    const generate = await composer.findByRole("button", {
+      name: "Sinh take Shot 1 · Hero enters",
+    });
+    await waitFor(() => expect(generate).toBeEnabled());
+
+    await user.clear(action);
+    await user.type(action, "  Hero sprints through the rain  ");
+    await user.click(generate);
+
+    // The save is rejected: the error shows on the composer and nothing is confirmed or queued.
+    expect(await composer.findByRole("alert")).toHaveTextContent(
+      "String should have at most 4000 characters",
+    );
+    expect(within(workspace).queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(requests.filter((r) => r.method === "PATCH").map((r) => r.body)).toEqual([
+      { action: "Hero sprints through the rain" },
+    ]);
+    expect(action).toHaveValue("  Hero sprints through the rain  ");
+    expect(generate).toBeEnabled();
+
+    // Retrying saves again (trimmed) and only then opens the confirmation.
+    await user.click(generate);
+    const confirm = await within(workspace).findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("Shot 1 · Hero enters");
+    expect(composer.queryByRole("alert")).not.toBeInTheDocument();
+    expect(requests.filter((r) => r.method === "PATCH").map((r) => r.body)).toEqual([
+      { action: "Hero sprints through the rain" },
+      { action: "Hero sprints through the rain" },
+    ]);
+    expect(requests.filter((r) => r.method === "POST")).toHaveLength(0);
+
+    await user.click(within(confirm).getByRole("button", { name: "Xác nhận và đưa vào hàng đợi" }));
+    await waitFor(() =>
+      expect(requests.filter((r) => r.method === "POST").map((r) => r.body)).toEqual([
+        expect.objectContaining({ shot_id: "shot-1", force_retry: false }),
+      ]),
+    );
+    // The PATCH happened before the enqueue.
+    const methods = requests.map((r) => r.method);
+    expect(methods.lastIndexOf("PATCH")).toBeLessThan(methods.indexOf("POST"));
+  });
+
+  it("does not overwrite an action saved in the shot editor when generating afterwards", async () => {
+    const user = userEvent.setup();
+    let savedAction = shots[0]!.action;
+    const base = boardHandler();
+    const requests = stubApi((request) => {
+      const { method, pathname } = request;
+      if (method === "GET" && pathname === "/api/v1/projects/project-1/shots") {
+        return {
+          status: 200,
+          body: shots.map((item) =>
+            item.id === "shot-1" ? { ...item, action: savedAction } : item,
+          ),
+        };
+      }
+      if (method === "PATCH" && pathname === "/api/v1/projects/project-1/shots/shot-1") {
+        savedAction = (request.body as { action: string }).action;
+        return { status: 200, body: makeReview({ id: "shot-1" }) };
+      }
+      return base(request);
+    });
+    mount();
+
+    await user.click(await screen.findByRole("tab", { name: "Chi tiết" }));
+    await user.click(await screen.findByRole("button", { name: "Chỉnh sửa Shot 1 · Hero enters" }));
+    const panel = screen.getByTestId("shot-edit-panel-shot-1");
+    const editorAction = within(panel).getByLabelText("Hành động");
+    await user.clear(editorAction);
+    await user.type(editorAction, "Saved in the editor");
+    await user.click(within(panel).getByRole("button", { name: "Lưu shot" }));
+    await within(panel).findByTestId("shot-review-prompt");
+
+    // The untouched composer follows the saved action once shots reload.
+    const composerAction = within(screen.getByTestId("shot-composer")).getByRole("textbox", {
+      name: "Mô tả hành động của shot",
+    });
+    await waitFor(() => expect(composerAction).toHaveValue("Saved in the editor"));
+    await user.click(within(panel).getByRole("button", { name: /^Đóng/ }));
+
+    await user.click(screen.getByRole("button", { name: "Sinh take Shot 1 · Hero enters" }));
+    await screen.findByRole("alertdialog");
+    // Only the editor's save was sent; Generate did not write the old action back.
+    expect(requests.filter((r) => r.method === "PATCH").map((r) => r.body)).toEqual([
+      { action: "Saved in the editor" },
+    ]);
+  });
+
+  it("opens the generate confirmation without saving when the action is unchanged", async () => {
+    const user = userEvent.setup();
+    const requests = stubApi(boardHandler());
+    mount();
+
+    const workspace = await screen.findByTestId("shot-workspace-shot-1");
+    const generate = await within(workspace).findByRole("button", {
+      name: "Sinh take Shot 1 · Hero enters",
+    });
+    await waitFor(() => expect(generate).toBeEnabled());
+    await user.click(generate);
+    expect(await within(workspace).findByRole("alertdialog")).toBeInTheDocument();
+    expect(requests.filter((r) => r.method === "PATCH")).toHaveLength(0);
+  });
+});
+
 describe("ShotBoardPage workspace navigation", () => {
   it("opens the shot named by the URL and writes rail and tab choices back to it", async () => {
     const user = userEvent.setup();
@@ -315,34 +502,33 @@ describe("ShotBoardPage workspace navigation", () => {
     const panel = await screen.findByTestId("shot-workspace-shot-3");
     expect(screen.getByTestId("shot-card-shot-3")).toHaveAttribute("aria-current", "true");
     expect(screen.getByTestId("shot-card-shot-1")).not.toHaveAttribute("aria-current");
-    // The shot has a take, so the panel opens on Takes.
-    await waitFor(() =>
-      expect(within(panel).getByRole("tab", { name: /^Takes/ })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      ),
-    );
+    // Its take is on the stage; the inspector opens on the compiled prompt.
     expect(await within(panel).findByTestId("take-take-9")).toBeInTheDocument();
+    expect(within(panel).getByRole("tab", { name: /^Prompt & lint/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
-    await user.click(within(panel).getByRole("tab", { name: /^Prompt & lint/ }));
+    await user.click(within(panel).getByRole("tab", { name: "Chi tiết" }));
     expect(onNavigate).toHaveBeenLastCalledWith(
-      { shot: "shot-3", tab: "prompt" },
+      { shot: "shot-3", tab: "details" },
       { replace: true },
     );
+    await user.click(within(panel).getByRole("tab", { name: /^Prompt & lint/ }));
     expect(within(panel).getByTestId("shot-prompt-final")).toHaveTextContent(
       "wide static shot of the hero walking into the hall",
     );
-    expect(within(panel).getByText("Prompt Linter: không có vấn đề")).toBeInTheDocument();
+    expect(within(panel).getByTestId("shot-prompt-lint-state")).toHaveTextContent(
+      "Không có lỗi lint",
+    );
 
     await user.click(screen.getByTestId("shot-card-shot-2"));
     // Selecting a shot pushes a history entry and resets the tab to the shot's default.
     expect(onNavigate).toHaveBeenLastCalledWith({ shot: "shot-2" }, undefined);
     const chase = await screen.findByTestId("shot-workspace-shot-2");
-    await waitFor(() =>
-      expect(within(chase).getByRole("tab", { name: "Details" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      ),
+    expect(within(chase).getByRole("tab", { name: /^Prompt & lint/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
   });
 
@@ -354,7 +540,7 @@ describe("ShotBoardPage workspace navigation", () => {
     expect(screen.getByRole("note")).toHaveTextContent(
       "Shot shot-deleted không có trong dự án; hiển thị shot đầu tiên.",
     );
-    expect(screen.getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Chi tiết" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("moves focus through the navigator with the keyboard and opens the focused shot", async () => {
@@ -377,28 +563,28 @@ describe("ShotBoardPage workspace navigation", () => {
     expect(await screen.findByTestId("shot-workspace-shot-2")).toBeInTheDocument();
 
     // Tabs follow the ARIA tabs pattern: arrows move between them and activate the focused tab.
-    const details = await screen.findByRole("tab", { name: "Details" });
+    const details = await screen.findByRole("tab", { name: "Chi tiết" });
     details.focus();
     await user.keyboard("{ArrowRight}");
-    const prompt = screen.getByRole("tab", { name: /^Prompt & lint/ });
-    expect(prompt).toHaveFocus();
-    expect(prompt).toHaveAttribute("aria-selected", "true");
+    const continuity = screen.getByRole("tab", { name: "Continuity" });
+    expect(continuity).toHaveFocus();
+    expect(continuity).toHaveAttribute("aria-selected", "true");
     expect(onNavigate).toHaveBeenLastCalledWith(
-      { shot: "shot-2", tab: "prompt" },
+      { shot: "shot-2", tab: "continuity" },
       { replace: true },
     );
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tab", { name: /^Takes/ })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: /^Prompt & lint/ })).toHaveFocus();
 
     // Previous/next step through the navigator order.
-    await user.click(screen.getByRole("button", { name: "Next shot: Shot 3 · Rooftop" }));
+    await user.click(screen.getByRole("button", { name: "Shot sau: Shot 3 · Rooftop" }));
     expect(await screen.findByTestId("shot-workspace-shot-3")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next shot" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Previous shot: Shot 2 · Chase" }));
+    expect(screen.getByRole("button", { name: "Shot sau" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Shot trước: Shot 2 · Chase" }));
     expect(await screen.findByTestId("shot-workspace-shot-2")).toBeInTheDocument();
   });
 
-  it("filters the navigator by real shot fields and keeps the open shot visible in the panel", async () => {
+  it("filters the storyboard by real shot fields while the focus rail always lists every shot", async () => {
     const user = userEvent.setup();
     const approvedShots = [
       ...shots.slice(0, 2),
@@ -416,36 +602,78 @@ describe("ShotBoardPage workspace navigation", () => {
         ? { status: 200, body: approvedShots }
         : boardHandler()(request),
     );
-    mount();
+    const { onNavigate } = mount({ layout: "board" });
 
-    const filters = await screen.findByRole("group", { name: "Filter shots" });
-    expect(within(filters).getByRole("button", { name: "All 3" })).toHaveAttribute(
+    expect(await screen.findByRole("heading", { level: 1, name: "Shot" })).toBeInTheDocument();
+    const storyboard = await screen.findByTestId("shot-storyboard");
+    const card = (title: string) =>
+      within(screen.getByTestId("shot-storyboard")).queryByRole("button", {
+        name: new RegExp(title),
+      });
+    expect(card("Hero enters")).toBeInTheDocument();
+    expect(within(storyboard).getAllByRole("listitem")).toHaveLength(3);
+    // The first shot is the open one.
+    expect(card("Hero enters")).toHaveAttribute("aria-current", "true");
+
+    const filters = screen.getByRole("group", { name: "Lọc shot" });
+    expect(within(filters).getByRole("button", { name: "Tất cả 3" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(within(filters).getByRole("button", { name: "Needs take 2" })).toBeInTheDocument();
+    expect(within(filters).getByRole("button", { name: "Cần take 2" })).toBeInTheDocument();
 
-    await user.click(within(filters).getByRole("button", { name: "Blocked 1" }));
-    expect(screen.queryByTestId("shot-card-shot-1")).not.toBeInTheDocument();
-    expect(screen.getByTestId("shot-card-shot-2")).toBeInTheDocument();
-    expect(screen.queryByTestId("shot-card-shot-3")).not.toBeInTheDocument();
-    // Shot 1 stays open in the panel and the rail says why it is not listed.
-    expect(screen.getByTestId("shot-workspace-shot-1")).toBeInTheDocument();
+    await user.click(within(filters).getByRole("button", { name: "Bị chặn 1" }));
+    expect(card("Hero enters")).not.toBeInTheDocument();
+    expect(card("Chase")).toBeInTheDocument();
+    expect(card("Rooftop")).not.toBeInTheDocument();
+
+    await user.click(within(filters).getByRole("button", { name: "Đã duyệt 1" }));
+    expect(card("Rooftop")).toBeInTheDocument();
+    expect(card("Chase")).not.toBeInTheDocument();
+
+    await user.click(within(filters).getByRole("button", { name: "Cần take 2" }));
+    expect(card("Hero enters")).toBeInTheDocument();
+    expect(card("Chase")).toBeInTheDocument();
+    expect(card("Rooftop")).not.toBeInTheDocument();
+
+    // The focus layout's rail ignores the storyboard filter.
+    await user.click(screen.getByRole("button", { name: "Tập trung" }));
+    expect(onNavigate).toHaveBeenLastCalledWith(
+      { shot: "shot-1", tab: undefined, layout: undefined },
+      { replace: true },
+    );
+    expect(await screen.findByTestId("shot-workspace-shot-1")).toBeInTheDocument();
+    for (const id of ["shot-1", "shot-2", "shot-3"]) {
+      expect(screen.getByTestId(`shot-card-${id}`)).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("group", { name: "Lọc shot" })).not.toBeInTheDocument();
+
+    // Back on the storyboard the filter is still applied; opening a card focuses that shot.
+    await user.click(
+      within(screen.getByTestId("shot-workspace-shot-1")).getByRole("button", {
+        name: "Storyboard",
+      }),
+    );
+    expect(onNavigate).toHaveBeenLastCalledWith(
+      { shot: "shot-1", tab: undefined, layout: "board" },
+      { replace: true },
+    );
     expect(
-      within(screen.getByRole("navigation", { name: "Shot navigator" })).getByRole("note"),
-    ).toHaveTextContent('Shot 1 · Hero enters is open but hidden by the "Blocked" filter.');
-
-    await user.click(within(filters).getByRole("button", { name: "Approved 1" }));
-    expect(screen.getByTestId("shot-card-shot-3")).toBeInTheDocument();
-    expect(screen.queryByTestId("shot-card-shot-2")).not.toBeInTheDocument();
-
-    await user.click(within(filters).getByRole("button", { name: "Needs take 2" }));
-    expect(screen.getByTestId("shot-card-shot-1")).toBeInTheDocument();
-    expect(screen.getByTestId("shot-card-shot-2")).toBeInTheDocument();
-    expect(screen.queryByTestId("shot-card-shot-3")).not.toBeInTheDocument();
+      within(await screen.findByRole("group", { name: "Lọc shot" })).getByRole("button", {
+        name: "Cần take 2",
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await user.click(card("Chase")!);
+    expect(onNavigate).toHaveBeenLastCalledWith({ shot: "shot-2" }, undefined);
+    expect(
+      within(await screen.findByTestId("shot-workspace-shot-2")).getByRole("heading", {
+        level: 3,
+        name: "Shot 2 · Chase",
+      }),
+    ).toHaveFocus();
   });
 
-  it("keeps batch launch behind a toggle in the toolbar", async () => {
+  it("opens batch launch in a dialog from the storyboard dock", async () => {
     const user = userEvent.setup();
     const base = boardHandler();
     stubApi((request) =>
@@ -461,16 +689,29 @@ describe("ShotBoardPage workspace navigation", () => {
     );
     mount();
 
-    const toggle = await screen.findByRole("button", { name: "Sinh media hàng loạt" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    // Only the storyboard has the batch dock.
+    await screen.findByTestId("shot-workspace-shot-1");
+    expect(screen.queryByRole("button", { name: "Sinh media hàng loạt" })).not.toBeInTheDocument();
+    cleanup();
+    mount({ layout: "board" });
+
+    const open = await screen.findByRole("button", { name: "Sinh media hàng loạt" });
+    expect(open).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.getByText("3 shot chưa có take · 1 bị chặn sẽ được bỏ qua")).toBeInTheDocument();
     expect(screen.queryByTestId("batch-launch-panel")).not.toBeInTheDocument();
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByTestId("batch-launch-panel")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Launch batch" })).toBeDisabled();
+    await user.click(open);
+    const dialog = await screen.findByRole("dialog", { name: "Sinh media hàng loạt" });
+    expect(within(dialog).getByTestId("batch-launch-panel")).toBeInTheDocument();
+    // No connection is chosen yet, so nothing can launch.
+    expect(within(dialog).getByRole("button", { name: "Khởi chạy hàng loạt" })).toBeDisabled();
+
+    await user.click(within(dialog).getByRole("button", { name: "Xong" }));
+    await waitFor(() => expect(screen.queryByTestId("batch-launch-panel")).not.toBeInTheDocument());
+    // Focus returns to the dock button that opened the dialog.
+    await waitFor(() => expect(open).toHaveFocus());
   });
 
-  it("opens Details when the take list fails, marks the Takes tab and does not refetch in a loop", async () => {
+  it("shows a take list failure on the stage with Retry and does not refetch in a loop", async () => {
     const user = userEvent.setup();
     const requests = stubApi((request) =>
       request.pathname === "/api/v1/queue/shots/shot-1/takes"
@@ -480,56 +721,64 @@ describe("ShotBoardPage workspace navigation", () => {
     mount();
 
     const panel = await screen.findByTestId("shot-workspace-shot-1");
-    const takesTab = within(panel).getByRole("tab", { name: /^Takes/ });
-    await waitFor(() => expect(takesTab).toHaveAccessibleName("Takes (failed to load)"));
-    expect(within(panel).getByRole("tab", { name: "Details" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    const review = await within(panel).findByTestId("shot-take-review-shot-1");
+    expect(await within(review).findByRole("alert")).toHaveTextContent(
+      "Không thể tải danh sách take: Database unavailable",
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
     const takeLoads = () =>
       requests.filter((request) => request.pathname === "/api/v1/queue/shots/shot-1/takes").length;
     expect(takeLoads()).toBe(1);
 
-    // Opening the tab retries once and shows the error with Retry.
-    await user.click(takesTab);
-    const review = await within(panel).findByTestId("shot-take-review-shot-1");
-    expect(await within(review).findByRole("alert")).toHaveTextContent(
-      "Không thể tải danh sách take: Database unavailable",
-    );
-    expect(within(review).getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
-    expect(takeLoads()).toBe(2);
+    await user.click(within(review).getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(takeLoads()).toBe(2));
   });
 });
 
 describe("ShotBoardPage generation setup and queue status", () => {
-  it("uses the only enabled connection, summarized in one line, and keeps it across remounts", async () => {
+  it("uses the only enabled connection, summarized on the model chip, and keeps it across remounts", async () => {
+    const user = userEvent.setup();
     stubApi(boardHandler());
     mount();
 
-    const summary = await screen.findByTestId("generation-setup-summary");
-    await waitFor(() => expect(summary).toHaveTextContent("Generating with Mock studio"));
-    expect(summary).toHaveTextContent("mock, no provider cost");
-    expect(summary).toHaveTextContent("muse-video-mock-v1");
-    expect(screen.queryByLabelText("Connection")).not.toBeInTheDocument();
+    // Focus layout: the chip sits in the composer and names the model and connection.
+    const composer = within(await screen.findByTestId("shot-composer"));
+    const chip = await composer.findByRole("button", { name: "muse-video-mock-v1 · Mock studio" });
+    expect(chip).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.queryByLabelText("Kết nối")).not.toBeInTheDocument();
     expect(
-      await screen.findByRole("button", { name: "Generate Shot 1 · Hero enters" }),
+      await screen.findByRole("button", { name: "Sinh take Shot 1 · Hero enters" }),
     ).toBeEnabled();
 
-    // A choice made by the user survives leaving and re-entering the module.
-    const user = userEvent.setup();
-    await user.click(
-      within(screen.getByTestId("generation-setup")).getByRole("button", { name: "Change" }),
+    // The chip opens the setup dialog with the chosen connection.
+    await user.click(chip);
+    const setup = within(await screen.findByTestId("generation-setup"));
+    expect(screen.getByRole("dialog", { name: "Cấu hình sinh take" })).toBeInTheDocument();
+    expect(setup.getByLabelText("Kết nối")).toHaveValue("conn-mock");
+    expect(setup.getByTestId("connection-cost-label")).toHaveTextContent(
+      "Provider mock: không tốn chi phí provider.",
     );
-    await user.selectOptions(screen.getByLabelText("Single-shot output"), "image");
+    // A choice made by the user survives leaving and re-entering the module.
+    await user.selectOptions(setup.getByLabelText("Đầu ra khi sinh một shot"), "image");
+    expect(setup.getByLabelText("Model")).toHaveValue("muse-image-mock-v1");
+    await closeGenerationSetup(user);
+    expect(chip).toHaveAccessibleName("muse-image-mock-v1 · Mock studio");
+    // Focus returns to the chip that opened the setup.
+    await waitFor(() => expect(chip).toHaveFocus());
     cleanup();
+
     stubApi(boardHandler());
-    mount();
-    const remounted = await screen.findByTestId("generation-setup-summary");
-    await waitFor(() => expect(remounted).toHaveTextContent("Image"));
+    mount({ layout: "board" });
+    // Storyboard layout: the same chip is in the header.
+    const summary = await screen.findByTestId("generation-setup-summary");
+    await waitFor(() => expect(summary).toHaveTextContent("muse-image-mock-v1 · Mock studio"));
+    await user.click(summary);
+    const remounted = within(await screen.findByTestId("generation-setup"));
+    expect(remounted.getByLabelText("Đầu ra khi sinh một shot")).toHaveValue("image");
   });
 
-  it("shows live generation activity with a link to the queue", async () => {
+  it("shows the selected shot's live task in the inspector with a link to the queue", async () => {
+    const user = userEvent.setup();
     const base = boardHandler();
     stubApi((request) =>
       request.method === "GET" && request.pathname === "/api/v1/queue/tasks"
@@ -541,7 +790,6 @@ describe("ShotBoardPage generation setup and queue status", () => {
                 makeQueueTask({ id: "t-ask", shot_id: "shot-2", state: "awaiting_input" }),
                 makeQueueTask({ id: "t-bad", shot_id: "shot-3", state: "failed" }),
               ],
-              // All-time failures are not what the bar reports.
               { failed_tasks: 9 },
             ),
           }
@@ -549,12 +797,31 @@ describe("ShotBoardPage generation setup and queue status", () => {
     );
     mount();
 
-    const bar = await screen.findByTestId("generation-activity");
-    expect(bar).toHaveTextContent("1 task queued or running");
-    expect(bar).toHaveTextContent("1 task waiting for your answer");
-    expect(bar).toHaveTextContent("1 shot's latest generation failed");
+    const running = await screen.findByTestId("shot-latest-task");
+    expect(running).toHaveTextContent("Đang chạy");
+    expect(running).toHaveTextContent("t-run");
     // The router Link is mocked in this file; the real href is covered by the route tests.
-    expect(within(bar).getByRole("link", { name: /Open Generation Queue/ })).toBeInTheDocument();
+    expect(
+      within(running).getByRole("link", { name: /Mở Hàng đợi sinh media/ }),
+    ).toBeInTheDocument();
+    // A running task cannot be restarted from here.
+    expect(within(running).queryByRole("button", { name: "Bắt đầu tác vụ mới" })).toBeNull();
+
+    await user.click(screen.getByTestId("shot-card-shot-2"));
+    const waiting = await within(await screen.findByTestId("shot-workspace-shot-2")).findByTestId(
+      "shot-latest-task",
+    );
+    expect(waiting).toHaveTextContent("Chờ phản hồi");
+    expect(waiting).toHaveTextContent(
+      "Provider đang chờ phản hồi. Trả lời trong Hàng đợi sinh media để tiếp tục.",
+    );
+
+    await user.click(screen.getByTestId("shot-card-shot-3"));
+    const failed = await within(await screen.findByTestId("shot-workspace-shot-3")).findByTestId(
+      "shot-latest-task",
+    );
+    expect(failed).toHaveTextContent("Thất bại");
+    expect(within(failed).getByRole("button", { name: "Bắt đầu tác vụ mới" })).toBeEnabled();
   });
 
   it("explains the selected shot's failed task and starts a new task only after confirmation", async () => {
@@ -585,20 +852,20 @@ describe("ShotBoardPage generation setup and queue status", () => {
     mount();
 
     const latest = await screen.findByTestId("shot-latest-task");
-    expect(latest).toHaveTextContent("Failed");
-    expect(latest).toHaveTextContent("automatic tries 3 of 3");
+    expect(latest).toHaveTextContent("Thất bại");
+    expect(latest).toHaveTextContent("lần thử tự động 3/3");
     expect(within(latest).getByTestId("shot-latest-task-error")).toHaveTextContent(
       "Provider rejected the prompt. (provider_rejected)",
     );
-    expect(latest).toHaveTextContent(/marked this error as permanent/);
+    expect(latest).toHaveTextContent(/đánh dấu lỗi này là vĩnh viễn/);
 
-    await user.click(within(latest).getByRole("button", { name: "Start a new task" }));
+    await user.click(within(latest).getByRole("button", { name: "Bắt đầu tác vụ mới" }));
     const confirm = screen.getByRole("alertdialog");
-    expect(confirm).toHaveTextContent("Start a new video generation task for Shot 1");
-    expect(confirm).toHaveTextContent(/always creates a new task/);
+    expect(confirm).toHaveTextContent("Bắt đầu tác vụ sinh video mới cho Shot 1");
+    expect(confirm).toHaveTextContent(/luôn tạo tác vụ mới/);
     expect(requests.filter((r) => r.method === "POST")).toHaveLength(0);
 
-    await user.click(within(confirm).getByRole("button", { name: "Confirm new task" }));
+    await user.click(within(confirm).getByRole("button", { name: "Xác nhận tác vụ mới" }));
     await waitFor(() =>
       expect(requests.filter((r) => r.method === "POST").map((r) => r.body)).toEqual([
         expect.objectContaining({ shot_id: "shot-1", force_retry: true }),
@@ -623,13 +890,13 @@ describe("ShotBoardPage generation setup and queue status", () => {
     );
     mount();
 
-    await user.click(await screen.findByRole("button", { name: "Generate Shot 1 · Hero enters" }));
-    await user.click(screen.getByRole("button", { name: "Confirm and queue" }));
+    await user.click(await screen.findByRole("button", { name: "Sinh take Shot 1 · Hero enters" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận và đưa vào hàng đợi" }));
     const result = await screen.findByTestId("shot-enqueue-result");
-    expect(result).toHaveTextContent("No new generation was started.");
+    expect(result).toHaveTextContent("Không có lượt sinh mới nào được bắt đầu.");
 
-    await user.click(within(result).getByRole("button", { name: "Start a new task" }));
-    await user.click(screen.getByRole("button", { name: "Confirm new task" }));
+    await user.click(within(result).getByRole("button", { name: "Bắt đầu tác vụ mới" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận tác vụ mới" }));
     await waitFor(() =>
       expect(
         requests
@@ -659,20 +926,28 @@ describe("ShotBoardPage generation setup and queue status", () => {
 
       const shotLoads = () =>
         requests.filter((r) => r.pathname === "/api/v1/projects/project-1/shots").length;
-      expect(await screen.findByTestId("generation-activity")).toHaveTextContent(
-        "1 task queued or running",
-      );
+      const takeLoads = () =>
+        requests.filter((r) => r.pathname === "/api/v1/queue/shots/shot-1/takes").length;
+      expect(await screen.findByTestId("shot-latest-task")).toHaveTextContent("Đang chạy");
       expect(shotLoads()).toBe(1);
+      const takesBefore = takeLoads();
       // The task poll (2 s while active) sees it finish; shots reload before their own 5 s poll.
       await vi.advanceTimersByTimeAsync(2_500);
       await waitFor(() => expect(shotLoads()).toBe(2));
-      await waitFor(() => expect(screen.queryByTestId("generation-activity")).toBeNull());
+      await waitFor(() => expect(takeLoads()).toBeGreaterThan(takesBefore));
+      await waitFor(() =>
+        expect(screen.getByTestId("shot-latest-task")).toHaveTextContent("Thành công"),
+      );
+      // Nothing is active any more, so shots stop polling.
+      const settled = shotLoads();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(shotLoads()).toBe(settled);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("stops polling shots with the task query's 30-minute window and says so", async () => {
+  it("polls shots while a task is active and stops with the task query's 30-minute window", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const base = boardHandler();
@@ -688,16 +963,24 @@ describe("ShotBoardPage generation setup and queue status", () => {
           : base(request),
       );
       mount();
-      await screen.findByTestId("generation-activity");
+      await screen.findByTestId("shot-latest-task");
 
       const loads = (path: string) => requests.filter((r) => r.pathname === path).length;
+      // While the task is active, shots refresh every 5 s.
+      const shotsAtStart = loads("/api/v1/projects/project-1/shots");
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(loads("/api/v1/projects/project-1/shots")).toBeGreaterThanOrEqual(shotsAtStart + 2);
+
       await vi.advanceTimersByTimeAsync(31 * 60_000);
       const shotsAtExpiry = loads("/api/v1/projects/project-1/shots");
       const tasksAtExpiry = loads("/api/v1/queue/tasks");
       await vi.advanceTimersByTimeAsync(10 * 60_000);
       expect(loads("/api/v1/projects/project-1/shots")).toBe(shotsAtExpiry);
       expect(loads("/api/v1/queue/tasks")).toBe(tasksAtExpiry);
-      expect(screen.getByTestId("auto-refresh-stopped")).toHaveTextContent("Auto-refresh stopped");
+      // The page says it stopped refreshing and offers a manual refresh.
+      expect(screen.getByTestId("shot-board-refresh-stopped")).toHaveTextContent(
+        "Đã dừng tự động làm mới",
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -714,9 +997,16 @@ describe("ShotBoardPage generation setup and queue status", () => {
       );
       mount();
 
-      const bar = await screen.findByTestId("generation-activity");
-      expect(bar).toHaveTextContent("Could not load generation status.");
-      expect(within(bar).getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+      await screen.findByTestId("shot-workspace-shot-1");
+      const alert = await screen.findByText(
+        "Phiên làm việc hiện tại không có quyền đọc trạng thái sinh media. Kết nối bằng token quản trị có đủ quyền.",
+      );
+      expect(alert).toHaveAttribute("role", "alert");
+      // The alert sits at the top of the page, above the shots.
+      expect(
+        alert.compareDocumentPosition(screen.getByTestId("shot-rail")) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       const shotLoads = () =>
         requests.filter((r) => r.pathname === "/api/v1/projects/project-1/shots").length;
       const before = shotLoads();
@@ -740,10 +1030,10 @@ describe("ShotBoardPage generation setup and queue status", () => {
     );
     mount();
 
-    await screen.findByText("Choose a provider connection to generate.");
-    const shortcuts = screen.getAllByRole("button", { name: "Set up generation" });
+    await screen.findByText("Chọn một kết nối provider để sinh take.");
+    const shortcuts = screen.getAllByRole("button", { name: "Cài đặt sinh media" });
     // The last one sits next to the disabled Generate button.
     await user.click(shortcuts[shortcuts.length - 1]!);
-    await waitFor(() => expect(screen.getByLabelText("Connection")).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText("Kết nối")).toHaveFocus());
   });
 });

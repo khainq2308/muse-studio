@@ -7,6 +7,7 @@ import { router } from "@/app/router";
 import { apiRetryDelay, shouldRetryApiRequest } from "@/lib/api/errors";
 import { registerSessionCacheReset } from "@/lib/api/session-cache";
 import { useSessionStore } from "@/lib/stores/session-store";
+import { initTheme } from "@/lib/stores/theme-store";
 import "./styles/globals.css";
 
 const queryClient = new QueryClient({
@@ -19,6 +20,11 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// Apply the stored theme before React renders. The document paints the dark default until this
+// module runs (CSP forbids an inline <head> script), so a stored light choice can flash dark once.
+const stopFollowingSystemTheme = initTheme();
+import.meta.hot?.dispose(stopFollowingSystemTheme);
 
 // Only authenticated resource data is session-scoped. Keep health/status queries intact.
 registerSessionCacheReset(queryClient, useSessionStore);

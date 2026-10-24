@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, Info, Scissors, Trash2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,12 +75,12 @@ function NumberField({
         )}
       />
       {hint && (
-        <p id={`${id}-hint`} className="text-[11px] text-muted-foreground">
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="text-[11px] text-destructive">
+        <p id={`${id}-error`} className="text-xs text-destructive">
           {error}
         </p>
       )}
@@ -116,6 +117,7 @@ export function ClipInspector({
   onMove,
   onRemove,
 }: ClipInspectorProps) {
+  const { t } = useTranslation("timeline-editor");
   const transitionId = useId();
   const [confirmingRemoveKey, setConfirmingRemoveKey] = useState<string | null>(null);
   const isFirst = index === 0;
@@ -126,42 +128,49 @@ export function ClipInspector({
     <div className="space-y-3">
       <dl className="space-y-1.5 text-xs">
         <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">Clip</dt>
+          <dt className="text-muted-foreground">{t("clipInspector.clip")}</dt>
           <dd className="font-mono font-semibold">
-            #{index + 1} of {count}
-            {clip.savedPosition !== index + 1 ? ` (saved as #${clip.savedPosition})` : ""}
+            {t("clipInspector.position", { n: index + 1, count })}
+            {clip.savedPosition !== index + 1
+              ? t("clipInspector.savedAs", { n: clip.savedPosition })
+              : ""}
           </dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">Shot</dt>
+          <dt className="text-muted-foreground">{t("clipInspector.shot")}</dt>
           <dd className="min-w-0 truncate font-mono">{clip.shotId ?? "—"}</dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">Take</dt>
-          <dd className="min-w-0 truncate font-mono">{clip.takeId ?? "unassigned"}</dd>
+          <dt className="text-muted-foreground">{t("clipInspector.take")}</dt>
+          <dd className="min-w-0 truncate font-mono">
+            {clip.takeId ?? t("clipInspector.unassigned")}
+          </dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">Starts at</dt>
+          <dt className="text-muted-foreground">{t("clipInspector.startsAt")}</dt>
           <dd className="font-mono">{formatTimecode(layout?.startSeconds ?? 0, fps)}</dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">Effective duration</dt>
+          <dt className="text-muted-foreground">{t("clipInspector.effectiveDuration")}</dt>
           <dd className="font-mono" data-testid="clip-effective-duration">
-            {formatSeconds(effective)} of {formatSeconds(clip.sourceDurationSeconds)} source
+            {t("clipInspector.effectiveValue", {
+              effective: formatSeconds(effective),
+              source: formatSeconds(clip.sourceDurationSeconds),
+            })}
           </dd>
         </div>
       </dl>
 
-      {errors.source && <p className="text-[11px] text-destructive">{errors.source}</p>}
+      {errors.source && <p className="text-xs text-destructive">{errors.source}</p>}
 
       <fieldset className="space-y-2 border-t border-border pt-2.5" disabled={disabled}>
         <legend className="flex items-center gap-1.5 text-xs font-semibold">
           <Scissors className="size-3.5 text-primary" aria-hidden="true" />
-          Trim
+          {t("clipInspector.trim")}
         </legend>
         <div className="grid grid-cols-2 gap-2">
           <NumberField
-            label="Trim start (s)"
+            label={t("clipInspector.trimStart")}
             value={clip.trimStartSeconds}
             min={0}
             max={MAX_TRIM_SECONDS}
@@ -169,7 +178,7 @@ export function ClipInspector({
             onChange={(value) => onPatch({ trimStartSeconds: value })}
           />
           <NumberField
-            label="Trim end (s)"
+            label={t("clipInspector.trimEnd")}
             value={clip.trimEndSeconds}
             min={0}
             max={MAX_TRIM_SECONDS}
@@ -178,18 +187,18 @@ export function ClipInspector({
           />
         </div>
         {errors.trims && (
-          <p role="alert" className="text-[11px] text-destructive">
+          <p role="alert" className="text-xs text-destructive">
             {errors.trims}
           </p>
         )}
       </fieldset>
 
       <fieldset className="space-y-2 border-t border-border pt-2.5" disabled={disabled}>
-        <legend className="text-xs font-semibold">Transition and placement</legend>
+        <legend className="text-xs font-semibold">{t("clipInspector.placement")}</legend>
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1 text-xs">
             <label htmlFor={transitionId} className="font-medium">
-              Transition in
+              {t("clipInspector.transitionIn")}
             </label>
             <select
               id={transitionId}
@@ -203,12 +212,12 @@ export function ClipInspector({
               }
               className="h-8 w-full rounded-lg border border-input bg-background px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
-              <option value="hard_cut">Hard cut</option>
-              <option value="cross_dissolve">Cross dissolve</option>
+              <option value="hard_cut">{t("clipInspector.hardCut")}</option>
+              <option value="cross_dissolve">{t("clipInspector.crossDissolve")}</option>
             </select>
           </div>
           <NumberField
-            label="Dissolve (s)"
+            label={t("clipInspector.dissolve")}
             value={
               isFirst || clip.transitionType === "hard_cut" ? 0 : clip.transitionDurationSeconds
             }
@@ -220,27 +229,21 @@ export function ClipInspector({
           />
         </div>
         {isFirst && (
-          <p className="text-[11px] text-muted-foreground">
-            The first clip always opens with a hard cut.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("clipInspector.firstClipHardCut")}</p>
         )}
         <NumberField
-          label="Gap before clip (s)"
+          label={t("clipInspector.gapBefore")}
           value={clip.gapBeforeSeconds}
           min={0}
           error={errors.gap}
-          hint={
-            isFirst
-              ? "Black lead-in before the first clip. 0 starts the sequence at 00:00:00."
-              : "Black gap after the previous clip ends. 0 places the clip right after it."
-          }
+          hint={isFirst ? t("clipInspector.gapHintFirst") : t("clipInspector.gapHint")}
           onChange={(value) => onPatch({ gapBeforeSeconds: value })}
         />
       </fieldset>
 
       {serverError && (
-        <p role="alert" className="text-[11px] text-destructive">
-          Server rejected this clip: {serverError}
+        <p role="alert" className="text-xs text-destructive">
+          {t("clipInspector.serverRejected", { message: serverError })}
         </p>
       )}
 
@@ -253,7 +256,7 @@ export function ClipInspector({
           onClick={() => onMove(index - 1)}
         >
           <ArrowLeft aria-hidden="true" />
-          Move left
+          {t("clipInspector.moveLeft")}
         </Button>
         <Button
           type="button"
@@ -263,7 +266,7 @@ export function ClipInspector({
           onClick={() => onMove(index + 1)}
         >
           <ArrowRight aria-hidden="true" />
-          Move right
+          {t("clipInspector.moveRight")}
         </Button>
         <Button
           type="button"
@@ -274,14 +277,14 @@ export function ClipInspector({
           onClick={() => setConfirmingRemoveKey(clip.key)}
         >
           <Trash2 aria-hidden="true" />
-          Remove from sequence
+          {t("clipInspector.remove")}
         </Button>
       </div>
 
       {isConfirmingRemove && (
         <ConfirmActionDialog
-          title={`Remove clip #${index + 1} from the draft?`}
-          confirmLabel="Remove clip"
+          title={t("clipInspector.removeTitle", { n: index + 1 })}
+          confirmLabel={t("clipInspector.removeConfirm")}
           destructive
           onConfirm={() => {
             setConfirmingRemoveKey(null);
@@ -289,18 +292,13 @@ export function ClipInspector({
           }}
           onCancel={() => setConfirmingRemoveKey(null)}
         >
-          <p>
-            Shot {clip.shotId ?? "custom"} is only removed from the timeline when you save clip
-            edits. “Discard changes” restores every saved clip. The shot and its takes are not
-            deleted.
-          </p>
+          <p>{t("clipInspector.removeBody", { shot: clip.shotId ?? t("clipInspector.custom") })}</p>
         </ConfirmActionDialog>
       )}
 
-      <p className="flex items-start gap-1.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
+      <p className="flex items-start gap-1.5 border-t border-border pt-2.5 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
-        Moving a clip places it right after its new neighbour; a gap you typed in this draft moves
-        with it. No in-browser preview: export and download the verified MP4 to review the cut.
+        {t("clipInspector.moveNote")}
       </p>
     </div>
   );

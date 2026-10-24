@@ -87,7 +87,7 @@ describe("Shot Board URL state", () => {
     expect(router.state.location.href).toBe("/projects/project-1/shot-board?shot=shot-3");
     expect(await screen.findByTestId("shot-workspace-shot-3")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: "Details" }));
+    await user.click(screen.getByRole("tab", { name: "Chi tiết" }));
     await waitFor(() =>
       expect(router.state.location.search).toEqual({ shot: "shot-3", tab: "details" }),
     );
@@ -100,21 +100,41 @@ describe("Shot Board URL state", () => {
     expect(await screen.findByTestId("shot-workspace-shot-2")).toBeInTheDocument();
   });
 
+  it("deep-links the storyboard layout and writes layout switches back to the URL", async () => {
+    const user = userEvent.setup();
+    const router = mount("/projects/project-1/shot-board?layout=board");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Shot" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Lọc shot" })).toBeInTheDocument();
+    expect(screen.queryByTestId("shot-workspace-shot-1")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Tập trung" }));
+    await waitFor(() =>
+      expect(router.state.location.href).toBe("/projects/project-1/shot-board?shot=shot-1"),
+    );
+    const panel = await screen.findByTestId("shot-workspace-shot-1");
+    await user.click(within(panel).getByRole("button", { name: "Storyboard" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ shot: "shot-1", layout: "board" }),
+    );
+  });
+
   it("drops invalid search values and does not carry them to another module", async () => {
     const user = userEvent.setup();
-    const router = mount("/projects/project-1/shot-board?tab=storyboard");
+    const router = mount("/projects/project-1/shot-board?tab=storyboard&layout=grid");
 
     const panel = await screen.findByTestId("shot-workspace-shot-1");
-    // validateSearch drops the unknown tab, so the default tab is used.
+    // validateSearch drops the unknown tab and layout, so the default tab and focus layout are used.
     expect(router.state.matches[router.state.matches.length - 1]?.search).toEqual({});
-    expect(within(panel).getByRole("tab", { name: "Details" })).toHaveAttribute(
+    expect(within(panel).getByRole("tab", { name: /^Prompt & lint/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );
 
-    await user.click(screen.getAllByRole("link", { name: "Open Generation Queue" })[0]!);
+    // The page has no toolbar links any more; leave through the project's stage navigation.
+    await user.click(screen.getByRole("link", { name: "Dựng" }));
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/projects/project-1/queue-monitor"),
+      expect(router.state.location.pathname).toBe("/projects/project-1/timeline-editor"),
     );
     expect(router.state.location.search).toEqual({});
   });

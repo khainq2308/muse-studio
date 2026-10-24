@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import i18n from "@/lib/i18n";
 
 /**
  * Operator alerts for tasks waiting on an answer. The provider gateway gives up on an
@@ -12,7 +13,9 @@ export type NotificationSupport = NotificationPermission | "unsupported";
 
 /** Tab title with an awaiting-input prefix; the base title when nothing is waiting. */
 export function awaitingInputTitle(baseTitle: string, count: number): string {
-  return count > 0 ? `(${count}) Awaiting input · ${baseTitle}` : baseTitle;
+  return count > 0
+    ? i18n.t("queue-monitor:notifications.tabTitle", { count, title: baseTitle })
+    : baseTitle;
 }
 
 /** Notify only when the count grows after a known baseline, never on the first load or a poll. */
@@ -35,11 +38,8 @@ export function notifyAwaitingInput(count: number): void {
   const api = notificationApi();
   if (!api || api.permission !== "granted") return;
   try {
-    const notification = new api("MuseStudio needs your answer", {
-      body:
-        count === 1
-          ? "1 task is waiting for your answer. The provider gives up after 30 minutes."
-          : `${count} tasks are waiting for your answer. The provider gives up after 30 minutes.`,
+    const notification = new api(i18n.t("queue-monitor:notifications.title"), {
+      body: i18n.t("queue-monitor:notifications.body", { count }),
       tag: AWAITING_INPUT_NOTIFICATION_TAG,
     });
     notification.onclick = () => {

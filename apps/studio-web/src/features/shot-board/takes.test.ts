@@ -70,8 +70,8 @@ describe("flagErrorFeedback", () => {
     expect(feedback).toEqual({
       outcomeUnknown: true,
       message:
-        "Yêu cầu sinh lại bị từ chối: Shot has blockers. Cờ báo lỗi có thể đã được " +
-        "lưu; hãy làm mới danh sách take.",
+        "Yêu cầu sinh lại bị từ chối: Shot has blockers. Cờ continuity có thể đã được " +
+        "lưu; hãy làm mới danh sách take để kiểm tra trước khi thử lại.",
     });
   });
 
@@ -80,13 +80,13 @@ describe("flagErrorFeedback", () => {
       flagErrorFeedback(new ApiError({ status: 0, detail: "t", category: "timeout" }), false),
     ).toEqual({
       outcomeUnknown: false,
-      message: "Chưa lưu được báo lỗi nhất quán: the request timed out. Try again.",
+      message: "Chưa lưu được cờ continuity: yêu cầu đã quá thời gian. Hãy thử lại.",
     });
     expect(
       flagErrorFeedback(new ApiError({ status: 400, detail: "Connection disabled" }), true),
     ).toEqual({
       outcomeUnknown: false,
-      message: "Chưa lưu được báo lỗi nhất quán: Connection disabled",
+      message: "Chưa lưu được cờ continuity: Connection disabled",
     });
   });
 });
@@ -145,12 +145,12 @@ describe("take helpers", () => {
     [
       new ApiError({ status: 404, detail: "Connection không tồn tại." }),
       "flag",
-      /shot, take or connection was not found \(Connection không tồn tại\.\)/,
+      /^Chưa lưu được cờ continuity: không tìm thấy shot, take hoặc kết nối \(Connection không tồn tại\.\)\. Hãy làm mới và thử lại\.$/,
     ],
     [
       new ApiError({ status: 422, detail: "Shot has lint blockers" }),
       "flag",
-      /^Chưa lưu được báo lỗi nhất quán: Shot has lint blockers$/,
+      /^Chưa lưu được cờ continuity: Shot has lint blockers$/,
     ],
     [
       new ApiError({ status: 409, detail: "Conflict detail" }),

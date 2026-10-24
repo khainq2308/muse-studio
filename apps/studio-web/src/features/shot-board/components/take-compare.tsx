@@ -1,5 +1,6 @@
 import { ArrowLeftRight, CheckCircle2, Flag, LoaderCircle, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { StateBadge } from "@/features/shot-board/components/shot-badges";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
@@ -33,6 +34,7 @@ export function TakeCompare({
   onSwap,
   onClose,
 }: TakeCompareProps) {
+  const { t } = useTranslation("shot-board");
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   useEffect(() => headingRef.current?.focus(), []);
@@ -56,31 +58,34 @@ export function TakeCompare({
             tabIndex={-1}
             className="font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            A/B compare: {takeLabel(comparison.take_a)} vs {takeLabel(comparison.take_b)}
+            {t("compare.heading", {
+              a: takeLabel(comparison.take_a),
+              b: takeLabel(comparison.take_b),
+            })}
           </h5>
           <div className="flex flex-wrap gap-2">
             <StateBadge
               tone={comparison.same_prompt_hash ? SAME_TONE : DIFFERENT_TONE}
               testId="compare-same-prompt"
             >
-              {comparison.same_prompt_hash ? "Same prompt" : "Different prompt"}
+              {comparison.same_prompt_hash ? t("compare.samePrompt") : t("compare.differentPrompt")}
             </StateBadge>
             <StateBadge
               tone={comparison.same_model ? SAME_TONE : DIFFERENT_TONE}
               testId="compare-same-model"
             >
-              {comparison.same_model ? "Same model" : "Different model"}
+              {comparison.same_model ? t("compare.sameModel") : t("compare.differentModel")}
             </StateBadge>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" onClick={onSwap}>
             <ArrowLeftRight aria-hidden="true" />
-            Swap A/B
+            {t("compare.swap")}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={onClose}>
             <X aria-hidden="true" />
-            Close compare
+            {t("compare.close")}
           </Button>
         </div>
       </div>
@@ -114,10 +119,11 @@ interface CompareSideProps {
 }
 
 function CompareSide({ side, take, isSelecting, canSelect, onSelect }: CompareSideProps) {
+  const { t } = useTranslation("shot-board");
   const label = takeLabel(take);
   return (
     <article
-      aria-label={`Side ${side}: ${label}`}
+      aria-label={t("compare.side", { side, label })}
       data-testid={`compare-side-${side}`}
       className="min-w-0 space-y-3 rounded-md border border-border bg-card p-3"
     >
@@ -129,20 +135,20 @@ function CompareSide({ side, take, isSelecting, canSelect, onSelect }: CompareSi
         {take.is_selected && (
           <StateBadge tone={SAME_TONE} testId="compare-selected">
             <CheckCircle2 className="size-3.5" aria-hidden="true" />
-            Selected
+            {t("takes.selected")}
           </StateBadge>
         )}
         {take.continuity_flagged && (
           <StateBadge tone={DIFFERENT_TONE}>
             <Flag className="size-3.5" aria-hidden="true" />
-            Continuity flagged
+            {t("takes.flagged")}
           </StateBadge>
         )}
       </div>
 
       <TakeMedia
         assetId={take.asset_id}
-        label={`${label} media`}
+        label={t("frames.mediaOf", { label })}
         maxBytes={TAKE_PREVIEW_MAX_BYTES}
         variant="preview"
       />
@@ -151,42 +157,44 @@ function CompareSide({ side, take, isSelecting, canSelect, onSelect }: CompareSi
         <figure className="space-y-1">
           <TakeMedia
             assetId={take.first_frame_asset_id}
-            label={`${label} first frame`}
+            label={t("frames.firstOf", { label })}
             maxBytes={FRAME_PREVIEW_MAX_BYTES}
             variant="frame"
-            emptyText="No first frame"
+            emptyText={t("frames.noFirst")}
           />
-          <figcaption className="text-xs text-muted-foreground">First frame</figcaption>
+          <figcaption className="text-xs text-muted-foreground">{t("frames.first")}</figcaption>
         </figure>
         <figure className="space-y-1">
           <TakeMedia
             assetId={take.last_frame_asset_id}
-            label={`${label} last frame`}
+            label={t("frames.lastOf", { label })}
             maxBytes={FRAME_PREVIEW_MAX_BYTES}
             variant="frame"
-            emptyText="No last frame"
+            emptyText={t("frames.noLast")}
           />
-          <figcaption className="text-xs text-muted-foreground">Last frame</figcaption>
+          <figcaption className="text-xs text-muted-foreground">{t("frames.last")}</figcaption>
         </figure>
       </div>
 
       <dl className="grid gap-2 text-sm">
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Model</dt>
+          <dt className="text-xs text-muted-foreground">{t("takes.model")}</dt>
           <dd className="break-all font-medium">{take.model_id}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Prompt hash</dt>
+          <dt className="text-xs text-muted-foreground">{t("compare.promptHash")}</dt>
           <dd className="break-all font-mono text-xs">{take.prompt_hash}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Account used</dt>
-          <dd className="break-all">{take.account_used ?? "Not recorded"}</dd>
+          <dt className="text-xs text-muted-foreground">{t("takes.account")}</dt>
+          <dd className="break-all">{take.account_used ?? t("takes.notRecorded")}</dd>
         </div>
         {take.continuity_flagged && (
           <div className="min-w-0">
-            <dt className="text-xs text-muted-foreground">Director notes</dt>
-            <dd className="whitespace-pre-wrap break-words">{take.director_notes || "None"}</dd>
+            <dt className="text-xs text-muted-foreground">{t("takes.notes")}</dt>
+            <dd className="whitespace-pre-wrap break-words">
+              {take.director_notes || t("takes.none")}
+            </dd>
           </div>
         )}
       </dl>
@@ -196,14 +204,22 @@ function CompareSide({ side, take, isSelecting, canSelect, onSelect }: CompareSi
         size="sm"
         onClick={onSelect}
         disabled={take.is_selected || !canSelect}
-        aria-label={take.is_selected ? `${label} is selected` : `Select ${label} (side ${side})`}
+        aria-label={
+          take.is_selected
+            ? t("takes.isSelected", { label })
+            : t("compare.selectSide", { label, side })
+        }
       >
         {isSelecting ? (
           <LoaderCircle className="animate-spin" aria-hidden="true" />
         ) : (
           <CheckCircle2 aria-hidden="true" />
         )}
-        {take.is_selected ? "Selected" : isSelecting ? "Selecting..." : `Select ${label}`}
+        {take.is_selected
+          ? t("takes.selected")
+          : isSelecting
+            ? t("compare.selecting")
+            : t("compare.select", { label })}
       </Button>
     </article>
   );

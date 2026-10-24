@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { QueueMonitorLink } from "@/features/shot-board/components/queue-monitor-link";
 import {
@@ -33,6 +34,7 @@ export function ShotGenerateConfirm({
   onConfirm,
   onCancel,
 }: ShotGenerateConfirmProps) {
+  const { t } = useTranslation("shot-board");
   const idPrefix = useId();
   const keepButton = useRef<HTMLButtonElement | null>(null);
   useEffect(() => keepButton.current?.focus(), []);
@@ -51,37 +53,32 @@ export function ShotGenerateConfirm({
     >
       <p id={`${idPrefix}-title`} className="font-semibold">
         {forceRetry
-          ? `Start a new ${taskType} generation task for ${shotLabel(shot)}?`
-          : `Queue ${taskType} generation for ${shotLabel(shot)}?`}
+          ? t("generate.titleNew", { type: t(`taskTypes.${taskType}`), shot: shotLabel(shot) })
+          : t("generate.title", { type: t(`taskTypes.${taskType}`), shot: shotLabel(shot) })}
       </p>
       <div id={`${idPrefix}-body`} className="space-y-1 text-sm">
         <p>
-          Connection: <span className="font-medium">{connection.name}</span> ·{" "}
+          {t("confirm.connection")} <span className="font-medium">{connection.name}</span> ·{" "}
           {isMockConnection(connection)
-            ? "Mock provider (no provider cost)"
-            : `Live provider (${connection.provider_type}): may consume quota`}
+            ? t("confirm.mockCost")
+            : t("confirm.liveCost", { provider: connection.provider_type })}
         </p>
         <p>
-          Model: <span className="break-all font-medium">{modelId.trim()}</span> · 1 shot
+          {t("confirm.model")} <span className="break-all font-medium">{modelId.trim()}</span> ·{" "}
+          {t("confirm.oneShot")}
         </p>
         {forceRetry ? (
-          <p className="text-xs font-medium text-warning">
-            This always creates a new task, even if an identical request already ran, and may
-            consume provider quota again.
-          </p>
+          <p className="text-xs font-medium text-warning">{t("generate.forceWarning")}</p>
         ) : (
-          <p className="text-xs text-muted-foreground">
-            If an identical request already exists, the server returns that task instead of starting
-            a new generation.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("generate.dedupeNote")}</p>
         )}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" onClick={onConfirm} disabled={isSubmitting}>
-          {forceRetry ? "Confirm new task" : "Confirm and queue"}
+          {forceRetry ? t("generate.confirmNew") : t("generate.confirm")}
         </Button>
         <Button type="button" size="sm" variant="outline" ref={keepButton} onClick={onCancel}>
-          Cancel
+          {t("cancel")}
         </Button>
       </div>
     </div>
@@ -98,6 +95,7 @@ interface ShotEnqueueResultProps {
 
 /** Result of `POST /api/v1/queue/tasks`, reporting deduplicated requests honestly. */
 export function ShotEnqueueResult({ projectId, task, onDismiss, onRetry }: ShotEnqueueResultProps) {
+  const { t } = useTranslation("shot-board");
   const matchedEndedTask =
     !task.created_new &&
     (task.state === "failed" || task.state === "poll_timeout" || task.state === "canceled");
@@ -109,25 +107,25 @@ export function ShotEnqueueResult({ projectId, task, onDismiss, onRetry }: ShotE
     >
       {task.created_new ? (
         <p>
-          Queued {task.task_type} task <span className="break-all font-medium">{task.id}</span>{" "}
-          (state: {task.state}).
+          {t("generate.queued", { type: t(`taskTypes.${task.task_type}`) })}{" "}
+          <span className="break-all font-medium">{task.id}</span>{" "}
+          {t("generate.state", { state: task.state })}
         </p>
       ) : (
         <p>
-          This request matched an existing task{" "}
-          <span className="break-all font-medium">{task.id}</span> (state: {task.state}). No new
-          generation was started.
+          {t("generate.matched")} <span className="break-all font-medium">{task.id}</span>{" "}
+          {t("generate.state", { state: task.state })} {t("generate.noNewGeneration")}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
         {matchedEndedTask && onRetry && (
           <Button type="button" size="sm" variant="outline" onClick={onRetry}>
-            Start a new task
+            {t("generate.startNew")}
           </Button>
         )}
         <QueueMonitorLink projectId={projectId} />
         <Button type="button" size="sm" variant="ghost" onClick={onDismiss}>
-          Dismiss
+          {t("dismiss")}
         </Button>
       </div>
     </div>

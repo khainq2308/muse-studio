@@ -7,12 +7,13 @@
     "connections": "Connections",
     "system": "System",
     "modules": {
-      "scriptStudio": "Script & Story Bible",
-      "shotBoard": "Shot Board",
-      "queueMonitor": "Generation Queue",
-      "timelineEditor": "Timeline & Export",
-      "workflowCanvas": "Workflow Automation",
-      "settings": "Project Settings"
+      "scriptStudio": "Script",
+      "shotBoard": "Shots",
+      "queueMonitor": "Queue",
+      "timelineEditor": "Edit",
+      "deliver": "Deliver",
+      "workflowCanvas": "Workflow",
+      "settings": "Project settings"
     },
     "steps": {
       "production": "Production steps",
@@ -95,5 +96,104 @@
     "title": "Page not found",
     "description": "The requested page does not exist or has been moved.",
     "returnHome": "Back to Overview"
+  },
+  "theme": {
+    "label": "Appearance",
+    "current": "Current appearance: {{theme}}",
+    "system": "System",
+    "dark": "Dark",
+    "light": "Light"
+  },
+  "shell": {
+    "home": "MuseStudio · back to Overview",
+    "switchProject": "Switch project: {{project}}",
+    "projects": "Projects",
+    "allProjects": "All projects",
+    "command": {
+      "open": "Search or run a command",
+      "title": "Command palette",
+      "placeholder": "Search projects, shots, stages or commands…",
+      "empty": "No results.",
+      "groups": {
+        "stages": "Stages",
+        "workspace": "Workspace",
+        "projects": "Projects",
+        "shots": "Shots",
+        "appearance": "Appearance",
+        "language": "Language"
+      }
+    },
+    "queue": {
+      "label": "Generation queue",
+      "idle": "Queue",
+      "running_one": "{{count}} running",
+      "running_other": "{{count}} running",
+      "needsInput_one": "{{count}} needs input",
+      "needsInput_other": "{{count}} need input",
+      "failed_one": "{{count}} failed",
+      "failed_other": "{{count}} failed",
+      "pillLabel": "Open the generation queue: {{status}}",
+      "title": "Queue",
+      "description": "The latest task of each shot. Answer questions and pause or cancel tasks on the queue page.",
+      "openPage": "Open queue page",
+      "groups": {
+        "needsInput": "Needs you",
+        "active": "Running",
+        "failed": "Failed",
+        "done": "Recently done"
+      },
+      "empty": "No tasks in this project yet.",
+      "loading": "Loading queue…",
+      "error": "Could not load the queue.",
+      "retry": "Retry",
+      "openShot": "Open shot",
+      "reply": "Reply",
+      "noShot": "No shot",
+      "attempt": "attempt {{attempt}}/{{max}}",
+      "states": {
+        "queued": "Queued",
+        "paused": "Paused",
+        "running": "Running",
+        "awaiting_input": "Awaiting input",
+        "succeeded": "Succeeded",
+        "failed": "Failed",
+        "poll_timeout": "Timed out",
+        "canceled": "Canceled"
+      }
+    },
+    "session": {
+      "connected": "Admin session: connected",
+      "disconnected": "Admin session: no token",
+      "title": "Admin session",
+      "description": "The token stays in this tab's memory only and is never stored in the browser."
+    },
+    "close": "Close"
+  },
+  "taskStates": {
+    "queued": "Queued",
+    "paused": "Paused",
+    "running": "Running",
+    "awaiting_input": "Awaiting input",
+    "succeeded": "Succeeded",
+    "failed": "Failed",
+    "poll_timeout": "Timed out",
+    "canceled": "Canceled",
+    "unknown": "Unknown state ({{state}})",
+    "empty": "empty"
+  },
+  "media": {
+    "noAsset": "No asset",
+    "labelState": "{{label}}: {{state}}",
+    "unavailable": "unavailable",
+    "frameTooLarge": "Frame too large to preview",
+    "frameMissing": "Frame asset missing",
+    "frameUnavailable": "Frame unavailable",
+    "loadPreviewAction": "load the preview",
+    "retry": "Retry",
+    "retryAria": "Retry loading {{label}}",
+    "loadingAria": "Loading {{label}}",
+    "loadingPreview": "Loading preview...",
+    "unsupportedType": "Preview not available for this media type ({{type}}).",
+    "unknownType": "unknown"
   }
 }

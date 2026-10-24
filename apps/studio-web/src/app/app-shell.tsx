@@ -1,86 +1,92 @@
-import { Link, Outlet, useMatchRoute } from "@tanstack/react-router";
-import { Cable, Film, FolderOpen, HardDrive, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { Link, Outlet } from "@tanstack/react-router";
+import { Play, Search } from "lucide-react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CommandPalette } from "@/app/shell/command-palette";
+import { useCommandPaletteShortcut } from "@/app/shell/use-command-palette-shortcut";
+import { ProjectSwitcher } from "@/app/shell/project-switcher";
+import { QueueControl } from "@/app/shell/queue-control";
+import { SessionMenu } from "@/app/shell/session-menu";
+import { StageNav } from "@/app/shell/stage-nav";
+import { useShellContext } from "@/app/shell/use-shell-context";
+import { WorkspaceNav } from "@/app/shell/workspace-nav";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
-import { AdminTokenForm } from "@/features/admin-session/components/admin-token-form";
-import { ApiStatusBadge } from "@/features/api-status/components/api-status-badge";
-import { cn } from "@/lib/utils";
+import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 
-/** Workspace-wide destinations; project work happens inside a project's own navigation. */
-const WORKSPACE_NAV: ReadonlyArray<{
-  to: "/" | "/projects" | "/connections" | "/system";
-  translationKey: "nav.overview" | "nav.projects" | "nav.connections" | "nav.system";
-  icon: LucideIcon;
-}> = [
-  { to: "/", translationKey: "nav.overview", icon: LayoutDashboard },
-  { to: "/projects", translationKey: "nav.projects", icon: FolderOpen },
-  { to: "/connections", translationKey: "nav.connections", icon: Cable },
-  { to: "/system", translationKey: "nav.system", icon: HardDrive },
-];
-
-const NAV_LINK_CLASS =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const NAV_ACTIVE_CLASS = "bg-secondary text-foreground";
-
+/**
+ * App chrome: one floating glass island. Outside a project it carries the workspace pages;
+ * inside one it carries the project switcher, the production stages and the queue pill.
+ * Workspace tools stay reachable from the switcher and from ⌘K.
+ */
 export function AppShell() {
   const { t } = useTranslation();
-  const matchRoute = useMatchRoute();
-  // Inside a project the Projects area stays highlighted, but only the open project module
-  // carries aria-current="page" (exact matching keeps the router from adding it here).
-  const inProject = Boolean(matchRoute({ to: "/projects/$projectId", fuzzy: true }));
+  const { projectId, module } = useShellContext();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const togglePalette = useCallback(() => setPaletteOpen((open) => !open), []);
+  useCommandPaletteShortcut(togglePalette);
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <div className="border-b border-border bg-card/85 backdrop-blur-md">
-        <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8">
-          <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-              <Link
-                to="/"
-                activeOptions={{ exact: true }}
-                className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="flex size-9 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
-                  <Film className="size-5" aria-hidden="true" />
-                </span>
-                <h1 className="text-lg font-bold tracking-tight sm:text-xl">MuseStudio</h1>
-              </Link>
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-40 px-3 pt-3">
+        <div className="glass mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 rounded-2xl p-2 md:h-14 md:flex-nowrap md:py-0">
+          <Link
+            to="/"
+            aria-label={t("shell.home")}
+            className="flex shrink-0 items-center gap-2.5 rounded-xl px-1.5 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <span
+              aria-hidden="true"
+              className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground"
+            >
+              <Play className="size-3.5 translate-x-px fill-current" />
+            </span>
+            <span className="hidden text-[15px] font-semibold tracking-tight lg:inline">
+              MuseStudio
+            </span>
+          </Link>
 
-              <nav aria-label={t("nav.workspace")}>
-                <ul className="flex flex-wrap items-center gap-1">
-                  {WORKSPACE_NAV.map(({ to, translationKey, icon: Icon }) => (
-                    <li key={to}>
-                      <Link
-                        to={to}
-                        activeOptions={{ exact: true, includeSearch: false }}
-                        className={cn(
-                          NAV_LINK_CLASS,
-                          to === "/projects" && inProject && NAV_ACTIVE_CLASS,
-                        )}
-                        activeProps={{ className: NAV_ACTIVE_CLASS }}
-                      >
-                        <Icon className="size-4 shrink-0" aria-hidden="true" />
-                        {t(translationKey)}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            </div>
+          {projectId && <ProjectSwitcher projectId={projectId} module={module} />}
 
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="order-last flex w-full min-w-0 justify-center md:order-none md:w-auto md:flex-1">
+            {projectId ? (
+              <StageNav projectId={projectId} activeModule={module} />
+            ) : (
+              <WorkspaceNav />
+            )}
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
+            {projectId && (
+              <QueueControl projectId={projectId} current={module === "queue-monitor"} />
+            )}
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label={t("shell.command.open")}
+              aria-keyshortcuts="Meta+K Control+K"
+              data-testid="command-palette-trigger"
+              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <Search className="size-4" aria-hidden="true" />
+              <kbd className="hidden rounded-md border border-border px-1.5 py-0.5 font-mono text-xs xl:inline">
+                ⌘K
+              </kbd>
+            </button>
+            <div className="hidden items-center gap-1 sm:flex">
+              <ThemeSwitcher />
               <LanguageSwitcher />
-              <AdminTokenForm />
-              <ApiStatusBadge />
             </div>
-          </header>
+            <SessionMenu />
+          </div>
         </div>
-      </div>
+      </header>
 
-      <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6 lg:px-8">
         <Outlet />
-      </div>
-    </main>
+      </main>
+
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} projectId={projectId} />
+    </div>
   );
 }
 

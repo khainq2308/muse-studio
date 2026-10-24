@@ -115,7 +115,7 @@ describe("ProjectSettingsPage", () => {
     const status = await screen.findByRole("status");
     expect(status).toHaveTextContent("Đã nhân bản cài đặt dự án thành Neon Horizon (Copy)");
     expect(status).toHaveTextContent(
-      "Only project settings are copied; Story Bible, shots and assets are not copied.",
+      "Chỉ sao chép cấu hình cài đặt; Story Bible, các shot và asset không được sao chép.",
     );
     expect(status).not.toHaveTextContent(/cloned Story Bible/i);
   });
@@ -126,7 +126,7 @@ describe("ProjectSettingsPage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Nhân bản cài đặt" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Không thể duplicate project: Original project not found.",
+      "Không thể nhân bản dự án: Original project not found.",
     );
   });
 });

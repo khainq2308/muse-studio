@@ -168,19 +168,23 @@ test("imports a script with replace_existing confirmation and edits a Story Bibl
 
   await expect(
     page.getByRole("heading", { name: /^(?:Script & Story Bible|Kịch bản & Story Bible)$/i }),
-  ).toBeVisible();
+  ).toBeAttached();
   const nav = page.getByRole("navigation", { name: /Project modules|Module dự án/i });
-  await expect(
-    nav.getByRole("link", { name: /Script & Story Bible|Kịch bản & Story Bible/i }),
-  ).toHaveAttribute("aria-current", "page");
-
-  // A project with a Story Bible opens on it; re-importing starts from the Script import view.
-  await expect(page.getByRole("tab", { name: /^Story Bible/ })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  await expect(nav.getByRole("link", { name: /^(?:Script|Kịch bản)$/ })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
-  await page.getByRole("tab", { name: /^(?:Script import|Nhập kịch bản)$/i }).click();
+
+  // A project with a Story Bible opens on its script, the Story Bible beside it; importing
+  // opens the import desk.
+  await expect(page.getByTestId("script-document")).toBeVisible();
+  await expect(page.getByTestId("story-bible-panel")).toBeVisible();
   await expect(page).toHaveURL("/projects/test-project/script-studio?view=script");
+  await page
+    .getByTestId("script-document")
+    .getByRole("button", { name: /^(?:Import script|Nhập kịch bản)$/i })
+    .click();
+  await expect(page).toHaveURL("/projects/test-project/script-studio?view=import");
 
   const importPanel = page.getByTestId("script-import-panel");
   await importPanel
@@ -217,7 +221,7 @@ test("imports a script with replace_existing confirmation and edits a Story Bibl
     .getByTestId("script-import-result")
     .getByRole("button", { name: /^(?:Review Story Bible|Xem lại Story Bible)$/i })
     .click();
-  await expect(page).toHaveURL("/projects/test-project/script-studio?view=bible");
+  await expect(page).toHaveURL("/projects/test-project/script-studio?view=script");
 
   await page
     .getByRole("button", {

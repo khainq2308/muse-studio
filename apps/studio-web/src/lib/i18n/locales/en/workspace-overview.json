@@ -1,27 +1,11 @@
 {
   "title": "Overview",
-  "description": "Recently updated projects, each with the next step its shots call for.",
-  "allProjectsAndNew": "All projects & new project",
   "recentlyUpdated": "Recently updated",
   "viewAllCount": "View all {{count}} projects",
   "loadingProjects": "Loading projects...",
   "noProjectsTitle": "No projects yet",
   "noProjectsDescription": "Create a project on the Projects page, then import a script to start.",
-  "updatedAt": "Updated {{time}}",
   "shotsProgress": "{{withTake}}/{{total}} shots with take",
-  "stats": {
-    "approved": "{{count}} approved",
-    "blocked": "{{count}} blocked",
-    "failed": "{{count}} failed",
-    "inFlight": "{{count}} in flight",
-    "labels": {
-      "blocked": "Blocked",
-      "failed": "Failed",
-      "generating": "Generating",
-      "approved": "Approved"
-    }
-  },
-  "openProject": "Open project",
   "nextSteps": {
     "importScript": {
       "title": "Import a script",
@@ -58,15 +42,77 @@
       "action": "Open Timeline & Export"
     }
   },
-  "connectionHealth": {
-    "title": "Connection Health",
-    "description": "AI providers and account pools ready for generation.",
-    "loading": "Checking connections...",
-    "noConnections": "No connections configured yet.",
-    "manage": "Manage connections",
-    "allHealthy": "All connections healthy",
-    "hasIssues": "Connections need attention",
-    "accountCount_one": "{{count}} account",
-    "accountCount_other": "{{count}} accounts"
+  "checkingProgress": "Checking progress...",
+  "retryProgress": "Retry loading progress for {{name}}",
+  "hero": {
+    "eyebrow": "Continue production · updated {{time}}",
+    "summary": "{{aspect}} · {{fps}} fps · {{scenes}} scenes, {{shots}} shots.",
+    "format": "{{aspect}} · {{fps}} fps.",
+    "nextStep": "Next step: {{step}}.",
+    "openStoryboard": "Open storyboard",
+    "stats": {
+      "withTake": "With take",
+      "ofShots": "/ {{total}} shots",
+      "generating": "Generating",
+      "needsYou": "Needs you"
+    }
+  },
+  "inbox": {
+    "title": "Needs you",
+    "count_one": "{{count}} item",
+    "count_other": "{{count}} items",
+    "empty": "Nothing is waiting on you.",
+    "more_one": "And {{count}} more",
+    "more_other": "And {{count}} more",
+    "shot": "Shot {{number}} · {{title}}",
+    "noConnection": {
+      "title": "No provider connection is enabled",
+      "detail": "No shot can generate until a connection is enabled."
+    },
+    "connectionIssue": {
+      "title": "Connection {{name}} needs a check",
+      "degraded": "Degraded at its last health check",
+      "auth_error": "The provider rejected its API key",
+      "unavailable": "The provider cannot be reached"
+    },
+    "needsInput": {
+      "untitled": "A task is waiting on you",
+      "detail": "The provider has a question · answer it in the queue"
+    },
+    "failed": "The last generation failed",
+    "blocked": {
+      "upstream_frame": "Blocked: waiting for the previous shot's last frame",
+      "reference": "Blocked: a reference image is missing",
+      "lint": "Blocked: the prompt has a blocker"
+    },
+    "generating": {
+      "title_one": "{{count}} task queued or generating",
+      "title_other": "{{count}} tasks queued or generating",
+      "detail": "Nothing to do · follow it in the queue"
+    },
+    "needsTake": "No take selected · generate or pick one",
+    "loading": "Loading what needs you...",
+    "gap": {
+      "shots": "This project's shots could not be loaded.",
+      "tasks": "The queue could not be loaded, so questions and running tasks are unknown.",
+      "connections": "Provider connections could not be loaded."
+    },
+    "retry": {
+      "shots": "Retry loading shots",
+      "tasks": "Retry loading the queue",
+      "connections": "Retry loading connections"
+    },
+    "moreQuestions": {
+      "title_one": "{{count}} more question in the queue",
+      "title_other": "{{count}} more questions in the queue"
+    }
+  },
+  "projects": {
+    "title": "Projects",
+    "recent": "Recent",
+    "newProject": "New project",
+    "shots_one": "{{count}} shot",
+    "shots_other": "{{count}} shots",
+    "withTake": "{{withTake}}/{{total}} with take"
   }
 }

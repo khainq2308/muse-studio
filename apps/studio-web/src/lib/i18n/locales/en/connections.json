@@ -66,5 +66,25 @@
       "removing": "Removing...",
       "removeConfirmAction": "Remove account"
     }
+  },
+  "healthStates": {
+    "unknown": "unknown",
+    "healthy": "healthy",
+    "degraded": "degraded",
+    "auth_error": "auth_error",
+    "unavailable": "unavailable"
+  },
+  "resources": {
+    "connections": "provider connections",
+    "accounts": "connection accounts"
+  },
+  "actions": {
+    "createConnection": "create connection",
+    "testConnection": "test connection",
+    "createAccount": "create account",
+    "enableAccount": "enable account",
+    "disableAccount": "disable account",
+    "testAccount": "test account",
+    "removeAccount": "remove account"
   }
 }

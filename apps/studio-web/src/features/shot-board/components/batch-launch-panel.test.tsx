@@ -51,17 +51,17 @@ describe("BatchLaunchPanel", () => {
     const user = userEvent.setup();
     const { onLaunch } = renderPanel();
 
-    await user.selectOptions(screen.getByLabelText("Scope"), "scene-1");
-    await user.click(screen.getByRole("button", { name: "Launch batch" }));
+    await user.selectOptions(screen.getByLabelText("Phạm vi"), "scene-1");
+    await user.click(screen.getByRole("button", { name: "Khởi chạy hàng loạt" }));
 
     const dialog = screen.getByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Launch batch for 2 shots?");
+    expect(dialog).toHaveTextContent("Khởi chạy hàng loạt cho 2 shot?");
     expect(dialog).toHaveTextContent("Live gateway");
-    expect(dialog).toHaveTextContent("Live provider (muse2api): may consume quota");
+    expect(dialog).toHaveTextContent("Provider thật (muse2api): có thể tốn quota");
     expect(dialog).toHaveTextContent("muse-video-v1");
     expect(onLaunch).not.toHaveBeenCalled();
 
-    await user.click(within(dialog).getByRole("button", { name: "Confirm launch" }));
+    await user.click(within(dialog).getByRole("button", { name: "Xác nhận khởi chạy" }));
     expect(onLaunch).toHaveBeenCalledWith({
       connection_id: "conn-mock",
       model_id: "muse-video-v1",
@@ -74,15 +74,15 @@ describe("BatchLaunchPanel", () => {
     const user = userEvent.setup();
     const { onLaunch } = renderPanel();
 
-    await user.click(screen.getByLabelText(/Run all regardless of changes/));
-    await user.click(screen.getByRole("button", { name: "Launch batch" }));
-    const confirm = screen.getByRole("button", { name: "Confirm launch" });
+    await user.click(screen.getByLabelText(/Chạy tất cả, bất kể có thay đổi hay không/));
+    await user.click(screen.getByRole("button", { name: "Khởi chạy hàng loạt" }));
+    const confirm = screen.getByRole("button", { name: "Xác nhận khởi chạy" });
     expect(confirm).toBeDisabled();
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
-      "All 3 shots in scope will be rendered again",
+      "Toàn bộ 3 shot trong phạm vi sẽ được render lại",
     );
 
-    await user.click(screen.getByLabelText(/all 3 shots will be rerun/));
+    await user.click(screen.getByLabelText(/toàn bộ 3 shot sẽ được chạy lại/));
     await user.click(confirm);
     expect(onLaunch).toHaveBeenCalledWith(
       expect.objectContaining({ only_changed: false, model_id: "muse-video-v1" }),
@@ -92,8 +92,8 @@ describe("BatchLaunchPanel", () => {
 
   it("labels the mock provider as free and refuses to launch with an image output", () => {
     renderPanel({ connection: makeConnection(), taskType: "image" });
-    expect(screen.getByRole("button", { name: "Launch batch" })).toBeDisabled();
-    expect(screen.getByText(/Batch launch renders video/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Khởi chạy hàng loạt" })).toBeDisabled();
+    expect(screen.getByText(/Sinh hàng loạt chỉ xuất video/)).toBeInTheDocument();
   });
 
   it("renders frame-chain warnings with affected shots and blocked shots with reasons", () => {
@@ -111,11 +111,11 @@ describe("BatchLaunchPanel", () => {
 
     const result = screen.getByTestId("batch-launch-result");
     expect(within(result).getByRole("status")).toHaveTextContent(
-      "Batch bat_0001: 1 queued, 1 skipped, 1 blocked of 3 shots.",
+      "Đợt bat_0001: 1 vào hàng đợi, 1 bỏ qua, 1 bị chặn trên tổng 3 shot.",
     );
     const warning = within(result).getByTestId("batch-warning");
     expect(warning).toHaveAttribute("data-code", "frame_chain_continuity_not_guaranteed");
-    expect(warning).toHaveTextContent("Frame-chain continuity not guaranteed");
+    expect(warning).toHaveTextContent("Không đảm bảo continuity nối frame");
     expect(warning).toHaveTextContent("first-frame conditioning is 'unknown'");
     expect(
       within(warning)
@@ -123,11 +123,13 @@ describe("BatchLaunchPanel", () => {
         .map((item) => item.textContent),
     ).toEqual(["Shot 2 · Chase", "shot-unknown"]);
     expect(within(result).getByTestId("batch-blocked-shots")).toHaveTextContent(
-      "Shot 2 · Chase: Prompt Linter blocker MISSING_REF: Reference missing",
+      "Shot 2 · Chase: Lỗi chặn Prompt Linter MISSING_REF: Reference missing",
     );
     expect(result).toHaveTextContent(
-      "Skipped (unchanged or an existing task already covers them): Shot 3 · Rooftop",
+      "Bỏ qua (không thay đổi hoặc đã có tác vụ xử lý): Shot 3 · Rooftop",
     );
-    expect(within(result).getByText("Follow progress in Generation Queue")).toBeInTheDocument();
+    expect(
+      within(result).getByText("Theo dõi tiến độ trong Hàng đợi sinh media"),
+    ).toBeInTheDocument();
   });
 });

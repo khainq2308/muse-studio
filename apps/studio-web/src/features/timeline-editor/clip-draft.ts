@@ -1,5 +1,6 @@
 import type { components } from "@/lib/api/schema";
 import { ApiError } from "@/lib/api/client";
+import i18n from "@/lib/i18n";
 
 /**
  * Local, unsaved clip edits for the timeline editor. The draft is UI state derived from the saved
@@ -185,30 +186,45 @@ export function validateClip(
     source < MIN_SOURCE_DURATION_SECONDS ||
     source > MAX_SOURCE_DURATION_SECONDS
   ) {
-    errors.source = `The saved source duration must be between ${MIN_SOURCE_DURATION_SECONDS} and ${MAX_SOURCE_DURATION_SECONDS} s; this clip cannot be re-saved.`;
+    errors.source = i18n.t("timeline-editor:clipValidation.source", {
+      min: MIN_SOURCE_DURATION_SECONDS,
+      max: MAX_SOURCE_DURATION_SECONDS,
+    });
   }
-  if (!hasNumber(clip.trimStartSeconds)) errors.trimStart = "Enter a number of seconds.";
-  else if (clip.trimStartSeconds < 0 || clip.trimStartSeconds > MAX_TRIM_SECONDS) {
-    errors.trimStart = `Trim start must be between 0 and ${MAX_TRIM_SECONDS} s.`;
+  if (!hasNumber(clip.trimStartSeconds)) {
+    errors.trimStart = i18n.t("timeline-editor:clipValidation.enterSeconds");
+  } else if (clip.trimStartSeconds < 0 || clip.trimStartSeconds > MAX_TRIM_SECONDS) {
+    errors.trimStart = i18n.t("timeline-editor:clipValidation.trimStartRange", {
+      max: MAX_TRIM_SECONDS,
+    });
   }
-  if (!hasNumber(clip.trimEndSeconds)) errors.trimEnd = "Enter a number of seconds.";
-  else if (clip.trimEndSeconds < 0 || clip.trimEndSeconds > MAX_TRIM_SECONDS) {
-    errors.trimEnd = `Trim end must be between 0 and ${MAX_TRIM_SECONDS} s.`;
+  if (!hasNumber(clip.trimEndSeconds)) {
+    errors.trimEnd = i18n.t("timeline-editor:clipValidation.enterSeconds");
+  } else if (clip.trimEndSeconds < 0 || clip.trimEndSeconds > MAX_TRIM_SECONDS) {
+    errors.trimEnd = i18n.t("timeline-editor:clipValidation.trimEndRange", {
+      max: MAX_TRIM_SECONDS,
+    });
   }
   if (!errors.trimStart && !errors.trimEnd && hasNumber(source)) {
     const remaining = round3(source - clip.trimStartSeconds - clip.trimEndSeconds);
     if (remaining < MIN_EFFECTIVE_DURATION_SECONDS) {
-      errors.trims = `Trim start + trim end must leave at least ${MIN_EFFECTIVE_DURATION_SECONDS} s of the ${formatLimit(source)} source (max combined trim ${formatLimit(source - MIN_EFFECTIVE_DURATION_SECONDS)}).`;
+      errors.trims = i18n.t("timeline-editor:clipValidation.trims", {
+        min: MIN_EFFECTIVE_DURATION_SECONDS,
+        source: formatLimit(source),
+        maxTrim: formatLimit(source - MIN_EFFECTIVE_DURATION_SECONDS),
+      });
     }
   }
 
   const gap = clip.gapBeforeSeconds;
-  if (!hasNumber(gap)) errors.gap = "Enter a number of seconds (0 for no gap).";
-  else if (gap < 0) errors.gap = "The gap cannot be negative.";
+  if (!hasNumber(gap)) errors.gap = i18n.t("timeline-editor:clipValidation.gapNumber");
+  else if (gap < 0) errors.gap = i18n.t("timeline-editor:clipValidation.gapNegative");
   else if (gap > 0 && gap < MIN_GAP_SECONDS) {
-    errors.gap = `Use 0 or at least ${MIN_GAP_SECONDS} s; shorter gaps are not rendered.`;
+    errors.gap = i18n.t("timeline-editor:clipValidation.gapTooShort", { min: MIN_GAP_SECONDS });
   } else if ((layouts[index]?.startSeconds ?? 0) > MAX_START_TIME_SECONDS) {
-    errors.gap = `The clip would start after ${MAX_START_TIME_SECONDS} s.`;
+    errors.gap = i18n.t("timeline-editor:clipValidation.startTooLate", {
+      max: MAX_START_TIME_SECONDS,
+    });
   }
 
   if (index > 0 && clip.transitionType === "cross_dissolve") {
@@ -219,15 +235,20 @@ export function validateClip(
       effectiveDuration(clip) - TRANSITION_MARGIN_SECONDS,
       previous ? effectiveDuration(previous) - TRANSITION_MARGIN_SECONDS : Infinity,
     );
-    if (!hasNumber(duration)) errors.transition = "Enter a dissolve duration in seconds.";
-    else if (duration <= 0) errors.transition = "A cross dissolve needs a duration above 0 s.";
-    else if (duration > MAX_CLIP_TRANSITION_SECONDS) {
-      errors.transition = `A cross dissolve can last at most ${MAX_CLIP_TRANSITION_SECONDS} s.`;
+    if (!hasNumber(duration)) {
+      errors.transition = i18n.t("timeline-editor:clipValidation.dissolveNumber");
+    } else if (duration <= 0) {
+      errors.transition = i18n.t("timeline-editor:clipValidation.dissolvePositive");
+    } else if (duration > MAX_CLIP_TRANSITION_SECONDS) {
+      errors.transition = i18n.t("timeline-editor:clipValidation.dissolveMax", {
+        max: MAX_CLIP_TRANSITION_SECONDS,
+      });
     } else if (duration > limit) {
-      errors.transition = `The dissolve must be shorter than this clip and the previous clip (max ${formatLimit(limit)}).`;
+      errors.transition = i18n.t("timeline-editor:clipValidation.dissolveLimit", {
+        limit: formatLimit(limit),
+      });
     } else if (hasNumber(gap) && gap > 0) {
-      errors.transition =
-        "A cross dissolve needs the clip to follow the previous clip directly. Set the gap to 0 or use a hard cut.";
+      errors.transition = i18n.t("timeline-editor:clipValidation.dissolveGap");
     }
   }
   return errors;
@@ -363,7 +384,11 @@ export function clipErrorFromApi(error: unknown): { index: number; message: stri
       const at = loc.indexOf("custom_clips");
       const index = at >= 0 ? loc[at + 1] : undefined;
       if (typeof index === "number") {
-        return { index, message: typeof msg === "string" ? msg : "Rejected by the server." };
+        return {
+          index,
+          message:
+            typeof msg === "string" ? msg : i18n.t("timeline-editor:clipValidation.serverRejected"),
+        };
       }
     }
   }

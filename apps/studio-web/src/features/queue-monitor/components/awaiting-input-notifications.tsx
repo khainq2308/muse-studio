@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Bell, BellOff, BellRing } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   notificationApi,
@@ -12,6 +13,7 @@ import {
  * requested when the operator clicks; nothing is shown when the browser has no Notification API.
  */
 export function AwaitingInputNotifications() {
+  const { t } = useTranslation("queue-monitor");
   const [permission, setPermission] = useState<NotificationSupport>(readNotificationPermission);
 
   if (permission === "unsupported") return null;
@@ -23,7 +25,7 @@ export function AwaitingInputNotifications() {
         className="flex items-center gap-2 text-xs text-muted-foreground"
       >
         <BellRing className="size-4" aria-hidden="true" />
-        Notifications on for new questions
+        {t("notifications.on")}
       </p>
     );
   }
@@ -35,7 +37,7 @@ export function AwaitingInputNotifications() {
         className="flex items-center gap-2 text-xs text-muted-foreground"
       >
         <BellOff className="size-4" aria-hidden="true" />
-        Notifications blocked in browser settings
+        {t("notifications.blocked")}
       </p>
     );
   }
@@ -55,7 +57,7 @@ export function AwaitingInputNotifications() {
   return (
     <Button type="button" variant="outline" size="sm" onClick={() => void requestPermission()}>
       <Bell className="mr-2 size-4" aria-hidden="true" />
-      Enable notifications
+      {t("notifications.enable")}
     </Button>
   );
 }

@@ -42,11 +42,11 @@ describe("QueueTaskList", () => {
     );
 
     expect(screen.getByText(task.id)).toBeTruthy();
-    expect(screen.getByText("Succeeded")).toBeTruthy();
+    expect(screen.getByText("Thành công")).toBeTruthy();
     expect(screen.getByText("asset-1")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: `Pause task ${task.id}` })).toBeNull();
-    expect(screen.queryByRole("button", { name: `Resume task ${task.id}` })).toBeNull();
-    expect(screen.queryByRole("button", { name: `Cancel task ${task.id}` })).toBeNull();
+    expect(screen.queryByRole("button", { name: `Tạm dừng tác vụ ${task.id}` })).toBeNull();
+    expect(screen.queryByRole("button", { name: `Tiếp tục tác vụ ${task.id}` })).toBeNull();
+    expect(screen.queryByRole("button", { name: `Huỷ tác vụ ${task.id}` })).toBeNull();
   });
 
   it("offers pause and cancel for active tasks, but requires confirmation before cancel", () => {
@@ -61,12 +61,12 @@ describe("QueueTaskList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: `Pause task ${task.id}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Tạm dừng tác vụ ${task.id}` }));
     expect(onAction).toHaveBeenCalledWith(task.id, "pause");
 
-    fireEvent.click(screen.getByRole("button", { name: `Cancel task ${task.id}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` }));
     expect(onAction).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Confirm cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận huỷ" }));
     expect(onAction).toHaveBeenLastCalledWith(task.id, "cancel");
   });
 
@@ -81,8 +81,8 @@ describe("QueueTaskList", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: `Resume task ${task.id}` })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: `Pause task ${task.id}` })).toBeNull();
+    expect(screen.getByRole("button", { name: `Tiếp tục tác vụ ${task.id}` })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: `Tạm dừng tác vụ ${task.id}` })).toBeNull();
   });
 
   it("moves focus to Keep task on open and back to Cancel when dismissed", () => {
@@ -91,19 +91,19 @@ describe("QueueTaskList", () => {
       <QueueTaskList tasks={[task]} busyTaskIds={new Set()} onAction={vi.fn()} onReply={vi.fn()} />,
     );
 
-    const cancel = screen.getByRole("button", { name: `Cancel task ${task.id}` });
+    const cancel = screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` });
     cancel.focus();
     fireEvent.click(cancel);
 
     const dialog = screen.getByRole("alertdialog", {
-      name: `Confirm cancellation for task ${task.id}`,
+      name: `Xác nhận huỷ tác vụ ${task.id}`,
     });
-    expect(dialog).toHaveAccessibleDescription(/Cancel this task\?/);
-    expect(screen.getByRole("button", { name: "Keep task" })).toHaveFocus();
+    expect(dialog).toHaveAccessibleDescription(/Huỷ tác vụ này\?/);
+    expect(screen.getByRole("button", { name: "Giữ tác vụ" })).toHaveFocus();
 
-    fireEvent.click(screen.getByRole("button", { name: "Keep task" }));
+    fireEvent.click(screen.getByRole("button", { name: "Giữ tác vụ" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.getByRole("button", { name: `Cancel task ${task.id}` })).toHaveFocus();
+    expect(screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` })).toHaveFocus();
   });
 
   it("closes a pending cancel confirmation when the task is paused instead", () => {
@@ -118,9 +118,9 @@ describe("QueueTaskList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: `Cancel task ${task.id}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` }));
     expect(screen.getByRole("alertdialog")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: `Pause task ${task.id}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Tạm dừng tác vụ ${task.id}` }));
 
     expect(onAction).toHaveBeenCalledWith(task.id, "pause");
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -132,7 +132,7 @@ describe("QueueTaskList", () => {
     const props = { busyTaskIds: new Set<string>(), onAction: vi.fn(), onReply: vi.fn() };
     const { rerender } = render(<QueueTaskList tasks={[task, other]} {...props} />);
 
-    fireEvent.click(screen.getByRole("button", { name: `Cancel task ${task.id}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` }));
     expect(screen.getByRole("alertdialog")).toBeTruthy();
     rerender(<QueueTaskList tasks={[other]} {...props} />);
     rerender(<QueueTaskList tasks={[task, other]} {...props} />);
@@ -152,11 +152,11 @@ describe("QueueTaskList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: `Cancel task ${task.id}` }));
-    fireEvent.keyDown(screen.getByRole("button", { name: "Keep task" }), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Giữ tác vụ" }), { key: "Escape" });
 
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.getByRole("button", { name: `Cancel task ${task.id}` })).toHaveFocus();
+    expect(screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` })).toHaveFocus();
     expect(onAction).not.toHaveBeenCalled();
   });
 
@@ -173,9 +173,9 @@ describe("QueueTaskList", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Pause task task-a" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Pause task task-b" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Pause task task-c" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Tạm dừng tác vụ task-a" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Tạm dừng tác vụ task-b" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Tạm dừng tác vụ task-c" })).toBeEnabled();
   });
 
   it("labels a task state that this client does not know instead of an empty badge", () => {
@@ -184,7 +184,9 @@ describe("QueueTaskList", () => {
       <QueueTaskList tasks={[task]} busyTaskIds={new Set()} onAction={vi.fn()} onReply={vi.fn()} />,
     );
 
-    expect(screen.getByTestId("queue-task-state")).toHaveTextContent("Unknown state (archived)");
+    expect(screen.getByTestId("queue-task-state")).toHaveTextContent(
+      "Trạng thái không xác định (archived)",
+    );
   });
 
   describe("awaiting input", () => {
@@ -212,16 +214,16 @@ describe("QueueTaskList", () => {
         />,
       );
 
-      expect(screen.getByTestId("queue-task-state")).toHaveTextContent("Awaiting input");
-      const question = screen.getByRole("region", { name: "Question" });
+      expect(screen.getByTestId("queue-task-state")).toHaveTextContent("Chờ phản hồi");
+      const question = screen.getByRole("region", { name: "Câu hỏi" });
       expect(question).toHaveAccessibleDescription("Which style should the shot use?");
       const askedTime = question.querySelector("time");
       expect(askedTime?.getAttribute("datetime")).toBe(new Date(1761200000500).toISOString());
-      expect(screen.queryByRole("button", { name: `Pause task ${task.id}` })).toBeNull();
-      expect(screen.queryByRole("button", { name: `Resume task ${task.id}` })).toBeNull();
+      expect(screen.queryByRole("button", { name: `Tạm dừng tác vụ ${task.id}` })).toBeNull();
+      expect(screen.queryByRole("button", { name: `Tiếp tục tác vụ ${task.id}` })).toBeNull();
 
-      fireEvent.click(screen.getByRole("button", { name: `Cancel task ${task.id}` }));
-      fireEvent.click(screen.getByRole("button", { name: "Confirm cancel" }));
+      fireEvent.click(screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` }));
+      fireEvent.click(screen.getByRole("button", { name: "Xác nhận huỷ" }));
       expect(onAction).toHaveBeenCalledWith(task.id, "cancel");
     });
 
@@ -237,13 +239,13 @@ describe("QueueTaskList", () => {
         />,
       );
 
-      const options = screen.getByRole("group", { name: "Answer options" });
+      const options = screen.getByRole("group", { name: "Các phương án trả lời" });
       fireEvent.click(within(options).getByRole("button", { name: "Anime" }));
       expect(onReply).toHaveBeenLastCalledWith(task.id, { choice: "Anime" }, expect.any(Function));
 
-      const send = screen.getByRole("button", { name: "Send answer" });
+      const send = screen.getByRole("button", { name: "Gửi câu trả lời" });
       expect(send).toBeDisabled();
-      const textbox = screen.getByRole("textbox", { name: "Or write an answer" });
+      const textbox = screen.getByRole("textbox", { name: "Hoặc viết câu trả lời" });
       fireEvent.change(textbox, { target: { value: "   " } });
       expect(send).toBeDisabled();
       fireEvent.change(textbox, { target: { value: "  Noir, high contrast  " } });
@@ -271,7 +273,7 @@ describe("QueueTaskList", () => {
           onReply={vi.fn()}
         />,
       );
-      expect(screen.getByRole("region", { name: "Approval requested" })).toBeTruthy();
+      expect(screen.getByRole("region", { name: "Yêu cầu phê duyệt" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Yes" })).toBeEnabled();
       expect(screen.queryByRole("textbox")).toBeNull();
 
@@ -283,7 +285,7 @@ describe("QueueTaskList", () => {
           onReply={vi.fn()}
         />,
       );
-      expect(screen.getByRole("textbox", { name: "Your answer" })).toBeTruthy();
+      expect(screen.getByRole("textbox", { name: "Câu trả lời của bạn" })).toBeTruthy();
     });
 
     it("offers free text for a stalled prompt alongside its options", () => {
@@ -295,9 +297,9 @@ describe("QueueTaskList", () => {
           onReply={vi.fn()}
         />,
       );
-      expect(screen.getByRole("region", { name: "Generation stalled" })).toBeTruthy();
+      expect(screen.getByRole("region", { name: "Quá trình sinh bị treo" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Keep waiting" })).toBeTruthy();
-      expect(screen.getByRole("textbox", { name: "Or write an answer" })).toBeTruthy();
+      expect(screen.getByRole("textbox", { name: "Hoặc viết câu trả lời" })).toBeTruthy();
     });
 
     it("disables every answer control while the task is busy and shows the reply error", () => {
@@ -315,8 +317,8 @@ describe("QueueTaskList", () => {
       expect(screen.getByRole("button", { name: "Cinematic" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "Anime" })).toBeDisabled();
       expect(screen.getByRole("textbox")).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Send answer" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: `Cancel task ${task.id}` })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Gửi câu trả lời" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` })).toBeDisabled();
       expect(screen.getByRole("alert")).toHaveTextContent("The answer was rejected: bad choice");
     });
 
@@ -331,11 +333,11 @@ describe("QueueTaskList", () => {
         />,
       );
 
-      const question = screen.getByRole("region", { name: "Question" });
+      const question = screen.getByRole("region", { name: "Câu hỏi" });
       expect(question.querySelector("img")).toBeNull();
       expect(question.querySelector("b")).toBeNull();
       expect(question).toHaveTextContent(html);
-      expect(question).toHaveTextContent("Asked time unknown");
+      expect(question).toHaveTextContent("Không rõ thời điểm hỏi");
     });
 
     it("explains an awaiting task without a question payload", () => {
@@ -347,7 +349,7 @@ describe("QueueTaskList", () => {
           onReply={vi.fn()}
         />,
       );
-      expect(screen.getByText(/did not send a question yet/)).toBeTruthy();
+      expect(screen.getByText(/chưa gửi câu hỏi/)).toBeTruthy();
       expect(screen.queryByRole("textbox")).toBeNull();
     });
   });

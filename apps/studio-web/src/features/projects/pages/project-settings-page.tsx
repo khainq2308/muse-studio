@@ -6,7 +6,6 @@ import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import { useDuplicateProject, useProjects } from "@/entities/project/api";
-import { PROJECT_DUPLICATE_SCOPE_NOTE } from "@/entities/project/options";
 import { useProjectRevisions } from "@/features/projects/api";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
 import { formatDateTime } from "@/lib/i18n/formatters";
@@ -73,7 +72,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
             {t("settings.duplicatedNotice", {
               name: duplicated.name,
               projectId: duplicated.projectId,
-              scopeNote: PROJECT_DUPLICATE_SCOPE_NOTE,
+              scopeNote: t("settings.scopeNote"),
             })}
           </span>
           <Link
@@ -88,14 +87,18 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
 
       {duplicateMutation.isError && (
         <p role="alert" className="text-xs text-destructive">
-          {actionErrorMessage(duplicateMutation.error, activeAdminToken, "duplicate project")}
+          {actionErrorMessage(
+            duplicateMutation.error,
+            activeAdminToken,
+            t("actions.duplicateProject"),
+          )}
         </p>
       )}
 
       {currentProject && (
         <section
           aria-label={t("settings.profile.ariaLabel")}
-          className="grid gap-4 rounded-xl border border-border bg-secondary/25 p-5 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid gap-4 rounded-2xl border border-border bg-[var(--glass-strong)] p-5 sm:grid-cols-2 lg:grid-cols-4"
         >
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
@@ -147,9 +150,6 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
             <History className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span>{t("settings.revisions.title", { count: revisions.length })}</span>
           </h3>
-          <span className="break-all sm:text-right text-xs text-muted-foreground">
-            {t("settings.revisions.endpoint", { projectId })}
-          </span>
         </div>
 
         <QueryState
@@ -161,7 +161,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
           errorMessage={authErrorMessage(
             revisionsQuery.error,
             activeAdminToken,
-            "project revisions",
+            t("resources.revisions"),
           )}
           emptyTitle={t("settings.revisions.emptyTitle")}
           emptyDescription={t("settings.revisions.emptyDescription")}
@@ -173,7 +173,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
               return (
                 <li
                   key={rev.id}
-                  className="rounded-xl border border-border bg-background p-4 shadow-2xs"
+                  className="rounded-2xl border border-border bg-[var(--glass-strong)] p-4 shadow-2xs"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -192,7 +192,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
                     <dl className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-border bg-secondary/40 p-2.5 text-xs sm:grid-cols-4">
                       {snapshotEntries.slice(0, 8).map(([key, value]) => (
                         <div key={key} className="min-w-0">
-                          <dt className="truncate font-mono text-[11px] text-muted-foreground">
+                          <dt className="truncate font-mono text-xs text-muted-foreground">
                             {key}
                           </dt>
                           <dd className="truncate font-medium text-foreground">

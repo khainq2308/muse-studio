@@ -40,21 +40,20 @@ test("project navigation shows the production steps in order and keeps workspace
   const projectNav = page.getByRole("navigation", { name: /Project modules|Module dự án/i });
   await expect(
     projectNav.getByRole("list", { name: /Production steps|Các bước sản xuất/i }).getByRole("link"),
-  ).toHaveText([
-    "1Kịch bản & Story Bible",
-    "2Shot Board",
-    "3Hàng đợi sinh media",
-    "4Timeline & Xuất video",
-  ]);
+  ).toHaveText(["Kịch bản", "Shot", "Dựng", "Xuất"]);
   await expect(
     projectNav.getByRole("link", { name: /Connections|System|Kết nối|Hệ thống/ }),
   ).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: /Workspace|Không gian làm việc/i }),
+  ).toHaveCount(0);
 
-  const workspaceNav = page.getByRole("navigation", { name: /Workspace|Không gian làm việc/i });
-  await workspaceNav.getByRole("link", { name: /System|Hệ thống/i }).click();
+  // Workspace tools stay one step away, in the project switcher.
+  await page.getByTestId("project-switcher").click();
+  await page.getByRole("menuitem", { name: /System|Hệ thống/i }).click();
   await expect(page).toHaveURL("/system");
   await expect(
-    page.getByText(/Workspace-wide tools|Công cụ toàn không gian làm việc/i),
+    page.getByText(/Workspace-wide tools|Công cụ dùng chung cho toàn workspace/i),
   ).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Project modules|Module dự án/i })).toHaveCount(
     0,

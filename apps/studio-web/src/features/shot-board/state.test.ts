@@ -226,8 +226,14 @@ describe("connection models", () => {
 describe("state labels", () => {
   it("labels unknown states from a newer backend instead of rendering blanks", () => {
     expect(shotApprovalLabel("approved")).toBe("Đã duyệt");
-    expect(shotApprovalLabel("archived" as ShotApprovalState)).toBe("Unknown approval (archived)");
-    expect(shotGenerationLabel("blocked_upstream_frame")).toBe("Bị chặn: thiếu khung hình trước");
-    expect(shotGenerationLabel("exploded" as ShotGenerationState)).toBe("Unknown state (exploded)");
+    expect(shotApprovalLabel("archived" as ShotApprovalState)).toBe(
+      "Trạng thái duyệt không xác định (archived)",
+    );
+    expect(shotGenerationLabel("blocked_upstream_frame")).toBe(
+      "Bị chặn: thiếu frame của shot trước",
+    );
+    expect(shotGenerationLabel("exploded" as ShotGenerationState)).toBe(
+      "Trạng thái không xác định (exploded)",
+    );
   });
 });

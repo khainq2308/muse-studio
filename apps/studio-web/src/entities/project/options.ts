@@ -20,8 +20,6 @@ export const PROJECT_STYLE_PRESET_OPTIONS = [
 ] as const;
 export const PROJECT_LANGUAGE_OPTIONS = ["vi", "en", "ja"] as const;
 export const PROJECT_DEFAULT_OUTPUT_PROFILE = "1080p_h264";
-export const PROJECT_OUTPUT_PROFILE_HINT =
-  "Stored on the project; export does not apply output profiles yet.";
 
 export const PROJECT_CREATE_DEFAULTS = {
   aspect_ratio: "16:9",
@@ -30,7 +28,3 @@ export const PROJECT_CREATE_DEFAULTS = {
   language: "vi",
   output_profile: PROJECT_DEFAULT_OUTPUT_PROFILE,
 } as const;
-
-/** Honest summary of what `POST /api/v1/projects/{id}/duplicate` copies. */
-export const PROJECT_DUPLICATE_SCOPE_NOTE =
-  "Only project settings are copied; Story Bible, shots and assets are not copied.";

@@ -1,51 +1,166 @@
 {
-  "title": "System",
-  "description": "Storage usage, backups, maintenance, orphan media cleanup, and system health.",
   "refresh": "Refresh",
-  "tabs": {
-    "maintenance": "Maintenance",
-    "backups": "Backups",
-    "projectData": "Project Data"
+  "deleting": "Deleting...",
+  "system": {
+    "title": "System & maintenance",
+    "description": "Workspace-wide tools. Restoring a backup creates a new project, and orphan cleanup scans the media root shared by every project. Back up a single project from its Settings page."
   },
-  "maintenance": {
-    "title": "Orphan Asset Cleanup",
-    "description": "Scan disk for media files no longer referenced by any project take or Story Bible entry.",
-    "dryRun": "Dry run scan",
-    "dryRunning": "Scanning...",
-    "execute": "Delete orphaned files",
-    "executing": "Cleaning up...",
-    "scanResult_one": "Scan found {{count}} orphan file ({{size}}).",
-    "scanResult_other": "Scan found {{count}} orphan files ({{size}}).",
-    "cleanupResult_one": "Cleaned {{count}} file. Reclaimed {{size}}.",
-    "cleanupResult_other": "Cleaned {{count}} files. Reclaimed {{size}}."
-  },
-  "backups": {
-    "title": "System Backups",
-    "create": "Create new backup",
-    "creating": "Creating backup...",
-    "restore": "Restore",
-    "restoring": "Restoring...",
-    "empty": "No backups available.",
-    "meta": "Created {{time}} ({{size}})"
-  },
-  "projectData": {
-    "title": "Project Data & Asset Management",
-    "deleteAsset": {
-      "title": "Delete Media Asset by ID",
-      "idLabel": "Asset ID",
-      "idPlaceholder": "Enter asset UUID...",
-      "submit": "Permanently delete asset",
-      "submitting": "Deleting asset...",
-      "confirmTitle": "Delete asset {{id}}?",
-      "confirmDesc": "This permanently deletes the file from disk and database records."
+  "metrics": {
+    "ariaLabel": "Observability summary",
+    "loading": "Loading observability summary...",
+    "resource": "metrics summary",
+    "emptyTitle": "No metrics available",
+    "emptyDescription": "The Orchestrator returned no metrics summary.",
+    "storage": {
+      "title": "Media Storage",
+      "files_one": "{{count}} file on disk",
+      "files_other": "{{count}} files on disk",
+      "dbAssets_one": "{{count}} DB asset",
+      "dbAssets_other": "{{count}} DB assets"
+    },
+    "backups": {
+      "title": "Backups Archive",
+      "archives_one": "{{count}} archive",
+      "archives_other": "{{count}} archives",
+      "totalSize": "{{size}} total backup size"
+    },
+    "queue": {
+      "title": "Queue & Exports",
+      "active_one": "{{count}} active",
+      "active_other": "{{count}} active",
+      "exports_one": "{{count}} export",
+      "exports_other": "{{count}} exports",
+      "generationTasks_one": "{{count}} total generation task",
+      "generationTasks_other": "{{count}} total generation tasks"
+    },
+    "runtime": {
+      "title": "Orchestrator Runtime",
+      "detail": "env: {{environment}} · up {{uptime}}s"
     }
   },
-  "errors": {
-    "loadFailed": "Could not load system data: {{message}}",
-    "scanFailed": "Scanning orphan assets failed: {{message}}",
-    "cleanupFailed": "Cleaning up assets failed: {{message}}",
-    "backupFailed": "Creating backup failed: {{message}}",
-    "restoreFailed": "Restoring backup failed: {{message}}",
-    "deleteAssetFailed": "Deleting asset failed: {{message}}"
+  "restore": {
+    "title": "Restore a backup",
+    "formAria": "Restore project from backup ZIP",
+    "hint": "The archive is imported as a new project; existing projects are not changed.",
+    "fileLabel": "Backup ZIP file",
+    "submit": "Restore ZIP",
+    "restoring": "Restoring...",
+    "confirmTitle": "Restore {{filename}}?",
+    "confirmAction": "Restore backup",
+    "confirmBody": "Restoring imports the archive as a new project. Queued tasks and exports are neutralized and rows that cannot be mapped are skipped.",
+    "action": "restore the backup"
+  },
+  "orphans": {
+    "ariaLabel": "Orphan media maintenance",
+    "title": "Orphan Media Scan & Cleanup",
+    "description": "Scan for unreferenced files on disk older than the retention window before running dry-run or destructive cleanup. Scope: the media root shared by every project.",
+    "retentionLabel": "Retention window (hours)",
+    "retentionError": "Retention must be between {{min}} and {{max}} hours.",
+    "scan": "Scan Orphans (Read-only)",
+    "dryRun": "Dry-Run Cleanup",
+    "realCleanupReady_one": "Permanently delete the {{count}} orphan file previewed by the dry-run (older than {{hours}}h).",
+    "realCleanupReady_other": "Permanently delete the {{count}} orphan files previewed by the dry-run (older than {{hours}}h).",
+    "realCleanupBlocked": "Run a dry-run with the current retention window before deleting orphan files.",
+    "delete": "Delete Orphan Files",
+    "confirmTitle": "Delete orphan files older than {{hours}}h across all projects?",
+    "confirmAction": "Delete orphan files",
+    "confirmBody": "Cleanup is global: it scans the shared media root of every project, not only this one. Unreferenced files older than {{hours}}h are permanently deleted (<code>dry_run: false</code>); the set may differ from the dry-run if files changed since.",
+    "scanAction": "scan orphan files",
+    "cleanupAction": "clean up orphan files",
+    "scanResult_one": "Scan found {{count}} orphan file ({{size}}) older than {{hours}}h",
+    "scanResult_other": "Scan found {{count}} orphan files ({{size}}) older than {{hours}}h"
+  },
+  "reports": {
+    "orphanFiles": "Orphan files",
+    "orphanAge": "{{size}} · {{hours}}h old",
+    "more": "+{{count}} more",
+    "restored": "Restored project “{{name}}” ({{projectId}})",
+    "restoredWithWarnings": "Restored project “{{name}}” ({{projectId}}) with warnings",
+    "media": "Media files restored: {{restored}} · Missing media: {{missing}}",
+    "neutralized": "Tasks neutralized: {{tasks}} · Exports neutralized: {{exports}} · Tasks with placeholder connection: {{placeholder}}",
+    "rowsSkipped": "Rows skipped: {{rows}}",
+    "skippedRows": "Skipped rows",
+    "missingMedia": "Missing media files:",
+    "dryRunTitle_one": "Dry-run report: {{count}} orphan file would be deleted ({{size}})",
+    "dryRunTitle_other": "Dry-run report: {{count}} orphan files would be deleted ({{size}})",
+    "cleanupWithErrors_one": "Cleanup finished with {{count}} error: deleted {{deleted}} of {{scanned}} ({{freed}} freed)",
+    "cleanupWithErrors_other": "Cleanup finished with {{count}} errors: deleted {{deleted}} of {{scanned}} ({{freed}} freed)",
+    "cleanupDone": "Cleanup completed: deleted {{deleted}} of {{scanned}} ({{freed}} freed)",
+    "cleanupErrors": "Cleanup errors"
+  },
+  "deleteAsset": {
+    "title": "Delete an asset",
+    "formAria": "Delete asset by ID",
+    "hint": "The Orchestrator has no asset listing endpoint, so assets are deleted by ID. Asset IDs are global: the asset is removed from whichever project owns it.",
+    "idLabel": "Asset ID to delete",
+    "force": "Force",
+    "submit": "Delete asset",
+    "confirmTitle": "Delete asset {{id}}?",
+    "forceConfirmTitle": "Force delete asset {{id}}?",
+    "confirmAction": "Delete asset",
+    "forceConfirmAction": "Force delete asset",
+    "forceBody": "Force deletes even if referenced by takes/shots, Story Bible entries or timeline clips; those references are detached. The file is removed permanently.",
+    "body": "The asset file is removed permanently. The delete is refused if takes, shots or timeline clips still reference it.",
+    "scope": "The asset is removed from whichever project owns it, not only one project.",
+    "deleted": "Asset {{id}} was deleted.",
+    "forceDeleted": "Asset {{id}} was force deleted.",
+    "action": "delete the asset"
+  },
+  "logs": {
+    "ariaLabel": "Structured operational logs",
+    "title": "Recent Structured Logs ({{count}})",
+    "loading": "Loading structured logs...",
+    "resource": "system logs",
+    "emptyTitle": "No structured logs yet",
+    "emptyDescription": "Operational events and audit trails are redacted at rest and listed here."
+  },
+  "projectData": {
+    "title": "Backups & assets",
+    "description": "Snapshot this project into a downloadable ZIP, and upload or remove its media assets.",
+    "createBackup": "Create backup",
+    "creatingBackup": "Creating backup...",
+    "createBackupAction": "create the backup",
+    "backups": {
+      "ariaLabel": "Project backups",
+      "title": "Project Backups ({{count}})",
+      "loading": "Loading project backups...",
+      "resource": "project backups",
+      "emptyTitle": "No backup snapshots yet",
+      "emptyDescription": "Use “Create backup” to snapshot database records and media files into a downloadable ZIP.",
+      "download": "Download",
+      "delete": "Delete",
+      "deleteAria": "Delete backup {{filename}}",
+      "confirmTitle": "Delete backup {{filename}}?",
+      "confirmAction": "Delete backup",
+      "confirmBody": "The ZIP archive <mono>{{filename}}</mono> is permanently removed from the server. This cannot be undone.",
+      "downloadAction": "download the backup",
+      "deleteAction": "delete the backup"
+    },
+    "assets": {
+      "ariaLabel": "Asset upload and deletion",
+      "title": "Project Media Asset Manager",
+      "formAria": "Upload project asset",
+      "formTitle": "Upload Media / Reference Asset",
+      "type": "Asset type",
+      "types": {
+        "reference": "reference",
+        "audio": "audio",
+        "video": "video"
+      },
+      "lockReference": "Lock as canonical reference asset",
+      "file": "Asset file",
+      "upload": "Upload asset",
+      "uploading": "Uploading...",
+      "uploadAction": "upload the asset",
+      "recent": "Uploaded in this session:"
+    },
+    "logs": {
+      "ariaLabel": "Project logs",
+      "title": "Recent logs for this project ({{count}})",
+      "loading": "Loading project logs...",
+      "resource": "project logs",
+      "emptyTitle": "No structured logs for this project",
+      "emptyDescription": "Operational events for this project are redacted at rest and listed here."
+    }
   }
 }

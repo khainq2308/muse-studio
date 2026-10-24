@@ -59,7 +59,9 @@ interface Recorded {
   body: unknown;
 }
 
-function stubApi(options: { createStatus?: number; duplicateStatus?: number } = {}) {
+function stubApi(
+  options: { createStatus?: number; duplicateStatus?: number; createPending?: Promise<void> } = {},
+) {
   const calls: Recorded[] = [];
   vi.stubGlobal(
     "fetch",
@@ -75,6 +77,7 @@ function stubApi(options: { createStatus?: number; duplicateStatus?: number } = 
         return json(project({ id: "proj_copy", name: "Neon Horizon (Copy)" }), 201);
       }
       if (method === "POST" && url.endsWith("/api/v1/projects")) {
+        if (options.createPending) await options.createPending;
         if (options.createStatus && options.createStatus >= 400) {
           return json({ detail: "Project name cannot be blank." }, options.createStatus);
         }
@@ -121,7 +124,7 @@ describe("ProjectsPage", () => {
     expect(options).toEqual([...PROJECT_ASPECT_RATIO_OPTIONS]);
     for (const value of options) expect(value).toMatch(BACKEND_ASPECT_RATIO);
     expect(within(form).queryByRole("option", { name: "4k_h264" })).toBeNull();
-    expect(within(form).getByText(/export does not apply output profiles yet/i)).toBeVisible();
+    expect(within(form).getByText(/bước xuất chưa áp dụng cấu hình xuất/i)).toBeVisible();
   });
 
   it("creates a project with a valid body and points to the script as the first step", async () => {
@@ -172,7 +175,7 @@ describe("ProjectsPage", () => {
     const opens = await within(list).findAllByRole("link", { name: /^Mở / });
     expect(opens[0]).toHaveAccessibleName("Mở New Cut");
     expect(opens[0]).toHaveAttribute("href", "/projects/proj_new/shot-board");
-    expect(within(list).getAllByRole("link", { name: "Cài đặt" })[1]).toHaveAttribute(
+    expect(within(list).getByRole("link", { name: "Cài đặt Old Cut" })).toHaveAttribute(
       "href",
       "/projects/proj_old/settings",
     );
@@ -188,9 +191,29 @@ describe("ProjectsPage", () => {
     await userEvent.click(within(form).getByRole("button", { name: "Tạo dự án" }));
     await waitFor(() =>
       expect(within(form).getByRole("alert")).toHaveTextContent(
-        "Không thể create project: Project name cannot be blank.",
+        "Không thể tạo dự án: Project name cannot be blank.",
       ),
     );
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("keeps the create dialog open while the project is being created", async () => {
+    let finish!: () => void;
+    const calls = stubApi({ createPending: new Promise<void>((resolve) => (finish = resolve)) });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Dự án mới" }));
+    const form = screen.getByRole("form", { name: "Tạo dự án mới" });
+    await userEvent.type(within(form).getByLabelText("Tên dự án"), "Glass Citadel");
+    await userEvent.click(within(form).getByRole("button", { name: "Tạo dự án" }));
+
+    // Escape and Cancel cannot close it, so the request cannot be orphaned and sent twice.
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("form", { name: "Tạo dự án mới" })).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: "Hủy" })).toBeDisabled();
+
+    finish();
+    expect(await screen.findByRole("status")).toHaveTextContent(/Glass Citadel/);
+    expect(screen.queryByRole("form", { name: "Tạo dự án mới" })).toBeNull();
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   });
 });

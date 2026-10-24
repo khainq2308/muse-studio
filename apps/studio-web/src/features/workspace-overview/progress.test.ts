@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   deriveNextStep,
   nextStepCopy,
+  posterFrame,
   summarizeProgress,
   type ProgressShot,
 } from "@/features/workspace-overview/progress";
@@ -17,6 +18,7 @@ function shot(overrides: Partial<ProgressShot> = {}): ProgressShot {
     approval_state: "draft",
     selected_take_id: null,
     lint_report: [],
+    last_frame_asset_id: null,
     ...overrides,
   };
 }
@@ -136,5 +138,21 @@ describe("nextStepCopy", () => {
     expect(nextStepCopy({ kind: "check_failed", module: "queue-monitor", count: 3 }).title).toBe(
       "Kiểm tra 3 shot thất bại",
     );
+  });
+});
+
+describe("posterFrame", () => {
+  it("uses the last frame of the first shot in Shot stage order that has a selected take", () => {
+    const later = shot({
+      scene_id: "scene-2",
+      sequence_index: 999,
+      selected_take_id: "t2",
+      last_frame_asset_id: "f2",
+    });
+    const noTake = shot({ last_frame_asset_id: "f-unselected" });
+    const first = shot({ selected_take_id: "t3", last_frame_asset_id: "f3" });
+    expect(posterFrame([later, noTake, first])).toBe("f3");
+    expect(posterFrame([noTake])).toBeNull();
+    expect(posterFrame([])).toBeNull();
   });
 });

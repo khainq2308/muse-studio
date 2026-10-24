@@ -22,21 +22,10 @@ export const STORY_BIBLE_ENTRY_TYPES = [
 
 export type StoryBibleFilterType = "all" | StoryBibleEntryType;
 
-export const STORY_BIBLE_ENTRY_LABELS: Record<StoryBibleEntryType, string> = {
-  character: "Character",
-  location: "Location",
-  style: "Style",
-  prop: "Prop",
-};
-
-const STORY_BIBLE_ENTRY_TONES: Record<StoryBibleEntryType, string> = {
-  character: "border border-primary/30 bg-primary/10 text-primary",
-  location: "border border-success/30 bg-success/10 text-success",
-  style: "border border-warning/30 bg-warning/10 text-warning",
-  prop: "border border-border bg-secondary text-secondary-foreground",
-};
-
-const UNKNOWN_TONE = "border border-border bg-muted text-muted-foreground";
+/** Story Bible entry type label in the UI language. */
+export function storyBibleEntryLabel(type: StoryBibleEntryType): string {
+  return i18n.t(`script-studio:entryTypes.${type}`);
+}
 
 /** In-browser preview limit for reference image assets (20 MB). */
 export const REFERENCE_PREVIEW_MAX_BYTES = 20 * 1024 * 1024;
@@ -68,28 +57,13 @@ export const SCRIPT_IMPORT_LIMITS = {
 export const SCRIPT_SOURCE_FORMATS = ["museflow", "markdown", "plaintext"] as const;
 export type ScriptSourceFormat = (typeof SCRIPT_SOURCE_FORMATS)[number];
 
-export const SCRIPT_SOURCE_FORMAT_LABELS: Record<ScriptSourceFormat, string> = {
-  museflow: "MuseFlow (SCENE / SHOT blocks)",
-  markdown: "Markdown screenplay",
-  plaintext: "Plaintext prose",
-};
-
-function hasKey<T extends string>(record: Record<T, string>, key: string): key is T {
-  return Object.prototype.hasOwnProperty.call(record, key);
+/** Script source format label in the UI language. */
+export function scriptSourceFormatLabel(format: ScriptSourceFormat): string {
+  return i18n.t(`script-studio:sourceFormats.${format}`);
 }
 
 export function isKnownStoryBibleEntryType(value: string): value is StoryBibleEntryType {
-  return hasKey(STORY_BIBLE_ENTRY_LABELS, value);
-}
-
-export function storyBibleEntryTypeLabel(entryType: string): string {
-  return isKnownStoryBibleEntryType(entryType)
-    ? STORY_BIBLE_ENTRY_LABELS[entryType]
-    : `Unknown type (${entryType || "empty"})`;
-}
-
-export function storyBibleEntryTypeTone(entryType: string): string {
-  return isKnownStoryBibleEntryType(entryType) ? STORY_BIBLE_ENTRY_TONES[entryType] : UNKNOWN_TONE;
+  return (STORY_BIBLE_ENTRY_TYPES as readonly string[]).includes(value);
 }
 
 const ENTRY_TYPE_ORDER: Record<StoryBibleEntryType, number> = {
@@ -251,21 +225,28 @@ export interface MutableAttributeSummaryItem {
   value: string;
 }
 
-const KNOWN_ATTRIBUTE_LABELS: Record<string, string> = {
-  current_outfit: "Current outfit",
-  time_of_day: "Time of day",
-  lighting_rule: "Lighting rule",
-  color_palette: "Color palette",
-  negative_constraints: "Negative constraints",
-  forbidden_terms: "Forbidden terms",
-};
+const KNOWN_ATTRIBUTE_KEYS = [
+  "current_outfit",
+  "time_of_day",
+  "lighting_rule",
+  "color_palette",
+  "negative_constraints",
+  "forbidden_terms",
+] as const;
+
+/** Label of a known `mutable_attributes` key in the UI language; unknown keys stay raw. */
+function mutableAttributeLabel(key: string): string {
+  return (KNOWN_ATTRIBUTE_KEYS as readonly string[]).includes(key)
+    ? i18n.t(`script-studio:attributes.${key as (typeof KNOWN_ATTRIBUTE_KEYS)[number]}`)
+    : key;
+}
 
 /** Format `mutable_attributes` into readable key/value pairs for Story Bible cards. */
 export function summarizeMutableAttributes(entry: StoryBibleEntry): MutableAttributeSummaryItem[] {
   const items: MutableAttributeSummaryItem[] = [];
   for (const [key, rawValue] of Object.entries(entry.mutable_attributes ?? {})) {
     if (rawValue === null || rawValue === undefined) continue;
-    const label = KNOWN_ATTRIBUTE_LABELS[key] ?? key;
+    const label = mutableAttributeLabel(key);
     if (Array.isArray(rawValue)) {
       const text = rawValue
         .map((item) => String(item))
@@ -383,7 +364,8 @@ export function mapBibleEntryError(error: unknown): BibleEntryErrorMapping {
   if (Array.isArray(error.detail)) {
     for (const item of error.detail) {
       if (!isRecord(item)) continue;
-      const message = typeof item.msg === "string" ? item.msg : "Invalid value.";
+      const message =
+        typeof item.msg === "string" ? item.msg : i18n.t("script-studio:validation.invalidValue");
       const location = Array.isArray(item.loc) ? item.loc : [];
       const rawField = location[0] === "body" ? location[1] : location[0];
       if (isBibleEntryField(rawField)) {
@@ -501,7 +483,8 @@ export function mapScriptImportError(error: unknown): ScriptImportErrorMapping {
   if (Array.isArray(error.detail)) {
     for (const item of error.detail) {
       if (!isRecord(item)) continue;
-      const message = typeof item.msg === "string" ? item.msg : "Invalid value.";
+      const message =
+        typeof item.msg === "string" ? item.msg : i18n.t("script-studio:validation.invalidValue");
       const location = Array.isArray(item.loc) ? item.loc : [];
       const field = location[0] === "body" ? location[1] : undefined;
       if (isScriptImportField(field) && !fieldErrors[field]) fieldErrors[field] = message;

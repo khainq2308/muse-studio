@@ -38,7 +38,7 @@ afterEach(() => {
 
 describe("awaitingInputTitle", () => {
   it("prefixes the count and leaves the base title when nothing waits", () => {
-    expect(awaitingInputTitle("MuseStudio", 2)).toBe("(2) Awaiting input · MuseStudio");
+    expect(awaitingInputTitle("MuseStudio", 2)).toBe("(2) Chờ phản hồi · MuseStudio");
     expect(awaitingInputTitle("MuseStudio", 0)).toBe("MuseStudio");
   });
 });
@@ -60,16 +60,16 @@ describe("useAwaitingInputAlert", () => {
       { initialProps: { scope: "project-1", count: 1 as number | undefined } },
     );
     // First load sets the baseline without notifying.
-    expect(document.title).toBe("(1) Awaiting input · MuseStudio");
+    expect(document.title).toBe("(1) Chờ phản hồi · MuseStudio");
     expect(FakeNotification.created).toHaveLength(0);
 
     rerender({ scope: "project-1", count: 1 });
     expect(FakeNotification.created).toHaveLength(0);
 
     rerender({ scope: "project-1", count: 2 });
-    expect(document.title).toBe("(2) Awaiting input · MuseStudio");
+    expect(document.title).toBe("(2) Chờ phản hồi · MuseStudio");
     expect(FakeNotification.created).toHaveLength(1);
-    expect(FakeNotification.created[0].options?.body).toContain("2 tasks are waiting");
+    expect(FakeNotification.created[0].options?.body).toContain("2 tác vụ đang chờ bạn trả lời");
 
     rerender({ scope: "project-1", count: 0 });
     expect(document.title).toBe("MuseStudio");
@@ -91,7 +91,7 @@ describe("useAwaitingInputAlert", () => {
       },
     );
     rerender({ count: 1 });
-    expect(document.title).toBe("(1) Awaiting input · MuseStudio");
+    expect(document.title).toBe("(1) Chờ phản hồi · MuseStudio");
     expect(FakeNotification.created).toHaveLength(0);
   });
 
@@ -121,18 +121,18 @@ describe("AwaitingInputNotifications", () => {
       return "granted";
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Enable notifications" }));
+      fireEvent.click(screen.getByRole("button", { name: "Bật thông báo" }));
     });
     expect(FakeNotification.requestPermission).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("queue-notifications-status")).toHaveTextContent(
-      "Notifications on for new questions",
+      "Đã bật thông báo cho câu hỏi mới",
     );
   });
 
   it("explains a blocked permission and renders nothing without the API", () => {
     FakeNotification.permission = "denied";
     const { unmount } = render(<AwaitingInputNotifications />);
-    expect(screen.getByTestId("queue-notifications-status")).toHaveTextContent("blocked");
+    expect(screen.getByTestId("queue-notifications-status")).toHaveTextContent("bị chặn");
     unmount();
 
     vi.unstubAllGlobals();

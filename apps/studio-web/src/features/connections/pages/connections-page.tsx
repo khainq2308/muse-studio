@@ -36,9 +36,13 @@ const MAX_CONCURRENCY_LIMITS = { min: 1, max: 20 } as const;
 const TIMEOUT_SECONDS_LIMITS = { min: 5, max: 120 } as const;
 const PRIORITY_LIMITS = { min: 0, max: 10000 } as const;
 
+/** Row-level actions whose failures are shown under the row; labels live in `connections:actions`. */
+type RowAction =
+  "testConnection" | "enableAccount" | "disableAccount" | "testAccount" | "removeAccount";
+
 interface RowError {
   id: string;
-  action: string;
+  action: RowAction;
   error: unknown;
 }
 
@@ -96,7 +100,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
   const capabilitiesEntries = Object.entries(connection.capabilities_snapshot ?? {});
 
   return (
-    <div className="space-y-4 rounded-xl border border-border bg-secondary/25 p-4 sm:p-5">
+    <div className="space-y-4 rounded-2xl border border-border bg-[var(--glass-strong)] p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div>
           <div className="flex items-center gap-2">
@@ -141,7 +145,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
           <dl className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
             {capabilitiesEntries.slice(0, 8).map(([key, value]) => (
               <div key={key} className="min-w-0">
-                <dt className="truncate font-mono text-[11px] text-muted-foreground">{key}</dt>
+                <dt className="truncate font-mono text-xs text-muted-foreground">{key}</dt>
                 <dd className="truncate font-medium text-foreground">
                   {typeof value === "object" && value !== null
                     ? Array.isArray(value)
@@ -158,7 +162,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
       {showAddAccount && (
         <form
           aria-label={t("pool.form.ariaLabel")}
-          className="space-y-3 rounded-xl border border-primary/20 bg-card p-4"
+          className="space-y-3 glass rounded-3xl p-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (!label.trim() || !apiKey.trim() || createAccount.isPending) return;
@@ -230,7 +234,11 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
 
           {createAccount.isError && (
             <p role="alert" className="text-xs text-destructive">
-              {actionErrorMessage(createAccount.error, activeAdminToken, "create account")}
+              {actionErrorMessage(
+                createAccount.error,
+                activeAdminToken,
+                t("actions.createAccount"),
+              )}
             </p>
           )}
 
@@ -258,7 +266,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
         errorMessage={authErrorMessage(
           accountsQuery.error,
           activeAdminToken,
-          "connection accounts",
+          t("resources.accounts"),
         )}
         emptyTitle={t("pool.accounts.emptyTitle")}
         emptyDescription={t("pool.accounts.emptyDescription")}
@@ -266,10 +274,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
       >
         <ul className="space-y-2.5">
           {accounts.map((account) => (
-            <li
-              key={account.id}
-              className="space-y-3 rounded-xl border border-border bg-card p-3.5"
-            >
+            <li key={account.id} className="space-y-3 glass rounded-3xl p-3.5">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -277,13 +282,13 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
                     <span className="text-sm font-semibold">{account.label}</span>
                     <span
                       className={cn(
-                        "rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                        "rounded-full border px-2 py-0.5 text-xs font-medium",
                         healthBadgeClass(account.health_state),
                       )}
                     >
-                      {account.health_state}
+                      {t(`healthStates.${account.health_state}`)}
                     </span>
-                    <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                    <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                       {t("pool.accounts.priority", { priority: account.priority })}
                     </span>
                   </div>
@@ -316,7 +321,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
                           onError: (error) =>
                             setAccountError({
                               id: account.id,
-                              action: account.enabled ? "disable account" : "enable account",
+                              action: account.enabled ? "disableAccount" : "enableAccount",
                               error,
                             }),
                         },
@@ -337,7 +342,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
                         onSuccess: () => setTestingAccountId(null),
                         onError: (error) => {
                           setTestingAccountId(null);
-                          setAccountError({ id: account.id, action: "test account", error });
+                          setAccountError({ id: account.id, action: "testAccount", error });
                         },
                       });
                     }}
@@ -389,7 +394,7 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
                       onError: (error) => {
                         setDeletingAccountId(null);
                         setConfirmDeleteAccountId(null);
-                        setAccountError({ id: account.id, action: "remove account", error });
+                        setAccountError({ id: account.id, action: "removeAccount", error });
                       },
                     });
                   }}
@@ -400,7 +405,11 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
 
               {accountError?.id === account.id && (
                 <p role="alert" className="text-xs text-destructive">
-                  {actionErrorMessage(accountError.error, activeAdminToken, accountError.action)}
+                  {actionErrorMessage(
+                    accountError.error,
+                    activeAdminToken,
+                    t(`actions.${accountError.action}`),
+                  )}
                 </p>
               )}
             </li>
@@ -578,7 +587,11 @@ export function ConnectionsPage() {
 
           {createConnection.isError && (
             <p role="alert" className="text-xs text-destructive">
-              {actionErrorMessage(createConnection.error, activeAdminToken, "create connection")}
+              {actionErrorMessage(
+                createConnection.error,
+                activeAdminToken,
+                t("actions.createConnection"),
+              )}
             </p>
           )}
 
@@ -606,7 +619,7 @@ export function ConnectionsPage() {
         errorMessage={authErrorMessage(
           connectionsQuery.error,
           activeAdminToken,
-          "provider connections",
+          t("resources.connections"),
         )}
         emptyTitle={t("list.emptyTitle")}
         emptyDescription={t("list.emptyDescription")}
@@ -640,7 +653,7 @@ export function ConnectionsPage() {
                     <span id={`connection-details-${conn.id}`} className="block min-w-0">
                       <span className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="min-w-0 truncate text-sm font-semibold">{conn.name}</span>
-                        <span className="rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                        <span className="rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                           {conn.provider_type}
                         </span>
                       </span>
@@ -669,7 +682,7 @@ export function ConnectionsPage() {
                           conn.health_state === "unavailable" ? (
                           <ShieldAlert className="size-3" aria-hidden="true" />
                         ) : null}
-                        {conn.health_state}
+                        {t(`healthStates.${conn.health_state}`)}
                       </span>
                       <span className="mt-1 block font-mono text-muted-foreground">
                         {formatLatency(conn.latency_ms)}
@@ -684,7 +697,7 @@ export function ConnectionsPage() {
                   )}
 
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {conn.last_checked_at
                         ? t("list.checked", { time: formatTime(conn.last_checked_at) })
                         : t("list.neverProbed")}
@@ -702,7 +715,7 @@ export function ConnectionsPage() {
                           onSuccess: () => setTestingId(null),
                           onError: (error) => {
                             setTestingId(null);
-                            setConnectionError({ id: conn.id, action: "test connection", error });
+                            setConnectionError({ id: conn.id, action: "testConnection", error });
                           },
                         });
                       }}
@@ -721,7 +734,7 @@ export function ConnectionsPage() {
                       {actionErrorMessage(
                         connectionError.error,
                         activeAdminToken,
-                        connectionError.action,
+                        t(`actions.${connectionError.action}`),
                       )}
                     </p>
                   )}

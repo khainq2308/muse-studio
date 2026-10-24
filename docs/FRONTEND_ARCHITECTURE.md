@@ -11,7 +11,7 @@ Bảng này là nguồn trạng thái duy nhất cho các artifact frontend. M�
 | Hạng mục | Trạng thái ở revision hiện tại | Điều kiện đổi trạng thái |
 |---|---|---|
 | Chuẩn kiến trúc frontend | Đã đặc tả; chưa đồng nghĩa runtime đã được viết lại | Kiểm chứng các artifact trong PR phase tương ứng |
-| Foundation frontend (dependencies, lockfile, client, router, theme, lint) | Đã triển khai trong PR #49; CI của nhánh phải xanh trước khi merge | Build, typecheck, lint, unit test và browser smoke chạy trên dependency đã khóa |
+| Foundation frontend (dependencies, lockfile, client, router, theme, lint) | Đã triển khai trong PR #49; theme dark-first + chuyển theme, font Geist, utility `glass`, `AmbientBackdrop` và mức chữ 12px thêm ở redesign R0 (ADR-011); app shell dạng thanh đảo, ⌘K, drawer hàng đợi và menu phiên ở R1; CI của nhánh phải xanh trước khi merge | Build, typecheck, lint, unit test và browser smoke chạy trên dependency đã khóa |
 | Xuất OpenAPI/snapshot/kiểm tra sai lệch | Đã triển khai và merge ở PR #52; kiểm tra snapshot/schema chạy trong CI và có lệnh local | Giữ exporter + generated schema byte-for-byte đồng bộ với route/model, kiểm tra CI và local đều đạt |
 | Typed backend routes | Đã merge PR #56–#59; tất cả router đã có response contract hoặc disposition rõ ràng | CI kiểm tra 13 router; OpenAPI audit còn 0 generic/missing success-response schemas và 0 JSON contract gaps |
 | Generated frontend API consumers | Đã merge ở PR #60; query parameter names/types được suy từ OpenAPI cùng Queue Monitor (commit a6c6fbd) | `apiGet` suy response và query type từ operation; type tests bảo vệ route, enum query, tên query và path parameters; không khai báo response interface song song |
@@ -38,7 +38,7 @@ The Vite dev and preview servers bind to loopback (`DEV_SERVER_HOST = "127.0.0.1
 |---|---|---|
 | Framework | React 18 + TypeScript (strict) + Vite | Đã có sẵn; giữ nguyên, chưa nâng React 19. |
 | Điều hướng / URL state | **TanStack Router** (v1) | Project đang chọn và module hiện tại nằm trên URL (`/projects/:projectId/<module>`); công cụ cấp workspace có route riêng (`/`, `/projects`, `/connections`, `/system`) — xem mục 5.9, deep-link được và sống sót qua reload; không giữ các thông tin này chỉ trong store. |
-| CSS / design system | **Tailwind CSS v4** + **shadcn/ui** (trên Radix primitives) | Theme bằng CSS variables của shadcn; Light Mode là theme mặc định và duy nhất của sản phẩm (`:root` `color-scheme: light`); các vùng preview media dùng nền tối cố định ngay trong component media. |
+| CSS / design system | **Tailwind CSS v4** + **shadcn/ui** (trên Radix primitives) | Theme bằng CSS variables của shadcn. **Dark là theme mặc định** (ADR-011); người dùng chuyển System/Dark/Light bằng `ThemeSwitcher`, lựa chọn lưu ở `localStorage` qua `lib/theme/storage.ts`. Vùng preview media luôn nền đen (`bg-media-well`) ở cả hai theme. |
 | Icons | **lucide-react** | Nguồn icon duy nhất. Cấm dùng emoji làm icon, cấm nhúng SVG rời tự vẽ cho các khái niệm đã có trong Lucide. |
 | Server state / data fetching | **TanStack Query v5** | Query, mutation, polling (`refetchInterval`), invalidate theo query key. |
 | Client state | **Zustand v5** | Trạng thái UI thuần (panel mở/đóng, lựa chọn tạm thời) và admin token trong bộ nhớ. Dữ liệu đã có trên URL hoặc ở server thì không sao chép vào store. |
@@ -73,7 +73,9 @@ Thư viện ngoài danh sách này chỉ được thêm khi có nhu cầu cụ t
 apps/studio-web/src/
   main.tsx
   app/                  # App shell: providers, route composition, shared layout and navigation
-    app-shell.tsx         # Shared header + Outlet only; no feature queries
+    app-shell.tsx         # Floating top island + Outlet + command palette
+    shell/                # Island parts: stage/workspace nav, project switcher, queue pill +
+                          #   drawer, session menu, ⌘K; read shared entity queries only
     router.tsx
     project-module-route.tsx
   components/
@@ -95,12 +97,14 @@ apps/studio-web/src/
         api-status-badge.tsx
       use-api-status.ts
     workspace-overview/  # Overview cấp workspace: project gần đây + bước tiếp theo
-      progress.ts         # Suy tiến độ/bước tiếp theo từ ProjectShotOut (hàm thuần)
+      progress.ts         # Suy tiến độ/bước tiếp theo/poster từ ProjectShotOut (hàm thuần)
+      attention.ts        # Danh sách "Cần bạn" từ shot, task và connection (hàm thuần)
       pages/
         overview-page.tsx
       components/
+        overview-hero.tsx
+        attention-inbox.tsx
         project-progress-card.tsx
-        connection-health.tsx
     projects/
     connections/
     script-studio/
@@ -183,6 +187,19 @@ Cơ chế thực thi (thiết lập ở Phase 0, không dựa vào tự giác): 
 - `apiGetBlob(path, { maxBytes })` trong `lib/api/client.ts` là transport dùng chung cho preview có auth: từ chối body vượt `maxBytes` theo `Content-Length` hoặc khi đọc stream (ApiError `category: "too_large"`), giữ media type của response; `useObjectUrl` (`lib/media/`) tạo object URL và revoke khi Blob đổi/unmount. Shot Board giới hạn 20 MB cho frame và 200 MB cho preview take; preview video dùng `gcTime: 0` (đóng preview là giải phóng Blob), không tự retry khi timeout/quá giới hạn/404. Trường hợp xấu nhất của so sánh A/B là 2 × 200 MB = 400 MB video trong bộ nhớ trình duyệt (cộng tối đa 4 frame × 20 MB), vì vậy so sánh chỉ tải media khi người dùng mở nó.
 - Cơ chế blob + object URL (tải file kèm header auth rồi tạo URL tạm) là giải pháp v1 và có **giới hạn phải tôn trọng**: nó tải toàn bộ file vào bộ nhớ, không seek/range, nên chỉ dùng cho ảnh và preview theo yêu cầu từng item. **Cấm** dùng nó để tải hàng loạt video cho lưới thumbnail. ADR-005 mô tả trích xuất boundary frames để nối shot; không tự suy ra từ ADR này rằng đã có endpoint poster/thumbnail chuyên dụng. Trước khi có nguồn poster đã được xác minh, không tải hàng loạt video để tạo thumbnail ở client. Poster asset/endpoint streaming có range + URL ký ngắn hạn là năng lực backend cần thiết kế và kiểm chứng riêng — cho tới lúc đó, lưới dùng placeholder hoặc poster asset đã tồn tại và video chỉ tải khi người dùng mở xem một item.
 - API takes hiện có các field `first_frame_asset_id` và `last_frame_asset_id`; chúng có thể null. Khi có ID, frontend tải ảnh PNG đầy đủ qua endpoint asset download dùng chung và chỉ lazy-load khi item sắp hiển thị/được mở. Đây là asset frame hiện có, không phải một endpoint poster chuyên dụng; không tải hàng loạt file ảnh/video về memory.
+- **Stage Shot (dựng lại theo prototype, R7):** hai bố cục giữ trên URL (`?layout=board` cho Storyboard, mặc định là Tập trung).
+  - **Tập trung** vừa khít viewport ở `lg` (không cuộn trang), không có thanh công cụ:
+    - **Filmstrip trái:** nhãn "Cảnh n", thumbnail theo tỉ lệ project, số shot, chấm trạng thái. Trạng thái đầy đủ chỉ dành cho trình đọc màn hình.
+    - **Ở giữa:** dòng phụ (cảnh · shot n/N · góc máy · chuyển động · thời lượng) và tiêu đề căn giữa, kèm nút Storyboard và Trước/Sau. Viewer lớn có nhãn take đè lên khung. Dưới viewer là hàng thao tác của take (phát, chọn, gắn/bỏ cờ continuity, popover thông tin), dải take có ô "+" và nút So sánh A/B. Ô chọn A/B chỉ hiện trong chế độ so sánh; so sánh mở trong hộp thoại.
+    - **Ô sinh take** ở đáy: ô nhập *action* của shot, chip model mở hộp thoại cấu hình sinh, chip thời lượng, tỉ lệ và nối frame, nút Sinh take (phím tắt G).
+      - Backend không nhận chỉ dẫn riêng cho từng take. Vì vậy action đã sửa được `PATCH` vào shot (prompt biên dịch lại) trước khi mở hộp xác nhận, và có dòng nhắc nói rõ điều đó.
+      - Bản nháp chưa sửa sẽ đi theo action đã lưu.
+      - Ô nhập chỉ đọc, và phím G không chạy, khi editor shot hoặc hộp xác nhận đang mở. G cũng bị bỏ qua trong ô nhập, dialog, alertdialog và video.
+    - **Inspector:** tab Prompt & lint (prompt, trạng thái lint, chuỗi frame, chi tiết), Details (kèm form sửa shot) và Continuity (`?tab=prompt|details|continuity`). Thẻ task mới nhất nằm ở đáy.
+  - **Storyboard:** tiêu đề lớn, chip model, bộ lọc shot, nút chuyển bố cục; thẻ shot theo cảnh; thanh nổi ở đáy (số shot chưa có take và số bị chặn) mở hộp thoại sinh hàng loạt.
+  - Hộp thoại cấu hình sinh và sinh hàng loạt trả focus về phần tử đã mở chúng. Khi cửa sổ polling hết mà vẫn còn task đang chạy, trang báo đã dừng tự động làm mới, kèm nút Làm mới.
+  - **Media:** khung theo tỉ lệ đầu ra của project (`lib/media/aspect.ts`), nền đen ở cả hai theme. Filmstrip, dải take và Storyboard dùng frame cuối đầy đủ (PNG, tối đa 20 MB, tải lười), không phải poster riêng. Video chỉ tải khi bấm phát và được revoke khi quay về ảnh tĩnh hoặc đổi take. Ánh sáng nền (`ShotAmbient`) dùng lại frame đã cache.
+
 - Duyệt take phải có chế độ so sánh A/B đặt hai take cạnh nhau bằng media thật, kèm thao tác chọn take và gắn cờ continuity — đây là nghiệp vụ lõi của shot-board, không phải trang trí.
 
 ### 5.4 Forms, hành động tốn quota & idempotency
@@ -210,14 +227,22 @@ Cơ chế thực thi (thiết lập ở Phase 0, không dựa vào tự giác): 
 
 ### 5.6 Timeline & export (M6)
 
-- Timeline editor quản lý model clips (thứ tự, trim, transition) trong store của feature; sắp xếp bằng dnd-kit; preview bằng phần tử `<video>` với asset thật.
+- **Hai stage (redesign R3):** **Dựng** (`timeline-editor`) và **Xuất** (`deliver`) là hai route riêng của cùng feature `timeline-editor`.
+  - Dựng gồm: thùng take đã chọn của các shot; viewer clip (frame cuối của take khi clip vẫn dùng take được chọn của shot, video nguồn của clip chỉ tải khi bấm Phát); inspector có tab Clip / Sequence (cả hai panel luôn mount để giữ nội dung đang gõ); panel timeline với track sắp xếp lại được, lane nhạc và phụ đề dạng metadata, thanh lưu/bỏ thay đổi.
+  - Draft clip chỉ nằm trong trang Dựng. Route (`app/project-module-route.tsx`) dùng `useBlocker` hỏi trước khi rời stage (kể cả reload) khi còn thay đổi chưa lưu.
+  - Xuất luôn render sequence đã lưu: preset theo tỉ lệ khung hình (`RESOLUTIONS_BY_ASPECT`), fps, preflight "Sẽ có / Không có" từ `skippedExportFeatures`.
+  - Lựa chọn xuất và export đang chạy lưu trong `export-session-store.ts` (bộ nhớ, theo project) nên còn nguyên khi đổi stage. Lịch sử export cần endpoint liệt kê, UI ghi rõ "cần API".
+- Clip được sắp xếp bằng dnd-kit (chuột và bàn phím).
 - Export phía backend là **bất đồng bộ**: `POST /api/v1/projects/{id}/timeline/exports` trả `202` và một export job ở trạng thái `queued`; UI phải poll `GET /api/v1/projects/{id}/timeline/exports/{export_id}` theo quy tắc polling ở mục 5.1 cho tới trạng thái terminal (`succeeded | failed | canceled`) rồi mới thông báo kết quả và hiện liên kết tải. Cấm hiển thị "hoàn tất" ngay sau khi POST thành công.
 
 ### 5.7 Styling & icons
 
 - Viết style bằng Tailwind utilities và component shadcn; màu sắc/spacing lấy từ theme tokens (CSS variables) trong `styles/globals.css`, là nguồn token runtime duy nhất. Tailwind CSS v4 theo CSS-first config: cấm tạo `tailwind.config.js/ts` hoặc chạy `tailwind_config_gen.py` cho MuseStudio. `docs/brand-guidelines.md` đang là Draft và không ghi đè theme dark + semantic shadcn tokens; mọi quyết định adoption palette/font brand phải được reconcile trong tài liệu này/ADR trước khi đưa vào runtime.
 Cấm hard-code mã hex rải rác trong component và cấm thêm file CSS toàn cục mới ngoài `styles/globals.css`.
-- Mọi trang (workspace và module project) mở đầu bằng `PageHeader` từ `components/shared/page-header.tsx`; tiêu đề trùng nhãn điều hướng, mô tả viết bằng ngôn ngữ người dùng, thuật ngữ kỹ thuật (FFmpeg, Merkle, DAG...) chỉ xuất hiện trong chi tiết khi cần. Không bọc trang trong thêm một card.
+- **Ngôn ngữ thị giác (ADR-011):** chrome đơn sắc, màu đến từ footage. Bề mặt nổi trên sân khấu dùng utility `glass`/`glass-strong` (nền trong mờ + blur + viền mảnh + `shadow-float`); ánh sáng nền lấy từ khung hình hiện tại qua `components/shared/ambient-backdrop.tsx` (cường độ theo token `--ambient-opacity`). Hành động chính dùng `primary` (trắng ở dark, gần đen ở light); vùng chọn/focus dùng `selection`/`ring`; màu trạng thái (`success`, `warning`, `info`, `destructive`) chỉ dùng cho chấm/badge nhỏ, không làm nền lớn quanh media.
+- **Theme:** `lib/stores/theme-store.ts` giữ lựa chọn (`system | dark | light`) và đặt `data-theme` trên `<html>` trước lần render đầu (`initTheme()` trong `main.tsx`). CSP `script-src 'self'` không cho script inline trong `<head>`, nên trước khi bundle chạy document hiển thị theme dark mặc định; người chọn Light có thể thấy nháy tối một lần khi tải. Chỉ `lib/i18n/` và `lib/theme/storage.ts` được truy cập `localStorage` (preference không phải credential); ESLint và `check_frontend_boundaries.mjs` cưỡng chế ranh giới này.
+- **Typography:** font `Geist Variable` (UI) và `Geist Mono Variable` (timecode, độ phân giải, ID), tự host qua `@fontsource-variable`. Mức chữ tối thiểu là 12px (`text-xs`); `check_frontend_boundaries.mjs` chặn `text-[…]` nhỏ hơn 12px (px, rem/em < 0.75, kể cả dạng `length:`). Màu chữ trạng thái ở theme sáng đạt tương phản AA (≥ 4.5:1) trên `card` và `background`.
+- Các stage đã dựng lại theo prototype dùng bố cục toàn màn hình thay cho `PageHeader`: Dựng có `h1` ẩn mang tên stage, Xuất dùng `h1` là tên sequence. Các trang còn lại (workspace và module chưa dựng lại) mở đầu bằng `PageHeader` từ `components/shared/page-header.tsx`; tiêu đề trùng nhãn điều hướng, mô tả viết bằng ngôn ngữ người dùng, thuật ngữ kỹ thuật (FFmpeg, Merkle, DAG...) chỉ xuất hiện trong chi tiết khi cần. Không bọc trang trong thêm một card.
 - Mọi nút bấm có icon từ lucide-react đi kèm nhãn chữ hoặc `aria-label` (với nút chỉ-icon). Badge trạng thái dùng token màu + chữ, ánh xạ nhất quán từ các state union của domain (approval/generation/node/health).
 
 ### 5.8 Accessibility
@@ -226,12 +251,39 @@ Cấm hard-code mã hex rải rác trong component và cấm thêm file CSS toà
 
 ### 5.9 Điều hướng hai cấp: workspace và project
 
-- **Workspace** (header của app shell, `aria-label="Workspace"`): Overview `/`, Projects `/projects`, Connections `/connections`, System `/system`. Đây là công cụ không thuộc một project: connection dùng chung cho mọi project; restore backup tạo project mới; orphan cleanup quét media root của mọi project; xoá asset theo ID dùng ID toàn cục nên nằm ở System và invalidate dữ liệu tham chiếu asset của mọi project. Chúng không được đặt dưới `/projects/:projectId/...`.
-- **Project** (`aria-label="Project modules"`): bốn bước sản xuất đánh số theo thứ tự — Script & Story Bible (`script-studio`), Shot Board (`shot-board`), Generation Queue (`queue-monitor`), Timeline & Export (`timeline-editor`) — rồi nhóm phụ gồm Workflow Automation (`workflow-canvas`, gắn nhãn Advanced) và Project Settings (`settings`: profile, revisions, duplicate, backup, upload asset và log lọc theo project). Segment URL giữ ổn định; nhãn và tiêu đề trang phải trùng nhau. Breadcrumb `Projects › <tên project>` đưa về danh sách project.
-- State riêng của module nằm trên URL và được validate ở `app/project-search.ts`: Shot Board `?shot=&tab=`, Script & Story Bible `?view=script|bible`; link sang module khác không mang theo các key này.
+- **App shell (redesign R1, `app/app-shell.tsx` + `app/shell/`):** một thanh đảo kính nổi duy nhất (sticky). Logo luôn về `/`. Nút ⌘K (`command-palette.tsx`, mở bằng ⌘K/Ctrl+K) nhảy tới stage, shot của project đang mở, project khác, trang workspace, đổi theme và ngôn ngữ; mọi lệnh chỉ điều hướng hoặc đổi preference, không lệnh nào tốn quota. Menu phiên (`session-menu.tsx`) chứa form token quản trị và trạng thái API; trigger luôn hiện lỗi API hoặc việc thiếu token.
+- **Workspace** (ngoài project, `aria-label="Workspace"`): Overview `/`, Projects `/projects`, Connections `/connections`, System `/system`. Đây là công cụ không thuộc một project: connection dùng chung cho mọi project; restore backup tạo project mới; orphan cleanup quét media root của mọi project; xoá asset theo ID dùng ID toàn cục nên nằm ở System và invalidate dữ liệu tham chiếu asset của mọi project. Chúng không được đặt dưới `/projects/:projectId/...`. Trong project, các trang này nằm trong menu của project switcher và trong ⌘K.
+- **Project** (`aria-label="Project modules"`): project switcher (`project-switcher.tsx`, giữ module hiện tại khi đổi project); các stage sản xuất theo thứ tự `PIPELINE_STAGES` — Kịch bản (`script-studio`), Shot (`shot-board`), Dựng & Xuất (`timeline-editor`); rồi link biểu tượng có nhãn cho Workflow (`workflow-canvas`) và Cài đặt dự án (`settings`: profile, revisions, duplicate, backup, upload asset và log lọc theo project). Hàng đợi (`queue-monitor`) không còn là một stage: pill trạng thái (`queue-control.tsx`) mở drawer liệt kê task mới nhất của từng shot (`entities/task/digest.ts`: Cần bạn / Đang chạy / Lỗi / Xong gần đây), mỗi dòng dẫn tới shot hoặc tới trang hàng đợi để trả lời; trả lời, tạm dừng, huỷ vẫn chỉ nằm ở trang hàng đợi. Pill dùng chung cache `useRecentProjectTasks` với Shot Board, nhưng vì được mount ở mọi trang project nên các trang Kịch bản, Dựng, Workflow, Cài đặt giờ cũng poll `/queue/tasks` theo cửa sổ có giới hạn của hàng đợi (chỉ khi project còn task đang hoạt động). Drawer liệt kê mọi task đang hoạt động; task đã kết thúc chỉ hiện khi là task mới nhất của shot. Khi đang ở trang hàng đợi, pill mang `aria-current="page"`. Segment URL giữ ổn định.
+- State riêng của module nằm trên URL và được validate ở `app/project-search.ts`: Shot Board `?shot=&tab=&layout=`, Kịch bản `?view=script|import`; link sang module khác không mang theo các key này.
+- **Stage Kịch bản (dựng lại theo prototype, R4):** hai cột.
+  - Trái là trang kịch bản đọc lại từ các shot đã áp dụng (`components/script-document.tsx`). Shot được nhóm theo cảnh; tên cảnh lấy từ bối cảnh của shot đầu tiên trong cảnh có `location_code`, vì backend không lưu tiêu đề cảnh. Mỗi dòng là `action` của shot (rỗng thì dùng tiêu đề), kèm lời thoại nếu có. Tên các thực thể Story Bible mà shot dùng (`subject_codes`, `location_code`) được tô màu, khớp nguyên từ (dấu kết hợp tính là một phần của từ), không phân biệt hoa thường, so sánh ở dạng NFC. Số shot dẫn sang stage Shot (`?shot=`).
+  - Đầu trang có chip cho biết kịch bản đã được áp dụng hay chưa và bản nháp mới hơn mọi revision đã áp dụng. Chip không ghi số revision: backend đánh dấu `is_approved` khi áp dụng nhưng không bỏ dấu ở revision cũ và không lưu revision hiện hành, nên áp dụng v1 sau v2 thì cả hai đều approved. Ngoài chip còn có popover lịch sử revision (chỉ đọc; tải hoặc áp dụng revision vẫn ở màn nhập), nút Nhập/Nhập lại kịch bản, xuất danh sách shot JSON/CSV và nút làm mới.
+  - Phải là Story Bible (`components/story-bible-panel.tsx`): lọc theo loại; thẻ có ảnh tham chiếu đầu tiên (tải lười) hoặc ô báo thiếu ảnh bắt buộc; badge số shot dùng thực thể. Nhân vật được đếm theo `subject_codes`, bối cảnh theo `location_code`, đúng cách prompt compiler tra cứu. Thực thể phong cách được prompt compiler áp cho mọi shot (bản cuối theo `code_name`). Đạo cụ không vào prompt nên không có badge. Thẻ còn hiện tóm tắt thuộc tính thay đổi được và số ảnh tham chiếu khi có nhiều hơn một. Editor mở thay chỗ lưới; đóng editor thì focus trở về thẻ, hoặc về nút thêm thực thể khi thẻ đã bị lọc hay không còn. Entry bị xoá trong lúc đang sửa (re-import thay Story Bible) sẽ đóng editor. Ô tìm kiếm và chế độ danh sách của bản cũ đã bỏ có chủ đích theo prototype.
+  - `?view=import` mở màn nhập kịch bản toàn chiều rộng. Không có `view` thì project trống vào màn nhập, còn lại vào trang kịch bản. `?view=bible` cũ rơi về mặc định. Cả hai view luôn mount (view không active bị `hidden`), nên đổi view không mất kịch bản đang gõ hay bản nháp Story Bible.
 - `/projects/:projectId` chuyển tới `shot-board`. URL trước khi tách cấp được redirect (`replace`) để bookmark còn dùng được: `connections` → `/connections`, `projects` và `system-ops` → `settings` (định nghĩa ở `app/project-modules.ts`).
+- **Tổng quan, Dự án, Hàng đợi (R5):**
+  - **Tổng quan** theo prototype:
+    - Banner là project có `updated_at` mới nhất, trên nền poster. Không có endpoint poster, nên poster là frame cuối của shot đầu tiên (theo thứ tự stage Shot) đã chọn take, tải lười tối đa 20 MB; frame này cũng làm ánh sáng nền. Banner có định dạng, số cảnh và shot, bước tiếp theo làm nút chính, nút mở Storyboard (`?layout=board`) và ba chỉ số: có take, đang sinh, cần bạn.
+    - Khối "Cần bạn" (`attention.ts`), mỗi shot chỉ một dòng theo lý do khẩn nhất:
+      - sự cố kết nối: không connection nào bật, hoặc connection bật mà health là `degraded`/`auth_error`/`unavailable`. Phần này không phụ thuộc project nên vẫn hiện khi workspace chưa có project nào;
+      - task `awaiting_input` (dẫn tới hàng đợi), kèm số câu hỏi nằm ngoài 100 task mới nhất (lấy từ `summary`);
+      - shot lỗi, rồi shot bị chặn (dẫn tới đúng tab giải thích, cùng quy tắc với bước tiếp theo: lint blocker → Prompt & lint, còn lại → Details), rồi shot chưa chọn take mà không đang sinh và không có task đang hoạt động.
+    - Task đang chờ chạy hoặc đang sinh (`queued`/`running`, không tính `paused`) là thông tin, không phải việc cần làm. Chúng hiện thành một dòng ghim riêng, không tính vào số "Cần bạn"; ô "Đang sinh" trên banner dùng cùng số đó.
+    - Nguồn nào chưa tải được (shot, hàng đợi, kết nối) thì hiện dòng lỗi kèm nút thử lại. Khi đó danh sách không bao giờ báo "không có việc", và số đếm trên banner hiện "—".
+    - Shot của banner không poll riêng; khi số task đang hoạt động giảm thì shot được tải lại.
+    - Task lấy qua `digestQueueTasks`, dời từ `app/shell` xuống `entities/task/digest.ts` để shell và Tổng quan dùng chung.
+    - Thumbnail 56px của mỗi dòng tải frame đầy đủ (tối đa 20 MB, dùng chung cache với poster và Shot stage), vì backend không có thumbnail nhỏ.
+    - Lưới poster 4 project gần nhất (mỗi thẻ một `GET /shots`), kèm thẻ "Dự án mới".
+  - **Dự án:** tiêu đề lớn, form tạo dự án trong hộp thoại, lưới thẻ có khung theo tỉ lệ khung hình. Trang này không tải shot của từng project, nên không có poster.
+  - **Hàng đợi** chỉ đổi giao diện (tiêu đề lớn, panel kính, thẻ task bo tròn); nội dung và hành vi giữ nguyên, chữ vẫn tiếng Anh.
+- **Workflow, Cài đặt, Kết nối, Hệ thống (R6):** prototype không vẽ các màn này nên chúng mượn ngôn ngữ của các stage.
+  - `PageHeader` dùng chung: tiêu đề lớn, nút hành động bo tròn.
+  - Panel cấp trang là panel kính bo lớn, khối con là `--glass-strong`.
+  - Canvas React Flow nhận `colorMode` theo theme đã chọn.
+  - Bỏ các nhãn đường dẫn API trang trí (`GET /api/v1/...`).
+  - Nội dung và hành vi giữ nguyên; chữ tiếng Anh còn lại để Việt hoá ở R7.
 - Danh sách shot của project dùng chung một query (`entities/shot/api.ts`) cho Script Studio, Shot Board và Overview; `isShotBlocked` ở `entities/shot/status.ts`; thứ tự navigator (scene theo shot đầu tiên, rồi `sequence_index`) ở `entities/shot/order.ts` để "shot đầu tiên" trên Overview trùng với rail của Shot Board.
-- `aria-current="page"` chỉ thuộc module/trang đang mở: link về `/` và `/projects` dùng `activeOptions.exact`; mục Projects ở header chỉ được tô sáng (không mang `aria-current`) khi đang ở trong một project.
+- `aria-current="page"` chỉ thuộc module/trang đang mở: link về `/` và `/projects` dùng `activeOptions.exact`.
 
 ## 6. Bất biến build & Docker
 

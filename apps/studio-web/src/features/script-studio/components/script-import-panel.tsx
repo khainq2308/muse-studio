@@ -20,13 +20,14 @@ import {
 import { useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   SCRIPT_IMPORT_LIMITS,
   SCRIPT_SOURCE_FORMATS,
-  SCRIPT_SOURCE_FORMAT_LABELS,
   buildScriptImportRequest,
+  scriptSourceFormatLabel,
   type ScriptImportField,
   type ScriptImportFormValues,
   type ScriptImportRequest,
@@ -55,39 +56,32 @@ SHOT 2: Close-up on the mysterious cipher key
 - Duration: 3s`;
 
 const SCREENPLAY_SNIPPETS: ReadonlyArray<{
-  id: string;
-  label: string;
+  id: "scene" | "shot" | "action" | "character" | "location" | "dialogue";
   snippet: string;
 }> = [
   {
     id: "scene",
-    label: "Scene Heading",
     snippet: "\nSCENE 2: INT. GRAND HOTEL LOBBY - NIGHT\n",
   },
   {
     id: "shot",
-    label: "Shot Block",
     snippet:
       "\nSHOT 1: Wide establishing frame\n- Shot_Size: wide_shot\n- Camera_Motion: slow_pan\n- Duration: 4s\n",
   },
   {
     id: "action",
-    label: "Action",
     snippet: "- Action: Crystals cast warm reflections across the marble floor\n",
   },
   {
     id: "character",
-    label: "Character",
     snippet: "- Character: Detective Linh\n",
   },
   {
     id: "location",
-    label: "Location",
     snippet: "- Location: Grand Hotel Lobby\n",
   },
   {
     id: "dialogue",
-    label: "Dialogue",
     snippet: '- Dialogue: "I am in position. Visual on the main terrace."\n',
   },
 ];
@@ -156,28 +150,37 @@ function extractLocalSceneOutline(rawContent: string): LocalOutlineGroup[] {
   return groups;
 }
 
-const scriptImportSchema = z.object({
-  raw_content: z
-    .string()
-    .refine(
-      (value) => value.trim().length >= SCRIPT_IMPORT_LIMITS.minScriptChars,
-      `Script content must be at least ${SCRIPT_IMPORT_LIMITS.minScriptChars} characters.`,
-    )
-    .max(
-      SCRIPT_IMPORT_LIMITS.maxScriptChars,
-      `Script content must be at most ${SCRIPT_IMPORT_LIMITS.maxScriptChars.toLocaleString()} characters.`,
-    ),
-  source_format: z
-    .string()
-    .trim()
-    .min(1, "Source format is required.")
-    .max(
-      SCRIPT_IMPORT_LIMITS.sourceFormatMaxChars,
-      `Source format must be at most ${SCRIPT_IMPORT_LIMITS.sourceFormatMaxChars} characters.`,
-    ),
-  auto_apply_proposal: z.boolean(),
-  replace_existing: z.boolean(),
-}) satisfies z.ZodType<ScriptImportFormValues>;
+/** Built per render language so validation messages follow the UI language. */
+function buildScriptImportSchema(t: TFunction<"script-studio">) {
+  return z.object({
+    raw_content: z
+      .string()
+      .refine(
+        (value) => value.trim().length >= SCRIPT_IMPORT_LIMITS.minScriptChars,
+        t("validation.scriptMinChars", {
+          min: SCRIPT_IMPORT_LIMITS.minScriptChars,
+        }),
+      )
+      .max(
+        SCRIPT_IMPORT_LIMITS.maxScriptChars,
+        t("validation.scriptMaxChars", {
+          max: SCRIPT_IMPORT_LIMITS.maxScriptChars.toLocaleString(),
+        }),
+      ),
+    source_format: z
+      .string()
+      .trim()
+      .min(1, t("validation.sourceFormatRequired"))
+      .max(
+        SCRIPT_IMPORT_LIMITS.sourceFormatMaxChars,
+        t("validation.sourceFormatMaxChars", {
+          max: SCRIPT_IMPORT_LIMITS.sourceFormatMaxChars,
+        }),
+      ),
+    auto_apply_proposal: z.boolean(),
+    replace_existing: z.boolean(),
+  }) satisfies z.ZodType<ScriptImportFormValues>;
+}
 
 const inputClass = cn(
   "block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm",
@@ -226,6 +229,7 @@ export function ScriptImportPanel({
   onReviewStoryBible,
 }: ScriptImportPanelProps) {
   const { t } = useTranslation("script-studio");
+  const scriptImportSchema = useMemo(() => buildScriptImportSchema(t), [t]);
   const headingId = useId();
   const outlineHeadingId = useId();
   const idPrefix = useId();
@@ -311,7 +315,7 @@ export function ScriptImportPanel({
     <section
       aria-labelledby={headingId}
       data-testid="script-import-panel"
-      className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+      className="glass overflow-hidden rounded-3xl"
     >
       {/* Top Studio Header Bar (WrittaShot-inspired) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/40 px-5 py-3.5">
@@ -321,12 +325,10 @@ export function ScriptImportPanel({
               <BookOpen className="size-4" aria-hidden="true" />
             </span>
             <div>
-              <h3 id={headingId} className="text-sm font-semibold tracking-tight sm:text-base">
-                Script Import &amp; Screenplay Desk
-              </h3>
-              <p className="text-[11px] text-muted-foreground">
-                3-pane screenplay breakdown · MuseFlow, Markdown &amp; plaintext analyzer
-              </p>
+              <h2 id={headingId} className="text-sm font-semibold tracking-tight sm:text-base">
+                {t("import.desk.title")}
+              </h2>
+              <p className="text-xs text-muted-foreground">{t("import.desk.subtitle")}</p>
             </div>
           </div>
 
@@ -334,26 +336,26 @@ export function ScriptImportPanel({
 
           <div className="flex items-center gap-1.5 text-xs">
             <span
-              className="rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-300"
-              title="Counted locally from scene headings in the text box; the server analyzer may detect a different number."
+              className="rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300"
+              title={t("import.desk.localSceneCountHint")}
               data-testid="local-scene-count"
             >
-              Local preview: {localSceneCount} {localSceneCount === 1 ? "scene" : "scenes"}
+              {t("import.desk.localSceneCount", { count: localSceneCount })}
             </span>
             <span
-              className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-medium text-primary"
+              className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-medium text-primary"
               data-testid="active-shots-count"
               title={
                 isCheckingPipeline
-                  ? "Checking existing shots..."
+                  ? t("import.desk.activeShotsChecking")
                   : pipelineCheckError
-                    ? "Could not load existing shots."
+                    ? t("import.desk.activeShotsError")
                     : undefined
               }
             >
               {shotCountUnknown
-                ? "— active shots"
-                : `${existingShotsCount} active ${existingShotsCount === 1 ? "shot" : "shots"}`}
+                ? t("import.desk.activeShotsUnknown")
+                : t("import.desk.activeShots", { count: existingShotsCount })}
             </span>
           </div>
         </div>
@@ -492,7 +494,7 @@ export function ScriptImportPanel({
               </Link>
               {result.raw_content_preserved && (
                 <span className="text-xs text-muted-foreground">
-                  Original raw script preserved verbatim.
+                  {t("import.desk.rawPreserved")}
                 </span>
               )}
             </div>
@@ -509,30 +511,30 @@ export function ScriptImportPanel({
         {/* Left Column: local, non-interactive outline preview of the textarea content */}
         <div className="bg-secondary/20 p-4 lg:col-span-3">
           <div className="flex items-center justify-between gap-2">
-            <h4
+            <h3
               id={outlineHeadingId}
               className="text-xs font-bold uppercase tracking-wider text-muted-foreground"
             >
-              Scene Outline
-            </h4>
-            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-              {localSceneCount} {localSceneCount === 1 ? "Scene" : "Scenes"}
+              {t("import.desk.outlineHeading")}
+            </h3>
+            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">
+              {t("import.desk.outlineSceneCount", { count: localSceneCount })}
             </span>
           </div>
           <p
             data-testid="local-outline-disclaimer"
-            className="mt-1 text-[11px] leading-snug text-muted-foreground"
+            className="mt-1 text-xs leading-snug text-muted-foreground"
           >
-            Local outline preview — not analyzer output. The server analyzer reports detected scenes
-            after import.
+            {t("import.desk.outlineDisclaimer")}
           </p>
 
           {outlineGroups.length === 0 ? (
             <div className="mt-3 rounded-xl border border-dashed border-border bg-background/70 p-3.5 text-xs text-muted-foreground">
-              <p className="font-medium text-foreground">No scene headings found yet</p>
+              <p className="font-medium text-foreground">{t("import.desk.noHeadingsTitle")}</p>
               <p className="mt-1 leading-relaxed">
-                Paste your screenplay or click <strong>Insert sample script</strong> to preview its
-                scene headings here.
+                {t("import.desk.noHeadingsBefore")}
+                <strong>{t("import.insertSample")}</strong>
+                {t("import.desk.noHeadingsAfter")}
               </p>
             </div>
           ) : (
@@ -550,13 +552,13 @@ export function ScriptImportPanel({
                     <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300">
                       {group.sceneNumber === null ? "—" : `#${group.sceneNumber}`}
                     </span>
-                    <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                      {group.shotCount} {group.shotCount === 1 ? "shot" : "shots"}
+                    <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                      {t("import.outline.shotsCount", { count: group.shotCount })}
                     </span>
                   </div>
                   {group.heading === null ? (
                     <p className="mt-1 text-xs font-medium italic text-muted-foreground">
-                      Before first scene
+                      {t("import.desk.beforeFirstScene")}
                     </p>
                   ) : (
                     <p
@@ -567,7 +569,7 @@ export function ScriptImportPanel({
                     </p>
                   )}
                   {group.preview && (
-                    <p className="mt-1 line-clamp-2 text-[11px] italic text-muted-foreground">
+                    <p className="mt-1 line-clamp-2 text-xs italic text-muted-foreground">
                       {group.preview}
                     </p>
                   )}
@@ -577,23 +579,23 @@ export function ScriptImportPanel({
           )}
 
           <div className="mt-4 rounded-xl border border-border bg-background p-3 text-xs">
-            <p className="font-semibold text-foreground">Key Elements Tracked</p>
-            <ul className="mt-2 space-y-1.5 text-[11px] text-muted-foreground">
+            <p className="font-semibold text-foreground">{t("import.desk.keyElements.title")}</p>
+            <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
               <li className="flex items-center gap-1.5">
                 <Clapperboard className="size-3.5 text-primary" aria-hidden="true" />
-                <span>SCENE / SHOT boundaries &amp; durations</span>
+                <span>{t("import.desk.keyElements.boundaries")}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <UserRound className="size-3.5 text-primary" aria-hidden="true" />
-                <span>Character traits &amp; reference locks</span>
+                <span>{t("import.desk.keyElements.characters")}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <MapPin className="size-3.5 text-primary" aria-hidden="true" />
-                <span>Locations &amp; lighting continuity</span>
+                <span>{t("import.desk.keyElements.locations")}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <MessageSquare className="size-3.5 text-primary" aria-hidden="true" />
-                <span>Action start/end &amp; camera motion</span>
+                <span>{t("import.desk.keyElements.actions")}</span>
               </li>
             </ul>
           </div>
@@ -602,7 +604,9 @@ export function ScriptImportPanel({
         {/* Center Column: Screenplay Formatting Toolbar & Script Page */}
         <div className="space-y-3 bg-secondary/10 p-4 sm:p-5 lg:col-span-5">
           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-2xs">
-            <span className="px-2 text-[11px] font-medium text-muted-foreground">Type:</span>
+            <span className="px-2 text-xs font-medium text-muted-foreground">
+              {t("import.desk.snippetType")}
+            </span>
             {SCREENPLAY_SNIPPETS.map((item) => {
               const isTagActive = activeFormatTag === item.id;
               return (
@@ -612,13 +616,13 @@ export function ScriptImportPanel({
                   disabled={isImporting}
                   onClick={() => appendSnippet(item.id, item.snippet)}
                   className={cn(
-                    "rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
+                    "rounded-md px-2 py-1 text-xs font-semibold transition-colors",
                     isTagActive
                       ? "bg-amber-500 text-slate-950 shadow-2xs"
                       : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                   )}
                 >
-                  {item.label}
+                  {t(`import.snippets.${item.id}`)}
                 </button>
               );
             })}
@@ -634,8 +638,10 @@ export function ScriptImportPanel({
                 {t("import.scriptContent")}
               </label>
               <span className="font-mono text-xs text-muted-foreground">
-                {rawContent.length.toLocaleString()} /{" "}
-                {SCRIPT_IMPORT_LIMITS.maxScriptChars.toLocaleString()} chars
+                {t("import.desk.charCount", {
+                  count: rawContent.length.toLocaleString(),
+                  max: SCRIPT_IMPORT_LIMITS.maxScriptChars.toLocaleString(),
+                })}
               </span>
             </div>
 
@@ -661,7 +667,7 @@ export function ScriptImportPanel({
           <div className="space-y-4">
             <div className="flex items-center gap-2 border-b border-border pb-2.5">
               <Wand2 className="size-4 text-primary" aria-hidden="true" />
-              <h4 className="text-sm font-semibold">Analyzer &amp; Pipeline Controls</h4>
+              <h3 className="text-sm font-semibold">{t("import.desk.analyzerControls")}</h3>
             </div>
 
             <div className="space-y-1.5">
@@ -675,7 +681,7 @@ export function ScriptImportPanel({
               >
                 {SCRIPT_SOURCE_FORMATS.map((format) => (
                   <option key={format} value={format}>
-                    {SCRIPT_SOURCE_FORMAT_LABELS[format]}
+                    {scriptSourceFormatLabel(format)}
                   </option>
                 ))}
               </select>
@@ -708,7 +714,7 @@ export function ScriptImportPanel({
                       className="flex items-center gap-2 rounded-lg border border-muted bg-muted/30 p-2.5 text-xs text-muted-foreground"
                     >
                       <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
-                      <span>Verifying existing scenes and shots before applying...</span>
+                      <span>{t("import.desk.pipelineChecking")}</span>
                     </div>
                   );
                 }
@@ -721,29 +727,28 @@ export function ScriptImportPanel({
                     >
                       <p className="flex items-center gap-1.5 font-medium">
                         <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
-                        Could not verify current pipeline status.
+                        {t("import.desk.pipelineUnverifiedTitle")}
                       </p>
                       <p className="mt-1 text-foreground/80">
-                        Active scenes, Story Bible entries, or shots on the server will be replaced
-                        if applied. Confirm replacement below if this project was already populated.
+                        {t("import.desk.pipelineUnverifiedBody")}
                       </p>
                     </div>
                   );
                 }
                 const hasExistingPipeline = existingEntriesCount > 0 || existingShotsCount > 0;
                 if (!hasExistingPipeline) return null;
-                const summary =
-                  existingEntriesCount > 0 && existingShotsCount > 0
-                    ? `Project already has ${existingEntriesCount} Story Bible ${
-                        existingEntriesCount === 1 ? "entry" : "entries"
-                      } and ${existingShotsCount} ${existingShotsCount === 1 ? "shot" : "shots"}.`
-                    : existingEntriesCount > 0
-                      ? `Project already has ${existingEntriesCount} Story Bible ${
-                          existingEntriesCount === 1 ? "entry" : "entries"
-                        }.`
-                      : `Project already has ${existingShotsCount} ${
-                          existingShotsCount === 1 ? "shot" : "shots"
-                        }.`;
+                const entriesText = t("import.desk.existingEntries", {
+                  count: existingEntriesCount,
+                });
+                const shotsText = t("import.desk.existingShots", { count: existingShotsCount });
+                const summary = t("import.desk.existingSummary", {
+                  items:
+                    existingEntriesCount > 0 && existingShotsCount > 0
+                      ? t("import.desk.existingBoth", { entries: entriesText, shots: shotsText })
+                      : existingEntriesCount > 0
+                        ? entriesText
+                        : shotsText,
+                });
                 return (
                   <div
                     role="note"
@@ -754,9 +759,7 @@ export function ScriptImportPanel({
                       <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
                       {summary}
                     </p>
-                    <p className="mt-1 text-foreground/80">
-                      Applying this script will replace active scenes, Story Bible locks, and shots.
-                    </p>
+                    <p className="mt-1 text-foreground/80">{t("import.desk.overwriteWarning")}</p>
                   </div>
                 );
               })()}
@@ -782,8 +785,7 @@ export function ScriptImportPanel({
                   <span>
                     {t("import.confirmReplace")}
                     <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                      Required when re-applying a script to a project that already has active Story
-                      Bible entries, shots, or generated takes.
+                      {t("import.desk.confirmReplaceHelp")}
                     </span>
                   </span>
                 </label>
@@ -806,7 +808,7 @@ export function ScriptImportPanel({
                 <FileUp className="size-4" aria-hidden="true" />
               )}
               {isCheckingPipeline && autoApply
-                ? "Verifying pipeline..."
+                ? t("import.desk.verifyingPipeline")
                 : autoApply
                   ? t("import.submitApply")
                   : t("import.submitDraft")}
@@ -819,7 +821,7 @@ export function ScriptImportPanel({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-foreground">
-                    Saved Script Revisions ({revisions.length})
+                    {t("import.desk.savedRevisions", { count: revisions.length })}
                   </span>
                 </div>
                 <ul className="max-h-48 space-y-2 overflow-y-auto">
@@ -836,15 +838,17 @@ export function ScriptImportPanel({
                           </span>
                           <span
                             className={cn(
-                              "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                              "rounded px-1.5 py-0.5 text-xs font-medium",
                               rev.is_approved
                                 ? "bg-success/15 text-success"
                                 : "bg-amber-500/15 text-amber-700 dark:text-amber-300",
                             )}
                           >
-                            {rev.is_approved ? "Applied" : "Draft"}
+                            {rev.is_approved
+                              ? t("import.desk.revisionApplied")
+                              : t("import.desk.revisionDraft")}
                           </span>
-                          <span className="font-mono text-[10px] text-muted-foreground">
+                          <span className="font-mono text-xs text-muted-foreground">
                             {rev.source_format}
                           </span>
                         </div>
@@ -853,22 +857,24 @@ export function ScriptImportPanel({
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="h-6 px-2 text-[11px]"
+                            className="h-6 px-2 text-xs"
                             disabled={isImporting || isApplyingRevision}
-                            aria-label={`Load revision v${rev.version_number} into editor`}
+                            aria-label={t("import.desk.loadRevisionAria", {
+                              version: rev.version_number,
+                            })}
                             onClick={() => {
                               setValue("raw_content", rev.raw_content, { shouldDirty: true });
                               setValue("source_format", rev.source_format, { shouldDirty: true });
                               clearErrors("raw_content");
                             }}
                           >
-                            Load v{rev.version_number}
+                            {t("import.loadRevision", { version: rev.version_number })}
                           </Button>
                           {!rev.is_approved && onApplyRevision && (
                             <Button
                               type="button"
                               size="sm"
-                              className="h-6 px-2 text-[11px]"
+                              className="h-6 px-2 text-xs"
                               data-testid={`apply-revision-${rev.id}`}
                               disabled={isImporting || isApplyingRevision || isCheckingPipeline}
                               onClick={() => onApplyRevision(rev.id, Boolean(replaceExisting))}
@@ -876,13 +882,13 @@ export function ScriptImportPanel({
                               {isApplyingRevision && applyingRevisionId === rev.id ? (
                                 <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
                               ) : null}
-                              Apply v{rev.version_number}
+                              {t("import.applyRevisionButton", { version: rev.version_number })}
                             </Button>
                           )}
                         </div>
                       </div>
                       {rev.diff_summary && (
-                        <p className="text-[11px] text-muted-foreground">{rev.diff_summary}</p>
+                        <p className="text-xs text-muted-foreground">{rev.diff_summary}</p>
                       )}
                     </li>
                   ))}

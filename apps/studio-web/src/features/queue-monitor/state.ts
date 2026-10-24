@@ -1,10 +1,11 @@
 import type { QueueTaskState } from "@/entities/task/state";
 import type { components } from "@/lib/api/schema";
+import i18n from "@/lib/i18n";
 
 export {
   QUEUE_ERROR_POLL_INTERVAL_MS,
   QUEUE_POLL_WINDOW_MS,
-  QUEUE_TASK_STATE_LABELS,
+  QUEUE_TASK_STATE_LABEL_KEYS,
   QUEUE_TASK_STATE_TONES,
   QUEUE_TERMINAL_TASK_STATES,
   getQueuePollIntervalMs,
@@ -40,16 +41,16 @@ export const QUEUE_TASK_STATES = [
 export const QUEUE_REPLY_TEXT_MAX_CHARS = 4_000;
 export const QUEUE_REPLY_CHOICE_MAX_CHARS = 200;
 
-export const QUEUE_PENDING_INPUT_KIND_LABELS: Record<QueuePendingInputKind, string> = {
-  question: "Question",
-  approval: "Approval requested",
-  stalled: "Generation stalled",
-};
+const QUEUE_PENDING_INPUT_KINDS: readonly QueuePendingInputKind[] = [
+  "question",
+  "approval",
+  "stalled",
+];
 
+/** Label for a pending-input kind; an unknown kind from a newer backend reads as a question. */
 export function queuePendingInputKindLabel(kind: QueuePendingInputKind): string {
-  return Object.prototype.hasOwnProperty.call(QUEUE_PENDING_INPUT_KIND_LABELS, kind)
-    ? QUEUE_PENDING_INPUT_KIND_LABELS[kind]
-    : "Question";
+  const known = QUEUE_PENDING_INPUT_KINDS.includes(kind) ? kind : "question";
+  return i18n.t(`queue-monitor:question.kinds.${known}`);
 }
 
 /**

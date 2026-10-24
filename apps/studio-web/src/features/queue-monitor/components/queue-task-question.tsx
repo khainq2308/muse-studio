@@ -10,6 +10,7 @@ import {
   type QueuePendingInput,
   type QueueTaskReply,
 } from "@/features/queue-monitor/state";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 interface QueueTaskQuestionProps {
@@ -34,6 +35,7 @@ export function QueueTaskQuestion({
   error,
   onReply,
 }: QueueTaskQuestionProps) {
+  const { t } = useTranslation("queue-monitor");
   const [draft, setDraft] = useState("");
   const headingId = useId();
   const textId = useId();
@@ -69,20 +71,21 @@ export function QueueTaskQuestion({
         <span className="text-xs text-muted-foreground">
           {askedAt ? (
             <>
-              Asked <time dateTime={askedAt.toISOString()}>{askedAt.toLocaleString()}</time>
+              {t("question.askedAt")}{" "}
+              <time dateTime={askedAt.toISOString()}>{askedAt.toLocaleString()}</time>
             </>
           ) : (
-            "Asked time unknown"
+            t("question.askedUnknown")
           )}
         </span>
       </div>
 
       <p id={textId} className="mt-2 whitespace-pre-wrap break-words text-sm">
-        {pendingInput.text || "The provider did not include question text."}
+        {pendingInput.text || t("question.noText")}
       </p>
 
       {options.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Answer options">
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("question.options")}>
           {options.map((option) => (
             <Button
               key={option}
@@ -102,7 +105,7 @@ export function QueueTaskQuestion({
       {acceptsText && (
         <form className="mt-3 space-y-2" onSubmit={submitText}>
           <label htmlFor={replyId} className="text-xs font-medium text-muted-foreground">
-            {options.length > 0 ? "Or write an answer" : "Your answer"}
+            {options.length > 0 ? t("question.orWrite") : t("question.yourAnswer")}
           </label>
           <textarea
             id={replyId}
@@ -125,7 +128,7 @@ export function QueueTaskQuestion({
             </span>
             <Button type="submit" size="sm" disabled={!canSendText}>
               <Send className="mr-1 size-4" aria-hidden="true" />
-              Send answer
+              {t("question.send")}
             </Button>
           </div>
         </form>

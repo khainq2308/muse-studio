@@ -8,11 +8,20 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
     params,
+    search,
+    "aria-label": ariaLabel,
   }: {
     children: unknown;
     params?: { projectId: string; module: string };
+    search?: { shot?: string };
+    "aria-label"?: string;
   }) => (
-    <a href={params ? `/projects/${params.projectId}/${params.module}` : "/"}>
+    <a
+      href={`${params ? `/projects/${params.projectId}/${params.module}` : "/"}${
+        search?.shot ? `?shot=${search.shot}` : ""
+      }`}
+      aria-label={ariaLabel}
+    >
       {children as string}
     </a>
   ),
@@ -123,6 +132,24 @@ const bibleEntries: StoryBibleEntry[] = [
   },
 ];
 
+/** A project shot as the API returns it; tests override what they exercise. */
+function shotFixture(overrides: Record<string, unknown>) {
+  return {
+    id: "shot-1",
+    project_id: "project-1",
+    scene_id: "scene-1",
+    sequence_index: 1,
+    title: "Shot",
+    action: "",
+    dialogue: "",
+    location_code: "",
+    subject_codes: [],
+    lint_report: [],
+    generation_state: "draft",
+    ...overrides,
+  };
+}
+
 /** Holds the `?view=` URL state the route would provide; `view` starts as the initial URL. */
 function Harness({ initialView }: { initialView?: ScriptStudioView }) {
   const [view, setView] = useState<ScriptStudioView | undefined>(initialView);
@@ -166,18 +193,16 @@ describe("ScriptStudioPage", () => {
 
     const linhCard = await screen.findByTestId("story-bible-entry-char_linh");
     expect(within(linhCard).getByText("Detective Linh")).toBeInTheDocument();
-    expect(within(linhCard).getByText("charcoal trench coat")).toBeInTheDocument();
+    expect(linhCard).toHaveTextContent("Nhân vật · 2D anime detective with sharp silver eyes");
     expect(
       await within(linhCard).findByTestId("reference-asset-image-ast_ref1"),
     ).toBeInTheDocument();
 
     const minhCard = screen.getByTestId("story-bible-entry-char_minh");
-    expect(
-      within(minhCard).getByText(/Downstream shots referencing char_minh will be blocked/),
-    ).toBeInTheDocument();
+    expect(minhCard).toHaveTextContent("Chưa có ảnh tham chiếu bắt buộc");
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Style (1)" }));
+    await user.click(screen.getByRole("button", { name: "Phong cách 1" }));
     expect(screen.getByTestId("story-bible-entry-style_noir")).toBeInTheDocument();
     expect(screen.queryByTestId("story-bible-entry-char_linh")).not.toBeInTheDocument();
   });
@@ -198,7 +223,7 @@ describe("ScriptStudioPage", () => {
 
     useSessionStore.getState().setAdminToken("test-token");
     stubApi(() => ({ status: 200, body: [] }));
-    mount("bible");
+    mount("script");
     expect(await screen.findByText("Chưa có mục Story Bible nào")).toBeInTheDocument();
   });
 
@@ -240,10 +265,10 @@ describe("ScriptStudioPage", () => {
       }
       return undefined;
     });
-    mount("bible");
+    mount("script");
 
     await screen.findByText("Chưa có mục Story Bible nào");
-    await user.click(screen.getByRole("button", { name: "Thêm mục Story Bible" }));
+    await user.click(screen.getByRole("button", { name: "Thêm thực thể" }));
 
     const editor = screen.getByTestId("story-bible-editor-new");
     await user.type(within(editor).getByLabelText("Mã định danh (code_name)"), "char_hero");
@@ -307,7 +332,7 @@ describe("ScriptStudioPage", () => {
       within(linhCard).getByRole("button", { name: "Chỉnh sửa Detective Linh (char_linh)" }),
     );
 
-    const editor = within(linhCard).getByTestId("story-bible-editor-char_linh");
+    const editor = screen.getByTestId("story-bible-editor-char_linh");
     const displayNameInput = within(editor).getByLabelText("Tên hiển thị");
     await user.clear(displayNameInput);
     await user.type(displayNameInput, "Detective Linh — Undercover");
@@ -355,9 +380,11 @@ describe("ScriptStudioPage", () => {
       }
       return undefined;
     });
-    mount("script");
+    mount("import");
 
     const importPanel = await screen.findByTestId("script-import-panel");
+    // Without a view in the URL both views stay hidden until the page derives one.
+    await waitFor(() => expect(importPanel).toBeVisible());
     await user.click(within(importPanel).getByRole("button", { name: "Chèn kịch bản mẫu" }));
     await user.click(
       within(importPanel).getByRole("checkbox", {
@@ -471,9 +498,11 @@ describe("ScriptStudioPage", () => {
       }
       return undefined;
     });
-    mount("script");
+    mount("import");
 
     const importPanel = await screen.findByTestId("script-import-panel");
+    // Without a view in the URL both views stay hidden until the page derives one.
+    await waitFor(() => expect(importPanel).toBeVisible());
     await user.click(within(importPanel).getByRole("button", { name: "Chèn kịch bản mẫu" }));
     await user.click(
       within(importPanel).getByRole("button", { name: "Lưu bản thảo revision & phân tích" }),
@@ -487,9 +516,9 @@ describe("ScriptStudioPage", () => {
     expect(applyDraftBtn).toBeInTheDocument();
 
     const revisionsList = await within(importPanel).findByTestId("script-revisions-list");
-    expect(revisionsList).toHaveTextContent("Saved Script Revisions (1)");
+    expect(revisionsList).toHaveTextContent("Các revision kịch bản đã lưu (1)");
     expect(within(revisionsList).getByTestId("script-revision-scr_draft01")).toHaveTextContent(
-      "Draft",
+      "Bản nháp",
     );
 
     await user.click(applyDraftBtn);
@@ -529,10 +558,13 @@ describe("ScriptStudioPage", () => {
       }
       return undefined;
     });
-    mount("bible");
+    mount("script");
 
     await screen.findByText("Chưa có mục Story Bible nào");
-    await user.click(screen.getByRole("button", { name: "Xuất danh sách shot dưới dạng JSON" }));
+    await user.click(screen.getByRole("button", { name: "Xuất danh sách shot" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Xuất danh sách shot dưới dạng JSON" }),
+    );
     await waitFor(() =>
       expect(
         requests.some(
@@ -543,7 +575,10 @@ describe("ScriptStudioPage", () => {
       ).toBe(true),
     );
 
-    await user.click(screen.getByRole("button", { name: "Xuất danh sách shot dưới dạng CSV" }));
+    await user.click(screen.getByRole("button", { name: "Xuất danh sách shot" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Xuất danh sách shot dưới dạng CSV" }),
+    );
     expect(await screen.findByTestId("shot-export-error")).toHaveTextContent(
       "Không thể xuất danh sách shot (CSV): Export storage unavailable",
     );
@@ -558,25 +593,17 @@ describe("ScriptStudioPage", () => {
       if (pathname === "/api/v1/projects/project-1/shots") {
         return {
           status: 200,
-          body: [
-            {
-              id: "shot_1",
-              project_id: "project-1",
-              sequence_index: 0,
-              title: "Shot 1",
-              generation_state: "queued",
-              subject_codes: [],
-              lint_report: [],
-            },
-          ],
+          body: [shotFixture({ id: "shot_1", title: "Shot 1", generation_state: "queued" })],
         };
       }
       return undefined;
     });
 
-    mount("script");
+    mount("import");
 
     const importPanel = await screen.findByTestId("script-import-panel");
+    // Without a view in the URL both views stay hidden until the page derives one.
+    await waitFor(() => expect(importPanel).toBeVisible());
     await user.click(within(importPanel).getByRole("button", { name: "Chèn kịch bản mẫu" }));
     await user.click(
       within(importPanel).getByRole("checkbox", {
@@ -585,7 +612,7 @@ describe("ScriptStudioPage", () => {
     );
     const warning = within(importPanel).getByTestId("existing-pipeline-overwrite-warning");
     expect(warning).toBeInTheDocument();
-    expect(warning).toHaveTextContent(/Project already has 1 shot/);
+    expect(warning).toHaveTextContent(/Dự án đã có 1 shot/);
   });
 
   it("shows unverified pipeline status warning when pipeline query fails and Apply is checked", async () => {
@@ -600,9 +627,11 @@ describe("ScriptStudioPage", () => {
       return undefined;
     });
 
-    mount("script");
+    mount("import");
 
     const importPanel = await screen.findByTestId("script-import-panel");
+    // Without a view in the URL both views stay hidden until the page derives one.
+    await waitFor(() => expect(importPanel).toBeVisible());
     await user.click(within(importPanel).getByRole("button", { name: "Chèn kịch bản mẫu" }));
     await user.click(
       within(importPanel).getByRole("checkbox", {
@@ -613,7 +642,7 @@ describe("ScriptStudioPage", () => {
       "pipeline-check-unverified-warning",
     );
     expect(unverifiedWarning).toBeInTheDocument();
-    expect(unverifiedWarning).toHaveTextContent(/Could not verify current pipeline status/);
+    expect(unverifiedWarning).toHaveTextContent(/Không kiểm tra được trạng thái pipeline hiện tại/);
   });
 
   it("shows checking status and disables submit button while verifying pipeline data", async () => {
@@ -638,9 +667,11 @@ describe("ScriptStudioPage", () => {
       }),
     );
 
-    mount("script");
+    mount("import");
 
     const importPanel = await screen.findByTestId("script-import-panel");
+    // Without a view in the URL both views stay hidden until the page derives one.
+    await waitFor(() => expect(importPanel).toBeVisible());
     await user.click(
       within(importPanel).getByRole("checkbox", {
         name: /Tự động áp dụng các mục Story Bible và shot được đề xuất/,
@@ -648,7 +679,9 @@ describe("ScriptStudioPage", () => {
     );
 
     expect(within(importPanel).getByTestId("pipeline-checking-status")).toBeInTheDocument();
-    const submitBtn = within(importPanel).getByRole("button", { name: "Verifying pipeline..." });
+    const submitBtn = within(importPanel).getByRole("button", {
+      name: "Đang kiểm tra pipeline...",
+    });
     expect(submitBtn).toBeDisabled();
 
     resolveShots();
@@ -659,7 +692,7 @@ describe("ScriptStudioPage", () => {
       within(importPanel).getByRole("button", { name: "Nhập & áp dụng kịch bản" }),
     ).not.toBeDisabled();
   });
-  it("keeps the entry being edited mounted when search or filter excludes it, and explains search-empty results", async () => {
+  it("opens the editor in place of the grid and returns focus to the card on close", async () => {
     const user = userEvent.setup();
     stubApi(({ pathname }) => {
       if (pathname === "/api/v1/projects/project-1/story-bible") {
@@ -672,35 +705,28 @@ describe("ScriptStudioPage", () => {
     });
     mount();
 
-    const linhCard = await screen.findByTestId("story-bible-entry-char_linh");
+    const panel = await screen.findByTestId("story-bible-panel");
+    const editButton = within(
+      await within(panel).findByTestId("story-bible-entry-char_linh"),
+    ).getByRole("button", { name: "Chỉnh sửa Detective Linh (char_linh)" });
+    await user.click(editButton);
+    expect(within(panel).getByTestId("story-bible-editor-char_linh")).toBeVisible();
+    expect(within(panel).queryByTestId("story-bible-grid")).not.toBeInTheDocument();
+
     await user.click(
-      within(linhCard).getByRole("button", { name: "Chỉnh sửa Detective Linh (char_linh)" }),
+      within(panel).getByRole("button", { name: "Đóng trình chỉnh sửa Detective Linh" }),
     );
-    const editor = within(linhCard).getByTestId("story-bible-editor-char_linh");
-    const displayNameInput = within(editor).getByLabelText("Tên hiển thị");
-    await user.clear(displayNameInput);
-    await user.type(displayNameInput, "Linh draft");
-
-    const search = screen.getByRole("searchbox", { name: "Tìm kiếm các mục Story Bible" });
-    await user.type(search, "noir");
-    expect(screen.getByTestId("story-bible-entry-style_noir")).toBeInTheDocument();
-    expect(screen.queryByTestId("story-bible-entry-char_minh")).not.toBeInTheDocument();
-    expect(screen.getByTestId("story-bible-editor-char_linh")).toBe(editor);
-    expect(within(editor).getByLabelText("Tên hiển thị")).toHaveValue("Linh draft");
-    expect(screen.getByTestId("story-bible-editing-outside-filter")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Location (0)" }));
-    expect(within(editor).getByLabelText("Tên hiển thị")).toHaveValue("Linh draft");
-
-    // Closing the editor leaves no visible entries, so the search-specific message appears.
-    await user.click(screen.getByRole("button", { name: "Chỉnh sửa Detective Linh (char_linh)" }));
-    expect(screen.getByTestId("story-bible-search-empty")).toHaveTextContent(
-      /Không có mục nào khớp với từ khóa tìm kiếm "noir"./,
+    expect(within(panel).queryByTestId("story-bible-editor-char_linh")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("story-bible-entry-char_linh")).getByRole("button", {
+          name: "Chỉnh sửa Detective Linh (char_linh)",
+        }),
+      ).toHaveFocus(),
     );
-    expect(screen.queryByTestId("story-bible-filter-empty")).not.toBeInTheDocument();
 
-    await user.clear(search);
-    expect(screen.getByTestId("story-bible-filter-empty")).toHaveTextContent(
+    await user.click(within(panel).getByRole("button", { name: "Bối cảnh 0" }));
+    expect(within(panel).getByTestId("story-bible-filter-empty")).toHaveTextContent(
       "Không có mục nào khớp với bộ lọc đã chọn.",
     );
   });
@@ -718,15 +744,18 @@ describe("ScriptStudioPage", () => {
     const user = userEvent.setup();
     mount();
 
-    // A Story Bible that failed to load opens on its own view, with the error visible.
-    expect(await screen.findByRole("heading", { name: "Story Bible (—)" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /^Story Bible/ })).not.toHaveTextContent(/\d/);
+    // A Story Bible that failed to load opens on the script, with the error beside it.
+    const panel = await screen.findByTestId("story-bible-panel");
+    expect(await within(panel).findByRole("alert")).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /^Tất cả/ })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: "Nhập kịch bản" }));
+    await user.click(screen.getByRole("button", { name: "Nhập kịch bản" }));
     const importPanel = await screen.findByTestId("script-import-panel");
+    // Without a view in the URL both views stay hidden until the page derives one.
+    await waitFor(() => expect(importPanel).toBeVisible());
     await waitFor(() => {
       expect(within(importPanel).getByTestId("active-shots-count")).toHaveTextContent(
-        "— active shots",
+        "— shot đang hoạt động",
       );
     });
   });
@@ -736,11 +765,13 @@ describe("ScriptStudioPage", () => {
     stubApi(({ pathname }) =>
       pathname === "/api/v1/projects/project-1/story-bible" ? { status: 200, body: [] } : undefined,
     );
-    mount("script");
+    mount("import");
 
     const importPanel = await screen.findByTestId("script-import-panel");
+    // Without a view in the URL both views stay hidden until the page derives one.
+    await waitFor(() => expect(importPanel).toBeVisible());
     expect(within(importPanel).getByTestId("local-outline-disclaimer")).toHaveTextContent(
-      "Local outline preview — not analyzer output",
+      "Dàn ý xem trước cục bộ — không phải kết quả phân tích",
     );
     await user.type(
       within(importPanel).getByLabelText("Nội dung kịch bản"),
@@ -750,33 +781,27 @@ describe("ScriptStudioPage", () => {
     const outline = within(importPanel).getByTestId("local-scene-outline");
     const items = within(outline).getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent("Before first scene");
+    expect(items[0]).toHaveTextContent("Trước cảnh đầu tiên");
     expect(items[1]).toHaveTextContent("#1");
     expect(items[1]).toHaveTextContent("SCENE 1: Neon Alley");
     expect(within(outline).queryByRole("button")).not.toBeInTheDocument();
     expect(importPanel).not.toHaveTextContent(/Opening Sequence/);
     expect(within(importPanel).getByTestId("local-scene-count")).toHaveTextContent(
-      "Local preview: 1 scene",
+      "Xem trước cục bộ: 1 cảnh",
     );
   });
 
-  it("renders an icon-only retry control for failed compact reference thumbnails", async () => {
+  it("retries a failed reference cover without opening the editor", async () => {
     const user = userEvent.setup();
     const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-    let extraCalls = 0;
+    let calls = 0;
     stubApi(({ pathname }) => {
       if (pathname === "/api/v1/projects/project-1/story-bible") {
-        return {
-          status: 200,
-          body: [{ ...bibleEntries[0], reference_asset_ids: ["ast_ref1", "ast_ref2"] }],
-        };
+        return { status: 200, body: [bibleEntries[0]] };
       }
       if (pathname === "/api/v1/assets/ast_ref1/download") {
-        return { status: 200, body: pngBytes, contentType: "image/png" };
-      }
-      if (pathname === "/api/v1/assets/ast_ref2/download") {
-        extraCalls += 1;
-        return extraCalls === 1
+        calls += 1;
+        return calls === 1
           ? { status: 500, body: { detail: "Storage down", category: "internal" } }
           : { status: 200, body: pngBytes, contentType: "image/png" };
       }
@@ -784,19 +809,20 @@ describe("ScriptStudioPage", () => {
     });
     mount();
 
-    const errorBox = await screen.findByTestId("reference-asset-error-ast_ref2");
-    expect(errorBox).toHaveTextContent("Preview unavailable");
-    const retry = within(errorBox).getByRole("button", {
-      name: "Retry loading Reference ast_ref2 for Detective Linh",
-    });
-    expect(retry).not.toHaveTextContent("Retry");
-    await user.click(retry);
-    expect(await screen.findByTestId("reference-asset-image-ast_ref2")).toBeInTheDocument();
+    const errorBox = await screen.findByTestId("reference-asset-error-ast_ref1");
+    expect(errorBox).toHaveTextContent("Không xem trước được");
+    await user.click(
+      within(errorBox).getByRole("button", {
+        name: "Thử lại tải Ảnh tham chiếu của Detective Linh",
+      }),
+    );
+    expect(await screen.findByTestId("reference-asset-image-ast_ref1")).toBeInTheDocument();
+    expect(screen.queryByTestId("story-bible-editor-char_linh")).not.toBeInTheDocument();
   });
 });
 
 describe("ScriptStudioPage views", () => {
-  const blockedShot = {
+  const blockedShot = shotFixture({
     id: "shot-1",
     generation_state: "blocked_reference",
     subject_codes: ["char_minh"],
@@ -808,16 +834,15 @@ describe("ScriptStudioPage views", () => {
         field: "subject_ids",
       },
     ],
-  };
+  });
 
-  it("starts an empty project on the script import and a populated one on the Story Bible", async () => {
+  it("starts an empty project at the import desk and a populated one on its script", async () => {
     stubApi(() => ({ status: 200, body: [] }));
     mount();
-    expect(await screen.findByRole("tab", { name: "Nhập kịch bản" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByTestId("script-import-panel")).toBeVisible();
+    const importPanel = await screen.findByTestId("script-import-panel");
+    await waitFor(() => expect(importPanel).toBeVisible());
+    expect(screen.queryByRole("button", { name: "Quay lại kịch bản" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("script-studio-panel-script")).not.toBeVisible();
     cleanup();
 
     stubApi(({ pathname }) =>
@@ -826,25 +851,118 @@ describe("ScriptStudioPage views", () => {
         : undefined,
     );
     mount();
-    expect(await screen.findByRole("tab", { name: /^Story Bible/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    const doc = await screen.findByTestId("script-document");
+    await waitFor(() => expect(doc).toBeVisible());
+    expect(screen.getByTestId("story-bible-panel")).toBeVisible();
     expect(screen.getByTestId("script-import-panel")).not.toBeVisible();
   });
 
-  it("switches views with the arrow keys", async () => {
+  it("opens the import desk from the script and returns to it", async () => {
     const user = userEvent.setup();
-    stubApi(() => ({ status: 200, body: [] }));
+    stubApi(({ pathname }) =>
+      pathname === "/api/v1/projects/project-1/story-bible"
+        ? { status: 200, body: bibleEntries }
+        : pathname === "/api/v1/projects/project-1/shots"
+          ? { status: 200, body: [blockedShot] }
+          : undefined,
+    );
     mount();
 
-    const scriptTab = await screen.findByRole("tab", { name: "Nhập kịch bản" });
-    scriptTab.focus();
-    await user.keyboard("{ArrowRight}");
-    const bibleTab = screen.getByRole("tab", { name: /^Story Bible/ });
-    expect(bibleTab).toHaveAttribute("aria-selected", "true");
-    expect(bibleTab).toHaveFocus();
-    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", bibleTab.id);
+    await user.click(await screen.findByRole("button", { name: "Nhập lại kịch bản" }));
+    expect(screen.getByTestId("script-import-panel")).toBeVisible();
+    expect(screen.getByTestId("script-document")).not.toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Quay lại kịch bản" }));
+    expect(screen.getByTestId("script-document")).toBeVisible();
+  });
+
+  it("reads the applied script back as scenes with highlighted Story Bible names", async () => {
+    const user = userEvent.setup();
+    const location = {
+      id: "bib_loc",
+      entry_type: "location",
+      code_name: "loc_dock",
+      display_name: "Harbor Dock",
+      immutable_traits: "wet planks",
+      mutable_attributes: {},
+      reference_asset_ids: [],
+      requires_reference_lock: false,
+    };
+    stubApi(({ pathname }) => {
+      if (pathname === "/api/v1/projects/project-1/story-bible") {
+        return { status: 200, body: [...bibleEntries, location] };
+      }
+      if (pathname === "/api/v1/projects/project-1/shots") {
+        return {
+          status: 200,
+          body: [
+            shotFixture({
+              id: "shot-b",
+              scene_id: "scene-2",
+              sequence_index: 3,
+              title: "Escape",
+              action: "Inspector Minh runs.",
+            }),
+            shotFixture({
+              id: "shot-a",
+              sequence_index: 1,
+              title: "Arrival",
+              action: "Wide. detective linh steps onto the Harbor Dock at dawn.",
+              dialogue: "We're late.",
+              location_code: "loc_dock",
+              subject_codes: ["char_linh"],
+            }),
+          ],
+        };
+      }
+      if (pathname === "/api/v1/projects/project-1/script-revisions") {
+        return {
+          status: 200,
+          body: [1, 2].map((version) => ({
+            id: `rev-${version}`,
+            project_id: "project-1",
+            version_number: version,
+            is_approved: version === 1,
+            source_format: "museflow",
+            raw_content: "SCENE 1",
+            diff_summary: `Summary v${version}`,
+            detected_scenes: 2,
+            detected_shots: 2,
+            detected_characters: 2,
+            detected_locations: 1,
+            created_at: "2026-01-01T00:00:00Z",
+          })),
+        };
+      }
+      return undefined;
+    });
+    mount();
+
+    const doc = await screen.findByTestId("script-document");
+    const firstScene = await within(doc).findByTestId("script-scene-1");
+    expect(within(firstScene).getByRole("heading")).toHaveTextContent("Cảnh 1 · Harbor Dock");
+    const beat = within(firstScene).getByTestId("script-beat-shot-a");
+    // Names of the entries the shot uses are highlighted, whatever their case in the text.
+    expect(within(beat).getByText("detective linh")).toHaveClass("text-selection");
+    expect(within(beat).getByText("Harbor Dock")).toHaveClass("text-selection");
+    expect(beat).toHaveTextContent("“We're late.”");
+    expect(
+      within(beat).getByRole("link", { name: "Mở shot 1 · Arrival ở stage Shot" }),
+    ).toHaveAttribute("href", "/projects/project-1/shot-board?shot=shot-a");
+    // Inspector Minh is not a subject of shot 3, so his name stays plain text there.
+    const second = within(doc).getByTestId("script-scene-2");
+    expect(within(second).queryByText("Inspector Minh")).toBeNull();
+
+    expect(screen.getByTestId("script-revision-status")).toHaveTextContent("Kịch bản đã áp dụng");
+    expect(doc).toHaveTextContent("Bản nháp v2 chờ áp dụng");
+    expect(doc).toHaveTextContent("2 cảnh · 2 shot");
+    await user.click(within(doc).getByRole("button", { name: "2 revision" }));
+    const history = await screen.findByTestId("script-revision-history");
+    expect(within(history).getAllByRole("listitem")[0]).toHaveTextContent("v2Bản nháp");
+    expect(history).toHaveTextContent("Summary v1");
+
+    // Usage badges count the shots that reference each entry.
+    expect(screen.getByTestId("story-bible-entry-loc_dock")).toHaveTextContent("1 shot");
+    expect(screen.getByTestId("story-bible-entry-style_noir")).toHaveTextContent("mọi shot");
   });
 
   it("lists characters missing a reference with their blocked shots, and opens the editor", async () => {
@@ -865,7 +983,6 @@ describe("ScriptStudioPage views", () => {
     expect(attention).toHaveTextContent("Inspector Minh");
     expect(attention).toHaveTextContent("Chặn 1 shot");
     expect(attention).not.toHaveTextContent("Detective Linh");
-    expect(screen.getByRole("tab", { name: /^Story Bible/ })).toHaveTextContent("1 cần sửa");
 
     await user.click(
       within(attention).getByRole("button", { name: "Thêm ảnh tham chiếu cho Inspector Minh" }),
@@ -906,6 +1023,8 @@ describe("ScriptStudioPage views", () => {
     mount();
 
     const importPanel = await screen.findByTestId("script-import-panel");
+    // Without a view in the URL both views stay hidden until the page derives one.
+    await waitFor(() => expect(importPanel).toBeVisible());
     await user.click(within(importPanel).getByRole("button", { name: "Chèn kịch bản mẫu" }));
     await user.click(
       within(importPanel).getByRole("checkbox", {
@@ -916,10 +1035,8 @@ describe("ScriptStudioPage views", () => {
     const result = await screen.findByTestId("script-import-result");
     await user.click(within(result).getByRole("button", { name: "Xem lại Story Bible" }));
 
-    expect(screen.getByRole("tab", { name: /^Story Bible/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(screen.getByTestId("story-bible-panel")).toBeVisible();
+    expect(screen.getByTestId("script-import-panel")).not.toBeVisible();
   });
 
   it("keeps the derived view after an import adds Story Bible entries, so the result stays", async () => {
@@ -951,6 +1068,8 @@ describe("ScriptStudioPage views", () => {
     mount();
 
     const importPanel = await screen.findByTestId("script-import-panel");
+    // Without a view in the URL both views stay hidden until the page derives one.
+    await waitFor(() => expect(importPanel).toBeVisible());
     await user.click(within(importPanel).getByRole("button", { name: "Chèn kịch bản mẫu" }));
     await user.click(
       within(importPanel).getByRole("checkbox", {
@@ -960,13 +1079,8 @@ describe("ScriptStudioPage views", () => {
     await user.click(within(importPanel).getByRole("button", { name: "Nhập & áp dụng kịch bản" }));
     await screen.findByTestId("script-import-result");
     // The refetched Story Bible now has entries; the view must not switch on its own.
-    await waitFor(() =>
-      expect(screen.getByRole("tab", { name: /^Story Bible/ })).toHaveTextContent("3 mục"),
-    );
-    expect(screen.getByRole("tab", { name: "Nhập kịch bản" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(await screen.findByTestId("story-bible-entry-char_linh")).not.toBeVisible();
+    expect(screen.getByTestId("script-import-panel")).toBeVisible();
     expect(screen.getByTestId("script-import-result")).toBeVisible();
   });
 
@@ -977,13 +1091,15 @@ describe("ScriptStudioPage views", () => {
         ? { status: 200, body: bibleEntries }
         : undefined,
     );
-    mount("script");
+    mount("import");
 
     const importPanel = await screen.findByTestId("script-import-panel");
+    // Without a view in the URL both views stay hidden until the page derives one.
+    await waitFor(() => expect(importPanel).toBeVisible());
     const textarea = within(importPanel).getByRole("textbox", { name: /kịch bản|script/i });
     await user.type(textarea, "SCENE 1: Dock at night");
 
-    await user.click(screen.getByRole("tab", { name: /^Story Bible/ }));
+    await user.click(screen.getByRole("button", { name: "Quay lại kịch bản" }));
     await user.click(
       await screen.findByRole("button", { name: "Chỉnh sửa Detective Linh (char_linh)" }),
     );
@@ -992,11 +1108,11 @@ describe("ScriptStudioPage views", () => {
     await user.clear(traits);
     await user.type(traits, "unsaved trait edit");
 
-    await user.click(screen.getByRole("tab", { name: "Nhập kịch bản" }));
+    await user.click(screen.getByRole("button", { name: "Nhập kịch bản" }));
     expect(within(importPanel).getByRole("textbox", { name: /kịch bản|script/i })).toHaveValue(
       "SCENE 1: Dock at night",
     );
-    await user.click(screen.getByRole("tab", { name: /^Story Bible/ }));
+    await user.click(screen.getByRole("button", { name: "Quay lại kịch bản" }));
     expect(
       within(screen.getByTestId("story-bible-editor-char_linh")).getByLabelText(
         "Đặc điểm nhận dạng cố định",
@@ -1012,7 +1128,7 @@ describe("ScriptStudioPage views", () => {
           ? {
               status: 200,
               body: [
-                {
+                shotFixture({
                   id: "shot-1",
                   generation_state: "blocked_reference",
                   subject_codes: ["char_linh"],
@@ -1024,7 +1140,7 @@ describe("ScriptStudioPage views", () => {
                       field: "camera_motion",
                     },
                   ],
-                },
+                }),
               ],
             }
           : undefined,

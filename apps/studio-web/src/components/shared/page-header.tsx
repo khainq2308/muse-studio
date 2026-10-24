@@ -19,10 +19,10 @@ interface PageHeaderProps {
  */
 export function PageHeader({ title, description, badge, actions, headingId }: PageHeaderProps) {
   return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <header className="flex flex-col gap-3 px-1 pt-2 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id={headingId} className="text-xl font-semibold tracking-tight">
+          <h2 id={headingId} className="text-3xl font-semibold tracking-tight sm:text-4xl">
             {title}
           </h2>
           {badge}
@@ -31,7 +31,11 @@ export function PageHeader({ title, description, badge, actions, headingId }: Pa
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>
         )}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 [&>a]:rounded-full [&>button]:rounded-full">
+          {actions}
+        </div>
+      )}
     </header>
   );
 }

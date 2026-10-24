@@ -7,11 +7,12 @@
     "connections": "Kết nối",
     "system": "Hệ thống",
     "modules": {
-      "scriptStudio": "Kịch bản & Story Bible",
-      "shotBoard": "Shot Board",
-      "queueMonitor": "Hàng đợi sinh media",
-      "timelineEditor": "Timeline & Xuất video",
-      "workflowCanvas": "Tự động hóa workflow",
+      "scriptStudio": "Kịch bản",
+      "shotBoard": "Shot",
+      "queueMonitor": "Hàng đợi",
+      "timelineEditor": "Dựng",
+      "deliver": "Xuất",
+      "workflowCanvas": "Workflow",
       "settings": "Cài đặt dự án"
     },
     "steps": {
@@ -91,5 +92,101 @@
     "title": "Không tìm thấy trang",
     "description": "Trang bạn yêu cầu không tồn tại hoặc đã được di chuyển.",
     "returnHome": "Về trang Tổng quan"
+  },
+  "theme": {
+    "label": "Giao diện",
+    "current": "Giao diện hiện tại: {{theme}}",
+    "system": "Theo hệ thống",
+    "dark": "Tối",
+    "light": "Sáng"
+  },
+  "shell": {
+    "home": "MuseStudio · về Tổng quan",
+    "switchProject": "Chuyển dự án: {{project}}",
+    "projects": "Dự án",
+    "allProjects": "Tất cả dự án",
+    "command": {
+      "open": "Tìm hoặc chạy lệnh",
+      "title": "Bảng lệnh",
+      "placeholder": "Tìm dự án, shot, giai đoạn hoặc lệnh…",
+      "empty": "Không có kết quả.",
+      "groups": {
+        "stages": "Giai đoạn",
+        "workspace": "Không gian làm việc",
+        "projects": "Dự án",
+        "shots": "Shot",
+        "appearance": "Giao diện",
+        "language": "Ngôn ngữ"
+      }
+    },
+    "queue": {
+      "label": "Hàng đợi sinh media",
+      "idle": "Hàng đợi",
+      "running": "{{count}} đang chạy",
+      "needsInput": "{{count}} cần phản hồi",
+      "failed": "{{count}} lỗi",
+      "pillLabel": "Mở hàng đợi sinh media: {{status}}",
+      "title": "Hàng đợi",
+      "description": "Tác vụ mới nhất của từng shot. Trả lời câu hỏi và tạm dừng, huỷ tác vụ trên trang hàng đợi.",
+      "openPage": "Mở trang hàng đợi",
+      "groups": {
+        "needsInput": "Cần bạn",
+        "active": "Đang chạy",
+        "failed": "Lỗi",
+        "done": "Xong gần đây"
+      },
+      "empty": "Chưa có tác vụ nào trong dự án này.",
+      "loading": "Đang tải hàng đợi…",
+      "error": "Không tải được hàng đợi.",
+      "retry": "Thử lại",
+      "openShot": "Mở shot",
+      "reply": "Trả lời",
+      "noShot": "Không gắn shot",
+      "attempt": "lần {{attempt}}/{{max}}",
+      "states": {
+        "queued": "Đang chờ",
+        "paused": "Tạm dừng",
+        "running": "Đang chạy",
+        "awaiting_input": "Chờ phản hồi",
+        "succeeded": "Thành công",
+        "failed": "Thất bại",
+        "poll_timeout": "Hết thời gian",
+        "canceled": "Đã huỷ"
+      }
+    },
+    "session": {
+      "connected": "Phiên quản trị: đã kết nối",
+      "disconnected": "Phiên quản trị: chưa có token",
+      "title": "Phiên quản trị",
+      "description": "Token chỉ được giữ trong bộ nhớ của tab này, không lưu vào trình duyệt."
+    },
+    "close": "Đóng"
+  },
+  "taskStates": {
+    "queued": "Đang chờ",
+    "paused": "Tạm dừng",
+    "running": "Đang chạy",
+    "awaiting_input": "Chờ phản hồi",
+    "succeeded": "Thành công",
+    "failed": "Thất bại",
+    "poll_timeout": "Hết thời gian",
+    "canceled": "Đã huỷ",
+    "unknown": "Trạng thái không xác định ({{state}})",
+    "empty": "trống"
+  },
+  "media": {
+    "noAsset": "Không có asset",
+    "labelState": "{{label}}: {{state}}",
+    "unavailable": "không xem được",
+    "frameTooLarge": "Frame quá lớn để xem trước",
+    "frameMissing": "Không còn asset frame",
+    "frameUnavailable": "Không xem được frame",
+    "loadPreviewAction": "tải bản xem trước",
+    "retry": "Thử lại",
+    "retryAria": "Thử lại tải {{label}}",
+    "loadingAria": "Đang tải {{label}}",
+    "loadingPreview": "Đang tải bản xem trước...",
+    "unsupportedType": "Không xem trước được loại media này ({{type}}).",
+    "unknownType": "không rõ"
   }
 }
