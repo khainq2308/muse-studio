@@ -141,6 +141,30 @@ export function InspectorHeading({ children, aside }: { children: ReactNode; asi
   );
 }
 
+function renderPromptWithEntityPills(text: string, codes: readonly string[]): ReactNode {
+  const validCodes = codes.map((code) => code.trim()).filter(Boolean);
+  if (validCodes.length === 0) return text;
+  const escaped = validCodes.map((code) => code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = new RegExp(`(@?(?:${escaped.join("|")}))`, "gi");
+  const parts = text.split(pattern);
+  if (parts.length <= 1) return text;
+  const lowerCodes = new Set(validCodes.map((code) => code.toLowerCase()));
+  return parts.map((part, index) => {
+    const bare = part.startsWith("@") ? part.slice(1) : part;
+    if (lowerCodes.has(bare.toLowerCase())) {
+      return (
+        <span
+          key={index}
+          className="inline-flex items-center rounded-md border border-border bg-[var(--glass-strong)] px-1.5 py-0.5 font-mono text-xs text-selection"
+        >
+          {part}
+        </span>
+      );
+    }
+    return part;
+  });
+}
+
 /**
  * The compiled prompt the next take is generated from, with its lint state; the negative prompt
  * and hash fold away, and lint issues are listed when there are any.
@@ -149,6 +173,11 @@ export function ShotPromptLint({ shot }: { shot: ProjectShot }) {
   const { t } = useTranslation("shot-board");
   const label = shotLabel(shot);
   const lint = shotLintSummary(shot);
+  const subjectCodes = shot.subject_codes.map((code) => code.trim()).filter(Boolean);
+  const locationCode = shot.location_code.trim();
+  const entityCodes = [...subjectCodes, ...(locationCode ? [locationCode] : [])];
+  const promptText = shot.prompt_final.trim();
+
   return (
     <div className="space-y-4">
       <section>
@@ -172,11 +201,28 @@ export function ShotPromptLint({ shot }: { shot: ProjectShot }) {
         >
           {t("studio.prompt")}
         </InspectorHeading>
+        {entityCodes.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-1.5" data-testid="shot-prompt-entities">
+            {subjectCodes.map((code) => (
+              <span
+                key={`subj-${code}`}
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-[var(--glass-strong)] px-1.5 py-0.5 font-mono text-xs text-selection"
+              >
+                @{code}
+              </span>
+            ))}
+            {locationCode && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-border bg-[var(--glass-strong)] px-1.5 py-0.5 font-mono text-xs text-selection">
+                {locationCode}
+              </span>
+            )}
+          </div>
+        )}
         <p
           data-testid="shot-prompt-final"
           className="text-sm leading-relaxed break-words whitespace-pre-wrap"
         >
-          {textOrMissing(shot.prompt_final)}
+          {promptText ? renderPromptWithEntityPills(promptText, entityCodes) : MISSING}
         </p>
       </section>
       {shot.lint_report.length > 0 && (

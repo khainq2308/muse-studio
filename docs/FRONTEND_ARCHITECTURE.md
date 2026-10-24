@@ -275,13 +275,17 @@ Cấm hard-code mã hex rải rác trong component và cấm thêm file CSS toà
     - Thumbnail 56px của mỗi dòng tải frame đầy đủ (tối đa 20 MB, dùng chung cache với poster và Shot stage), vì backend không có thumbnail nhỏ.
     - Lưới poster 4 project gần nhất (mỗi thẻ một `GET /shots`), kèm thẻ "Dự án mới".
   - **Dự án:** tiêu đề lớn, form tạo dự án trong hộp thoại, lưới thẻ có khung theo tỉ lệ khung hình. Trang này không tải shot của từng project, nên không có poster.
-  - **Hàng đợi** chỉ đổi giao diện (tiêu đề lớn, panel kính, thẻ task bo tròn); nội dung và hành vi giữ nguyên, chữ vẫn tiếng Anh.
+  - **Hàng đợi:** đổi giao diện (tiêu đề lớn, panel kính, thẻ task bo tròn) và đã Việt hoá/song ngữ đầy đủ ở R7 (`locales/vi|en/queue-monitor.json`).
 - **Workflow, Cài đặt, Kết nối, Hệ thống (R6):** prototype không vẽ các màn này nên chúng mượn ngôn ngữ của các stage.
   - `PageHeader` dùng chung: tiêu đề lớn, nút hành động bo tròn.
   - Panel cấp trang là panel kính bo lớn, khối con là `--glass-strong`.
   - Canvas React Flow nhận `colorMode` theo theme đã chọn.
   - Bỏ các nhãn đường dẫn API trang trí (`GET /api/v1/...`).
-  - Nội dung và hành vi giữ nguyên; chữ tiếng Anh còn lại để Việt hoá ở R7.
+  - Nội dung và hành vi giữ nguyên; đã Việt hoá/song ngữ đầy đủ ở R7 (`locales/vi|en/{workflow-canvas,projects,connections,system-ops}.json`).
+- **Đa ngôn ngữ VI/EN, stage Shot & Dựng/Xuất theo prototype (R2, R3, R7 — PR #93):**
+  - Toàn bộ 9 namespace (`common`, `overview`, `projects`, `script-studio`, `shot-board`, `timeline-editor`, `queue-monitor`, `workflow-canvas`, `connections`, `system-ops`) có đủ cặp locale `vi` (mặc định) và `en`, chuyển đổi qua `LanguageSwitcher` và lưu ở `localStorage` (`lib/i18n/storage.ts`).
+  - **Stage Shot (`shot-board`):** hai bố cục chuyển qua `?layout=focus|board`. Bố cục Focus gồm rail cảnh/shot bên trái, viewer trung tâm + dải `TakeStrip` (kèm ô shimmer khi đang sinh, trình so sánh A/B) + thanh composer có gợi ý `@nhân-vật`/`#bối-cảnh` từ các shot của dự án, và inspector phải (nối frame đầu/cuối, Prompt kèm pill thực thể & báo cáo lint, thông số shot). Bố cục Storyboard nhóm theo cảnh (kèm mã bối cảnh), thẻ shot có chấm màu trạng thái, nền sọc chéo giải thích lý do khi chưa sinh/lỗi/bị chặn, mũi tên nối frame `→` (`text-selection`) và thanh dock khởi chạy hàng loạt cố định bên dưới.
+  - **Stage Dựng (`timeline-editor`) & Xuất video (`deliver`):** tách thành hai stage riêng trên thanh điều hướng dự án. Stage Dựng có kho take đã chọn bên trái, trình xem clip ở giữa, inspector `Clip` / `Sequence` bên phải và timeline 3 lane (`VIDEO`, `NHẠC`, `PHỤ ĐỀ`) kèm đường playhead và huy hiệu hoà tan `◆`. Stage Xuất video hiển thị thẻ xem trước và bảng cấu hình xuất MP4.
 - Danh sách shot của project dùng chung một query (`entities/shot/api.ts`) cho Script Studio, Shot Board và Overview; `isShotBlocked` ở `entities/shot/status.ts`; thứ tự navigator (scene theo shot đầu tiên, rồi `sequence_index`) ở `entities/shot/order.ts` để "shot đầu tiên" trên Overview trùng với rail của Shot Board.
 - `aria-current="page"` chỉ thuộc module/trang đang mở: link về `/` và `/projects` dùng `activeOptions.exact`.
 

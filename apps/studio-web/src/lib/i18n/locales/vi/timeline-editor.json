@@ -40,6 +40,7 @@
     },
     "musicNote": "Chỉ lưu metadata, không render vào MP4",
     "noMusic": "Chưa có track nhạc",
+    "noSubtitles": "Chưa có phụ đề · chỉ lưu metadata, không burn-in",
     "leaveTitle": "Rời stage Dựng và bỏ thay đổi?",
     "leaveBody": "Các chỉnh sửa clip chưa lưu sẽ mất. Lưu trước nếu muốn giữ chúng.",
     "leaveConfirm": "Bỏ thay đổi và rời đi"

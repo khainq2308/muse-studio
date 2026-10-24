@@ -48,6 +48,8 @@ interface ShotTakeReviewProps {
   composer?: ReactNode;
   /** Starts a new take (the "+" tile); null when generating is not possible right now. */
   onNewTake?: (() => void) | null;
+  /** Navigates to another shot (e.g. predecessor when blocked by frame chain). */
+  onSelectShot?: (shotId: string) => void;
 }
 
 /**
@@ -63,6 +65,7 @@ export function ShotTakeReview({
   regenerateDisabledReason,
   composer,
   onNewTake = null,
+  onSelectShot,
 }: ShotTakeReviewProps) {
   const { t } = useTranslation("shot-board");
   const headingId = useId();
@@ -236,6 +239,14 @@ export function ShotTakeReview({
   const viewerSize = aspect.portrait
     ? "h-[min(52vh,520px)] lg:h-full"
     : "w-full max-w-3xl lg:h-full lg:w-auto lg:max-w-full";
+  const hasViewerFrame = Boolean(
+    focusedTake || (shot.selected_take_id && shot.last_frame_asset_id),
+  );
+  const previousShot = shot.previous_shot_id
+    ? shots.find((candidate) => candidate.id === shot.previous_shot_id)
+    : undefined;
+  const isGenerating =
+    shot.generation_state === "running" || shot.generation_state === "queued";
 
   return (
     <section
@@ -253,6 +264,8 @@ export function ShotTakeReview({
           data-testid="shot-viewer"
           className={cn(
             "relative flex max-h-full items-center justify-center overflow-hidden rounded-2xl bg-media-well shadow-[0_40px_100px_rgba(0,0,0,0.55)]",
+            !hasViewerFrame &&
+              "bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.025)_0_12px,transparent_12px_24px)]",
             viewerSize,
           )}
           style={{ aspectRatio: aspect.ratio }}
@@ -283,6 +296,58 @@ export function ShotTakeReview({
               still
               emptyText={t("frames.noTakeYet")}
             />
+          )}
+          {!hasViewerFrame && shot.generation_state === "blocked_upstream_frame" && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-media-well/90 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.025)_0_12px,transparent_12px_24px)] p-6 text-center">
+              <p className="text-sm font-semibold text-destructive">
+                {t("frames.viewerBlockedUpstream", {
+                  shot: shotLabel(shot),
+                  previous: previousShot
+                    ? shotLabel(previousShot)
+                    : (shot.previous_shot_id ?? "—"),
+                })}
+              </p>
+              <p className="max-w-sm text-xs text-muted-foreground">
+                {t("frames.viewerBlockedUpstreamHint", {
+                  previous: previousShot
+                    ? shotLabel(previousShot)
+                    : (shot.previous_shot_id ?? "—"),
+                })}
+              </p>
+              {previousShot && onSelectShot && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-1 rounded-full"
+                  onClick={() => onSelectShot(previousShot.id)}
+                >
+                  {t("frames.openPredecessor", { shot: shotLabel(previousShot) })}
+                </Button>
+              )}
+            </div>
+          )}
+          {!hasViewerFrame && shot.generation_state === "blocked_reference" && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
+              <span className="rounded-full border border-destructive/40 bg-destructive/15 px-3 py-1 text-xs font-medium text-destructive">
+                {t("frames.viewerBlockedReference", { shot: shotLabel(shot) })}
+              </span>
+            </div>
+          )}
+          {!hasViewerFrame && shot.generation_state === "failed" && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
+              <span className="rounded-full border border-destructive/40 bg-destructive/15 px-3 py-1 text-xs font-medium text-destructive">
+                {t("frames.viewerFailed", { shot: shotLabel(shot) })}
+              </span>
+            </div>
+          )}
+          {!hasViewerFrame && isGenerating && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/15 px-3 py-1 text-xs font-medium text-primary">
+                <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                {t("frames.viewerGenerating", { shot: shotLabel(shot) })}
+              </span>
+            </div>
           )}
           {focusedTake && !playing && (
             <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/45 px-2 py-0.5 font-mono text-xs text-white/80 backdrop-blur">
@@ -356,6 +421,22 @@ export function ShotTakeReview({
           onToggleCompare={toggleCompare}
           trailing={
             <>
+              {isGenerating && (
+                <li className="shrink-0">
+                  <div
+                    aria-label={t("frames.generatingTake", { number: takes.length + 1 })}
+                    className={cn(
+                      "relative overflow-hidden rounded-lg border-2 border-primary/50 bg-[linear-gradient(110deg,rgba(255,255,255,0.04)_25%,rgba(245,165,36,0.18)_50%,rgba(255,255,255,0.04)_75%)] bg-[length:200%_100%] animate-pulse",
+                      aspect.portrait ? "w-12" : "w-24",
+                    )}
+                    style={{ aspectRatio: aspect.ratio }}
+                  >
+                    <span className="absolute bottom-1 left-1.5 rounded bg-black/55 px-1 font-mono text-xs text-primary">
+                      T{takes.length + 1}…
+                    </span>
+                  </div>
+                </li>
+              )}
               <li className="shrink-0">
                 <button
                   type="button"

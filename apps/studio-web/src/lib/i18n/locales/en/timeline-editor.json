@@ -41,6 +41,7 @@
     },
     "musicNote": "Metadata only, not rendered into the MP4",
     "noMusic": "No music track",
+    "noSubtitles": "No subtitles · metadata only, not burned in",
     "leaveTitle": "Leave Edit and discard changes?",
     "leaveBody": "Unsaved clip edits will be lost. Save first to keep them.",
     "leaveConfirm": "Discard and leave"

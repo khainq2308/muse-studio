@@ -657,6 +657,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
                           modelId={settings.modelId}
                           regenerateDisabledReason={generateDisabledReason}
                           composer={composer}
+                          onSelectShot={openShotAndFocus}
                           onNewTake={
                             generateDisabledReason ||
                             enqueueMutation.isPending ||

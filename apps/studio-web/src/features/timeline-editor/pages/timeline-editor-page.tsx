@@ -594,9 +594,7 @@ export function TimelineEditorPage({
                   <div className={cn(LANE_LABEL, "h-5")} />
                   <div className={cn(LANE_LABEL, "h-20")}>{t("timeline.lanes.video")}</div>
                   <div className={cn(LANE_LABEL, "h-8")}>{t("timeline.lanes.music")}</div>
-                  {timeline.manifest.has_subtitles && (
-                    <div className={cn(LANE_LABEL, "h-8")}>{t("timeline.lanes.subtitles")}</div>
-                  )}
+                  <div className={cn(LANE_LABEL, "h-8")}>{t("timeline.lanes.subtitles")}</div>
                 </div>
                 <div
                   role="group"
@@ -605,6 +603,16 @@ export function TimelineEditorPage({
                   className="min-w-0 flex-1 overflow-x-auto rounded-lg pb-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="relative space-y-2" style={{ width: trackWidthPx }}>
+                    {activeClip && layouts[selectedIndex] && (
+                      <div
+                        aria-hidden="true"
+                        data-testid="timeline-playhead"
+                        className="pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-primary"
+                        style={{ left: layouts[selectedIndex].startSeconds * pixelsPerSecond }}
+                      >
+                        <span className="absolute -top-0.5 -left-[5px] border-x-[6px] border-t-[7px] border-x-transparent border-t-primary" />
+                      </div>
+                    )}
                     <ol
                       aria-label={t("track.ruler")}
                       className="relative h-5 border-b border-border font-mono text-xs text-muted-foreground"
@@ -650,7 +658,7 @@ export function TimelineEditorPage({
                         : t("timeline.noMusic")}
                     </div>
 
-                    {timeline.manifest.has_subtitles && (
+                    {timeline.manifest.has_subtitles ? (
                       <div
                         data-testid="timeline-subtitle-lane"
                         className="flex h-8 items-center truncate rounded-lg border border-dashed border-border px-3 text-xs text-muted-foreground"
@@ -660,6 +668,15 @@ export function TimelineEditorPage({
                         {t("track.subtitles", {
                           format: timeline.manifest.subtitle_format.toUpperCase(),
                         })}
+                      </div>
+                    ) : (
+                      <div
+                        data-testid="timeline-no-subtitles-lane"
+                        className="flex h-8 items-center truncate rounded-lg border border-dashed border-border px-3 text-xs text-muted-foreground"
+                        style={{ width: contentWidthPx }}
+                      >
+                        <Subtitles className="mr-1.5 size-3.5 shrink-0" aria-hidden="true" />
+                        {t("timeline.noSubtitles")}
                       </div>
                     )}
                   </div>
