@@ -17,21 +17,13 @@ export function isProjectModule(module: string): module is ProjectModule {
   return (PROJECT_MODULES as readonly string[]).includes(module);
 }
 
-/** Navigation labels; the route segment stays stable while the label says what the page does. */
-export const PROJECT_MODULE_LABELS: Record<ProjectModule, string> = {
-  "script-studio": "Script & Story Bible",
-  "shot-board": "Shot Board",
-  "queue-monitor": "Generation Queue",
-  "timeline-editor": "Timeline & Export",
-  "workflow-canvas": "Workflow Automation",
-  settings: "Project Settings",
-};
-
-/** The default filmmaking path, shown as numbered steps. */
-export const PIPELINE_MODULES = [
+/**
+ * The production stages in the project bar, in order. The generation queue is reached from its
+ * status pill and drawer rather than as a stage; workflow and settings are tool links.
+ */
+export const PIPELINE_STAGES = [
   "script-studio",
   "shot-board",
-  "queue-monitor",
   "timeline-editor",
 ] as const satisfies readonly ProjectModule[];
 

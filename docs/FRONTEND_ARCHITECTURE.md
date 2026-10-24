@@ -11,7 +11,7 @@ Bảng này là nguồn trạng thái duy nhất cho các artifact frontend. M�
 | Hạng mục | Trạng thái ở revision hiện tại | Điều kiện đổi trạng thái |
 |---|---|---|
 | Chuẩn kiến trúc frontend | Đã đặc tả; chưa đồng nghĩa runtime đã được viết lại | Kiểm chứng các artifact trong PR phase tương ứng |
-| Foundation frontend (dependencies, lockfile, client, router, theme, lint) | Đã triển khai trong PR #49; theme dark-first + chuyển theme, font Geist, utility `glass`, `AmbientBackdrop` và mức chữ 12px thêm ở redesign R0 (ADR-011); CI của nhánh phải xanh trước khi merge | Build, typecheck, lint, unit test và browser smoke chạy trên dependency đã khóa |
+| Foundation frontend (dependencies, lockfile, client, router, theme, lint) | Đã triển khai trong PR #49; theme dark-first + chuyển theme, font Geist, utility `glass`, `AmbientBackdrop` và mức chữ 12px thêm ở redesign R0 (ADR-011); app shell dạng thanh đảo, ⌘K, drawer hàng đợi và menu phiên ở R1; CI của nhánh phải xanh trước khi merge | Build, typecheck, lint, unit test và browser smoke chạy trên dependency đã khóa |
 | Xuất OpenAPI/snapshot/kiểm tra sai lệch | Đã triển khai và merge ở PR #52; kiểm tra snapshot/schema chạy trong CI và có lệnh local | Giữ exporter + generated schema byte-for-byte đồng bộ với route/model, kiểm tra CI và local đều đạt |
 | Typed backend routes | Đã merge PR #56–#59; tất cả router đã có response contract hoặc disposition rõ ràng | CI kiểm tra 13 router; OpenAPI audit còn 0 generic/missing success-response schemas và 0 JSON contract gaps |
 | Generated frontend API consumers | Đã merge ở PR #60; query parameter names/types được suy từ OpenAPI cùng Queue Monitor (commit a6c6fbd) | `apiGet` suy response và query type từ operation; type tests bảo vệ route, enum query, tên query và path parameters; không khai báo response interface song song |
@@ -73,7 +73,9 @@ Thư viện ngoài danh sách này chỉ được thêm khi có nhu cầu cụ t
 apps/studio-web/src/
   main.tsx
   app/                  # App shell: providers, route composition, shared layout and navigation
-    app-shell.tsx         # Shared header + Outlet only; no feature queries
+    app-shell.tsx         # Floating top island + Outlet + command palette
+    shell/                # Island parts: stage/workspace nav, project switcher, queue pill +
+                          #   drawer, session menu, ⌘K; read shared entity queries only
     router.tsx
     project-module-route.tsx
   components/
@@ -229,12 +231,13 @@ Cấm hard-code mã hex rải rác trong component và cấm thêm file CSS toà
 
 ### 5.9 Điều hướng hai cấp: workspace và project
 
-- **Workspace** (header của app shell, `aria-label="Workspace"`): Overview `/`, Projects `/projects`, Connections `/connections`, System `/system`. Đây là công cụ không thuộc một project: connection dùng chung cho mọi project; restore backup tạo project mới; orphan cleanup quét media root của mọi project; xoá asset theo ID dùng ID toàn cục nên nằm ở System và invalidate dữ liệu tham chiếu asset của mọi project. Chúng không được đặt dưới `/projects/:projectId/...`.
-- **Project** (`aria-label="Project modules"`): bốn bước sản xuất đánh số theo thứ tự — Script & Story Bible (`script-studio`), Shot Board (`shot-board`), Generation Queue (`queue-monitor`), Timeline & Export (`timeline-editor`) — rồi nhóm phụ gồm Workflow Automation (`workflow-canvas`, gắn nhãn Advanced) và Project Settings (`settings`: profile, revisions, duplicate, backup, upload asset và log lọc theo project). Segment URL giữ ổn định; nhãn và tiêu đề trang phải trùng nhau. Breadcrumb `Projects › <tên project>` đưa về danh sách project.
+- **App shell (redesign R1, `app/app-shell.tsx` + `app/shell/`):** một thanh đảo kính nổi duy nhất (sticky). Logo luôn về `/`. Nút ⌘K (`command-palette.tsx`, mở bằng ⌘K/Ctrl+K) nhảy tới stage, shot của project đang mở, project khác, trang workspace, đổi theme và ngôn ngữ; mọi lệnh chỉ điều hướng hoặc đổi preference, không lệnh nào tốn quota. Menu phiên (`session-menu.tsx`) chứa form token quản trị và trạng thái API; trigger luôn hiện lỗi API hoặc việc thiếu token.
+- **Workspace** (ngoài project, `aria-label="Workspace"`): Overview `/`, Projects `/projects`, Connections `/connections`, System `/system`. Đây là công cụ không thuộc một project: connection dùng chung cho mọi project; restore backup tạo project mới; orphan cleanup quét media root của mọi project; xoá asset theo ID dùng ID toàn cục nên nằm ở System và invalidate dữ liệu tham chiếu asset của mọi project. Chúng không được đặt dưới `/projects/:projectId/...`. Trong project, các trang này nằm trong menu của project switcher và trong ⌘K.
+- **Project** (`aria-label="Project modules"`): project switcher (`project-switcher.tsx`, giữ module hiện tại khi đổi project); các stage sản xuất theo thứ tự `PIPELINE_STAGES` — Kịch bản (`script-studio`), Shot (`shot-board`), Dựng & Xuất (`timeline-editor`); rồi link biểu tượng có nhãn cho Workflow (`workflow-canvas`) và Cài đặt dự án (`settings`: profile, revisions, duplicate, backup, upload asset và log lọc theo project). Hàng đợi (`queue-monitor`) không còn là một stage: pill trạng thái (`queue-control.tsx`) mở drawer liệt kê task mới nhất của từng shot (`queue-digest.ts`: Cần bạn / Đang chạy / Lỗi / Xong gần đây), mỗi dòng dẫn tới shot hoặc tới trang hàng đợi để trả lời; trả lời, tạm dừng, huỷ vẫn chỉ nằm ở trang hàng đợi. Pill dùng chung cache `useRecentProjectTasks` với Shot Board, nhưng vì được mount ở mọi trang project nên các trang Kịch bản, Dựng, Workflow, Cài đặt giờ cũng poll `/queue/tasks` theo cửa sổ có giới hạn của hàng đợi (chỉ khi project còn task đang hoạt động). Drawer liệt kê mọi task đang hoạt động; task đã kết thúc chỉ hiện khi là task mới nhất của shot. Khi đang ở trang hàng đợi, pill mang `aria-current="page"`. Segment URL giữ ổn định.
 - State riêng của module nằm trên URL và được validate ở `app/project-search.ts`: Shot Board `?shot=&tab=`, Script & Story Bible `?view=script|bible`; link sang module khác không mang theo các key này.
 - `/projects/:projectId` chuyển tới `shot-board`. URL trước khi tách cấp được redirect (`replace`) để bookmark còn dùng được: `connections` → `/connections`, `projects` và `system-ops` → `settings` (định nghĩa ở `app/project-modules.ts`).
 - Danh sách shot của project dùng chung một query (`entities/shot/api.ts`) cho Script Studio, Shot Board và Overview; `isShotBlocked` ở `entities/shot/status.ts`; thứ tự navigator (scene theo shot đầu tiên, rồi `sequence_index`) ở `entities/shot/order.ts` để "shot đầu tiên" trên Overview trùng với rail của Shot Board.
-- `aria-current="page"` chỉ thuộc module/trang đang mở: link về `/` và `/projects` dùng `activeOptions.exact`; mục Projects ở header chỉ được tô sáng (không mang `aria-current`) khi đang ở trong một project.
+- `aria-current="page"` chỉ thuộc module/trang đang mở: link về `/` và `/projects` dùng `activeOptions.exact`.
 
 ## 6. Bất biến build & Docker
 

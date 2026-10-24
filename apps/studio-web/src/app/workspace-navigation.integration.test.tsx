@@ -234,19 +234,17 @@ describe("Workspace navigation", () => {
     );
     expect(screen.getByRole("heading", { name: "Backups & assets" })).toBeVisible();
     const nav = screen.getByRole("navigation", { name: /Project modules|Module dự án/i });
-    expect(
-      within(nav).getByRole("link", { name: /Project settings|Cài đặt dự án/i }),
-    ).toHaveAttribute("aria-current", "page");
-    // Only the open module is the current page; the header and breadcrumb links to the
-    // project list are not.
+    expect(within(nav).getByRole("link", { name: "Cài đặt dự án" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // Only the open module is the current page. Inside a project the shell shows the project
+    // switcher instead of the workspace navigation.
     const current = document.querySelectorAll('[aria-current="page"]');
-    expect([...current].map((element) => element.textContent)).toEqual([
-      "Neon Horizon",
+    expect([...current].map((element) => element.getAttribute("aria-label"))).toEqual([
       "Cài đặt dự án",
     ]);
-    const workspace = screen.getByRole("navigation", { name: "Không gian làm việc" });
-    expect(within(workspace).getByRole("link", { name: "Dự án" })).not.toHaveAttribute(
-      "aria-current",
-    );
+    expect(screen.getByTestId("project-switcher")).toHaveTextContent("Neon Horizon");
+    expect(screen.queryByRole("navigation", { name: "Không gian làm việc" })).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -111,76 +111,22 @@ describe("ProjectModuleRoute", () => {
     expect(mocks.mounts).toEqual(["project-a", "project-b"]);
   });
 
-  it("renders the Shot Board module with project navigation marking the active module", () => {
+  it("renders the Shot Board module", () => {
     mocks.params = { projectId: "project-a", module: "shot-board" };
     render(<ProjectModuleRoute />);
 
     expect(screen.getByTestId("shot-board-stub").textContent).toBe("project-a");
     expect(screen.queryByTestId("project-module-placeholder")).toBeNull();
-    const nav = screen.getByRole("navigation", { name: /Project modules|Module dự án/i });
-    const shotBoard = within(nav).getByRole("link", { name: "Shot Board" });
-    const queue = within(nav).getByRole("link", { name: /Generation Queue|Hàng đợi sinh media/i });
-    expect(shotBoard).toHaveAttribute("aria-current", "page");
-    expect(shotBoard).toHaveAttribute("href", "/projects/project-a/shot-board");
-    expect(queue).not.toHaveAttribute("aria-current");
-    expect(queue).toHaveAttribute("href", "/projects/project-a/queue-monitor");
+    // Module navigation moved to the app shell's project bar (see shell/stage-nav.test.tsx).
+    expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("renders the Script Studio module with project navigation marking the active module", () => {
+  it("renders the Script Studio module", () => {
     mocks.params = { projectId: "project-a", module: "script-studio" };
     render(<ProjectModuleRoute />);
 
     expect(screen.getByTestId("script-studio-stub").textContent).toBe("project-a");
     expect(screen.queryByTestId("project-module-placeholder")).toBeNull();
-    const nav = screen.getByRole("navigation", { name: /Project modules|Module dự án/i });
-    const scriptStudio = within(nav).getByRole("link", {
-      name: /Script & Story Bible|Kịch bản & Story Bible/i,
-    });
-    const shotBoard = within(nav).getByRole("link", { name: "Shot Board" });
-    expect(scriptStudio).toHaveAttribute("aria-current", "page");
-    expect(scriptStudio).toHaveAttribute("href", "/projects/project-a/script-studio");
-    expect(shotBoard).not.toHaveAttribute("aria-current");
-  });
-
-  it("orders the production steps and keeps workspace tools out of project navigation", () => {
-    mocks.params = { projectId: "project-a", module: "shot-board" };
-    render(<ProjectModuleRoute />);
-
-    const nav = screen.getByRole("navigation", { name: /Project modules|Module dự án/i });
-    const steps = within(
-      within(nav).getByRole("list", { name: /Production steps|Các bước sản xuất/i }),
-    ).getAllByRole("link");
-    expect(steps.map((link) => link.textContent)).toEqual([
-      "1Kịch bản & Story Bible",
-      "2Shot Board",
-      "3Hàng đợi sinh media",
-      "4Timeline & Xuất video",
-    ]);
-    const more = within(nav).getByRole("list", { name: /More project tools|Công cụ dự án khác/i });
-    expect(
-      within(more).getByRole("link", { name: /Workflow Automation|Tự động hóa workflow/i }),
-    ).toHaveTextContent(/Advanced|Nâng cao/i);
-    expect(
-      within(more).getByRole("link", { name: /Project Settings|Cài đặt dự án/i }),
-    ).toHaveAttribute("href", "/projects/project-a/settings");
-    expect(within(nav).queryByRole("link", { name: /Connections|Kết nối/i })).toBeNull();
-    expect(within(nav).queryByRole("link", { name: /System|Hệ thống/i })).toBeNull();
-  });
-
-  it("renders the project name in a breadcrumb back to the workspace project list", () => {
-    mocks.projects = {
-      isPending: false,
-      isSuccess: true,
-      data: [{ id: "project-a", name: "Neon Horizon" } as { id: string }],
-    };
-    render(<ProjectModuleRoute />);
-
-    const breadcrumb = screen.getByRole("navigation", { name: /Breadcrumb/i });
-    expect(within(breadcrumb).getByRole("link", { name: /Projects|Dự án/i })).toHaveAttribute(
-      "href",
-      "/projects",
-    );
-    expect(within(breadcrumb).getByText("Neon Horizon")).toHaveAttribute("aria-current", "page");
   });
 
   it("composes project settings with the project's backups and assets", () => {
@@ -189,10 +135,6 @@ describe("ProjectModuleRoute", () => {
 
     expect(screen.getByTestId("project-settings-stub").textContent).toBe("project-a");
     expect(screen.getByTestId("project-data-stub").textContent).toBe("project-a");
-    const nav = screen.getByRole("navigation", { name: /Project modules|Module dự án/i });
-    expect(
-      within(nav).getByRole("link", { name: /Project Settings|Cài đặt dự án/i }),
-    ).toHaveAttribute("aria-current", "page");
   });
 
   it("renders the Workflow Automation and Timeline & Export modules", () => {

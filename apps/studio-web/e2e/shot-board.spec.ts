@@ -192,7 +192,7 @@ test("edits a shot, maps a 422 to the field and shows the recompiled prompt", as
 
   await expect(page.getByRole("heading", { name: "Shot Board" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: /Project modules|Module dự án/i });
-  await expect(nav.getByRole("link", { name: "Shot Board" })).toHaveAttribute(
+  await expect(nav.getByRole("link", { name: /^(?:Shot|Shots)$/ })).toHaveAttribute(
     "aria-current",
     "page",
   );

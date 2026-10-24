@@ -170,9 +170,10 @@ test("imports a script with replace_existing confirmation and edits a Story Bibl
     page.getByRole("heading", { name: /^(?:Script & Story Bible|Kịch bản & Story Bible)$/i }),
   ).toBeVisible();
   const nav = page.getByRole("navigation", { name: /Project modules|Module dự án/i });
-  await expect(
-    nav.getByRole("link", { name: /Script & Story Bible|Kịch bản & Story Bible/i }),
-  ).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: /^(?:Script|Kịch bản)$/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 
   // A project with a Story Bible opens on it; re-importing starts from the Script import view.
   await expect(page.getByRole("tab", { name: /^Story Bible/ })).toHaveAttribute(

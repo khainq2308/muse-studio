@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { emptyQueue } from "./support/studio-mocks";
 
 const testProject = {
   id: "test-project",
@@ -61,7 +62,7 @@ test("production build deep link renders the Generation Queue and uses the same-
   const route = page.getByTestId("project-module-route");
   await expect(route).toHaveAttribute("data-project-id", "test-project");
   await expect(route).toHaveAttribute("data-module", "queue-monitor");
-  await expect(page.getByRole("heading", { name: "MuseStudio" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^MuseStudio/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Generation Queue" })).toBeVisible();
   await expect(page.getByTestId("queue-monitor-page")).toBeVisible();
   await expect(page.getByText("No queue tasks yet", { exact: true })).toBeVisible();
@@ -119,16 +120,18 @@ test("a nonexistent project shows a not-found state instead of an empty module",
     });
   });
   await page.route("**/api/**", async (route) => {
+    // The project bar polls the project's queue; every other call reads the project list.
+    const isQueue = new URL(route.request().url()).pathname === "/api/v1/queue/tasks";
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify([testProject]),
+      body: JSON.stringify(isQueue ? emptyQueue : [testProject]),
     });
   });
 
   await page.goto("/projects/missing-project/queue-monitor");
 
-  await expect(page.getByRole("heading", { name: "MuseStudio" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^MuseStudio/ })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /Project not found|Không tìm thấy dự án/i }),
   ).toBeVisible();
@@ -146,5 +149,5 @@ test("unknown routes render an explicit 404 page", async ({ page }) => {
   await expect(
     page.getByText(/(?:The page you requested doesn't exist|Trang bạn yêu cầu không tồn tại)/i),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "MuseStudio" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^MuseStudio/ })).toHaveCount(0);
 });

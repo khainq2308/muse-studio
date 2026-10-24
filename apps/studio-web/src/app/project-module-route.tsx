@@ -1,8 +1,7 @@
-import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ChevronRight, LoaderCircle } from "lucide-react";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { LoaderCircle } from "lucide-react";
 import { useCallback } from "react";
 import NotFoundPage from "@/app/not-found-page";
-import { ProjectModuleNav } from "@/app/project-module-nav";
 import { isProjectModule } from "@/app/project-modules";
 import { useProjects } from "@/entities/project/api";
 import { ProjectSettingsPage } from "@/features/projects";
@@ -74,46 +73,9 @@ export default function ProjectModuleRoute() {
       </div>
     );
 
+  // The project name, format and module navigation live in the app shell's project bar.
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Breadcrumb" className="min-w-0">
-          <ol className="flex min-w-0 items-center gap-1.5 text-sm">
-            <li>
-              <Link
-                to="/projects"
-                activeOptions={{ exact: true }}
-                className="text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Projects
-              </Link>
-            </li>
-            <li className="flex min-w-0 items-center gap-1.5">
-              <ChevronRight
-                className="size-3.5 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <span
-                aria-current="page"
-                className="block truncate text-base font-semibold text-foreground"
-              >
-                {activeProject?.name || projectId}
-              </span>
-            </li>
-          </ol>
-        </nav>
-        {activeProject && (
-          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="rounded bg-secondary px-2 py-0.5 font-mono">
-              {activeProject.aspect_ratio} · {activeProject.fps} fps
-            </span>
-            <span className="rounded bg-secondary px-2 py-0.5 font-mono">
-              {activeProject.style_preset}
-            </span>
-          </p>
-        )}
-      </div>
-      <ProjectModuleNav projectId={projectId} activeModule={module} />
       <section data-testid="project-module-route" data-project-id={projectId} data-module={module}>
         {content}
       </section>
