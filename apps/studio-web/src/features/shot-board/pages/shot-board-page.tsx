@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import { useConnections } from "@/entities/connection/api";
+import { useProjects } from "@/entities/project/api";
 import { useRecentProjectTasks } from "@/entities/task/api";
 import { isQueueTaskActive } from "@/entities/task/state";
 import {
@@ -31,9 +32,11 @@ import {
   ShotEnqueueResult,
   ShotGenerateConfirm,
 } from "@/features/shot-board/components/shot-generate-confirm";
+import { ShotAmbient } from "@/features/shot-board/components/shot-ambient";
 import { ShotRail } from "@/features/shot-board/components/shot-rail";
 import { ShotTakeReview } from "@/features/shot-board/components/shot-take-review";
 import { ShotWorkspace } from "@/features/shot-board/components/shot-workspace";
+import { MediaAspectContext, parseMediaAspect } from "@/features/shot-board/media-aspect";
 import {
   isShotBoardTab,
   type ShotBoardSearch,
@@ -54,6 +57,7 @@ import {
   resolveSelectedShot,
   type ShotFilter,
 } from "@/features/shot-board/workspace";
+import { takeLabel } from "@/features/shot-board/takes";
 import { authErrorMessage } from "@/lib/api/errors";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { useSessionStore } from "@/lib/stores/session-store";
@@ -129,6 +133,13 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
   const missingShotId =
     shotsQuery.data && search.shot && selectedShot?.id !== search.shot ? search.shot : null;
   const selectedIndex = selectedShot ? navigatorOrder.indexOf(selectedShot) : -1;
+  // Frame wells follow the project's output shape (the project list is already cached by the
+  // app shell and the module route).
+  const projectsQuery = useProjects();
+  const projectAspectRatio = projectsQuery.data?.find(
+    (project) => project.id === projectId,
+  )?.aspect_ratio;
+  const mediaAspect = useMemo(() => parseMediaAspect(projectAspectRatio), [projectAspectRatio]);
 
   // Loaded for the selected shot only: it decides the default tab and shares its cache entry
   // with the take review.
@@ -323,182 +334,196 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
     </>
   );
 
+  const selectedTake = selectedShot?.selected_take_id
+    ? takesQuery.data?.find((take) => take.id === selectedShot.selected_take_id)
+    : undefined;
+  const playback =
+    selectedTake?.asset_id != null
+      ? { assetId: selectedTake.asset_id, label: takeLabel(selectedTake) }
+      : null;
+
   return (
-    <section
-      data-testid="shot-board-page"
-      data-project-id={projectId}
-      aria-labelledby="shot-board-heading"
-      className="space-y-4"
-    >
-      <PageHeader
-        title={t("title")}
-        headingId="shot-board-heading"
-        description={
-          shotsQuery.data
-            ? t("workspace.headerDescriptionWithShots", {
-                sceneCount: sceneIds.length,
-                shotCount: shots.length,
-              })
-            : t("workspace.headerDescriptionEmpty")
-        }
-        actions={
-          <>
-            <QueueMonitorLink projectId={projectId} />
-            {shots.length > 0 && (
+    <MediaAspectContext.Provider value={mediaAspect}>
+      <section
+        data-testid="shot-board-page"
+        data-project-id={projectId}
+        aria-labelledby="shot-board-heading"
+        className="relative isolate space-y-4"
+      >
+        <ShotAmbient
+          assetId={selectedShot?.selected_take_id ? selectedShot.last_frame_asset_id : null}
+        />
+        <PageHeader
+          title={t("title")}
+          headingId="shot-board-heading"
+          description={
+            shotsQuery.data
+              ? t("workspace.headerDescriptionWithShots", {
+                  sceneCount: sceneIds.length,
+                  shotCount: shots.length,
+                })
+              : t("workspace.headerDescriptionEmpty")
+          }
+          actions={
+            <>
+              <QueueMonitorLink projectId={projectId} />
+              {shots.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-expanded={batchOpen}
+                  aria-controls={batchPanelId}
+                  onClick={() => setBatchOpen((current) => !current)}
+                >
+                  <Rocket className="size-4" aria-hidden="true" />
+                  {t("batchLaunch")}
+                  <ChevronDown
+                    className={cn("size-4 transition-transform", batchOpen && "rotate-180")}
+                    aria-hidden="true"
+                  />
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
-                aria-expanded={batchOpen}
-                aria-controls={batchPanelId}
-                onClick={() => setBatchOpen((current) => !current)}
+                onClick={refresh}
+                aria-busy={shotsQuery.isFetching}
               >
-                <Rocket className="size-4" aria-hidden="true" />
-                {t("batchLaunch")}
-                <ChevronDown
-                  className={cn("size-4 transition-transform", batchOpen && "rotate-180")}
+                <RefreshCw
+                  className={cn("size-4", shotsQuery.isFetching && "animate-spin")}
                   aria-hidden="true"
                 />
+                {t("refresh")}
               </Button>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={refresh}
-              aria-busy={shotsQuery.isFetching}
-            >
-              <RefreshCw
-                className={cn("size-4", shotsQuery.isFetching && "animate-spin")}
-                aria-hidden="true"
-              />
-              {t("refresh")}
-            </Button>
-          </>
-        }
-      />
+            </>
+          }
+        />
 
-      <GenerationSetup
-        connections={connectionsQuery.data ?? []}
-        isLoading={connectionsQuery.isPending}
-        isError={connectionsQuery.isError}
-        errorMessage={authErrorMessage(
-          connectionsQuery.error,
-          activeAdminToken,
-          "provider connections",
-        )}
-        onRetry={() => void connectionsQuery.refetch()}
-        value={settings}
-        onChange={setSettings}
-        connection={connection}
-        open={setupOpen}
-        onOpenChange={setSetupOpen}
-        focusRequest={setupFocusRequest}
-      />
+        <GenerationSetup
+          connections={connectionsQuery.data ?? []}
+          isLoading={connectionsQuery.isPending}
+          isError={connectionsQuery.isError}
+          errorMessage={authErrorMessage(
+            connectionsQuery.error,
+            activeAdminToken,
+            "provider connections",
+          )}
+          onRetry={() => void connectionsQuery.refetch()}
+          value={settings}
+          onChange={setSettings}
+          connection={connection}
+          open={setupOpen}
+          onOpenChange={setSetupOpen}
+          focusRequest={setupFocusRequest}
+        />
 
-      <GenerationActivityBar
-        projectId={projectId}
-        activity={activity}
-        autoRefreshStopped={Boolean(activity && activity.active > 0 && !tasksQuery.isPolling)}
-        loadError={
-          tasksQuery.isError
-            ? authErrorMessage(tasksQuery.error, activeAdminToken, "generation status")
-            : null
-        }
-        onRefresh={refresh}
-      />
+        <GenerationActivityBar
+          projectId={projectId}
+          activity={activity}
+          autoRefreshStopped={Boolean(activity && activity.active > 0 && !tasksQuery.isPolling)}
+          loadError={
+            tasksQuery.isError
+              ? authErrorMessage(tasksQuery.error, activeAdminToken, "generation status")
+              : null
+          }
+          onRefresh={refresh}
+        />
 
-      {shots.length > 0 && batchOpen && (
-        <div id={batchPanelId}>
-          <BatchLaunchPanel
-            projectId={projectId}
-            shots={shots}
-            sceneIds={sceneIds}
-            connection={connection}
-            modelId={settings.modelId}
-            taskType={settings.taskType}
-            isLaunching={batchMutation.isPending}
-            result={batchMutation.data ?? null}
-            errorMessage={
-              batchMutation.error ? generationErrorMessage(batchMutation.error, "batch") : null
-            }
-            onLaunch={(request) => {
-              resetPollingWindow();
-              batchMutation.mutate(request);
-            }}
-          />
-        </div>
-      )}
-
-      <section aria-label="Shots">
-        <QueryState
-          isLoading={shotsQuery.isPending}
-          isError={shotsQuery.isError}
-          hasData={Boolean(shotsQuery.data)}
-          isEmpty={shots.length === 0}
-          loadingMessage={t("loading")}
-          errorMessage={authErrorMessage(shotsQuery.error, activeAdminToken, "shots")}
-          emptyTitle={t("workspace.emptyListTitle")}
-          emptyDescription={t("workspace.emptyListDescription")}
-          onRetry={refresh}
-        >
-          <div className="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-            <ShotRail
+        {shots.length > 0 && batchOpen && (
+          <div id={batchPanelId}>
+            <BatchLaunchPanel
+              projectId={projectId}
               shots={shots}
-              selectedShotId={selectedShot?.id}
-              filter={filter}
-              onFilterChange={setFilter}
-              onSelect={selectShot}
+              sceneIds={sceneIds}
+              connection={connection}
+              modelId={settings.modelId}
+              taskType={settings.taskType}
+              isLaunching={batchMutation.isPending}
+              result={batchMutation.data ?? null}
+              errorMessage={
+                batchMutation.error ? generationErrorMessage(batchMutation.error, "batch") : null
+              }
+              onLaunch={(request) => {
+                resetPollingWindow();
+                batchMutation.mutate(request);
+              }}
             />
-            <div className="min-w-0 space-y-3">
-              {missingShotId && (
-                <p
-                  role="note"
-                  className="rounded-lg border border-warning/30 bg-warning/5 p-2.5 text-xs text-warning"
-                >
-                  {t("workspace.missingShotNote", { shotId: missingShotId })}
-                </p>
-              )}
-              {selectedShot && (
-                <ShotWorkspace
-                  key={selectedShot.id}
-                  shot={selectedShot}
-                  shots={shots}
-                  previousInOrder={
-                    selectedIndex > 0 ? navigatorOrder[selectedIndex - 1] : undefined
-                  }
-                  nextInOrder={selectedIndex >= 0 ? navigatorOrder[selectedIndex + 1] : undefined}
-                  onSelectShot={selectShot}
-                  tab={tab}
-                  onTabChange={changeTab}
-                  takeCount={takesQuery.data ? takesQuery.data.length : null}
-                  takesFailed={takesQuery.isError}
-                  canGenerate={!generateDisabledReason && !enqueueMutation.isPending}
-                  generateDisabledReason={generateDisabledReason}
-                  onSetUpGeneration={() => {
-                    setSetupOpen(true);
-                    setSetupFocusRequest((current) => current + 1);
-                  }}
-                  onGenerate={() => openGenerate(selectedShot.id)}
-                  isEditing={editingShotId === selectedShot.id}
-                  onEdit={() => openEditor(selectedShot.id)}
-                  actions={renderShotActions(selectedShot)}
-                  takesPanel={
-                    <ShotTakeReview
-                      key={`${selectedShot.id}:${sessionVersion}`}
-                      projectId={projectId}
-                      shot={selectedShot}
-                      shots={shots}
-                      connection={connection}
-                      modelId={settings.modelId}
-                      regenerateDisabledReason={generateDisabledReason}
-                    />
-                  }
-                />
-              )}
-            </div>
           </div>
-        </QueryState>
+        )}
+
+        <section aria-label="Shots">
+          <QueryState
+            isLoading={shotsQuery.isPending}
+            isError={shotsQuery.isError}
+            hasData={Boolean(shotsQuery.data)}
+            isEmpty={shots.length === 0}
+            loadingMessage={t("loading")}
+            errorMessage={authErrorMessage(shotsQuery.error, activeAdminToken, "shots")}
+            emptyTitle={t("workspace.emptyListTitle")}
+            emptyDescription={t("workspace.emptyListDescription")}
+            onRetry={refresh}
+          >
+            <div className="grid items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+              <ShotRail
+                shots={shots}
+                selectedShotId={selectedShot?.id}
+                filter={filter}
+                onFilterChange={setFilter}
+                onSelect={selectShot}
+              />
+              <div className="min-w-0 space-y-3">
+                {missingShotId && (
+                  <p
+                    role="note"
+                    className="rounded-lg border border-warning/30 bg-warning/5 p-2.5 text-xs text-warning"
+                  >
+                    {t("workspace.missingShotNote", { shotId: missingShotId })}
+                  </p>
+                )}
+                {selectedShot && (
+                  <ShotWorkspace
+                    key={selectedShot.id}
+                    shot={selectedShot}
+                    shots={shots}
+                    previousInOrder={
+                      selectedIndex > 0 ? navigatorOrder[selectedIndex - 1] : undefined
+                    }
+                    nextInOrder={selectedIndex >= 0 ? navigatorOrder[selectedIndex + 1] : undefined}
+                    onSelectShot={selectShot}
+                    tab={tab}
+                    onTabChange={changeTab}
+                    takeCount={takesQuery.data ? takesQuery.data.length : null}
+                    takesFailed={takesQuery.isError}
+                    canGenerate={!generateDisabledReason && !enqueueMutation.isPending}
+                    generateDisabledReason={generateDisabledReason}
+                    onSetUpGeneration={() => {
+                      setSetupOpen(true);
+                      setSetupFocusRequest((current) => current + 1);
+                    }}
+                    onGenerate={() => openGenerate(selectedShot.id)}
+                    isEditing={editingShotId === selectedShot.id}
+                    onEdit={() => openEditor(selectedShot.id)}
+                    actions={renderShotActions(selectedShot)}
+                    playback={playback}
+                    takesPanel={
+                      <ShotTakeReview
+                        key={`${selectedShot.id}:${sessionVersion}`}
+                        projectId={projectId}
+                        shot={selectedShot}
+                        shots={shots}
+                        connection={connection}
+                        modelId={settings.modelId}
+                        regenerateDisabledReason={generateDisabledReason}
+                      />
+                    }
+                  />
+                )}
+              </div>
+            </div>
+          </QueryState>
+        </section>
       </section>
-    </section>
+    </MediaAspectContext.Provider>
   );
 }
 

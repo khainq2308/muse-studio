@@ -2,6 +2,7 @@ import { ImageOff, LoaderCircle, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAssetMedia } from "@/features/shot-board/api";
+import { useMediaAspect } from "@/features/shot-board/media-aspect";
 import { takeActionErrorMessage } from "@/features/shot-board/takes";
 import { ApiError } from "@/lib/api/client";
 import { useInView } from "@/lib/media/use-in-view";
@@ -16,11 +17,18 @@ interface TakeMediaProps {
   maxBytes: number;
   /**
    * `frame`: compact frame thumbnail; `thumb`: icon-sized frame for dense lists (no text, no
-   * retry button); `preview`: full-width player.
+   * retry button); `preview`: full-width player; `hero`: the large still of the shot viewer,
+   * sized by its container's height.
    */
-  variant: "frame" | "thumb" | "preview";
+  variant: "frame" | "thumb" | "preview" | "hero";
   /** Placeholder text when there is no asset ID. */
   emptyText?: string;
+  /**
+   * Whether the asset is a still frame (cached briefly, frame wording in errors) rather than a
+   * playable take. Defaults to true for `frame`/`thumb` and false for `preview`; set it for
+   * `hero`, which shows either.
+   */
+  still?: boolean;
 }
 
 /**
@@ -32,14 +40,22 @@ interface TakeMediaProps {
 export function TakeMedia(props: TakeMediaProps) {
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const inView = useInView(element);
+  const { portrait } = useMediaAspect();
+  // Portrait projects get narrower wells so a frame is not taller than the content around it.
+  const width =
+    props.variant === "frame"
+      ? portrait
+        ? "w-20 sm:w-24"
+        : "w-28 sm:w-32"
+      : props.variant === "thumb"
+        ? portrait
+          ? "w-14"
+          : "w-24"
+        : props.variant === "hero"
+          ? "h-full"
+          : "w-full";
   return (
-    <div
-      ref={setElement}
-      data-asset-id={props.assetId ?? undefined}
-      className={
-        props.variant === "frame" ? "w-28 sm:w-32" : props.variant === "thumb" ? "w-16" : "w-full"
-      }
-    >
+    <div ref={setElement} data-asset-id={props.assetId ?? undefined} className={width}>
       <TakeMediaBody {...props} enabled={inView} />
     </div>
   );
@@ -51,22 +67,30 @@ function TakeMediaBody({
   maxBytes,
   variant,
   emptyText = "No asset",
+  still,
   enabled,
 }: TakeMediaProps & { enabled: boolean }) {
-  const frame = variant !== "preview";
+  const frame = still ?? (variant === "frame" || variant === "thumb");
   const thumb = variant === "thumb";
-  // A closed video preview releases its Blob at once; small frames stay cached briefly.
+  const hero = variant === "hero";
+  const { ratio } = useMediaAspect();
+  // The project's output shape; a hero fills its container's height, others its width.
+  const shape = { aspectRatio: ratio };
+  // A closed video player releases its Blob at once; small frames stay cached briefly.
   const query = useAssetMedia(assetId, maxBytes, { enabled, gcTime: frame ? 30_000 : 0 });
   const url = useObjectUrl(query.data);
+  // Media wells stay black in both themes so frames are judged against the same surround.
   const boxClass = cn(
-    "flex aspect-video w-full items-center justify-center overflow-hidden border border-slate-800 bg-slate-950 text-xs text-slate-300 shadow-inner",
-    thumb ? "rounded-md" : "rounded-lg",
+    "flex items-center justify-center overflow-hidden border border-white/10 bg-media-well text-xs text-white/70",
+    hero ? "h-full max-w-full" : "w-full",
+    thumb ? "rounded-md" : hero ? "rounded-xl" : "rounded-lg",
   );
 
   if (!assetId) {
     return (
       <div
         className={boxClass}
+        style={shape}
         data-testid="take-media-empty"
         role="img"
         aria-label={`${label}: ${emptyText}`}
@@ -82,7 +106,7 @@ function TakeMediaBody({
   if (query.isError && thumb) {
     // Too small for an explanation: the full frame and its error show in the shot panel.
     return (
-      <div className={boxClass} role="img" aria-label={`${label}: unavailable`}>
+      <div className={boxClass} style={shape} role="img" aria-label={`${label}: unavailable`}>
         <ImageOff className="size-3.5" aria-hidden="true" />
       </div>
     );
@@ -93,7 +117,7 @@ function TakeMediaBody({
     // Over-limit and missing assets are final: retrying cannot change the outcome.
     const final = tooLarge || (query.error instanceof ApiError && query.error.status === 404);
     return (
-      <div className={cn(boxClass, "flex-col gap-2 p-2 text-center")} role="alert">
+      <div className={cn(boxClass, "flex-col gap-2 p-2 text-center")} style={shape} role="alert">
         <span>
           {frame
             ? tooLarge
@@ -121,7 +145,7 @@ function TakeMediaBody({
 
   if (!query.data || !url) {
     return (
-      <div className={boxClass} role="status" aria-label={`Loading ${label}`}>
+      <div className={boxClass} style={shape} role="status" aria-label={`Loading ${label}`}>
         <LoaderCircle
           className={cn(thumb ? "size-3" : "size-4", "animate-spin")}
           aria-hidden="true"
@@ -138,9 +162,11 @@ function TakeMediaBody({
         src={url}
         alt={label}
         data-testid="take-media-image"
+        style={shape}
         className={cn(
-          "aspect-video w-full border border-border bg-black object-contain",
-          thumb ? "rounded-sm" : "rounded-md",
+          "border border-white/10 bg-media-well object-contain",
+          hero ? "h-full max-w-full" : "w-full",
+          thumb ? "rounded-sm" : hero ? "rounded-xl" : "rounded-md",
         )}
       />
     );
@@ -153,12 +179,16 @@ function TakeMediaBody({
         preload="metadata"
         aria-label={label}
         data-testid="take-media-video"
-        className="aspect-video w-full rounded-md border border-border bg-black"
+        style={shape}
+        className={cn(
+          "border border-white/10 bg-media-well",
+          hero ? "h-full max-w-full rounded-xl" : "w-full rounded-md",
+        )}
       />
     );
   }
   return (
-    <div className={boxClass} role="note">
+    <div className={boxClass} style={shape} role="note">
       <span className="p-2 text-center">
         Preview not available for this media type ({type || "unknown"}).
       </span>

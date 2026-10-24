@@ -2,6 +2,7 @@ import { ChevronDown, Clapperboard, Film, ImageOff, Link2, ListFilter } from "lu
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { StateBadge } from "@/features/shot-board/components/shot-badges";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
+import { useMediaAspect } from "@/features/shot-board/media-aspect";
 import {
   groupShotsByScene,
   shotApprovalLabel,
@@ -93,11 +94,11 @@ export function ShotRail({
     <nav
       aria-label="Shot navigator"
       data-testid="shot-rail"
-      className="rounded-xl border border-border bg-card shadow-2xs lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100vh-2rem)] lg:flex-col"
+      className="glass rounded-2xl lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100vh-7rem)] lg:flex-col"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <Clapperboard className="size-4 text-primary" aria-hidden="true" />
+          <Clapperboard className="size-4 text-muted-foreground" aria-hidden="true" />
           Shots
           <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
             {shots.length}
@@ -216,6 +217,7 @@ function ShotRailItem({
   const lint = shotLintSummary(shot);
   const blocked = isShotBlocked(shot);
   const hasSelectedFrame = Boolean(shot.selected_take_id && shot.last_frame_asset_id);
+  const aspect = useMediaAspect();
 
   return (
     <button
@@ -227,10 +229,10 @@ function ShotRailItem({
       aria-describedby={statusId}
       onClick={onSelect}
       className={cn(
-        "flex w-full items-start gap-2.5 rounded-lg border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex w-full items-start gap-3 rounded-xl border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         selected
-          ? "border-primary bg-primary/5 ring-1 ring-primary/30"
-          : "border-border bg-background hover:border-primary/40 hover:bg-secondary/40",
+          ? "border-primary/80 bg-accent ring-1 ring-primary/40"
+          : "border-transparent hover:border-border hover:bg-accent/60",
         blocked && "border-l-4 border-l-destructive",
       )}
     >
@@ -244,11 +246,13 @@ function ShotRailItem({
           />
         ) : (
           <span
+            style={{ aspectRatio: aspect.ratio }}
             className={cn(
-              "flex aspect-video w-16 items-center justify-center rounded-md border text-muted-foreground",
+              "flex items-center justify-center rounded-md border text-muted-foreground",
+              aspect.portrait ? "w-14" : "w-24",
               shot.selected_take_id
                 ? "border-border bg-secondary"
-                : "border-dashed border-border bg-background",
+                : "border-dashed border-border bg-background/40",
             )}
             title={shot.selected_take_id ? "Selected take has no last frame" : "No selected take"}
           >

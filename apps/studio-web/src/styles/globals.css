@@ -37,7 +37,7 @@
   --glass-strong: rgb(30 32 36 / 0.8);
   --glass-border: rgb(255 255 255 / 0.08);
   --media-well: #000000;
-  --ambient-opacity: 0.55;
+  --ambient-opacity: 0.4;
   --shadow-float: 0 24px 70px rgb(0 0 0 / 0.55);
   --radius: 0.75rem;
 }
@@ -70,7 +70,7 @@
   --glass-strong: rgb(255 255 255 / 0.88);
   --glass-border: rgb(12 14 18 / 0.08);
   --media-well: #000000;
-  --ambient-opacity: 0.3;
+  --ambient-opacity: 0.22;
   --shadow-float: 0 24px 60px rgb(20 24 32 / 0.16);
 }
 

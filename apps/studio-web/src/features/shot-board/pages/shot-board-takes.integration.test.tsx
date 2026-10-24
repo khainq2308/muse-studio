@@ -239,6 +239,47 @@ describe("Shot Board take review", () => {
     );
   });
 
+  it("shows the selected take's last frame in the viewer and downloads its video only on Play", async () => {
+    const { revoke } = stubObjectUrls();
+    const viewerShots = [
+      { ...shots[0]!, selected_take_id: "take-1", last_frame_asset_id: "frame-1-last" },
+      shots[1]!,
+    ];
+    const requests = stubApi(
+      baseHandler(({ pathname }) =>
+        pathname === "/api/v1/projects/project-1/shots"
+          ? { status: 200, body: viewerShots }
+          : undefined,
+      ),
+    );
+    mount();
+    const user = userEvent.setup();
+
+    const viewer = await screen.findByTestId("shot-viewer");
+    const still = await within(viewer).findByRole("img", {
+      name: "Shot 1 · Hero enters last frame",
+    });
+    expect(still.getAttribute("src")).toMatch(/^blob:media-/);
+    expect(requests.some((request) => request.pathname.startsWith("/api/v1/assets/video-"))).toBe(
+      false,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Play Take 1" }));
+    const video = await within(viewer).findByLabelText("Take 1 playback");
+    expect(video.tagName).toBe("VIDEO");
+    expect(
+      requests.filter((request) => request.pathname === "/api/v1/assets/video-1/download"),
+    ).toHaveLength(1);
+    const videoUrl = video.getAttribute("src");
+
+    // Back to the still: the video's object URL is released.
+    await user.click(screen.getByRole("button", { name: "Show last frame" }));
+    expect(
+      await within(viewer).findByRole("img", { name: "Shot 1 · Hero enters last frame" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(revoke.mock.calls.map(([url]) => url)).toContain(videoUrl));
+  });
+
   it("shows the empty state and the auth error state", async () => {
     stubObjectUrls();
     stubApi(
