@@ -31,7 +31,8 @@
     "updated": "Updated {{time}}",
     "open": "Open",
     "openAria": "Open {{name}}",
-    "settings": "Settings"
+    "settings": "Settings",
+    "settingsAria": "Settings for {{name}}"
   },
   "settings": {
     "title": "Project settings",

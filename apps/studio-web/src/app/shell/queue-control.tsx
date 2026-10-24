@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ListChecks, LoaderCircle, MessageCircleQuestion } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { digestQueueTasks, queuePillStatus, type QueueDigest } from "@/app/shell/queue-digest";
+import { digestQueueTasks, queuePillStatus, type QueueDigest } from "@/entities/task/digest";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,

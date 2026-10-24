@@ -1,27 +1,11 @@
 {
   "title": "Tổng quan",
-  "description": "Các dự án cập nhật gần đây cùng bước tiếp theo cần thực hiện.",
-  "allProjectsAndNew": "Tất cả dự án & tạo mới",
   "recentlyUpdated": "Cập nhật gần đây",
   "viewAllCount": "Xem tất cả {{count}} dự án",
   "loadingProjects": "Đang tải danh sách dự án...",
   "noProjectsTitle": "Chưa có dự án nào",
   "noProjectsDescription": "Tạo dự án mới trong trang Dự án, sau đó nhập kịch bản để bắt đầu.",
-  "updatedAt": "Cập nhật {{time}}",
   "shotsProgress": "{{withTake}}/{{total}} shot đã chọn take",
-  "stats": {
-    "approved": "{{count}} đã duyệt",
-    "blocked": "{{count}} bị chặn",
-    "failed": "{{count}} thất bại",
-    "inFlight": "{{count}} đang xử lý",
-    "labels": {
-      "blocked": "Bị chặn",
-      "failed": "Thất bại",
-      "generating": "Đang sinh",
-      "approved": "Đã duyệt"
-    }
-  },
-  "openProject": "Mở dự án",
   "nextSteps": {
     "importScript": {
       "title": "Nhập kịch bản",
@@ -54,14 +38,77 @@
       "action": "Mở Timeline & Xuất video"
     }
   },
-  "connectionHealth": {
-    "title": "Trạng thái kết nối",
-    "description": "Nhà cung cấp AI và tài khoản sẵn sàng sinh media.",
-    "loading": "Đang kiểm tra kết nối...",
-    "noConnections": "Chưa cấu hình kết nối nào.",
-    "manage": "Quản lý kết nối",
-    "allHealthy": "Tất cả kết nối hoạt động bình thường",
-    "hasIssues": "Có kết nối cần kiểm tra",
-    "accountCount": "{{count}} tài khoản"
+  "checkingProgress": "Đang kiểm tra tiến độ...",
+  "retryProgress": "Thử tải lại tiến độ của {{name}}",
+  "hero": {
+    "eyebrow": "Tiếp tục sản xuất · cập nhật {{time}}",
+    "summary": "{{aspect}} · {{fps}} fps · {{scenes}} cảnh, {{shots}} shot.",
+    "format": "{{aspect}} · {{fps}} fps.",
+    "nextStep": "Bước tiếp theo: {{step}}.",
+    "openStoryboard": "Mở storyboard",
+    "stats": {
+      "withTake": "Có take",
+      "ofShots": "/ {{total}} shot",
+      "generating": "Đang sinh",
+      "needsYou": "Cần bạn"
+    }
+  },
+  "inbox": {
+    "title": "Cần bạn",
+    "count_one": "{{count}} việc",
+    "count_other": "{{count}} việc",
+    "empty": "Không có việc nào đang chờ bạn.",
+    "more_one": "Và {{count}} việc khác",
+    "more_other": "Và {{count}} việc khác",
+    "shot": "Shot {{number}} · {{title}}",
+    "noConnection": {
+      "title": "Chưa có kết nối nhà cung cấp nào đang bật",
+      "detail": "Không shot nào sinh được cho tới khi bật một kết nối."
+    },
+    "connectionIssue": {
+      "title": "Kết nối {{name}} cần kiểm tra",
+      "degraded": "Hoạt động chập chờn ở lần kiểm tra gần nhất",
+      "auth_error": "Khoá API bị nhà cung cấp từ chối",
+      "unavailable": "Không truy cập được nhà cung cấp"
+    },
+    "needsInput": {
+      "untitled": "Một task đang chờ bạn",
+      "detail": "Nhà cung cấp đang hỏi bạn · trả lời trong hàng đợi"
+    },
+    "failed": "Lần sinh gần nhất bị lỗi",
+    "blocked": {
+      "upstream_frame": "Bị chặn: chờ frame cuối của shot trước",
+      "reference": "Bị chặn: thiếu ảnh tham chiếu",
+      "lint": "Bị chặn: prompt có lỗi chặn"
+    },
+    "generating": {
+      "title_one": "{{count}} task đang chờ chạy hoặc đang sinh",
+      "title_other": "{{count}} task đang chờ chạy hoặc đang sinh",
+      "detail": "Không cần bạn làm gì · theo dõi trong hàng đợi"
+    },
+    "needsTake": "Chưa chọn take · sinh take hoặc chọn một take",
+    "loading": "Đang tải việc cần làm...",
+    "gap": {
+      "shots": "Không tải được shot của dự án này.",
+      "tasks": "Không tải được hàng đợi, nên chưa biết câu hỏi và task đang chạy.",
+      "connections": "Không tải được kết nối nhà cung cấp."
+    },
+    "retry": {
+      "shots": "Thử tải lại shot",
+      "tasks": "Thử tải lại hàng đợi",
+      "connections": "Thử tải lại kết nối"
+    },
+    "moreQuestions": {
+      "title_one": "Thêm {{count}} câu hỏi trong hàng đợi",
+      "title_other": "Thêm {{count}} câu hỏi trong hàng đợi"
+    }
+  },
+  "projects": {
+    "title": "Dự án",
+    "recent": "Gần đây",
+    "newProject": "Dự án mới",
+    "shots_one": "{{count}} shot",
+    "shots_other": "{{count}} shot",
+    "withTake": "{{withTake}}/{{total}} có take"
   }
 }

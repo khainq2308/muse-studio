@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  QUEUE_DIGEST_DONE_LIMIT,
-  digestQueueTasks,
-  queuePillStatus,
-} from "@/app/shell/queue-digest";
+import { QUEUE_DIGEST_DONE_LIMIT, digestQueueTasks, queuePillStatus } from "@/entities/task/digest";
 import type { QueueTask, QueueTaskPage } from "@/entities/task/state";
 
 function task(id: string, state: QueueTask["state"], shotId: string | null): QueueTask {

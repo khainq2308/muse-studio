@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import i18n, { changeLanguage } from "./index";
-import { formatDate, formatDateTime, formatNumber, formatTime } from "./formatters";
+import {
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  formatRelativeTime,
+  formatTime,
+} from "./formatters";
 import {
   DEFAULT_LANGUAGE,
   LOCALE_STORAGE_KEY,
@@ -89,5 +95,20 @@ describe("i18n formatters", () => {
     expect(formatDateTime(undefined)).toBe("");
     expect(formatNumber(null)).toBe("");
     expect(formatNumber(undefined)).toBe("");
+  });
+});
+
+describe("formatRelativeTime", () => {
+  const now = Date.parse("2026-10-24T12:00:00Z");
+
+  it("uses the largest whole unit and reads mid-sentence in lowercase", () => {
+    expect(formatRelativeTime("2026-10-24T11:52:00Z", now, "en")).toBe("8 minutes ago");
+    expect(formatRelativeTime("2026-10-23T11:00:00Z", now, "en")).toBe("yesterday");
+    expect(formatRelativeTime("2026-10-23T11:00:00Z", now, "vi")).toBe("hôm qua");
+    expect(formatRelativeTime("2026-10-24T11:59:40Z", now, "en")).toBe("now");
+  });
+
+  it("returns nothing for an invalid date", () => {
+    expect(formatRelativeTime("not a date", now, "en")).toBe("");
   });
 });

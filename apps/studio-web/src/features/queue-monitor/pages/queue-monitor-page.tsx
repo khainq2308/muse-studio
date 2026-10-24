@@ -18,7 +18,6 @@ import {
 import { queueReplyErrorMessage } from "@/features/queue-monitor/reply-errors";
 import { authErrorMessage } from "@/lib/api/errors";
 import { useSessionStore } from "@/lib/stores/session-store";
-import { PageHeader } from "@/components/shared/page-header";
 
 interface QueueMonitorPageProps {
   projectId: string;
@@ -137,42 +136,56 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
       data-testid="queue-monitor-page"
       data-project-id={projectId}
       aria-labelledby="queue-monitor-heading"
-      className="space-y-6"
+      className="space-y-4"
     >
-      <PageHeader
-        title="Generation Queue"
-        headingId="queue-monitor-heading"
-        description="Every generation task of this project: follow progress, answer provider questions, and pause, resume or cancel tasks."
-        actions={
-          <>
-            <AwaitingInputNotifications />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={refreshQueue}
-              aria-busy={tasksQuery.isFetching}
-            >
-              <RefreshCw
-                className={cn("mr-2 size-4", tasksQuery.isFetching && "animate-spin")}
-                aria-hidden="true"
-              />
-              Refresh
-            </Button>
-          </>
-        }
-      />
+      <div className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
+        <div className="min-w-0">
+          <h1
+            id="queue-monitor-heading"
+            className="text-3xl font-semibold tracking-tight sm:text-4xl"
+          >
+            Generation Queue
+          </h1>
+          <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+            Every generation task of this project: follow progress, answer provider questions, and
+            pause, resume or cancel tasks.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <AwaitingInputNotifications />
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-full"
+            onClick={refreshQueue}
+            aria-busy={tasksQuery.isFetching}
+          >
+            <RefreshCw
+              className={cn("size-4", tasksQuery.isFetching && "animate-spin")}
+              aria-hidden="true"
+            />
+            Refresh
+          </Button>
+        </div>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Queue summary">
-        <article className="rounded-xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Tasks in project</p>
+        <article className="glass rounded-2xl p-4">
+          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+            Tasks in project
+          </p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.total_tasks ?? 0}</p>
         </article>
-        <article className="rounded-xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Active (queued, running, awaiting input)</p>
+        <article className="glass rounded-2xl p-4">
+          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+            Active (queued, running, awaiting input)
+          </p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.active_tasks ?? 0}</p>
         </article>
-        <article className="rounded-xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Failed / timed out</p>
+        <article className="glass rounded-2xl p-4">
+          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+            Failed / timed out
+          </p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.failed_tasks ?? 0}</p>
         </article>
       </div>
@@ -191,7 +204,7 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
             setPageState({ scope: projectId + ":" + nextFilter, offset: 0 });
           }}
           className={cn(
-            "rounded-md border border-input bg-background px-3 py-2 text-sm",
+            "h-9 rounded-full border border-border bg-[var(--glass-strong)] px-3.5 text-sm",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
@@ -234,7 +247,7 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
           role="status"
           data-testid="queue-awaiting-input-banner"
           className={cn(
-            "flex flex-col gap-3 rounded-lg border border-warning/50 bg-warning/10 p-4",
+            "flex flex-col gap-3 rounded-2xl border border-warning/50 bg-warning/10 p-4",
             "text-sm sm:flex-row sm:items-center sm:justify-between",
           )}
         >
@@ -261,9 +274,9 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
         </div>
       )}
 
-      <section aria-label="Queue tasks" className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="font-semibold">Generation tasks</h3>
+      <section aria-label="Queue tasks" className="glass space-y-3 rounded-3xl p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 px-1">
+          <h2 className="text-lg font-semibold tracking-tight">Generation tasks</h2>
           <span className="text-xs text-muted-foreground">
             Auto-refresh backs off from 2s to 10s and stops after 30 minutes or when no task is
             active in this project.

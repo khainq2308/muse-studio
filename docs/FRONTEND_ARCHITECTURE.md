@@ -97,12 +97,14 @@ apps/studio-web/src/
         api-status-badge.tsx
       use-api-status.ts
     workspace-overview/  # Overview cấp workspace: project gần đây + bước tiếp theo
-      progress.ts         # Suy tiến độ/bước tiếp theo từ ProjectShotOut (hàm thuần)
+      progress.ts         # Suy tiến độ/bước tiếp theo/poster từ ProjectShotOut (hàm thuần)
+      attention.ts        # Danh sách "Cần bạn" từ shot, task và connection (hàm thuần)
       pages/
         overview-page.tsx
       components/
+        overview-hero.tsx
+        attention-inbox.tsx
         project-progress-card.tsx
-        connection-health.tsx
     projects/
     connections/
     script-studio/
@@ -247,7 +249,7 @@ Cấm hard-code mã hex rải rác trong component và cấm thêm file CSS toà
 
 - **App shell (redesign R1, `app/app-shell.tsx` + `app/shell/`):** một thanh đảo kính nổi duy nhất (sticky). Logo luôn về `/`. Nút ⌘K (`command-palette.tsx`, mở bằng ⌘K/Ctrl+K) nhảy tới stage, shot của project đang mở, project khác, trang workspace, đổi theme và ngôn ngữ; mọi lệnh chỉ điều hướng hoặc đổi preference, không lệnh nào tốn quota. Menu phiên (`session-menu.tsx`) chứa form token quản trị và trạng thái API; trigger luôn hiện lỗi API hoặc việc thiếu token.
 - **Workspace** (ngoài project, `aria-label="Workspace"`): Overview `/`, Projects `/projects`, Connections `/connections`, System `/system`. Đây là công cụ không thuộc một project: connection dùng chung cho mọi project; restore backup tạo project mới; orphan cleanup quét media root của mọi project; xoá asset theo ID dùng ID toàn cục nên nằm ở System và invalidate dữ liệu tham chiếu asset của mọi project. Chúng không được đặt dưới `/projects/:projectId/...`. Trong project, các trang này nằm trong menu của project switcher và trong ⌘K.
-- **Project** (`aria-label="Project modules"`): project switcher (`project-switcher.tsx`, giữ module hiện tại khi đổi project); các stage sản xuất theo thứ tự `PIPELINE_STAGES` — Kịch bản (`script-studio`), Shot (`shot-board`), Dựng & Xuất (`timeline-editor`); rồi link biểu tượng có nhãn cho Workflow (`workflow-canvas`) và Cài đặt dự án (`settings`: profile, revisions, duplicate, backup, upload asset và log lọc theo project). Hàng đợi (`queue-monitor`) không còn là một stage: pill trạng thái (`queue-control.tsx`) mở drawer liệt kê task mới nhất của từng shot (`queue-digest.ts`: Cần bạn / Đang chạy / Lỗi / Xong gần đây), mỗi dòng dẫn tới shot hoặc tới trang hàng đợi để trả lời; trả lời, tạm dừng, huỷ vẫn chỉ nằm ở trang hàng đợi. Pill dùng chung cache `useRecentProjectTasks` với Shot Board, nhưng vì được mount ở mọi trang project nên các trang Kịch bản, Dựng, Workflow, Cài đặt giờ cũng poll `/queue/tasks` theo cửa sổ có giới hạn của hàng đợi (chỉ khi project còn task đang hoạt động). Drawer liệt kê mọi task đang hoạt động; task đã kết thúc chỉ hiện khi là task mới nhất của shot. Khi đang ở trang hàng đợi, pill mang `aria-current="page"`. Segment URL giữ ổn định.
+- **Project** (`aria-label="Project modules"`): project switcher (`project-switcher.tsx`, giữ module hiện tại khi đổi project); các stage sản xuất theo thứ tự `PIPELINE_STAGES` — Kịch bản (`script-studio`), Shot (`shot-board`), Dựng & Xuất (`timeline-editor`); rồi link biểu tượng có nhãn cho Workflow (`workflow-canvas`) và Cài đặt dự án (`settings`: profile, revisions, duplicate, backup, upload asset và log lọc theo project). Hàng đợi (`queue-monitor`) không còn là một stage: pill trạng thái (`queue-control.tsx`) mở drawer liệt kê task mới nhất của từng shot (`entities/task/digest.ts`: Cần bạn / Đang chạy / Lỗi / Xong gần đây), mỗi dòng dẫn tới shot hoặc tới trang hàng đợi để trả lời; trả lời, tạm dừng, huỷ vẫn chỉ nằm ở trang hàng đợi. Pill dùng chung cache `useRecentProjectTasks` với Shot Board, nhưng vì được mount ở mọi trang project nên các trang Kịch bản, Dựng, Workflow, Cài đặt giờ cũng poll `/queue/tasks` theo cửa sổ có giới hạn của hàng đợi (chỉ khi project còn task đang hoạt động). Drawer liệt kê mọi task đang hoạt động; task đã kết thúc chỉ hiện khi là task mới nhất của shot. Khi đang ở trang hàng đợi, pill mang `aria-current="page"`. Segment URL giữ ổn định.
 - State riêng của module nằm trên URL và được validate ở `app/project-search.ts`: Shot Board `?shot=&tab=&layout=`, Kịch bản `?view=script|import`; link sang module khác không mang theo các key này.
 - **Stage Kịch bản (dựng lại theo prototype, R4):** hai cột.
   - Trái là trang kịch bản đọc lại từ các shot đã áp dụng (`components/script-document.tsx`). Shot được nhóm theo cảnh; tên cảnh lấy từ bối cảnh của shot đầu tiên trong cảnh có `location_code`, vì backend không lưu tiêu đề cảnh. Mỗi dòng là `action` của shot (rỗng thì dùng tiêu đề), kèm lời thoại nếu có. Tên các thực thể Story Bible mà shot dùng (`subject_codes`, `location_code`) được tô màu, khớp nguyên từ (dấu kết hợp tính là một phần của từ), không phân biệt hoa thường, so sánh ở dạng NFC. Số shot dẫn sang stage Shot (`?shot=`).
@@ -255,6 +257,21 @@ Cấm hard-code mã hex rải rác trong component và cấm thêm file CSS toà
   - Phải là Story Bible (`components/story-bible-panel.tsx`): lọc theo loại; thẻ có ảnh tham chiếu đầu tiên (tải lười) hoặc ô báo thiếu ảnh bắt buộc; badge số shot dùng thực thể. Nhân vật được đếm theo `subject_codes`, bối cảnh theo `location_code`, đúng cách prompt compiler tra cứu. Thực thể phong cách được prompt compiler áp cho mọi shot (bản cuối theo `code_name`). Đạo cụ không vào prompt nên không có badge. Thẻ còn hiện tóm tắt thuộc tính thay đổi được và số ảnh tham chiếu khi có nhiều hơn một. Editor mở thay chỗ lưới; đóng editor thì focus trở về thẻ, hoặc về nút thêm thực thể khi thẻ đã bị lọc hay không còn. Entry bị xoá trong lúc đang sửa (re-import thay Story Bible) sẽ đóng editor. Ô tìm kiếm và chế độ danh sách của bản cũ đã bỏ có chủ đích theo prototype.
   - `?view=import` mở màn nhập kịch bản toàn chiều rộng. Không có `view` thì project trống vào màn nhập, còn lại vào trang kịch bản. `?view=bible` cũ rơi về mặc định. Cả hai view luôn mount (view không active bị `hidden`), nên đổi view không mất kịch bản đang gõ hay bản nháp Story Bible.
 - `/projects/:projectId` chuyển tới `shot-board`. URL trước khi tách cấp được redirect (`replace`) để bookmark còn dùng được: `connections` → `/connections`, `projects` và `system-ops` → `settings` (định nghĩa ở `app/project-modules.ts`).
+- **Tổng quan, Dự án, Hàng đợi (R5):**
+  - **Tổng quan** theo prototype:
+    - Banner là project có `updated_at` mới nhất, trên nền poster. Không có endpoint poster, nên poster là frame cuối của shot đầu tiên (theo thứ tự stage Shot) đã chọn take, tải lười tối đa 20 MB; frame này cũng làm ánh sáng nền. Banner có định dạng, số cảnh và shot, bước tiếp theo làm nút chính, nút mở Storyboard (`?layout=board`) và ba chỉ số: có take, đang sinh, cần bạn.
+    - Khối "Cần bạn" (`attention.ts`), mỗi shot chỉ một dòng theo lý do khẩn nhất:
+      - sự cố kết nối: không connection nào bật, hoặc connection bật mà health là `degraded`/`auth_error`/`unavailable`. Phần này không phụ thuộc project nên vẫn hiện khi workspace chưa có project nào;
+      - task `awaiting_input` (dẫn tới hàng đợi), kèm số câu hỏi nằm ngoài 100 task mới nhất (lấy từ `summary`);
+      - shot lỗi, rồi shot bị chặn (dẫn tới đúng tab giải thích, cùng quy tắc với bước tiếp theo: lint blocker → Prompt & lint, còn lại → Details), rồi shot chưa chọn take mà không đang sinh và không có task đang hoạt động.
+    - Task đang chờ chạy hoặc đang sinh (`queued`/`running`, không tính `paused`) là thông tin, không phải việc cần làm. Chúng hiện thành một dòng ghim riêng, không tính vào số "Cần bạn"; ô "Đang sinh" trên banner dùng cùng số đó.
+    - Nguồn nào chưa tải được (shot, hàng đợi, kết nối) thì hiện dòng lỗi kèm nút thử lại. Khi đó danh sách không bao giờ báo "không có việc", và số đếm trên banner hiện "—".
+    - Shot của banner không poll riêng; khi số task đang hoạt động giảm thì shot được tải lại.
+    - Task lấy qua `digestQueueTasks`, dời từ `app/shell` xuống `entities/task/digest.ts` để shell và Tổng quan dùng chung.
+    - Thumbnail 56px của mỗi dòng tải frame đầy đủ (tối đa 20 MB, dùng chung cache với poster và Shot stage), vì backend không có thumbnail nhỏ.
+    - Lưới poster 4 project gần nhất (mỗi thẻ một `GET /shots`), kèm thẻ "Dự án mới".
+  - **Dự án:** tiêu đề lớn, form tạo dự án trong hộp thoại, lưới thẻ có khung theo tỉ lệ khung hình. Trang này không tải shot của từng project, nên không có poster.
+  - **Hàng đợi** chỉ đổi giao diện (tiêu đề lớn, panel kính, thẻ task bo tròn); nội dung và hành vi giữ nguyên, chữ vẫn tiếng Anh.
 - Danh sách shot của project dùng chung một query (`entities/shot/api.ts`) cho Script Studio, Shot Board và Overview; `isShotBlocked` ở `entities/shot/status.ts`; thứ tự navigator (scene theo shot đầu tiên, rồi `sequence_index`) ở `entities/shot/order.ts` để "shot đầu tiên" trên Overview trùng với rail của Shot Board.
 - `aria-current="page"` chỉ thuộc module/trang đang mở: link về `/` và `/projects` dùng `activeOptions.exact`.
 

@@ -96,14 +96,14 @@ export function QueueTaskList({
             data-testid={`queue-task-${task.id}`}
             aria-busy={busy}
             className={cn(
-              "rounded-xl border bg-card p-4 shadow-sm sm:p-5",
+              "rounded-2xl border bg-[var(--glass-strong)] p-4 sm:p-5",
               task.state === "awaiting_input" ? "border-warning/60" : "border-border",
             )}
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="break-all font-semibold">{task.id}</h3>
+                  <h3 className="font-mono text-sm font-semibold break-all">{task.id}</h3>
                   <span
                     data-testid="queue-task-state"
                     className={cn(
@@ -129,11 +129,12 @@ export function QueueTaskList({
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="rounded-full"
                     aria-label={`Pause task ${task.id}`}
                     disabled={busy}
                     onClick={() => runAction(task.id, "pause")}
                   >
-                    <Pause className="mr-1 size-4" aria-hidden="true" />
+                    <Pause className="size-4" aria-hidden="true" />
                     Pause
                   </Button>
                 )}
@@ -142,11 +143,12 @@ export function QueueTaskList({
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="rounded-full"
                     aria-label={`Resume task ${task.id}`}
                     disabled={busy}
                     onClick={() => runAction(task.id, "resume")}
                   >
-                    <Play className="mr-1 size-4" aria-hidden="true" />
+                    <Play className="size-4" aria-hidden="true" />
                     Resume
                   </Button>
                 )}
@@ -155,6 +157,7 @@ export function QueueTaskList({
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="rounded-full"
                     aria-label={`Cancel task ${task.id}`}
                     aria-haspopup="dialog"
                     disabled={busy}
@@ -164,7 +167,7 @@ export function QueueTaskList({
                     }}
                     onClick={() => openCancelConfirmation(task.id)}
                   >
-                    <XCircle className="mr-1 size-4" aria-hidden="true" />
+                    <XCircle className="size-4" aria-hidden="true" />
                     Cancel
                   </Button>
                 )}

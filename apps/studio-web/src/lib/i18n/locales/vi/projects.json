@@ -31,7 +31,8 @@
     "updated": "Cập nhật {{time}}",
     "open": "Mở",
     "openAria": "Mở {{name}}",
-    "settings": "Cài đặt"
+    "settings": "Cài đặt",
+    "settingsAria": "Cài đặt {{name}}"
   },
   "settings": {
     "title": "Cài đặt dự án",

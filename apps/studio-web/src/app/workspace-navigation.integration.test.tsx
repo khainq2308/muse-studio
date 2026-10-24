@@ -54,14 +54,54 @@ function json(status: number, body: unknown): Response {
   });
 }
 
-function stubApi() {
+interface StubOptions {
+  projects?: unknown[];
+  shots?: Record<string, unknown[]>;
+  connections?: unknown[];
+  /** Queue page for `GET /queue/tasks`, or a status to fail with. */
+  tasks?: unknown[] | number;
+}
+
+function queuePage(items: unknown[]) {
+  return {
+    items,
+    total: items.length,
+    limit: 100,
+    offset: 0,
+    has_more: false,
+    summary: {
+      total_tasks: items.length,
+      active_tasks: items.filter((item) =>
+        ["queued", "running", "paused", "awaiting_input"].includes(
+          (item as { state: string }).state,
+        ),
+      ).length,
+      failed_tasks: 0,
+      awaiting_input_tasks: items.filter(
+        (item) => (item as { state: string }).state === "awaiting_input",
+      ).length,
+    },
+  };
+}
+
+function stubApi(options: StubOptions = {}) {
+  const projects = options.projects ?? PROJECTS;
+  const shotsByProject = options.shots ?? SHOTS;
   const fetchMock = vi.fn<typeof fetch>(async (input) => {
     const { pathname } = new URL(String(input));
     if (pathname === "/healthz") return json(200, { status: "ok" });
-    if (pathname === "/api/v1/projects") return json(200, PROJECTS);
+    if (pathname === "/api/v1/projects") return json(200, projects);
     const shots = /^\/api\/v1\/projects\/([^/]+)\/shots$/.exec(pathname);
-    if (shots?.[1] && shots[1] in SHOTS) return json(200, SHOTS[shots[1]]);
-    if (pathname === "/api/v1/connections") return json(200, [makeConnection()]);
+    if (shots?.[1] && shots[1] in shotsByProject) return json(200, shotsByProject[shots[1]]);
+    if (pathname === "/api/v1/connections") {
+      return json(200, options.connections ?? [makeConnection()]);
+    }
+    if (pathname === "/api/v1/queue/tasks") {
+      const tasks = options.tasks ?? [];
+      return typeof tasks === "number"
+        ? json(tasks, { detail: "Queue unavailable", category: "internal", retryable: false })
+        : json(200, queuePage(tasks));
+    }
     if (/^\/api\/v1\/queue\/shots\/[^/]+\/takes$/.test(pathname)) return json(200, []);
     return json(404, { detail: "Not mocked" });
   });
@@ -104,7 +144,12 @@ describe("Workspace navigation", () => {
     const router = mount("/");
 
     const recent = await screen.findByRole("list", { name: "Cập nhật gần đây" });
-    const cards = within(recent).getAllByRole("listitem");
+    // Project posters, then the card that starts a new project.
+    const items = within(recent).getAllByRole("listitem");
+    expect(
+      within(items[items.length - 1]!).getByRole("link", { name: "Dự án mới" }),
+    ).toHaveAttribute("href", "/projects");
+    const cards = items.slice(0, -1);
     expect(cards.map((card) => card.getAttribute("aria-label"))).toEqual([
       "Neon Horizon",
       "Old Cut",
@@ -161,6 +206,7 @@ describe("Workspace navigation", () => {
     expect(
       within(recent)
         .getAllByRole("listitem")
+        .slice(0, -1)
         .map((card) => card.getAttribute("aria-label")),
     ).toEqual(["Five", "Four", "Three", "Two"]);
     expect(screen.getByRole("link", { name: "Xem tất cả 5 dự án" })).toHaveAttribute(
@@ -181,7 +227,7 @@ describe("Workspace navigation", () => {
     threeFails = false;
     const before = shotRequests.length;
     await user.click(
-      within(failing).getByRole("button", { name: "Retry loading progress for Three" }),
+      within(failing).getByRole("button", { name: "Thử tải lại tiến độ của Three" }),
     );
     expect(await within(failing).findByText("Nhập kịch bản")).toBeVisible();
     expect(shotRequests.slice(before)).toEqual(["p3"]);
@@ -246,5 +292,104 @@ describe("Workspace navigation", () => {
     ]);
     expect(screen.getByTestId("project-switcher")).toHaveTextContent("Neon Horizon");
     expect(screen.queryByRole("navigation", { name: "Không gian làm việc" })).toBeNull();
+  });
+});
+
+describe("Overview: continue and needs you", () => {
+  function queueTask(shotId: string, state: string) {
+    return {
+      id: `task-${shotId}-${state}`,
+      project_id: "project-1",
+      shot_id: shotId,
+      scene_id: null,
+      state,
+      task_type: "video",
+      connection_id: "conn-mock",
+      model_id: "muse-video-mock-v1",
+      attempt_count: 1,
+      max_attempts: 3,
+      poll_count: 0,
+      max_polls: 10,
+      priority: 50,
+      retryable: true,
+      error_category: null,
+      error_message_redacted: null,
+      external_task_id: null,
+      account_used: null,
+      result_asset_id: null,
+      take_id: null,
+      idempotency_key: `idem-${shotId}`,
+      next_poll_delay_seconds: 2,
+      history_log: [],
+      pending_input: null,
+    };
+  }
+
+  it("continues the latest project and lists what needs the user, each linking to its fix", async () => {
+    stubApi({ tasks: [queueTask("shot-9", "running")] });
+    mount("/");
+
+    const hero = await screen.findByTestId("overview-hero");
+    expect(within(hero).getByRole("heading", { level: 2 })).toHaveTextContent("Neon Horizon");
+    expect(within(hero).getByRole("link", { name: "Mở storyboard" })).toHaveAttribute(
+      "href",
+      "/projects/project-1/shot-board?layout=board",
+    );
+
+    const inbox = screen.getByTestId("overview-inbox");
+    const blocked = await within(inbox).findByRole("link", { name: /Shot 2 · Chase/ });
+    expect(blocked).toHaveTextContent("Bị chặn: prompt có lỗi chặn");
+    expect(blocked).toHaveAttribute(
+      "href",
+      "/projects/project-1/shot-board?shot=shot-2&tab=prompt",
+    );
+    // Running work is shown apart and not counted as something to do.
+    expect(
+      within(inbox).getByRole("link", { name: /1 task đang chờ chạy hoặc đang sinh/ }),
+    ).toHaveAttribute("href", "/projects/project-1/queue-monitor");
+    expect(inbox).toHaveTextContent("1 việc");
+    const stats = within(hero).getAllByRole("definition");
+    expect(stats.map((stat) => stat.textContent)).toEqual(["1 / 2 shot", "1", "1"]);
+  });
+
+  it("never claims there is nothing to do when the queue could not be read", async () => {
+    stubApi({ tasks: 500 });
+    mount("/");
+
+    const inbox = await screen.findByTestId("overview-inbox");
+    expect(await within(inbox).findByRole("alert")).toHaveTextContent("Không tải được hàng đợi");
+    expect(within(inbox).getByRole("button", { name: "Thử tải lại hàng đợi" })).toBeEnabled();
+    expect(inbox).not.toHaveTextContent("Không có việc nào đang chờ bạn.");
+    expect(inbox).not.toHaveTextContent(/\d việc/);
+    const stats = within(screen.getByTestId("overview-hero")).getAllByRole("definition");
+    expect(stats[2]).toHaveTextContent("—");
+  });
+
+  it("warns about connections before there is any project", async () => {
+    stubApi({ projects: [], connections: [makeConnection({ enabled: false })] });
+    mount("/");
+
+    expect(await screen.findByText("Chưa có dự án nào")).toBeVisible();
+    const warning = await within(await screen.findByTestId("overview-inbox")).findByRole("link", {
+      name: /Chưa có kết nối nhà cung cấp nào đang bật/,
+    });
+    expect(warning).toHaveAttribute("href", "/connections");
+  });
+
+  it("shows five items and links the rest to the Shot stage", async () => {
+    const many = Array.from({ length: 7 }, (_, index) =>
+      makeShot({ id: `shot-${index + 1}`, sequence_index: index + 1, title: `Beat ${index + 1}` }),
+    );
+    stubApi({ shots: { "project-1": many, "project-old": [] } });
+    mount("/");
+
+    const inbox = await screen.findByTestId("overview-inbox");
+    await within(inbox).findByText("Shot 1 · Beat 1");
+    expect(within(inbox).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(inbox).getByRole("link", { name: "Và 2 việc khác" })).toHaveAttribute(
+      "href",
+      "/projects/project-1/shot-board",
+    );
+    expect(inbox).toHaveTextContent("7 việc");
   });
 });
