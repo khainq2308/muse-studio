@@ -30,6 +30,7 @@ _FONT_PATH = os.path.join(
 
 MAX_TITLE_CARD_TEXT_CHARS = 2000
 
+
 @dataclass(frozen=True)
 class TitleCardConfig:
     duration_seconds: float
