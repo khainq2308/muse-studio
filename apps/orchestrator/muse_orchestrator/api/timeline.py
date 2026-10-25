@@ -110,6 +110,8 @@ class TimelineAssembleIn(BaseModel):
         title_text = (value.get("title") or value.get("text") or "").strip()
         if duration > 0 and not title_text:
             raise ValueError("title_card.title or title_card.text is required when duration_seconds is positive.")
+        if title_text and duration <= 0:
+            raise ValueError("title_card.duration_seconds must be positive when title or text is supplied.")
         return value
 
 

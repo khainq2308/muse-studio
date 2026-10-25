@@ -339,6 +339,16 @@ class TimelineValidationService:
                 raise ExportError("Title card duration must be a finite number between 0 and 60 seconds.")
             title_dur = round(title_dur, 3)
 
+        title_text = (
+            str(title_card.get("title") or title_card.get("text") or "").strip()
+            if isinstance(title_card, dict)
+            else ""
+        )
+        if title_dur > 0 and not title_text:
+            raise ExportError("Title card has a positive duration but no title text.")
+        if title_text and title_dur <= 0:
+            raise ExportError("Title card text requires a positive duration.")
+
         if title_dur > 0:
             if not title_image_path or not os.path.isfile(title_image_path):
                 raise ExportError(
@@ -844,6 +854,11 @@ class TimelineValidationService:
                 if t_dur > 0 and not t_text:
                     raise ExportError(
                         "Title card duration is positive but its title/text is empty.",
+                        status_code=422,
+                    )
+                if t_text and t_dur <= 0:
+                    raise ExportError(
+                        "Title card text is present but its duration is not positive.",
                         status_code=422,
                     )
                 if t_dur > 0:

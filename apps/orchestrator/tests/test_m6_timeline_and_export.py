@@ -701,3 +701,6 @@ def test_title_card_requires_text_when_duration_is_positive() -> None:
 
     valid = TimelineAssembleIn(title_card={"title": "Opening", "duration_seconds": 2.0})
     assert valid.title_card["title"] == "Opening"
+
+    with pytest.raises(ValidationError, match="title_card.duration_seconds must be positive"):
+        TimelineAssembleIn(title_card={"title": "Opening"})

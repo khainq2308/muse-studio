@@ -400,7 +400,7 @@ def test_render_with_title_card_and_srt_subtitles(tmp_path: Path) -> None:
         fps=24,
         resolution="320x240",
         clips=[_clip(str(first), 3.0, start=0.0)],
-        title_card={"duration_seconds": 2.0},
+        title_card={"title": "SRT intro", "duration_seconds": 2.0},
         subtitle_content=sub_text,
         subtitle_format="srt",
     )
@@ -526,7 +526,7 @@ def test_render_shifts_subtitles_by_title_card_duration(tmp_path: Path) -> None:
         fps=24,
         resolution="320x240",
         clips=[_clip(str(first), 3.0, start=0.0)],
-        title_card={"duration_seconds": 2.0},
+        title_card={"title": "SRT intro", "duration_seconds": 2.0},
         subtitle_content=sub_text,
         subtitle_format="srt",
     )
