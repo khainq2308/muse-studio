@@ -32,10 +32,7 @@ function referencedAssets(html) {
   for (const match of html.matchAll(/<link\b[^>]*>/gi)) {
     const attributes = parseAttributes(match[0]);
     const rel = (attributes.get("rel") ?? "").toLowerCase().split(/\s+/);
-    if (
-      attributes.has("href") &&
-      (rel.includes("modulepreload") || rel.includes("stylesheet"))
-    ) {
+    if (attributes.has("href") && (rel.includes("modulepreload") || rel.includes("stylesheet"))) {
       references.add(attributes.get("href"));
     }
   }
