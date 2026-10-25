@@ -320,7 +320,7 @@ jobs:
       - name: Lint frontend
         working-directory: apps/studio-web
         run: npm run lint
-      - name: Temporary diagnostic: inspect Prettier output
+      - name: Temporary diagnostic - inspect Prettier output
         working-directory: apps/studio-web
         run: |
           npx prettier --write scripts/report_bundle_size.mjs scripts/report_bundle_size.test.mjs
