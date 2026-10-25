@@ -690,3 +690,14 @@ async def test_timeline_export_resolution_defaults_and_custom_override(
         assert export["ffprobe_verification"]["height"] == expected_height
 
     assert render_calls == ["1080x1920", "1080x1080", "720x1280"]
+
+
+def test_title_card_requires_text_when_duration_is_positive() -> None:
+    from pydantic import ValidationError
+    from muse_orchestrator.api.timeline import TimelineAssembleIn
+
+    with pytest.raises(ValidationError, match="title_card.title or title_card.text is required"):
+        TimelineAssembleIn(title_card={"duration_seconds": 2.0})
+
+    valid = TimelineAssembleIn(title_card={"title": "Opening", "duration_seconds": 2.0})
+    assert valid.title_card["title"] == "Opening"

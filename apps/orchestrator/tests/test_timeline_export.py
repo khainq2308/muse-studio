@@ -339,19 +339,35 @@ def test_render_rejects_undecodable_input_instead_of_faking_success(tmp_path: Pa
     assert not (out_dir / "exp_bad.mp4").exists()
 
 
-def test_plan_with_title_card() -> None:
+def test_plan_with_title_card_uses_rendered_text_image(tmp_path: Path) -> None:
+    title_image = tmp_path / "title.png"
+    TimelineValidationService.render_title_card_image(320, 240, "Episode 1", str(title_image))
+
     plan = TimelineValidationService.build_export_plan(
         [_clip("/m/a.mp4", 3.0, start=0.0)],
         "/o/out.mp4",
         30,
-        "1080x1920",
-        title_card={"duration_seconds": 2.0},
+        "320x240",
+        title_card={"title": "Episode 1", "duration_seconds": 2.0},
+        title_image_path=str(title_image),
     )
 
     assert plan.has_title_card is True
     assert plan.expected_duration == 5.0
     assert "title_card_rendered" in plan.notes
-    assert "color=c=black:s=1080x1920:r=30" in plan.args
+    assert str(title_image) in plan.args
+    assert "color=c=black" not in " ".join(plan.args)
+
+
+def test_plan_refuses_blank_title_card_fallback() -> None:
+    with pytest.raises(ExportError, match="refusing to export a blank intro"):
+        TimelineValidationService.build_export_plan(
+            [_clip("/m/a.mp4", 3.0, start=0.0)],
+            "/o/out.mp4",
+            30,
+            "320x240",
+            title_card={"title": "Episode 1", "duration_seconds": 2.0},
+        )
 
 
 def test_plan_with_subtitles(tmp_path: Path) -> None:
@@ -401,8 +417,27 @@ def test_render_with_title_card_and_srt_subtitles(tmp_path: Path) -> None:
     assert not any(f.startswith(".exp_title_sub_sub") for f in os.listdir(out_dir))
 
 
+@pytest.mark.parametrize("size", [(1920, 1080), (1080, 1920), (1080, 1080)])
+def test_render_title_card_long_text_stays_inside_safe_frame(tmp_path: Path, size: tuple[int, int]) -> None:
+    width, height = size
+    title = ("THÁM TỬ LỪNG DANH CONAN — PHI VỤ BÍ ẨN Ở THÀNH PHỐ " * 8).strip()
+    output = tmp_path / f"title-{width}x{height}.png"
+
+    TimelineValidationService.render_title_card_image(width, height, title, str(output))
+
+    with Image.open(output) as image:
+        assert image.size == size
+        bbox = image.getbbox()
+        assert bbox is not None, "long title should render visible pixels"
+        left, top, right, bottom = bbox
+        assert left >= int(width * 0.03)
+        assert right <= int(width * 0.97)
+        assert top >= int(height * 0.08)
+        assert bottom <= int(height * 0.92)
+
+
 @needs_ffmpeg
-def test_render_with_vtt_subtitles(tmp_path: Path) -> None:
+def test_render_with_vtt_subtitles_and_title_card_shifts_cues(tmp_path: Path) -> None:
     first = tmp_path / "a.mp4"
     _make_video(first, "320x240", 24, 3)
     out_dir = tmp_path / "out"
@@ -414,15 +449,22 @@ def test_render_with_vtt_subtitles(tmp_path: Path) -> None:
         fps=24,
         resolution="320x240",
         clips=[_clip(str(first), 2.0, start=0.0)],
+        title_card={"title": "VTT intro", "duration_seconds": 1.0},
         subtitle_content=sub_text,
         subtitle_format="vtt",
     )
 
     assert meta["valid"] is True
-    assert abs(meta["duration_seconds"] - 2.0) < 0.3
+    assert abs(meta["duration_seconds"] - 3.0) < 0.3
     assert meta["subtitle_codec"] == "mov_text"
+    assert "title_card_rendered" in meta["notes"]
     assert "subtitles_embedded" in meta["notes"]
     assert os.path.isfile(out_path)
+
+    extract_cmd = ["ffmpeg", "-v", "error", "-y", "-i", out_path, "-f", "srt", "-"]
+    extracted = subprocess.run(extract_cmd, capture_output=True, text=True, check=True)
+    assert "00:00:01,000 --> 00:00:02,500" in extracted.stdout
+    assert "Hello WebVTT" in extracted.stdout
 
 
 def test_render_title_card_image_creates_valid_png(tmp_path: Path) -> None:

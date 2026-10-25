@@ -28,6 +28,8 @@ _FONT_PATH = os.path.join(
     os.path.dirname(os.path.dirname(__file__)), "assets", "fonts", "NotoSans-Bold.ttf"
 )
 
+MAX_TITLE_CARD_TEXT_CHARS = 2000
+
 # Thresholds shared with analyze_clips_and_detect_anomalies.
 _GAP_TOLERANCE_SECONDS = 0.05
 _MIN_TRANSITION_MARGIN_SECONDS = 0.05
@@ -326,30 +328,35 @@ class TimelineValidationService:
         title_dur = 0.0
         has_title_card = False
         if title_card and isinstance(title_card, dict):
+            raw_dur = title_card.get("duration_seconds", 0.0)
+            if isinstance(raw_dur, bool):
+                raise ExportError("Title card duration must be a finite number between 0 and 60 seconds.")
             try:
-                raw_dur = float(title_card.get("duration_seconds", 0.0))
-                if math.isfinite(raw_dur) and raw_dur > 0:
-                    title_dur = round(raw_dur, 3)
-            except (TypeError, ValueError):
-                title_dur = 0.0
+                title_dur = float(raw_dur)
+            except (TypeError, ValueError) as exc:
+                raise ExportError("Title card duration must be a finite number between 0 and 60 seconds.") from exc
+            if not math.isfinite(title_dur) or title_dur < 0 or title_dur > 60:
+                raise ExportError("Title card duration must be a finite number between 0 and 60 seconds.")
+            title_dur = round(title_dur, 3)
 
         if title_dur > 0:
-            if title_image_path and os.path.isfile(title_image_path):
-                idx = state["inputs"]
-                state["inputs"] += 1
-                inputs.extend([
-                    "-protocol_whitelist", "file,pipe",
-                    "-loop", "1", "-t", f"{title_dur:.3f}",
-                    "-i", title_image_path,
-                ])
-                label = next_label("tc")
-                filters.append(
-                    f"[{idx}:v]setpts=PTS-STARTPTS,scale={width}:{height}:force_original_aspect_ratio=decrease,"
-                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={safe_fps},format=yuv420p[{label}]"
+            if not title_image_path or not os.path.isfile(title_image_path):
+                raise ExportError(
+                    "Title card has a positive duration but no rendered title image; refusing to export a blank intro."
                 )
-                append_segment(label, title_dur, 0.0)
-            else:
-                append_segment(add_black(title_dur), title_dur, 0.0)
+            idx = state["inputs"]
+            state["inputs"] += 1
+            inputs.extend([
+                "-protocol_whitelist", "file,pipe",
+                "-loop", "1", "-t", f"{title_dur:.3f}",
+                "-i", title_image_path,
+            ])
+            label = next_label("tc")
+            filters.append(
+                f"[{idx}:v]setpts=PTS-STARTPTS,scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={safe_fps},format=yuv420p[{label}]"
+            )
+            append_segment(label, title_dur, 0.0)
             has_title_card = True
             notes.append("title_card_rendered")
 
@@ -662,40 +669,97 @@ class TimelineValidationService:
         *,
         font_path: str | None = None,
     ) -> None:
-        """Render title card text onto a centered black canvas as a PNG image."""
-        import textwrap
+        """Render a centered title on black, wrapping and shrinking by measured pixel bounds."""
         from PIL import Image, ImageDraw, ImageFont
+
+        if not text.strip():
+            raise ValueError("Title card text must not be empty.")
+        if len(text) > MAX_TITLE_CARD_TEXT_CHARS:
+            raise ValueError(
+                f"Title card text exceeds {MAX_TITLE_CARD_TEXT_CHARS} characters."
+            )
+        if width < 16 or height < 16:
+            raise ValueError("Title card dimensions must be at least 16×16 pixels.")
 
         img = Image.new("RGB", (width, height), color=(0, 0, 0))
         draw = ImageDraw.Draw(img)
-
         fpath = font_path or _FONT_PATH
+        max_text_width = max(1, int(width * 0.86))
+        max_text_height = max(1, int(height * 0.72))
+
+        def get_font(size: int):
+            if fpath and os.path.isfile(fpath):
+                try:
+                    return ImageFont.truetype(fpath, size)
+                except OSError:
+                    pass
+            return ImageFont.load_default()
+
+        def wrap_paragraph(paragraph: str, font: Any) -> list[str]:
+            words = paragraph.split()
+            if not words:
+                return [""]
+            lines: list[str] = []
+            current = ""
+
+            for word in words:
+                # Split unbroken strings too; wrapping by character count would still clip
+                # wide glyphs and does not adapt to the selected output resolution.
+                if draw.textlength(word, font=font) > max_text_width:
+                    if current:
+                        lines.append(current)
+                        current = ""
+                    piece = ""
+                    for character in word:
+                        candidate = piece + character
+                        if piece and draw.textlength(candidate, font=font) > max_text_width:
+                            lines.append(piece)
+                            piece = character
+                        else:
+                            piece = candidate
+                    current = piece
+                    continue
+
+                candidate = word if not current else f"{current} {word}"
+                if not current or draw.textlength(candidate, font=font) <= max_text_width:
+                    current = candidate
+                else:
+                    lines.append(current)
+                    current = word
+
+            if current:
+                lines.append(current)
+            return lines
+
+        normalized_text = text.replace("\r\n", "\n").replace("\r", "\n")
         font_size = max(16, min(120, int(height * 0.055)))
+        while True:
+            font = get_font(font_size)
+            spacing = max(2, int(font_size * 0.22))
+            lines = [
+                line
+                for paragraph in normalized_text.split("\n")
+                for line in wrap_paragraph(paragraph, font)
+            ]
+            wrapped_text = "\n".join(lines) or text
+            bbox = draw.multiline_textbbox(
+                (0, 0), wrapped_text, font=font, spacing=spacing, align="center"
+            )
+            text_width = bbox[2] - bbox[0]
+            text_height = bbox[3] - bbox[1]
+            if text_width <= max_text_width and text_height <= max_text_height:
+                break
+            if font_size <= 8:
+                raise ValueError("Title card text does not fit within the safe frame.")
+            font_size = max(8, font_size - 2)
 
-        wrapped_lines: list[str] = []
-        for line in text.split("\n"):
-            stripped = line.strip()
-            if stripped:
-                wrapped_lines.extend(textwrap.wrap(stripped, width=36))
-            else:
-                wrapped_lines.append("")
-        wrapped_text = "\n".join(wrapped_lines) if wrapped_lines else text
-
-        font = None
-        if fpath and os.path.isfile(fpath):
-            try:
-                font = ImageFont.truetype(fpath, font_size)
-            except Exception:
-                font = None
-        if font is None:
-            font = ImageFont.load_default()
-
-        draw.text(
+        draw.multiline_text(
             (width // 2, height // 2),
             wrapped_text,
             fill=(255, 255, 255),
             font=font,
             anchor="mm",
+            spacing=spacing,
             align="center",
         )
         img.save(output_path, format="PNG")
@@ -749,19 +813,49 @@ class TimelineValidationService:
                     raise ExportError(f"Không thể ghi file phụ đề tạm thời: {exc}", status_code=500) from exc
 
             if title_card and isinstance(title_card, dict):
+                raw_duration = title_card.get("duration_seconds", 0.0)
+                if isinstance(raw_duration, bool):
+                    raise ExportError(
+                        "Title card duration must be a finite number between 0 and 60 seconds."
+                    )
                 try:
-                    t_dur = float(title_card.get("duration_seconds", 0.0))
-                except (TypeError, ValueError):
-                    t_dur = 0.0
-                t_text = str(title_card.get("title") or title_card.get("text") or "").strip()
-                if t_dur > 0 and t_text:
+                    t_dur = float(raw_duration)
+                except (TypeError, ValueError) as exc:
+                    raise ExportError(
+                        "Title card duration must be a finite number between 0 and 60 seconds."
+                    ) from exc
+                if not math.isfinite(t_dur) or t_dur < 0 or t_dur > 60:
+                    raise ExportError(
+                        "Title card duration must be a finite number between 0 and 60 seconds."
+                    )
+
+                raw_title = title_card.get("title")
+                raw_text = title_card.get("text")
+                if raw_title is not None and not isinstance(raw_title, str):
+                    raise ExportError("Title card title must be text.", status_code=422)
+                if raw_text is not None and not isinstance(raw_text, str):
+                    raise ExportError("Title card text must be text.", status_code=422)
+                t_text = (raw_title or raw_text or "").strip()
+                if len(t_text) > MAX_TITLE_CARD_TEXT_CHARS:
+                    raise ExportError(
+                        f"Title card text exceeds {MAX_TITLE_CARD_TEXT_CHARS} characters.",
+                        status_code=422,
+                    )
+                if t_dur > 0 and not t_text:
+                    raise ExportError(
+                        "Title card duration is positive but its title/text is empty.",
+                        status_code=422,
+                    )
+                if t_dur > 0:
                     safe_res = cls.resolve_resolution("", resolution)
                     w, h = (int(v) for v in safe_res.split("x"))
                     title_img_path = os.path.join(output_dir, f".{export_id}_title.png")
                     try:
                         cls.render_title_card_image(w, h, t_text, title_img_path)
+                    except ValueError as exc:
+                        raise ExportError(f"Không thể render ảnh title card: {exc}", status_code=422) from exc
                     except Exception as exc:
-                        raise ExportError(f"Không thể render ảnh title card: {exc}", status_code=500) from exc
+                        raise ExportError(f"Không thể render ảnh title card: {type(exc).__name__}.", status_code=500) from exc
 
             plan_kwargs: dict[str, Any] = {}
             if cls._accepts_kwarg(cls.build_export_plan, "title_card") and title_card:
