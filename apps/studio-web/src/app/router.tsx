@@ -10,6 +10,7 @@ import {
 import AppShell from "@/app/app-shell";
 import NotFoundPage from "@/app/not-found-page";
 import ProjectModuleRoute from "@/app/project-module-route";
+import RouteErrorPage from "@/app/route-error-page";
 import { isProjectModule, legacyModuleTarget } from "@/app/project-modules";
 import { validateProjectModuleSearch } from "@/app/project-search";
 import ConnectionsPage from "@/features/connections";
@@ -22,6 +23,11 @@ const rootRoute = createRootRoute({
   notFoundComponent: () => (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-12">
       <NotFoundPage />
+    </main>
+  ),
+  errorComponent: ({ error, reset }) => (
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-12">
+      <RouteErrorPage error={error} reset={reset} />
     </main>
   ),
 });
@@ -104,7 +110,13 @@ const shellChildren = shellRoute.addChildren([
 ]);
 export const routeTree = rootRoute.addChildren([shellChildren]);
 
-export const router = createRouter({ routeTree, defaultPreload: "intent" });
+export const router = createRouter({
+  routeTree,
+  defaultPreload: "intent",
+  defaultErrorComponent: ({ error, reset }) => (
+    <RouteErrorPage error={error} reset={reset} headingLevel={2} />
+  ),
+});
 
 declare module "@tanstack/react-router" {
   interface Register {
