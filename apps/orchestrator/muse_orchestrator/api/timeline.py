@@ -82,7 +82,7 @@ class TimelineAssembleIn(BaseModel):
 
     @field_validator("title_card")
     @classmethod
-    def _validate_title_card_duration(cls, value: dict[str, Any]) -> dict[str, Any]:
+    def _validate_title_card(cls, value: dict[str, Any]) -> dict[str, Any]:
         # Share validation with the renderer/planner and keep duration values canonical.
         config = timeline_service.normalize_title_card(value)
         if "duration_seconds" in value:
