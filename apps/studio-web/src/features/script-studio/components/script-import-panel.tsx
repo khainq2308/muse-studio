@@ -281,7 +281,7 @@ export function ScriptImportPanel({
   const hasPendingDraft =
     Boolean(result && result.generated_shots === 0) || revisions.some((rev) => !rev.is_approved);
 
-  const isCurrentlyDirty = isDirty && rawContent.trim().length > 0 && !result;
+  const isCurrentlyDirty = isDirty && rawContent.trim().length > 0;
   useEffect(() => {
     onDirtyChange?.(isCurrentlyDirty);
   }, [isCurrentlyDirty, onDirtyChange]);

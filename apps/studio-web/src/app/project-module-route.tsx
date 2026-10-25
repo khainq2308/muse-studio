@@ -117,7 +117,10 @@ function ScriptStudioModule({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const [dirty, setDirty] = useState(false);
   const blocker = useBlocker({
-    shouldBlockFn: () => dirty,
+    shouldBlockFn: ({ current, next }) => {
+      if (!dirty) return false;
+      return next.pathname !== current.pathname;
+    },
     enableBeforeUnload: () => dirty,
     withResolver: true,
   });
@@ -209,7 +212,10 @@ function EditStageModule({ projectId }: { projectId: string }) {
   const openModule = useOpenModule(projectId);
   const [dirty, setDirty] = useState(false);
   const blocker = useBlocker({
-    shouldBlockFn: () => dirty,
+    shouldBlockFn: ({ current, next }) => {
+      if (!dirty) return false;
+      return next.pathname !== current.pathname;
+    },
     enableBeforeUnload: () => dirty,
     withResolver: true,
   });

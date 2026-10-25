@@ -1249,5 +1249,92 @@ describe("ScriptStudioPage views", () => {
 
     await screen.findByText(/Đã nhập revision kịch bản/);
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    // F-001 regression: editing again while import result is still displayed must trigger dirty
+    await user.type(textarea, "\nSHOT 3: Additional edited line");
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it("resets dirty state on successful StoryBibleEntry update and closes cleanly without discard dialog", async () => {
+    stubApi(({ method, pathname, body }) => {
+      if (pathname === "/api/v1/projects/project-1/story-bible") {
+        if (method === "GET") {
+          return { status: 200, body: [bibleEntries[0]] };
+        }
+        if (method === "POST") {
+          return {
+            status: 200,
+            body: {
+              ...(body as Record<string, unknown>),
+              id: "sbe_updated_1",
+            },
+          };
+        }
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    mount("script", onDirtyChange);
+
+    const panel = await screen.findByTestId("story-bible-panel");
+    const editButton = within(
+      await within(panel).findByTestId("story-bible-entry-char_linh"),
+    ).getByRole("button", { name: "Chỉnh sửa Detective Linh (char_linh)" });
+    await user.click(editButton);
+
+    const editor = within(panel).getByTestId("story-bible-editor-char_linh");
+    const nameInput = within(editor).getByLabelText(/^Tên hiển thị/);
+    await user.type(nameInput, " Modified");
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    // Save changes
+    const saveButton = within(editor).getByRole("button", { name: "Lưu mục" });
+    await user.click(saveButton);
+
+    // Form baseline should reset, clearing dirty state
+    await screen.findByTestId("story-bible-upsert-result");
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    // Clicking Cancel or Close now should close immediately without a discard confirmation dialog
+    const cancelButton = within(editor).getByRole("button", { name: "Hủy" });
+    await user.click(cancelButton);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId("story-bible-editor-char_linh")).not.toBeInTheDocument();
+  });
+
+  it("tracks manualAssetId in StoryBibleEditor as dirty state", async () => {
+    stubApi(({ pathname }) =>
+      pathname === "/api/v1/projects/project-1/story-bible"
+        ? { status: 200, body: [bibleEntries[0]] }
+        : undefined,
+    );
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    mount("script", onDirtyChange);
+
+    const panel = await screen.findByTestId("story-bible-panel");
+    const editButton = within(
+      await within(panel).findByTestId("story-bible-entry-char_linh"),
+    ).getByRole("button", { name: "Chỉnh sửa Detective Linh (char_linh)" });
+    await user.click(editButton);
+
+    const editor = within(panel).getByTestId("story-bible-editor-char_linh");
+    const assetIdInput = within(editor).getByPlaceholderText("ast_...");
+    await user.type(assetIdInput, "ast_custom_ref");
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    // Cancel now asks for confirmation because manualAssetId is dirty
+    const cancelButton = within(editor).getByRole("button", { name: "Hủy" });
+    await user.click(cancelButton);
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Bỏ thay đổi chưa lưu?");
+    const keepButton = within(dialog).getByRole("button", { name: "Tiếp tục chỉnh sửa" });
+    await user.click(keepButton);
+
+    // Clearing manualAssetId returns dirty state to false
+    await user.clear(assetIdInput);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 });

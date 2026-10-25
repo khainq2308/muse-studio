@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -10,13 +10,26 @@ const mocks = vi.hoisted(() => ({
     isSuccess: true,
     data: [{ id: "project-a" }, { id: "project-b" }] as Array<{ id: string }> | undefined,
   },
+  lastBlockerOpts: undefined as
+    | {
+        shouldBlockFn?: (args: {
+          current: { pathname: string };
+          next: { pathname: string };
+        }) => boolean;
+        enableBeforeUnload?: () => boolean;
+      }
+    | undefined,
+  onScriptDirtyChange: undefined as ((dirty: boolean) => void) | undefined,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   useParams: () => mocks.params,
   useSearch: () => ({}),
   useNavigate: () => () => Promise.resolve(),
-  useBlocker: () => mocks.blocker,
+  useBlocker: (opts: unknown) => {
+    mocks.lastBlockerOpts = opts as typeof mocks.lastBlockerOpts;
+    return mocks.blocker;
+  },
   Link: ({
     children,
     to,
@@ -60,7 +73,14 @@ vi.mock("@/features/shot-board", () => ({
 }));
 
 vi.mock("@/features/script-studio", () => ({
-  default: function ScriptStudioStub({ projectId }: { projectId: string }) {
+  default: function ScriptStudioStub({
+    projectId,
+    onDirtyChange,
+  }: {
+    projectId: string;
+    onDirtyChange?: (dirty: boolean) => void;
+  }) {
+    mocks.onScriptDirtyChange = onDirtyChange;
     return <div data-testid="script-studio-stub">{projectId}</div>;
   },
 }));
@@ -177,6 +197,56 @@ describe("ProjectModuleRoute", () => {
     screen.getByRole("button", { name: "Bỏ thay đổi và rời đi" }).click();
     expect(mocks.blocker.proceed).toHaveBeenCalledTimes(1);
     mocks.blocker = { status: "idle", proceed: vi.fn(), reset: vi.fn() };
+  });
+
+  it("only blocks navigation when dirty and leaving the script-studio module/project (allows ?view= query updates)", () => {
+    mocks.params = { projectId: "project-a", module: "script-studio" };
+    render(<ProjectModuleRoute />);
+
+    // While clean: nothing is blocked
+    expect(
+      mocks.lastBlockerOpts?.shouldBlockFn?.({
+        current: { pathname: "/projects/project-a/script-studio" },
+        next: { pathname: "/projects/project-a/shot-board" },
+      }),
+    ).toBe(false);
+    expect(mocks.lastBlockerOpts?.enableBeforeUnload?.()).toBe(false);
+
+    // Trigger dirty state and let React re-render with new blocker options
+    act(() => {
+      mocks.onScriptDirtyChange?.(true);
+    });
+
+    const shouldBlock = mocks.lastBlockerOpts?.shouldBlockFn;
+    const enableBeforeUnload = mocks.lastBlockerOpts?.enableBeforeUnload;
+    expect(shouldBlock).toBeDefined();
+
+    // Internal view change (?view=script -> ?view=bible): same pathname -> allowed
+    expect(
+      shouldBlock?.({
+        current: { pathname: "/projects/project-a/script-studio" },
+        next: { pathname: "/projects/project-a/script-studio" },
+      }),
+    ).toBe(false);
+
+    // Navigating to another module (e.g. shot-board): different pathname -> blocked
+    expect(
+      shouldBlock?.({
+        current: { pathname: "/projects/project-a/script-studio" },
+        next: { pathname: "/projects/project-a/shot-board" },
+      }),
+    ).toBe(true);
+
+    // Navigating to another project: different pathname -> blocked
+    expect(
+      shouldBlock?.({
+        current: { pathname: "/projects/project-a/script-studio" },
+        next: { pathname: "/projects/project-b/script-studio" },
+      }),
+    ).toBe(true);
+
+    // Browser reload / tab close while dirty is guarded
+    expect(enableBeforeUnload?.()).toBe(true);
   });
 
   it("shows a not-found page instead of an empty module for an unknown project", () => {

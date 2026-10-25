@@ -212,12 +212,14 @@ export function StoryBibleEditor({
     setFocus(initialEntryRef.current ? "display_name" : "code_name");
   }, [setFocus]);
 
+  const isEffectivelyDirty = isDirty || manualAssetId.trim().length > 0 || selectedFile !== null;
+
   useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
+    onDirtyChange?.(isEffectivelyDirty);
+  }, [isEffectivelyDirty, onDirtyChange]);
 
   const handleCancel = () => {
-    if (isDirty) {
+    if (isEffectivelyDirty) {
       setConfirmDiscardOpen(true);
     } else {
       onClose();
@@ -233,16 +235,20 @@ export function StoryBibleEditor({
     }
   }, [clearErrors, fieldErrors, setError]);
 
-  // Reset the new-entry form after a successful creation so creating another entry starts clean.
+  // Reset the form baseline after a successful creation or update so dirty state is cleared.
   useEffect(() => {
-    if (entry !== null || !upsertResult || lastHandledUpsertResult.current === upsertResult) return;
+    if (!upsertResult || lastHandledUpsertResult.current === upsertResult) return;
     lastHandledUpsertResult.current = upsertResult;
-    reset(bibleEntryFormDefaults(null));
+    if (entry === null) {
+      reset(bibleEntryFormDefaults(null));
+    } else {
+      reset(getValues());
+    }
     setManualAssetId("");
     setSelectedFile(null);
     setClientUploadError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
-  }, [entry, reset, upsertResult]);
+  }, [entry, getValues, reset, upsertResult]);
 
   // Automatically attach a newly uploaded asset to the entry's reference_asset_ids.
   useEffect(() => {
