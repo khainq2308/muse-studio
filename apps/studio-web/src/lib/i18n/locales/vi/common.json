@@ -93,6 +93,12 @@
     "description": "Trang bạn yêu cầu không tồn tại hoặc đã được di chuyển.",
     "returnHome": "Về trang Tổng quan"
   },
+  "routeError": {
+    "title": "Đã xảy ra sự cố khi tải trang",
+    "description": "Đã xảy ra lỗi bất ngờ trong quá trình hiển thị giao diện.",
+    "retry": "Thử lại",
+    "returnHome": "Về trang Tổng quan"
+  },
   "theme": {
     "label": "Giao diện",
     "current": "Giao diện hiện tại: {{theme}}",

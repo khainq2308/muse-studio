@@ -6,6 +6,13 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ReferenceAssetPreview } from "@/features/script-studio/components/reference-asset-preview";
 import {
   BIBLE_ENTRY_LIMITS,
@@ -151,6 +158,7 @@ interface StoryBibleEditorProps {
   onUploadAsset: (file: File) => void;
   onSave: (request: BibleEntryCreateRequest) => void;
   onClose: () => void;
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
 export function StoryBibleEditor({
@@ -165,6 +173,7 @@ export function StoryBibleEditor({
   onUploadAsset,
   onSave,
   onClose,
+  onDirtyChange,
 }: StoryBibleEditorProps) {
   const { t } = useTranslation("script-studio");
   const headingId = useId();
@@ -188,9 +197,10 @@ export function StoryBibleEditor({
     getValues,
     watch,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = form;
 
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [manualAssetId, setManualAssetId] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [clientUploadError, setClientUploadError] = useState<string | null>(null);
@@ -202,6 +212,20 @@ export function StoryBibleEditor({
     setFocus(initialEntryRef.current ? "display_name" : "code_name");
   }, [setFocus]);
 
+  const isEffectivelyDirty = isDirty || manualAssetId.trim().length > 0 || selectedFile !== null;
+
+  useEffect(() => {
+    onDirtyChange?.(isEffectivelyDirty);
+  }, [isEffectivelyDirty, onDirtyChange]);
+
+  const handleCancel = () => {
+    if (isEffectivelyDirty) {
+      setConfirmDiscardOpen(true);
+    } else {
+      onClose();
+    }
+  };
+
   useEffect(() => {
     clearErrors();
     for (const [field, message] of Object.entries(fieldErrors) as Array<
@@ -211,16 +235,20 @@ export function StoryBibleEditor({
     }
   }, [clearErrors, fieldErrors, setError]);
 
-  // Reset the new-entry form after a successful creation so creating another entry starts clean.
+  // Reset the form baseline after a successful creation or update so dirty state is cleared.
   useEffect(() => {
-    if (entry !== null || !upsertResult || lastHandledUpsertResult.current === upsertResult) return;
+    if (!upsertResult || lastHandledUpsertResult.current === upsertResult) return;
     lastHandledUpsertResult.current = upsertResult;
-    reset(bibleEntryFormDefaults(null));
+    if (entry === null) {
+      reset(bibleEntryFormDefaults(null));
+    } else {
+      reset(getValues());
+    }
     setManualAssetId("");
     setSelectedFile(null);
     setClientUploadError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
-  }, [entry, reset, upsertResult]);
+  }, [entry, getValues, reset, upsertResult]);
 
   // Automatically attach a newly uploaded asset to the entry's reference_asset_ids.
   useEffect(() => {
@@ -347,7 +375,7 @@ export function StoryBibleEditor({
           variant="ghost"
           size="sm"
           disabled={busy}
-          onClick={onClose}
+          onClick={handleCancel}
           aria-label={
             entry
               ? t("bible.editor.closeAria", { name: entry.display_name })
@@ -692,7 +720,7 @@ export function StoryBibleEditor({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 md:col-span-2">
-          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="outline" onClick={handleCancel} disabled={busy}>
             {t("bible.editor.cancel")}
           </Button>
           <Button type="submit" disabled={busy}>
@@ -705,6 +733,40 @@ export function StoryBibleEditor({
           </Button>
         </div>
       </form>
+
+      <Dialog
+        open={confirmDiscardOpen}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDiscardOpen(false);
+        }}
+      >
+        <DialogContent role="alertdialog" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{t("bible.editor.discardTitle")}</DialogTitle>
+            <DialogDescription>{t("bible.editor.discardBody")}</DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              autoFocus
+              onClick={() => setConfirmDiscardOpen(false)}
+            >
+              {t("bible.editor.keepEditing")}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                setConfirmDiscardOpen(false);
+                onClose();
+              }}
+            >
+              {t("bible.editor.discardConfirm")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

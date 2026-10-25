@@ -207,6 +207,7 @@ interface ScriptImportPanelProps {
   onDismissResult: () => void;
   /** Switches to the Story Bible view, the next step after an applied import. */
   onReviewStoryBible?: () => void;
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
 export function ScriptImportPanel({
@@ -227,6 +228,7 @@ export function ScriptImportPanel({
   onApplyRevision,
   onDismissResult,
   onReviewStoryBible,
+  onDirtyChange,
 }: ScriptImportPanelProps) {
   const { t } = useTranslation("script-studio");
   const scriptImportSchema = useMemo(() => buildScriptImportSchema(t), [t]);
@@ -253,7 +255,9 @@ export function ScriptImportPanel({
     setValue,
     clearErrors,
     watch,
-    formState: { errors },
+    reset,
+    getValues,
+    formState: { errors, isDirty },
   } = form;
 
   useEffect(() => {
@@ -268,13 +272,19 @@ export function ScriptImportPanel({
   useEffect(() => {
     if (!result) return;
     setValue("replace_existing", false);
-  }, [result, setValue]);
+    reset(getValues());
+  }, [getValues, reset, result, setValue]);
 
   const rawContent = watch("raw_content");
   const autoApply = watch("auto_apply_proposal");
   const replaceExisting = watch("replace_existing");
   const hasPendingDraft =
     Boolean(result && result.generated_shots === 0) || revisions.some((rev) => !rev.is_approved);
+
+  const isCurrentlyDirty = isDirty && rawContent.trim().length > 0;
+  useEffect(() => {
+    onDirtyChange?.(isCurrentlyDirty);
+  }, [isCurrentlyDirty, onDirtyChange]);
 
   const outlineGroups = useMemo(() => extractLocalSceneOutline(rawContent), [rawContent]);
   const localSceneCount = outlineGroups.filter((group) => group.sceneNumber !== null).length;

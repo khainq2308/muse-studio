@@ -97,6 +97,12 @@
     "description": "The requested page does not exist or has been moved.",
     "returnHome": "Back to Overview"
   },
+  "routeError": {
+    "title": "Something went wrong loading this page",
+    "description": "An unexpected error occurred while rendering the view.",
+    "retry": "Try again",
+    "returnHome": "Back to Overview"
+  },
   "theme": {
     "label": "Appearance",
     "current": "Current appearance: {{theme}}",

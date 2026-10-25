@@ -7,21 +7,30 @@ import {
   redirect,
   rootRouteId,
 } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 import AppShell from "@/app/app-shell";
+import ModuleLoadingFallback from "@/app/module-loading-fallback";
 import NotFoundPage from "@/app/not-found-page";
 import ProjectModuleRoute from "@/app/project-module-route";
+import RouteErrorPage from "@/app/route-error-page";
 import { isProjectModule, legacyModuleTarget } from "@/app/project-modules";
 import { validateProjectModuleSearch } from "@/app/project-search";
-import ConnectionsPage from "@/features/connections";
-import ProjectsPage from "@/features/projects";
-import SystemPage from "@/features/system-ops";
 import OverviewPage from "@/features/workspace-overview/pages/overview-page";
+
+const ProjectsPage = lazy(() => import("@/features/projects"));
+const ConnectionsPage = lazy(() => import("@/features/connections"));
+const SystemPage = lazy(() => import("@/features/system-ops"));
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
   notFoundComponent: () => (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-12">
       <NotFoundPage />
+    </main>
+  ),
+  errorComponent: ({ error, reset }) => (
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-12">
+      <RouteErrorPage error={error} reset={reset} />
     </main>
   ),
 });
@@ -42,19 +51,31 @@ const indexRoute = createRoute({
 const projectsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/projects",
-  component: ProjectsPage,
+  component: () => (
+    <Suspense fallback={<ModuleLoadingFallback />}>
+      <ProjectsPage />
+    </Suspense>
+  ),
 });
 
 const connectionsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/connections",
-  component: ConnectionsPage,
+  component: () => (
+    <Suspense fallback={<ModuleLoadingFallback />}>
+      <ConnectionsPage />
+    </Suspense>
+  ),
 });
 
 const systemRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/system",
-  component: SystemPage,
+  component: () => (
+    <Suspense fallback={<ModuleLoadingFallback />}>
+      <SystemPage />
+    </Suspense>
+  ),
 });
 
 // Opening a project without a module lands on the Shot Board, the centre of production work.
@@ -104,7 +125,13 @@ const shellChildren = shellRoute.addChildren([
 ]);
 export const routeTree = rootRoute.addChildren([shellChildren]);
 
-export const router = createRouter({ routeTree, defaultPreload: "intent" });
+export const router = createRouter({
+  routeTree,
+  defaultPreload: "intent",
+  defaultErrorComponent: ({ error, reset }) => (
+    <RouteErrorPage error={error} reset={reset} headingLevel={2} />
+  ),
+});
 
 declare module "@tanstack/react-router" {
   interface Register {
