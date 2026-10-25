@@ -65,7 +65,11 @@ function resolveLocalAsset(reference, distDir) {
 
   const absolutePath = path.resolve(distDir, `.${decodedPath}`);
   const relativePath = path.relative(distDir, absolutePath);
-  if (relativePath === ".." || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath)) {
+  if (
+    relativePath === ".." ||
+    relativePath.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativePath)
+  ) {
     throw new Error(`Asset reference escapes the build directory: ${reference}`);
   }
 
@@ -123,7 +127,9 @@ function formatBytes(bytes) {
 }
 
 function formatSizeCells(sizes) {
-  return `| ${formatBytes(sizes.raw)} | ${formatBytes(sizes.gzip)} | ${formatBytes(sizes.brotli)} |`;
+  return `| ${formatBytes(sizes.raw)} | ${formatBytes(sizes.gzip)} | ${formatBytes(
+    sizes.brotli,
+  )} |`;
 }
 
 export async function analyzeBundle(distDirectory = path.resolve(process.cwd(), "dist")) {
@@ -142,12 +148,16 @@ export async function analyzeBundle(distDirectory = path.resolve(process.cwd(), 
       fileStat = await stat(resolved.absolutePath);
     } catch (error) {
       if (error?.code === "ENOENT") {
-        throw new Error(`Local asset referenced by dist/index.html is missing: ${resolved.relativePath}`);
+        throw new Error(
+          `Local asset referenced by dist/index.html is missing: ${resolved.relativePath}`,
+        );
       }
       throw error;
     }
     if (!fileStat.isFile()) {
-      throw new Error(`Local asset referenced by dist/index.html is not a file: ${resolved.relativePath}`);
+      throw new Error(
+        `Local asset referenced by dist/index.html is not a file: ${resolved.relativePath}`,
+      );
     }
 
     const buffer = await readFile(resolved.absolutePath);
@@ -218,7 +228,7 @@ export function formatBundleReport(result) {
     "| --- | ---: | ---: | ---: |",
     ...rows.map(([label, sizes]) => `| ${label} ${formatSizeCells(sizes)}`),
     "",
-    `Initial-load files: ${result.initialAssets.length}; all JS/CSS files: ${result.allAssets.length}.`,
+    `Initial files: ${result.initialAssets.length}; all JS/CSS files: ${result.allAssets.length}.`,
     "",
     "### Largest emitted JS/CSS files",
     "",
