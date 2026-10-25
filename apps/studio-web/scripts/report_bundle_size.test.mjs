@@ -21,11 +21,17 @@ async function makeDist(html, assets = {}) {
 }
 
 afterEach(async () => {
-  await Promise.all(temporaryDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
+  await Promise.all(
+    temporaryDirectories
+      .splice(0)
+      .map((directory) => rm(directory, { recursive: true, force: true })),
+  );
 });
 
 describe("production bundle report", () => {
-  it("counts only index-linked local JS/CSS as initial assets and deduplicates preloads", async () => {
+  it(
+    "counts only index-linked local JS/CSS as initial assets and deduplicates preloads",
+    async () => {
     const directory = await makeDist(
       `<!doctype html>
       <head>
