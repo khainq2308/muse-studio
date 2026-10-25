@@ -84,34 +84,8 @@ class TimelineAssembleIn(BaseModel):
     @field_validator("title_card")
     @classmethod
     def _validate_title_card_duration(cls, value: dict[str, Any]) -> dict[str, Any]:
-        duration = 0.0
-        if "duration_seconds" in value:
-            raw = value["duration_seconds"]
-            if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
-                raise ValueError("title_card.duration_seconds must be a number.")
-            try:
-                duration = float(raw)
-            except ValueError as exc:
-                raise ValueError("title_card.duration_seconds must be a number.") from exc
-            if not math.isfinite(duration) or duration < 0 or duration > 60:
-                raise ValueError("title_card.duration_seconds must be between 0 and 60.")
-            value = {**value, "duration_seconds": duration}
-
-        for key in ("title", "text"):
-            raw_text = value.get(key)
-            if raw_text is not None and not isinstance(raw_text, str):
-                raise ValueError(f"title_card.{key} must be a string.")
-            if isinstance(raw_text, str) and len(raw_text) > timeline_service.MAX_TITLE_CARD_TEXT_CHARS:
-                raise ValueError(
-                    f"title_card.{key} must be at most "
-                    f"{timeline_service.MAX_TITLE_CARD_TEXT_CHARS} characters."
-                )
-
-        title_text = (value.get("title") or value.get("text") or "").strip()
-        if duration > 0 and not title_text:
-            raise ValueError("title_card.title or title_card.text is required when duration_seconds is positive.")
-        if title_text and duration <= 0:
-            raise ValueError("title_card.duration_seconds must be positive when title or text is supplied.")
+        # Share the same contract with the renderer and FFmpeg planner.
+        timeline_service.normalize_title_card(value)
         return value
 
 

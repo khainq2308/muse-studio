@@ -30,6 +30,52 @@ _FONT_PATH = os.path.join(
 
 MAX_TITLE_CARD_TEXT_CHARS = 2000
 
+@dataclass(frozen=True)
+class TitleCardConfig:
+    duration_seconds: float
+    text: str
+
+
+def normalize_title_card(value: Any) -> TitleCardConfig:
+    """Validate title metadata consistently across API, planner and renderer.
+
+    Legacy title metadata without a duration remains valid but inactive.
+    A positive duration requires non-empty title text.
+    """
+    if value is None:
+        return TitleCardConfig(duration_seconds=0.0, text="")
+    if not isinstance(value, dict):
+        raise ValueError("title_card must be an object.")
+
+    raw_duration = value.get("duration_seconds", 0.0)
+    if isinstance(raw_duration, bool):
+        raise ValueError("title_card.duration_seconds must be a finite number between 0 and 60 seconds.")
+    try:
+        duration = float(raw_duration)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("title_card.duration_seconds must be a finite number between 0 and 60 seconds.") from exc
+    if not math.isfinite(duration) or duration < 0 or duration > 60:
+        raise ValueError("title_card.duration_seconds must be between 0 and 60.")
+
+    text_candidates: list[str] = []
+    for key in ("title", "text"):
+        raw_text = value.get(key)
+        if raw_text is None:
+            continue
+        if not isinstance(raw_text, str):
+            raise ValueError(f"title_card.{key} must be a string.")
+        if len(raw_text) > MAX_TITLE_CARD_TEXT_CHARS:
+            raise ValueError(
+                f"title_card.{key} must be at most {MAX_TITLE_CARD_TEXT_CHARS} characters."
+            )
+        text_candidates.append(raw_text.strip())
+
+    text = next((candidate for candidate in text_candidates if candidate), "")
+    if duration > 0 and not text:
+        raise ValueError("title_card.title or title_card.text is required when duration_seconds is positive.")
+
+    return TitleCardConfig(duration_seconds=round(duration, 3), text=text)
+
 # Thresholds shared with analyze_clips_and_detect_anomalies.
 _GAP_TOLERANCE_SECONDS = 0.05
 _MIN_TRANSITION_MARGIN_SECONDS = 0.05
@@ -325,29 +371,12 @@ class TimelineValidationService:
 
         notes: list[str] = []
 
-        title_dur = 0.0
+        try:
+            title_config = normalize_title_card(title_card)
+        except ValueError as exc:
+            raise ExportError(str(exc)) from exc
+        title_dur = title_config.duration_seconds
         has_title_card = False
-        if title_card and isinstance(title_card, dict):
-            raw_dur = title_card.get("duration_seconds", 0.0)
-            if isinstance(raw_dur, bool):
-                raise ExportError("Title card duration must be a finite number between 0 and 60 seconds.")
-            try:
-                title_dur = float(raw_dur)
-            except (TypeError, ValueError) as exc:
-                raise ExportError("Title card duration must be a finite number between 0 and 60 seconds.") from exc
-            if not math.isfinite(title_dur) or title_dur < 0 or title_dur > 60:
-                raise ExportError("Title card duration must be a finite number between 0 and 60 seconds.")
-            title_dur = round(title_dur, 3)
-
-        title_text = (
-            str(title_card.get("title") or title_card.get("text") or "").strip()
-            if isinstance(title_card, dict)
-            else ""
-        )
-        if title_dur > 0 and not title_text:
-            raise ExportError("Title card has a positive duration but no title text.")
-        if title_text and title_dur <= 0:
-            raise ExportError("Title card text requires a positive duration.")
 
         if title_dur > 0:
             if not title_image_path or not os.path.isfile(title_image_path):
@@ -822,55 +851,23 @@ class TimelineValidationService:
                 except OSError as exc:
                     raise ExportError(f"Không thể ghi file phụ đề tạm thời: {exc}", status_code=500) from exc
 
-            if title_card and isinstance(title_card, dict):
-                raw_duration = title_card.get("duration_seconds", 0.0)
-                if isinstance(raw_duration, bool):
-                    raise ExportError(
-                        "Title card duration must be a finite number between 0 and 60 seconds."
-                    )
-                try:
-                    t_dur = float(raw_duration)
-                except (TypeError, ValueError) as exc:
-                    raise ExportError(
-                        "Title card duration must be a finite number between 0 and 60 seconds."
-                    ) from exc
-                if not math.isfinite(t_dur) or t_dur < 0 or t_dur > 60:
-                    raise ExportError(
-                        "Title card duration must be a finite number between 0 and 60 seconds."
-                    )
+            try:
+                title_config = normalize_title_card(title_card)
+            except ValueError as exc:
+                raise ExportError(str(exc), status_code=422) from exc
 
-                raw_title = title_card.get("title")
-                raw_text = title_card.get("text")
-                if raw_title is not None and not isinstance(raw_title, str):
-                    raise ExportError("Title card title must be text.", status_code=422)
-                if raw_text is not None and not isinstance(raw_text, str):
-                    raise ExportError("Title card text must be text.", status_code=422)
-                t_text = (raw_title or raw_text or "").strip()
-                if len(t_text) > MAX_TITLE_CARD_TEXT_CHARS:
+            if title_config.duration_seconds > 0:
+                safe_res = cls.resolve_resolution("", resolution)
+                w, h = (int(v) for v in safe_res.split("x"))
+                title_img_path = os.path.join(output_dir, f".{export_id}_title.png")
+                try:
+                    cls.render_title_card_image(w, h, title_config.text, title_img_path)
+                except ValueError as exc:
+                    raise ExportError(f"Không thể render ảnh title card: {exc}", status_code=422) from exc
+                except Exception as exc:
                     raise ExportError(
-                        f"Title card text exceeds {MAX_TITLE_CARD_TEXT_CHARS} characters.",
-                        status_code=422,
-                    )
-                if t_dur > 0 and not t_text:
-                    raise ExportError(
-                        "Title card duration is positive but its title/text is empty.",
-                        status_code=422,
-                    )
-                if t_text and t_dur <= 0:
-                    raise ExportError(
-                        "Title card text is present but its duration is not positive.",
-                        status_code=422,
-                    )
-                if t_dur > 0:
-                    safe_res = cls.resolve_resolution("", resolution)
-                    w, h = (int(v) for v in safe_res.split("x"))
-                    title_img_path = os.path.join(output_dir, f".{export_id}_title.png")
-                    try:
-                        cls.render_title_card_image(w, h, t_text, title_img_path)
-                    except ValueError as exc:
-                        raise ExportError(f"Không thể render ảnh title card: {exc}", status_code=422) from exc
-                    except Exception as exc:
-                        raise ExportError(f"Không thể render ảnh title card: {type(exc).__name__}.", status_code=500) from exc
+                        f"Không thể render ảnh title card: {type(exc).__name__}.", status_code=500
+                    ) from exc
 
             plan_kwargs: dict[str, Any] = {}
             if cls._accepts_kwarg(cls.build_export_plan, "title_card") and title_card:

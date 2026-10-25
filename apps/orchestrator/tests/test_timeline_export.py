@@ -370,6 +370,20 @@ def test_plan_refuses_blank_title_card_fallback() -> None:
         )
 
 
+def test_plan_preserves_legacy_title_metadata_without_adding_an_intro() -> None:
+    plan = TimelineValidationService.build_export_plan(
+        [_clip("/m/a.mp4", 3.0, start=0.0)],
+        "/o/out.mp4",
+        30,
+        "320x240",
+        title_card={"title": "Legacy title without duration"},
+    )
+
+    assert plan.has_title_card is False
+    assert plan.expected_duration == 3.0
+    assert "color=c=black" not in " ".join(plan.args)
+
+
 def test_plan_with_subtitles(tmp_path: Path) -> None:
     srt_file = tmp_path / "sub.srt"
     srt_file.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n", encoding="utf-8")

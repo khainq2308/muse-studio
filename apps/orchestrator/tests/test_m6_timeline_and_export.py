@@ -692,15 +692,23 @@ async def test_timeline_export_resolution_defaults_and_custom_override(
     assert render_calls == ["1080x1920", "1080x1080", "720x1280"]
 
 
-def test_title_card_requires_text_when_duration_is_positive() -> None:
+
+def test_title_card_validation_preserves_legacy_metadata_and_rejects_incomplete_active_card() -> None:
     from pydantic import ValidationError
     from muse_orchestrator.api.timeline import TimelineAssembleIn
+    from muse_orchestrator.services.timeline_service import normalize_title_card
 
     with pytest.raises(ValidationError, match="title_card.title or title_card.text is required"):
         TimelineAssembleIn(title_card={"duration_seconds": 2.0})
 
-    valid = TimelineAssembleIn(title_card={"title": "Opening", "duration_seconds": 2.0})
-    assert valid.title_card["title"] == "Opening"
+    active = TimelineAssembleIn(title_card={"title": "Opening", "duration_seconds": 2.0})
+    active_config = normalize_title_card(active.title_card)
+    assert active_config.duration_seconds == 2.0
+    assert active_config.text == "Opening"
 
-    with pytest.raises(ValidationError, match="title_card.duration_seconds must be positive"):
-        TimelineAssembleIn(title_card={"title": "Opening"})
+    # Older sequence rows may contain a title without a duration. Preserve as inactive metadata.
+    legacy = TimelineAssembleIn(title_card={"title": "Legacy"})
+    legacy_config = normalize_title_card(legacy.title_card)
+    assert legacy_config.duration_seconds == 0.0
+    assert legacy_config.text == "Legacy"
+
