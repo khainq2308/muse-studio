@@ -4,6 +4,9 @@
   "exportAria": "Export shot list as {{format}}",
   "refresh": "Refresh",
   "loading": "Loading script and Story Bible...",
+  "leaveTitle": "Leave Script & Story Bible and discard edits?",
+  "leaveBody": "Unsaved script text or Story Bible edits will be lost. Save before leaving if you want to keep them.",
+  "leaveConfirm": "Discard edits and leave",
   "nextStep": {
     "title": "Next: Shot Board.",
     "blockedByBible_one": "{{count}} blocked shot needs the reference images above; it may have other blockers too.",
@@ -187,7 +190,11 @@
       "save": "Save entry",
       "saving": "Saving...",
       "savedSuccess": "Story Bible entry saved successfully.",
-      "referenceAssetLabel": "Reference asset {{id}}"
+      "referenceAssetLabel": "Reference asset {{id}}",
+      "discardTitle": "Discard unsaved edits?",
+      "discardBody": "This Story Bible entry has unsaved edits. Discarding will lose these changes.",
+      "discardConfirm": "Discard edits",
+      "keepEditing": "Keep editing"
     }
   },
   "validation": {

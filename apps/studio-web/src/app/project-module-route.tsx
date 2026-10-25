@@ -95,10 +95,18 @@ export default function ProjectModuleRoute() {
   );
 }
 
-/** Connects Script & Story Bible to its URL state (`?view=script|bible`). */
+/** Connects Script & Story Bible to its URL state (`?view=script|bible`) with an unsaved guard. */
 function ScriptStudioModule({ projectId }: { projectId: string }) {
+  const { t } = useTranslation("script-studio");
+  const { t: tCommon } = useTranslation();
   const { view } = useSearch({ from: "/_shell/projects/$projectId/$module" });
   const navigate = useNavigate();
+  const [dirty, setDirty] = useState(false);
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirty,
+    enableBeforeUnload: () => dirty,
+    withResolver: true,
+  });
   const onViewChange = useCallback(
     (next: ScriptStudioView, options?: { replace?: boolean }) =>
       void navigate({
@@ -109,7 +117,45 @@ function ScriptStudioModule({ projectId }: { projectId: string }) {
       }),
     [navigate, projectId],
   );
-  return <ScriptStudioPage projectId={projectId} view={view} onViewChange={onViewChange} />;
+  return (
+    <>
+      <Dialog
+        open={blocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open && blocker.status === "blocked") blocker.reset();
+        }}
+      >
+        <DialogContent role="alertdialog" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{t("leaveTitle")}</DialogTitle>
+            <DialogDescription>{t("leaveBody")}</DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <DialogClose asChild>
+              <Button type="button" variant="outline" autoFocus>
+                {tCommon("actions.cancel")}
+              </Button>
+            </DialogClose>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (blocker.status === "blocked") blocker.proceed();
+              }}
+            >
+              {t("leaveConfirm")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <ScriptStudioPage
+        projectId={projectId}
+        view={view}
+        onViewChange={onViewChange}
+        onDirtyChange={setDirty}
+      />
+    </>
+  );
 }
 
 /** Connects the Shot Board to its URL state (`?shot=<id>&tab=<tab>`). */

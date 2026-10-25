@@ -4,6 +4,9 @@
   "exportAria": "Xuất danh sách shot dưới dạng {{format}}",
   "refresh": "Làm mới",
   "loading": "Đang tải kịch bản và Story Bible...",
+  "leaveTitle": "Rời Kịch bản & Story Bible và bỏ thay đổi?",
+  "leaveBody": "Nội dung kịch bản hoặc chỉnh sửa Story Bible chưa lưu sẽ bị mất. Lưu trước nếu muốn giữ chúng.",
+  "leaveConfirm": "Bỏ thay đổi và rời đi",
   "nextStep": {
     "title": "Tiếp theo: Shot Board.",
     "blockedByBible": "{{count}} shot bị chặn đang cần các ảnh tham chiếu ở trên; có thể còn các nguyên nhân chặn khác.",
@@ -175,7 +178,11 @@
       "save": "Lưu mục",
       "saving": "Đang lưu...",
       "savedSuccess": "Đã lưu thành công mục Story Bible.",
-      "referenceAssetLabel": "Ảnh tham chiếu {{id}}"
+      "referenceAssetLabel": "Ảnh tham chiếu {{id}}",
+      "discardTitle": "Bỏ thay đổi chưa lưu?",
+      "discardBody": "Mục Story Bible này có các thay đổi chưa được lưu. Nếu hủy, các chỉnh sửa sẽ bị mất.",
+      "discardConfirm": "Bỏ thay đổi",
+      "keepEditing": "Tiếp tục chỉnh sửa"
     }
   },
   "validation": {

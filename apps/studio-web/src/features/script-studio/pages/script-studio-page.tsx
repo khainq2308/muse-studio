@@ -49,13 +49,19 @@ interface ScriptStudioPageProps {
   /** View from the URL (`?view=`); undefined lets the page pick one from the project's data. */
   view: ScriptStudioView | undefined;
   onViewChange: (view: ScriptStudioView, options?: { replace?: boolean }) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const NO_BIBLE_FIELD_ERRORS: Partial<Record<BibleEntryField, string>> = {};
 const NO_IMPORT_FIELD_ERRORS: Partial<Record<ScriptImportField, string>> = {};
 const NEW_EDITOR_KEY = "__new__";
 
-export function ScriptStudioPage({ projectId, view, onViewChange }: ScriptStudioPageProps) {
+export function ScriptStudioPage({
+  projectId,
+  view,
+  onViewChange,
+  onDirtyChange,
+}: ScriptStudioPageProps) {
   const { t } = useTranslation("script-studio");
   const activeAdminToken = useSessionStore((state) => state.adminToken);
   const sessionVersion = useSessionStore((state) => state.sessionVersion);
@@ -73,6 +79,13 @@ export function ScriptStudioPage({ projectId, view, onViewChange }: ScriptStudio
   const [creatingNewEntry, setCreatingNewEntry] = useState(false);
   const [editingCodeName, setEditingCodeName] = useState<string | null>(null);
   const [newEntryNonce, setNewEntryNonce] = useState(0);
+  const [importDirty, setImportDirty] = useState(false);
+  const [bibleDirty, setBibleDirty] = useState(false);
+
+  const isDirty = importDirty || bibleDirty;
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const entries = useMemo(() => bibleQuery.data ?? [], [bibleQuery.data]);
   const revisions = useMemo(() => revisionsQuery.data ?? [], [revisionsQuery.data]);
@@ -230,6 +243,7 @@ export function ScriptStudioPage({ projectId, view, onViewChange }: ScriptStudio
     setReturnFocusTo(creatingNewEntry ? NEW_EDITOR_KEY : editingCodeName);
     setCreatingNewEntry(false);
     setEditingCodeName(null);
+    setBibleDirty(false);
   };
 
   const renderEditorInstance = (
@@ -263,6 +277,7 @@ export function ScriptStudioPage({ projectId, view, onViewChange }: ScriptStudio
           upsertMutation.mutate(request, { editorKey });
         }}
         onClose={closeEditor}
+        onDirtyChange={setBibleDirty}
       />
     );
   };
@@ -441,6 +456,7 @@ export function ScriptStudioPage({ projectId, view, onViewChange }: ScriptStudio
           formError={importErrors?.formError ?? null}
           requiresReplaceConfirmation={Boolean(importErrors?.requiresReplaceConfirmation)}
           result={activeScriptResult}
+          onDirtyChange={setImportDirty}
           onImport={(request) => {
             resetImport();
             resetApplyRevision();

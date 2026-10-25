@@ -167,6 +167,18 @@ describe("ProjectModuleRoute", () => {
     mocks.blocker = { status: "idle", proceed: vi.fn(), reset: vi.fn() };
   });
 
+  it("asks before leaving Script Studio with unsaved script or bible edits", async () => {
+    mocks.params = { projectId: "project-a", module: "script-studio" };
+    mocks.blocker = { status: "blocked", proceed: vi.fn(), reset: vi.fn() };
+    render(<ProjectModuleRoute />);
+
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/Rời Kịch bản & Story Bible và bỏ thay đổi\?/);
+    screen.getByRole("button", { name: "Bỏ thay đổi và rời đi" }).click();
+    expect(mocks.blocker.proceed).toHaveBeenCalledTimes(1);
+    mocks.blocker = { status: "idle", proceed: vi.fn(), reset: vi.fn() };
+  });
+
   it("shows a not-found page instead of an empty module for an unknown project", () => {
     mocks.params = { projectId: "missing-project", module: "queue-monitor" };
     render(<ProjectModuleRoute />);
