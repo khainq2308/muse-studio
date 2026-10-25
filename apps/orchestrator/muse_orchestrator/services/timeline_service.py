@@ -75,7 +75,11 @@ def normalize_title_card(value: Any) -> TitleCardConfig:
     if duration > 0 and not text:
         raise ValueError("title_card.title or title_card.text is required when duration_seconds is positive.")
 
-    return TitleCardConfig(duration_seconds=round(duration, 3), text=text)
+    normalized_duration = round(duration, 3)
+    if duration > 0 and normalized_duration == 0:
+        raise ValueError("title_card.duration_seconds must be 0 or at least 0.001 seconds.")
+
+    return TitleCardConfig(duration_seconds=normalized_duration, text=text)
 
 # Thresholds shared with analyze_clips_and_detect_anomalies.
 _GAP_TOLERANCE_SECONDS = 0.05
