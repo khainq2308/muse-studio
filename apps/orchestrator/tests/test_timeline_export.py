@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from muse_orchestrator.services import timeline_service
 from muse_orchestrator.services.timeline_service import (
@@ -336,3 +337,218 @@ def test_render_rejects_undecodable_input_instead_of_faking_success(tmp_path: Pa
     assert excinfo.value.status_code == 422
     assert excinfo.value.ffmpeg_args and excinfo.value.ffmpeg_args[0] == "ffmpeg"
     assert not (out_dir / "exp_bad.mp4").exists()
+
+
+def test_plan_with_title_card_uses_rendered_text_image(tmp_path: Path) -> None:
+    title_image = tmp_path / "title.png"
+    TimelineValidationService.render_title_card_image(320, 240, "Episode 1", str(title_image))
+
+    plan = TimelineValidationService.build_export_plan(
+        [_clip("/m/a.mp4", 3.0, start=0.0)],
+        "/o/out.mp4",
+        30,
+        "320x240",
+        title_card={"title": "Episode 1", "duration_seconds": 2.0},
+        title_image_path=str(title_image),
+    )
+
+    assert plan.has_title_card is True
+    assert plan.expected_duration == 5.0
+    assert "title_card_rendered" in plan.notes
+    assert str(title_image) in plan.args
+    assert "color=c=black" not in " ".join(plan.args)
+
+
+def test_plan_refuses_blank_title_card_fallback() -> None:
+    with pytest.raises(ExportError, match="refusing to export a blank intro"):
+        TimelineValidationService.build_export_plan(
+            [_clip("/m/a.mp4", 3.0, start=0.0)],
+            "/o/out.mp4",
+            30,
+            "320x240",
+            title_card={"title": "Episode 1", "duration_seconds": 2.0},
+        )
+
+
+def test_plan_preserves_legacy_title_metadata_without_adding_an_intro() -> None:
+    plan = TimelineValidationService.build_export_plan(
+        [_clip("/m/a.mp4", 3.0, start=0.0)],
+        "/o/out.mp4",
+        30,
+        "320x240",
+        title_card={"title": "Legacy title without duration"},
+    )
+
+    assert plan.has_title_card is False
+    assert plan.expected_duration == 3.0
+    assert "color=c=black" not in " ".join(plan.args)
+
+
+def test_plan_with_subtitles(tmp_path: Path) -> None:
+    srt_file = tmp_path / "sub.srt"
+    srt_file.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n", encoding="utf-8")
+    plan = TimelineValidationService.build_export_plan(
+        [_clip("/m/a.mp4", 3.0)],
+        "/o/out.mp4",
+        30,
+        "1080x1920",
+        subtitle_path=str(srt_file),
+    )
+
+    assert plan.has_subtitles is True
+    assert "subtitles_embedded" in plan.notes
+    assert "-c:s" in plan.args
+    assert "mov_text" in plan.args
+
+
+@needs_ffmpeg
+def test_render_with_title_card_and_srt_subtitles(tmp_path: Path) -> None:
+    first = tmp_path / "a.mp4"
+    _make_video(first, "320x240", 24, 4)
+    out_dir = tmp_path / "out"
+    sub_text = "1\n00:00:00,000 --> 00:00:02,000\nHello Title and Sub\n"
+
+    out_path, _size, _sha, _args, meta = TimelineValidationService.render_and_probe_mp4(
+        output_dir=str(out_dir),
+        export_id="exp_title_sub",
+        fps=24,
+        resolution="320x240",
+        clips=[_clip(str(first), 3.0, start=0.0)],
+        title_card={"title": "SRT intro", "duration_seconds": 2.0},
+        subtitle_content=sub_text,
+        subtitle_format="srt",
+    )
+
+    assert meta["valid"] is True
+    assert abs(meta["duration_seconds"] - 5.0) < 0.3
+    assert meta["codec_name"] == "h264"
+    assert meta["audio_codec"] == "aac"
+    assert meta["subtitle_codec"] == "mov_text"
+    assert "title_card_rendered" in meta["notes"]
+    assert "subtitles_embedded" in meta["notes"]
+    assert os.path.isfile(out_path)
+    # Temporary subtitle file must have been cleaned up
+    assert not any(f.startswith(".exp_title_sub_sub") for f in os.listdir(out_dir))
+
+
+@pytest.mark.parametrize("size", [(1920, 1080), (1080, 1920), (1080, 1080)])
+def test_render_title_card_long_text_stays_inside_safe_frame(tmp_path: Path, size: tuple[int, int]) -> None:
+    width, height = size
+    title = ("THÁM TỬ LỪNG DANH CONAN — PHI VỤ BÍ ẨN Ở THÀNH PHỐ " * 8).strip()
+    output = tmp_path / f"title-{width}x{height}.png"
+
+    TimelineValidationService.render_title_card_image(width, height, title, str(output))
+
+    with Image.open(output) as image:
+        assert image.size == size
+        bbox = image.getbbox()
+        assert bbox is not None, "long title should render visible pixels"
+        left, top, right, bottom = bbox
+        assert left >= int(width * 0.03)
+        assert right <= int(width * 0.97)
+        assert top >= int(height * 0.08)
+        assert bottom <= int(height * 0.92)
+
+
+@needs_ffmpeg
+def test_render_with_vtt_subtitles_and_title_card_shifts_cues(tmp_path: Path) -> None:
+    first = tmp_path / "a.mp4"
+    _make_video(first, "320x240", 24, 3)
+    out_dir = tmp_path / "out"
+    sub_text = "WEBVTT\n\n00:00:00.000 --> 00:00:01.500\nHello WebVTT\n"
+
+    out_path, _size, _sha, _args, meta = TimelineValidationService.render_and_probe_mp4(
+        output_dir=str(out_dir),
+        export_id="exp_vtt_sub",
+        fps=24,
+        resolution="320x240",
+        clips=[_clip(str(first), 2.0, start=0.0)],
+        title_card={"title": "VTT intro", "duration_seconds": 1.0},
+        subtitle_content=sub_text,
+        subtitle_format="vtt",
+    )
+
+    assert meta["valid"] is True
+    assert abs(meta["duration_seconds"] - 3.0) < 0.3
+    assert meta["subtitle_codec"] == "mov_text"
+    assert "title_card_rendered" in meta["notes"]
+    assert "subtitles_embedded" in meta["notes"]
+    assert os.path.isfile(out_path)
+
+    extract_cmd = ["ffmpeg", "-v", "error", "-y", "-i", out_path, "-f", "srt", "-"]
+    extracted = subprocess.run(extract_cmd, capture_output=True, text=True, check=True)
+    assert "00:00:01,000 --> 00:00:02,500" in extracted.stdout
+    assert "Hello WebVTT" in extracted.stdout
+
+
+def test_render_title_card_image_creates_valid_png(tmp_path: Path) -> None:
+    png_path = tmp_path / "title.png"
+    TimelineValidationService.render_title_card_image(640, 360, "THÁM TỬ CONAN", str(png_path))
+    assert png_path.is_file()
+
+    with Image.open(png_path) as img:
+        assert img.size == (640, 360)
+        assert img.mode == "RGB"
+        extrema = img.getextrema()
+        # Non-black pixels must exist (white text)
+        assert any(ch_max > 200 for _ch_min, ch_max in extrema)
+
+
+@needs_ffmpeg
+def test_render_with_title_card_text_draws_non_black_pixels_in_output_video(tmp_path: Path) -> None:
+    first = tmp_path / "a.mp4"
+    _make_video(first, "320x240", 24, 3)
+    out_dir = tmp_path / "out"
+
+    out_path, _size, _sha, _args, meta = TimelineValidationService.render_and_probe_mp4(
+        output_dir=str(out_dir),
+        export_id="exp_title_text",
+        fps=24,
+        resolution="320x240",
+        clips=[_clip(str(first), 2.0, start=0.0)],
+        title_card={"title": "THÁM TỬ CONAN", "duration_seconds": 2.0},
+    )
+    assert meta["valid"] is True
+    assert abs(meta["duration_seconds"] - 4.0) < 0.3
+
+    # Extract a video frame at t=1.0s (during the title card segment)
+    frame_path = tmp_path / "frame_title.png"
+    cmd = [
+        "ffmpeg", "-v", "error", "-y", "-ss", "1.0", "-i", out_path,
+        "-vframes", "1", "-f", "image2", str(frame_path),
+    ]
+    subprocess.run(cmd, check=True)
+    assert frame_path.is_file()
+
+    with Image.open(frame_path) as img:
+        assert img.size == (320, 240)
+        extrema = img.getextrema()
+        # Frame at t=1.0s must not be pure black; white title text must be present
+        assert any(ch_max > 180 for _ch_min, ch_max in extrema)
+
+
+@needs_ffmpeg
+def test_render_shifts_subtitles_by_title_card_duration(tmp_path: Path) -> None:
+    first = tmp_path / "a.mp4"
+    _make_video(first, "320x240", 24, 4)
+    out_dir = tmp_path / "out"
+    sub_text = "1\n00:00:00,000 --> 00:00:02,000\nDialogue at clip start\n"
+
+    out_path, _size, _sha, _args, meta = TimelineValidationService.render_and_probe_mp4(
+        output_dir=str(out_dir),
+        export_id="exp_sub_shift",
+        fps=24,
+        resolution="320x240",
+        clips=[_clip(str(first), 3.0, start=0.0)],
+        title_card={"title": "SRT intro", "duration_seconds": 2.0},
+        subtitle_content=sub_text,
+        subtitle_format="srt",
+    )
+    assert meta["valid"] is True
+
+    # Extract embedded subtitle stream as SRT to verify shifted timecode
+    extract_cmd = ["ffmpeg", "-v", "error", "-y", "-i", out_path, "-f", "srt", "-"]
+    res = subprocess.run(extract_cmd, capture_output=True, text=True, check=True)
+    # The cue originally at 00:00:00 -> 00:00:02 must be shifted by 2.0s to 00:00:02 -> 00:00:04
+    assert "00:00:02,000 --> 00:00:04,000" in res.stdout
+    assert "Dialogue at clip start" in res.stdout

@@ -425,7 +425,14 @@ async def test_timeline_title_card_duration_parse_error_is_422(client: AsyncClie
     for value in ("abc", [1], -1, 1e9):
         response = await _assemble(client, pid, custom_clips=[], title_card={"duration_seconds": value})
         assert response.status_code == 422, (value, response.text)
-    ok = await _assemble(client, pid, custom_clips=[], title_card={"duration_seconds": "2.5"})
+    too_short = await _assemble(
+        client, pid, custom_clips=[], title_card={"title": "Opening", "duration_seconds": 0.0004}
+    )
+    assert too_short.status_code == 422, too_short.text
+
+    ok = await _assemble(
+        client, pid, custom_clips=[], title_card={"title": "Opening", "duration_seconds": "2.5"}
+    )
     assert ok.status_code == 201, ok.text
     assert ok.json()["total_duration_seconds"] == 2.5
 

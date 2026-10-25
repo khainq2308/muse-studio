@@ -561,7 +561,7 @@ def test_render_can_be_cancelled_and_kills_the_child(tmp_path: Path, monkeypatch
     marker = tmp_path / "child_started"
     sleeper = [sys.executable, "-c", f"import pathlib,time; pathlib.Path({str(marker)!r}).touch(); time.sleep(60)"]
 
-    def fake_plan(cls, clips, output_path, fps, resolution):
+    def fake_plan(cls, clips, output_path, fps, resolution, **_kwargs):
         Path(output_path).write_bytes(b"partial")
         return ExportPlan(args=sleeper, expected_duration=1.0, width=320, height=240, fps=24)
 

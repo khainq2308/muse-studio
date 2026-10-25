@@ -300,7 +300,6 @@ test.describe("Timeline Editor module", () => {
     await expect(skipped).toContainText(/Không có|Will not include/);
     await expect(skipped.getByRole("listitem")).toHaveText([
       "âm thanh của clip (MP4 mang một track AAC câm)",
-      "phụ đề",
       "track âm thanh (nhạc nền)",
     ]);
 
@@ -308,7 +307,7 @@ test.describe("Timeline Editor module", () => {
     const status = page.getByTestId("export-job-status");
     await expect(status).toHaveAttribute("data-state", "succeeded");
     await expect(status).toContainText("Thành công");
-    await expect(status).toContainText("subtitles, audio_tracks");
+    await expect(status).toContainText("audio_tracks");
 
     const launches = requests.filter((r) => r.method === "POST" && r.pathname === base);
     expect(launches.map((r) => r.body)).toEqual([

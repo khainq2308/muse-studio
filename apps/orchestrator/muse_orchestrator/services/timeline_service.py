@@ -1,5 +1,6 @@
 from __future__ import annotations
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -22,6 +23,63 @@ ASPECT_RESOLUTION_MAP: dict[str, str] = {
 }
 
 _SAFE_RES_RE = re.compile(r"^\d{2,4}x\d{2,4}$")
+
+_FONT_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)), "assets", "fonts", "NotoSans-Bold.ttf"
+)
+
+MAX_TITLE_CARD_TEXT_CHARS = 2000
+
+
+@dataclass(frozen=True)
+class TitleCardConfig:
+    duration_seconds: float
+    text: str
+
+
+def normalize_title_card(value: Any) -> TitleCardConfig:
+    """Validate title metadata consistently across API, planner and renderer.
+
+    Legacy title metadata without a duration remains valid but inactive.
+    A positive duration requires non-empty title text.
+    """
+    if value is None:
+        return TitleCardConfig(duration_seconds=0.0, text="")
+    if not isinstance(value, dict):
+        raise ValueError("title_card must be an object.")
+
+    raw_duration = value.get("duration_seconds", 0.0)
+    if isinstance(raw_duration, bool):
+        raise ValueError("title_card.duration_seconds must be a finite number between 0 and 60 seconds.")
+    try:
+        duration = float(raw_duration)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("title_card.duration_seconds must be a finite number between 0 and 60 seconds.") from exc
+    if not math.isfinite(duration) or duration < 0 or duration > 60:
+        raise ValueError("title_card.duration_seconds must be between 0 and 60.")
+
+    text_candidates: list[str] = []
+    for key in ("title", "text"):
+        raw_text = value.get(key)
+        if raw_text is None:
+            continue
+        if not isinstance(raw_text, str):
+            raise ValueError(f"title_card.{key} must be a string.")
+        if len(raw_text) > MAX_TITLE_CARD_TEXT_CHARS:
+            raise ValueError(
+                f"title_card.{key} must be at most {MAX_TITLE_CARD_TEXT_CHARS} characters."
+            )
+        text_candidates.append(raw_text.strip())
+
+    text = next((candidate for candidate in text_candidates if candidate), "")
+    if duration > 0 and not text:
+        raise ValueError("title_card.title or title_card.text is required when duration_seconds is positive.")
+
+    normalized_duration = round(duration, 3)
+    if duration > 0 and normalized_duration == 0:
+        raise ValueError("title_card.duration_seconds must be 0 or at least 0.001 seconds.")
+
+    return TitleCardConfig(duration_seconds=normalized_duration, text=text)
 
 # Thresholds shared with analyze_clips_and_detect_anomalies.
 _GAP_TOLERANCE_SECONDS = 0.05
@@ -111,6 +169,8 @@ class ExportPlan:
     width: int
     height: int
     fps: int
+    has_subtitles: bool = False
+    has_title_card: bool = False
     notes: list[str] = field(default_factory=list)
 
 
@@ -195,6 +255,9 @@ class TimelineValidationService:
         resolution: str,
         *,
         probe_budget_seconds: float | None = None,
+        title_card: dict[str, Any] | None = None,
+        title_image_path: str | None = None,
+        subtitle_path: str | None = None,
     ) -> ExportPlan:
         """
         Build an FFmpeg argv (list[str], never a shell string) that assembles the real clips:
@@ -204,6 +267,8 @@ class TimelineValidationService:
         whose length equals that overlap; any other overlap raises ExportError, so the rendered
         duration always matches the timeline instead of silently growing.
 
+        Title card (if present) is rendered as the intro segment at the start of the timeline.
+        Subtitles (if provided) are embedded as a mov_text subtitle track.
         Clip audio is not mixed: the output carries a silent AAC track. Callers must tell the
         user about every timeline feature that is not rendered.
 
@@ -310,6 +375,35 @@ class TimelineValidationService:
             state["acc"], state["last"] = out, duration
 
         notes: list[str] = []
+
+        try:
+            title_config = normalize_title_card(title_card)
+        except ValueError as exc:
+            raise ExportError(str(exc)) from exc
+        title_dur = title_config.duration_seconds
+        has_title_card = False
+
+        if title_dur > 0:
+            if not title_image_path or not os.path.isfile(title_image_path):
+                raise ExportError(
+                    "Title card has a positive duration but no rendered title image; refusing to export a blank intro."
+                )
+            idx = state["inputs"]
+            state["inputs"] += 1
+            inputs.extend([
+                "-protocol_whitelist", "file,pipe",
+                "-loop", "1", "-t", f"{title_dur:.3f}",
+                "-i", title_image_path,
+            ])
+            label = next_label("tc")
+            filters.append(
+                f"[{idx}:v]setpts=PTS-STARTPTS,scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={safe_fps},format=yuv420p[{label}]"
+            )
+            append_segment(label, title_dur, 0.0)
+            has_title_card = True
+            notes.append("title_card_rendered")
+
         for position, clip in enumerate(clips, start=1):
             duration = max(0.1, round(float(clip.effective_duration), 3))
             if duration > max_duration or abs(clip.trim_start) > max_duration:
@@ -332,11 +426,12 @@ class TimelineValidationService:
             requested = max(0.0, float(clip.transition_duration)) if wants_dissolve else 0.0
             dissolve = requested
 
-            if clip.start_time is not None:
+            clip_start_time = (float(clip.start_time) + title_dur) if clip.start_time is not None else None
+            if clip_start_time is not None:
                 # Where the clip must start relative to what has been laid out so far:
                 # > 0 is a real gap on the timeline, < 0 is an overlap with the previous clip.
                 # The transition is not part of the gap; it only exists where clips overlap.
-                lead = round(float(clip.start_time) - state["end"], 3)
+                lead = round(clip_start_time - state["end"], 3)
                 if state["end"] + lead > max_duration:
                     raise ExportError(
                         f"Clip #{position} bắt đầu sau giới hạn export {max_duration:.0f}s."
@@ -385,6 +480,17 @@ class TimelineValidationService:
                 trim_start=clip.trim_start,
             )), duration, dissolve)
 
+        has_subtitles = False
+        sub_idx: int | None = None
+        if subtitle_path and os.path.isfile(subtitle_path):
+            sub_idx = state["inputs"]
+            state["inputs"] += 1
+            if title_dur > 0:
+                inputs.extend(["-itsoffset", f"{title_dur:.3f}"])
+            inputs.extend(["-protocol_whitelist", "file,pipe", "-i", subtitle_path])
+            has_subtitles = True
+            notes.append("subtitles_embedded")
+
         expected = round(float(state["end"]), 3)
         if expected > max_duration:
             raise ExportError(f"Timeline dài hơn giới hạn export {max_duration:.0f}s.")
@@ -400,19 +506,35 @@ class TimelineValidationService:
             "-filter_complex", ";".join(filters),
             "-map", f"[{state['acc']}]",
             "-map", f"{audio_idx}:a",
+        ]
+        if sub_idx is not None:
+            args.extend(["-map", f"{sub_idx}:s", "-c:s", "mov_text"])
+        args.extend([
             "-c:v", "libx264", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "128k",
             "-movflags", "+faststart",
             "-t", f"{expected:.3f}",
             output_path,
-        ]
+        ])
         return ExportPlan(
             args=args,
             expected_duration=expected,
             width=width,
             height=height,
             fps=safe_fps,
+            has_subtitles=has_subtitles,
+            has_title_card=has_title_card,
             notes=notes,
+        )
+
+    @staticmethod
+    def _accepts_kwarg(function: Any, name: str) -> bool:
+        try:
+            parameters = inspect.signature(function).parameters
+        except (TypeError, ValueError):
+            return True
+        return name in parameters or any(
+            parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in parameters.values()
         )
 
     @staticmethod
@@ -546,6 +668,17 @@ class TimelineValidationService:
             if audio.get("codec_name") != "aac":
                 problems.append(f"Audio codec is {audio.get('codec_name')!r}, expected 'aac'.")
 
+        subtitle = next((s for s in streams if s.get("codec_type") == "subtitle"), None)
+        if plan.has_subtitles:
+            if subtitle is None:
+                problems.append("Output has no subtitle stream.")
+            else:
+                meta["subtitle_codec"] = subtitle.get("codec_name")
+                if subtitle.get("codec_name") != "mov_text":
+                    problems.append(f"Subtitle codec is {subtitle.get('codec_name')!r}, expected 'mov_text'.")
+        elif subtitle is not None:
+            meta["subtitle_codec"] = subtitle.get("codec_name")
+
         try:
             duration = float((payload.get("format") or {}).get("duration"))
         except (TypeError, ValueError):
@@ -571,6 +704,110 @@ class TimelineValidationService:
         meta["valid"] = not problems
         return meta
 
+    @staticmethod
+    def render_title_card_image(
+        width: int,
+        height: int,
+        text: str,
+        output_path: str,
+        *,
+        font_path: str | None = None,
+    ) -> None:
+        """Render a centered title on black, wrapping and shrinking by measured pixel bounds."""
+        from PIL import Image, ImageDraw, ImageFont
+
+        if not text.strip():
+            raise ValueError("Title card text must not be empty.")
+        if len(text) > MAX_TITLE_CARD_TEXT_CHARS:
+            raise ValueError(
+                f"Title card text exceeds {MAX_TITLE_CARD_TEXT_CHARS} characters."
+            )
+        if width < 16 or height < 16:
+            raise ValueError("Title card dimensions must be at least 16×16 pixels.")
+
+        img = Image.new("RGB", (width, height), color=(0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        fpath = font_path or _FONT_PATH
+        max_text_width = max(1, int(width * 0.86))
+        max_text_height = max(1, int(height * 0.72))
+
+        def get_font(size: int):
+            if fpath and os.path.isfile(fpath):
+                try:
+                    return ImageFont.truetype(fpath, size)
+                except OSError:
+                    pass
+            return ImageFont.load_default()
+
+        def wrap_paragraph(paragraph: str, font: Any) -> list[str]:
+            words = paragraph.split()
+            if not words:
+                return [""]
+            lines: list[str] = []
+            current = ""
+
+            for word in words:
+                # Split unbroken strings too; wrapping by character count would still clip
+                # wide glyphs and does not adapt to the selected output resolution.
+                if draw.textlength(word, font=font) > max_text_width:
+                    if current:
+                        lines.append(current)
+                        current = ""
+                    piece = ""
+                    for character in word:
+                        candidate = piece + character
+                        if piece and draw.textlength(candidate, font=font) > max_text_width:
+                            lines.append(piece)
+                            piece = character
+                        else:
+                            piece = candidate
+                    current = piece
+                    continue
+
+                candidate = word if not current else f"{current} {word}"
+                if not current or draw.textlength(candidate, font=font) <= max_text_width:
+                    current = candidate
+                else:
+                    lines.append(current)
+                    current = word
+
+            if current:
+                lines.append(current)
+            return lines
+
+        normalized_text = text.replace("\r\n", "\n").replace("\r", "\n")
+        font_size = max(16, min(120, int(height * 0.055)))
+        while True:
+            font = get_font(font_size)
+            spacing = max(2, int(font_size * 0.22))
+            lines = [
+                line
+                for paragraph in normalized_text.split("\n")
+                for line in wrap_paragraph(paragraph, font)
+            ]
+            wrapped_text = "\n".join(lines) or text
+            bbox = draw.multiline_textbbox(
+                (0, 0), wrapped_text, font=font, spacing=spacing, align="center"
+            )
+            text_width = bbox[2] - bbox[0]
+            text_height = bbox[3] - bbox[1]
+            if text_width <= max_text_width and text_height <= max_text_height:
+                break
+            if font_size <= 8:
+                raise ValueError("Title card text does not fit within the safe frame.")
+            font_size = max(8, font_size - 2)
+
+        draw.multiline_text(
+            (width // 2, height // 2),
+            wrapped_text,
+            fill=(255, 255, 255),
+            font=font,
+            anchor="mm",
+            spacing=spacing,
+            align="center",
+        )
+        img.save(output_path, format="PNG")
+
     @classmethod
     def render_and_probe_mp4(
         cls,
@@ -580,6 +817,9 @@ class TimelineValidationService:
         fps: int,
         resolution: str,
         clips: list[ExportClip],
+        title_card: dict[str, Any] | None = None,
+        subtitle_content: str | None = None,
+        subtitle_format: str = "srt",
         cancel_event: threading.Event | None = None,
         timeout_seconds: float | None = None,
     ) -> tuple[str, int, str, list[str], dict[str, Any]]:
@@ -602,57 +842,108 @@ class TimelineValidationService:
 
         os.makedirs(output_dir, exist_ok=True)
         out_path = os.path.join(output_dir, f"{export_id}.mp4")
-        plan = cls.build_export_plan(clips, out_path, fps, resolution)
 
-        deadline = float(timeout_seconds) if timeout_seconds is not None else _FFMPEG_TIMEOUT_SECONDS
-        try:
-            returncode, stderr = cls._run_render(plan.args, deadline, cancel_event)
-        except subprocess.TimeoutExpired as exc:
-            cls._discard(out_path)
-            raise ExportError("FFmpeg bị quá thời gian khi export.", status_code=504, ffmpeg_args=plan.args) from exc
-        except ExportCanceledError as exc:
-            cls._discard(out_path)
-            exc.ffmpeg_args = plan.args
-            raise
-        except OSError as exc:
-            cls._discard(out_path)
-            raise ExportError(
-                f"Không chạy được FFmpeg: {type(exc).__name__}.", status_code=503, ffmpeg_args=plan.args
-            ) from exc
-
-        if returncode != 0 or not os.path.isfile(out_path):
-            cls._discard(out_path)
-            raise ExportError(
-                f"FFmpeg export thất bại (exit {returncode}): {cls._stderr_tail(stderr)}",
-                ffmpeg_args=plan.args,
-            )
-        if cancel_event is not None and cancel_event.is_set():
-            cls._discard(out_path)
-            raise ExportCanceledError(ffmpeg_args=plan.args)
+        sub_path: str | None = None
+        title_img_path: str | None = None
 
         try:
-            probe_meta = cls.verify_output(out_path, plan)
-        except ExportError:
-            # The hardened verifier raises instead of returning valid=False; do not leave the
-            # rejected MP4 on disk.
-            cls._discard(out_path)
-            raise
-        probe_meta["notes"] = plan.notes
-        if not probe_meta["valid"]:
-            cls._discard(out_path)
-            raise ExportError(
-                "File export không vượt qua kiểm tra FFprobe: " + "; ".join(probe_meta["problems"]),
-                ffmpeg_args=plan.args,
-                probe_meta=probe_meta,
+            if subtitle_content and subtitle_content.strip():
+                safe_ext = "vtt" if str(subtitle_format).lower() in ("vtt", "webvtt") else "srt"
+                sub_path = os.path.join(output_dir, f".{export_id}_sub.{safe_ext}")
+                try:
+                    with open(sub_path, "w", encoding="utf-8") as f:
+                        f.write(subtitle_content)
+                except OSError as exc:
+                    raise ExportError(f"Không thể ghi file phụ đề tạm thời: {exc}", status_code=500) from exc
+
+            try:
+                title_config = normalize_title_card(title_card)
+            except ValueError as exc:
+                raise ExportError(str(exc), status_code=422) from exc
+
+            if title_config.duration_seconds > 0:
+                safe_res = cls.resolve_resolution("", resolution)
+                w, h = (int(v) for v in safe_res.split("x"))
+                title_img_path = os.path.join(output_dir, f".{export_id}_title.png")
+                try:
+                    cls.render_title_card_image(w, h, title_config.text, title_img_path)
+                except ValueError as exc:
+                    raise ExportError(f"Không thể render ảnh title card: {exc}", status_code=422) from exc
+                except Exception as exc:
+                    raise ExportError(
+                        f"Không thể render ảnh title card: {type(exc).__name__}.", status_code=500
+                    ) from exc
+
+            plan_kwargs: dict[str, Any] = {}
+            if cls._accepts_kwarg(cls.build_export_plan, "title_card") and title_card:
+                plan_kwargs["title_card"] = title_card
+            if cls._accepts_kwarg(cls.build_export_plan, "title_image_path") and title_img_path:
+                plan_kwargs["title_image_path"] = title_img_path
+            if cls._accepts_kwarg(cls.build_export_plan, "subtitle_path") and sub_path:
+                plan_kwargs["subtitle_path"] = sub_path
+
+            plan = cls.build_export_plan(
+                clips,
+                out_path,
+                fps,
+                resolution,
+                **plan_kwargs,
             )
 
-        digest = hashlib.sha256()
-        size = 0
-        with open(out_path, "rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(chunk)
-                size += len(chunk)
-        return out_path, size, digest.hexdigest(), plan.args, probe_meta
+            deadline = float(timeout_seconds) if timeout_seconds is not None else _FFMPEG_TIMEOUT_SECONDS
+            try:
+                returncode, stderr = cls._run_render(plan.args, deadline, cancel_event)
+            except subprocess.TimeoutExpired as exc:
+                cls._discard(out_path)
+                raise ExportError("FFmpeg bị quá thời gian khi export.", status_code=504, ffmpeg_args=plan.args) from exc
+            except ExportCanceledError as exc:
+                cls._discard(out_path)
+                exc.ffmpeg_args = plan.args
+                raise
+            except OSError as exc:
+                cls._discard(out_path)
+                raise ExportError(
+                    f"Không chạy được FFmpeg: {type(exc).__name__}.", status_code=503, ffmpeg_args=plan.args
+                ) from exc
+
+            if returncode != 0 or not os.path.isfile(out_path):
+                cls._discard(out_path)
+                raise ExportError(
+                    f"FFmpeg export thất bại (exit {returncode}): {cls._stderr_tail(stderr)}",
+                    ffmpeg_args=plan.args,
+                )
+            if cancel_event is not None and cancel_event.is_set():
+                cls._discard(out_path)
+                raise ExportCanceledError(ffmpeg_args=plan.args)
+
+            try:
+                probe_meta = cls.verify_output(out_path, plan)
+            except ExportError:
+                # The hardened verifier raises instead of returning valid=False; do not leave the
+                # rejected MP4 on disk.
+                cls._discard(out_path)
+                raise
+            probe_meta["notes"] = plan.notes
+            if not probe_meta["valid"]:
+                cls._discard(out_path)
+                raise ExportError(
+                    "File export không vượt qua kiểm tra FFprobe: " + "; ".join(probe_meta["problems"]),
+                    ffmpeg_args=plan.args,
+                    probe_meta=probe_meta,
+                )
+
+            digest = hashlib.sha256()
+            size = 0
+            with open(out_path, "rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+                    size += len(chunk)
+            return out_path, size, digest.hexdigest(), plan.args, probe_meta
+        finally:
+            if sub_path and os.path.exists(sub_path):
+                cls._discard(sub_path)
+            if title_img_path and os.path.exists(title_img_path):
+                cls._discard(title_img_path)
 
     @staticmethod
     def _run_render(

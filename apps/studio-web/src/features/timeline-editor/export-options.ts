@@ -35,18 +35,13 @@ export type SkippedExportFeature = "clip_audio" | "title_card" | "subtitles" | "
 export function skippedExportFeatures(timeline: TimelineSequence): SkippedExportFeature[] {
   const manifest = timeline.manifest;
   const features: SkippedExportFeature[] = ["clip_audio"];
-  if (manifest.title_card && Object.keys(manifest.title_card).length > 0) {
-    features.push("title_card");
-  }
-  if (manifest.has_subtitles) features.push("subtitles");
   if (manifest.audio_tracks.length > 0) features.push("audio_tracks");
   return features;
 }
 
 /**
- * Seconds the sequence reserves for a title card. The backend adds them to
- * `total_duration_seconds` (`assemble_timeline`), but the exporter does not render the title
- * card, so the MP4 is that much shorter than the sequence duration.
+ * Seconds the sequence reserves for a title card. Rendered as the intro segment
+ * at the start of the exported MP4 video.
  */
 export function titleCardSeconds(timeline: TimelineSequence): number {
   const value = Number(timeline.manifest.title_card?.duration_seconds ?? 0);

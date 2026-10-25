@@ -1,5 +1,4 @@
 from __future__ import annotations
-import math
 import uuid
 from dataclasses import asdict
 from typing import Any, Literal
@@ -83,18 +82,11 @@ class TimelineAssembleIn(BaseModel):
 
     @field_validator("title_card")
     @classmethod
-    def _validate_title_card_duration(cls, value: dict[str, Any]) -> dict[str, Any]:
+    def _validate_title_card(cls, value: dict[str, Any]) -> dict[str, Any]:
+        # Share validation with the renderer/planner and keep duration values canonical.
+        config = timeline_service.normalize_title_card(value)
         if "duration_seconds" in value:
-            raw = value["duration_seconds"]
-            if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
-                raise ValueError("title_card.duration_seconds must be a number.")
-            try:
-                duration = float(raw)
-            except ValueError as exc:
-                raise ValueError("title_card.duration_seconds must be a number.") from exc
-            if not math.isfinite(duration) or duration < 0 or duration > 60:
-                raise ValueError("title_card.duration_seconds must be between 0 and 60.")
-            value = {**value, "duration_seconds": duration}
+            return {**value, "duration_seconds": config.duration_seconds}
         return value
 
 
@@ -631,14 +623,9 @@ async def _resolve_export_clips(
     return clips, unresolved
 
 
-def _unsupported_export_features(seq: TimelineSequenceRecord) -> list[str]:
+def _unsupported_export_features(manifest: dict[str, Any]) -> list[str]:
     """Timeline features the exporter does not render yet, so the caller is never misled."""
-    manifest = seq.manifest_json or {}
     features = ["clip_audio"]  # output always carries a silent AAC track, clip audio is not mixed
-    if manifest.get("title_card"):
-        features.append("title_card")
-    if manifest.get("has_subtitles"):
-        features.append("subtitles")
     if manifest.get("audio_tracks"):
         features.append("audio_tracks")
     return features
@@ -682,7 +669,8 @@ async def launch_ffmpeg_export(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Timeline vượt giới hạn export {timeline_service.MAX_EXPORT_CLIPS} clip.",
         )
-    unsupported = _unsupported_export_features(seq)
+    normalized_manifest = await _normalize_timeline_manifest(seq, repository)
+    unsupported = _unsupported_export_features(normalized_manifest)
 
     export_id = f"exp_{uuid.uuid4().hex[:10]}"
     job = ExportJobRecord(
@@ -696,7 +684,7 @@ async def launch_ffmpeg_export(
         video_codec="h264",
         audio_codec="aac",
         manifest_snapshot_json={
-            **(seq.manifest_json or {}),
+            **normalized_manifest,
             # The worker renders from this resolved plan instead of re-reading
             # the timeline; a clip file deleted after launch fails the render.
             "resolved_clips": [asdict(clip) for clip in clips],

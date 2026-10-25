@@ -121,7 +121,7 @@
     "warnings": "Assembly warnings ({{count}})",
     "noClips": "No video clips in this sequence yet. Generate and select shot takes in the Shot stage, then re-assemble.",
     "allRemoved": "Every clip was removed from the draft.",
-    "subtitles": "Subtitles saved ({{format}}) · not rendered into MP4",
+    "subtitles": "Subtitles saved ({{format}}) · embedded into MP4",
     "audio": "Export audio: a silent AAC track. Shot audio is not included in the MP4.",
     "audioTracks": "Audio track entries saved with this timeline (metadata only, not mixed into the MP4): {{tracks}}",
     "audioTrack": "{{name}} ({{type}} · fade in {{fadeIn}}s · out {{fadeOut}}s · {{level}})",
@@ -142,7 +142,7 @@
     "bgmVolume": "BGM volume (0.0 – 1.0)",
     "subtitleFormat": "Subtitle format",
     "subtitleCues": "Subtitle cues (optional SRT / VTT content)",
-    "subtitleNote": "Subtitles are saved with the timeline; MP4 export does not burn in or embed them yet.",
+    "subtitleNote": "Subtitles are saved with the timeline and embedded into the MP4 export (mov_text).",
     "subtitlePlaceholderLine": "Opening scene dialogue..."
   },
   "features": {
@@ -156,7 +156,7 @@
     "contentsClips_other": "{{count}} video clips in timeline order, with their trims and gaps (as black); a cross dissolve is shortened if it is longer than a neighbouring clip",
     "contentsFormat": "{{resolution}} at {{fps}} fps",
     "contentsAudio": "a silent audio track",
-    "titleNote": "MP4 about {{seconds}}s: the {{title}}s title card is not rendered",
+    "titleNote": "MP4 about {{seconds}}s (includes {{title}}s title card at the start)",
     "statusLoading": "Loading export job status…",
     "statusStale": " Status shown below may be out of date.",
     "statusRetry": "Retry status check",

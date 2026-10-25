@@ -7,6 +7,9 @@ where = ["."]
 include = ["muse_orchestrator*"]
 exclude = ["migrations*"]
 
+[tool.setuptools.package-data]
+"muse_orchestrator" = ["assets/fonts/*"]
+
 [project]
 name = "muse-orchestrator"
 version = "0.1.0"
@@ -26,6 +29,7 @@ dependencies = [
     "muse-media>=0.1.0",
     "cryptography>=43.0.1",
     "python-multipart>=0.0.12",
+    "pillow>=10.4",
 ]
 
 [project.optional-dependencies]

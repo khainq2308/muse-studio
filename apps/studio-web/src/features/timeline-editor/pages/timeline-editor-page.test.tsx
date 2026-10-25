@@ -230,7 +230,7 @@ describe("TimelineEditorPage honest sequence view", () => {
 
     const lanes = screen.getAllByTestId("timeline-subtitle-lane");
     expect(lanes).toHaveLength(1);
-    expect(lanes[0]).toHaveTextContent("Phụ đề SRT đã lưu · không render vào MP4");
+    expect(lanes[0]).toHaveTextContent("Phụ đề SRT đã lưu · được nhúng vào MP4");
     expect(screen.queryByText(/Cue #/)).toBeNull();
   });
 

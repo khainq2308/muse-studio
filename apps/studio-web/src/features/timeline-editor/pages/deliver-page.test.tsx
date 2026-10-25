@@ -232,7 +232,7 @@ describe("DeliverPage preflight", () => {
     ).toBeInTheDocument();
   });
 
-  it("explains that the title card time is not in the MP4", async () => {
+  it("explains that the title card is included in the MP4", async () => {
     const timeline = makeThreeClipTimeline();
     timeline.manifest.title_card = { text: "Episode 1", duration_seconds: 3 };
     timeline.total_duration_seconds = 16;
@@ -241,7 +241,7 @@ describe("DeliverPage preflight", () => {
     await advance(0);
 
     expect(screen.getByTestId("export-duration-note")).toHaveTextContent(
-      "MP4 dài khoảng 13s: title card 3s không được render",
+      "MP4 dài khoảng 16s (đã gồm title card 3s ở đầu video)",
     );
   });
 
@@ -265,8 +265,8 @@ describe("DeliverPage preflight", () => {
 
     const skipped = screen.getByTestId("export-skipped-features");
     expect(skipped).toHaveTextContent(/âm thanh của clip/);
-    expect(skipped).toHaveTextContent(/phụ đề/);
     expect(skipped).toHaveTextContent(/track âm thanh/);
+    expect(skipped).not.toHaveTextContent(/phụ đề/);
     expect(skipped).not.toHaveTextContent(/title card/);
     expect(callsTo(fetchMock, "POST", EXPORTS_PATH)).toHaveLength(0);
   });

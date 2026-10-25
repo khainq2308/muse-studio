@@ -179,6 +179,16 @@ async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, A
             render = TimelineValidationService.render_and_probe_mp4
             if _accepts_kwarg(render, "cancel_event"):
                 render_kwargs["cancel_event"] = cancel_event
+            if _accepts_kwarg(render, "title_card") and manifest.get("title_card"):
+                render_kwargs["title_card"] = manifest["title_card"]
+            if (
+                _accepts_kwarg(render, "subtitle_content")
+                and manifest.get("has_subtitles")
+                and manifest.get("subtitle_content")
+            ):
+                render_kwargs["subtitle_content"] = manifest["subtitle_content"]
+                if _accepts_kwarg(render, "subtitle_format"):
+                    render_kwargs["subtitle_format"] = manifest.get("subtitle_format", "srt")
             render_future = asyncio.ensure_future(asyncio.to_thread(render, **render_kwargs))
             try:
                 out_path, size_bytes, sha256_hex, ffmpeg_args, probe_meta = await asyncio.shield(
