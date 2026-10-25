@@ -673,6 +673,33 @@ describe("ShotBoardPage workspace navigation", () => {
     ).toHaveFocus();
   });
 
+  it("closes the shot workspace and switches to storyboard when pressing Escape", async () => {
+    const user = userEvent.setup();
+    stubApi(boardHandler());
+    const { onNavigate } = mount({ shot: "shot-1" });
+
+    expect(await screen.findByTestId("shot-workspace-shot-1")).toBeInTheDocument();
+
+    // Pressing Escape while not in an input returns to the storyboard
+    await user.keyboard("{Escape}");
+    expect(onNavigate).toHaveBeenLastCalledWith(
+      { shot: "shot-1", tab: undefined, layout: "board" },
+      { replace: true },
+    );
+
+    // If typing in an input, Escape does not navigate away
+    cleanup();
+    const { onNavigate: onNavigate2 } = mount({ shot: "shot-1" });
+    const composer = within(await screen.findByTestId("shot-composer"));
+    const actionInput = composer.getByRole("textbox", { name: "Mô tả hành động của shot" });
+    await user.click(actionInput);
+    await user.keyboard("{Escape}");
+    expect(onNavigate2).not.toHaveBeenCalledWith(
+      expect.objectContaining({ layout: "board" }),
+      expect.anything(),
+    );
+  });
+
   it("opens batch launch in a dialog from the storyboard dock", async () => {
     const user = userEvent.setup();
     const base = boardHandler();
