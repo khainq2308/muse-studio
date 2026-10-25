@@ -134,15 +134,15 @@ describe("ProjectModuleRoute", () => {
     expect(screen.queryByTestId("project-module-placeholder")).toBeNull();
   });
 
-  it("composes project settings with the project's backups and assets", () => {
+  it("composes project settings with the project's backups and assets", async () => {
     mocks.params = { projectId: "project-a", module: "settings" };
     render(<ProjectModuleRoute />);
 
-    expect(screen.getByTestId("project-settings-stub").textContent).toBe("project-a");
-    expect(screen.getByTestId("project-data-stub").textContent).toBe("project-a");
+    expect((await screen.findByTestId("project-settings-stub")).textContent).toBe("project-a");
+    expect((await screen.findByTestId("project-data-stub")).textContent).toBe("project-a");
   });
 
-  it("renders the Workflow Automation and Timeline & Export modules", () => {
+  it("renders the Workflow Automation and Timeline & Export modules", async () => {
     for (const [module, testId] of [
       ["workflow-canvas", "workflow-canvas-stub"],
       ["timeline-editor", "timeline-editor-stub"],
@@ -150,7 +150,7 @@ describe("ProjectModuleRoute", () => {
     ] as const) {
       mocks.params = { projectId: "project-a", module };
       const { unmount } = render(<ProjectModuleRoute />);
-      expect(screen.getByTestId(testId).textContent).toBe("project-a");
+      expect((await screen.findByTestId(testId)).textContent).toBe("project-a");
       unmount();
     }
   });
@@ -160,7 +160,7 @@ describe("ProjectModuleRoute", () => {
     mocks.blocker = { status: "blocked", proceed: vi.fn(), reset: vi.fn() };
     render(<ProjectModuleRoute />);
 
-    const dialog = screen.getByRole("alertdialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent(/Rời stage Dựng và bỏ thay đổi\?/);
     screen.getByRole("button", { name: "Bỏ thay đổi và rời đi" }).click();
     expect(mocks.blocker.proceed).toHaveBeenCalledTimes(1);

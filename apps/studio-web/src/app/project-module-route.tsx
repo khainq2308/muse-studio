@@ -1,6 +1,6 @@
 import { useBlocker, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
-import { useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,19 +11,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import ModuleLoadingFallback from "@/app/module-loading-fallback";
 import NotFoundPage from "@/app/not-found-page";
 import { isProjectModule } from "@/app/project-modules";
 import { useProjects } from "@/entities/project/api";
-import { ProjectSettingsPage } from "@/features/projects";
 import QueueMonitorPage from "@/features/queue-monitor";
 import ScriptStudioPage, { type ScriptStudioView } from "@/features/script-studio";
 import ShotBoardPage, {
   type ShotBoardNavigateOptions,
   type ShotBoardSearch,
 } from "@/features/shot-board";
-import { ProjectDataPage } from "@/features/system-ops";
-import TimelineEditorPage, { DeliverPage } from "@/features/timeline-editor";
-import WorkflowCanvasPage from "@/features/workflow-canvas";
+
+const WorkflowCanvasPage = lazy(() => import("@/features/workflow-canvas"));
+const TimelineEditorPage = lazy(() =>
+  import("@/features/timeline-editor").then((m) => ({ default: m.default })),
+);
+const DeliverPage = lazy(() =>
+  import("@/features/timeline-editor").then((m) => ({ default: m.DeliverPage })),
+);
+const ProjectSettingsPage = lazy(() =>
+  import("@/features/projects").then((m) => ({ default: m.ProjectSettingsPage })),
+);
+const ProjectDataPage = lazy(() =>
+  import("@/features/system-ops").then((m) => ({ default: m.ProjectDataPage })),
+);
 
 export default function ProjectModuleRoute() {
   const { projectId, module } = useParams({ from: "/_shell/projects/$projectId/$module" });
@@ -63,27 +74,30 @@ export default function ProjectModuleRoute() {
   if (!isProjectModule(module)) return <NotFoundPage headingLevel={2} />;
 
   // Remount per project so no local UI state (filters, open editors) leaks across projects.
-  const content =
-    module === "script-studio" ? (
-      <ScriptStudioModule key={projectId} projectId={projectId} />
-    ) : module === "queue-monitor" ? (
-      <QueueMonitorPage key={projectId} projectId={projectId} />
-    ) : module === "shot-board" ? (
-      <ShotBoardModule key={projectId} projectId={projectId} />
-    ) : module === "workflow-canvas" ? (
-      <WorkflowCanvasPage key={projectId} projectId={projectId} />
-    ) : module === "timeline-editor" ? (
-      <EditStageModule key={projectId} projectId={projectId} />
-    ) : module === "deliver" ? (
-      <DeliverStageModule key={projectId} projectId={projectId} />
-    ) : (
-      <div key={projectId} className="space-y-8">
-        <ProjectSettingsPage projectId={projectId} />
-        <div className="border-t border-border pt-6">
-          <ProjectDataPage projectId={projectId} />
+  const content = (
+    <Suspense fallback={<ModuleLoadingFallback />}>
+      {module === "script-studio" ? (
+        <ScriptStudioModule key={projectId} projectId={projectId} />
+      ) : module === "queue-monitor" ? (
+        <QueueMonitorPage key={projectId} projectId={projectId} />
+      ) : module === "shot-board" ? (
+        <ShotBoardModule key={projectId} projectId={projectId} />
+      ) : module === "workflow-canvas" ? (
+        <WorkflowCanvasPage key={projectId} projectId={projectId} />
+      ) : module === "timeline-editor" ? (
+        <EditStageModule key={projectId} projectId={projectId} />
+      ) : module === "deliver" ? (
+        <DeliverStageModule key={projectId} projectId={projectId} />
+      ) : (
+        <div key={projectId} className="space-y-8">
+          <ProjectSettingsPage projectId={projectId} />
+          <div className="border-t border-border pt-6">
+            <ProjectDataPage projectId={projectId} />
+          </div>
         </div>
-      </div>
-    );
+      )}
+    </Suspense>
+  );
 
   // The project name, format and module navigation live in the app shell's project bar.
   return (
