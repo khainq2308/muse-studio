@@ -201,9 +201,10 @@ describe("ProjectModuleRoute", () => {
     mocks.blocker = { status: "idle", proceed: vi.fn(), reset: vi.fn() };
   });
 
-  it("only blocks navigation when dirty and leaving the script-studio module/project (allows ?view= query updates)", () => {
+  it("only blocks navigation when dirty and leaving the script-studio module/project (allows ?view= query updates)", async () => {
     mocks.params = { projectId: "project-a", module: "script-studio" };
     render(<ProjectModuleRoute />);
+    await screen.findByTestId("script-studio-stub");
 
     // While clean: nothing is blocked
     expect(
