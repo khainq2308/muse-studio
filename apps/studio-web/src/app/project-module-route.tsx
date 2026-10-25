@@ -15,13 +15,12 @@ import ModuleLoadingFallback from "@/app/module-loading-fallback";
 import NotFoundPage from "@/app/not-found-page";
 import { isProjectModule } from "@/app/project-modules";
 import { useProjects } from "@/entities/project/api";
-import QueueMonitorPage from "@/features/queue-monitor";
-import ScriptStudioPage, { type ScriptStudioView } from "@/features/script-studio";
-import ShotBoardPage, {
-  type ShotBoardNavigateOptions,
-  type ShotBoardSearch,
-} from "@/features/shot-board";
+import type { ScriptStudioView } from "@/features/script-studio";
+import type { ShotBoardNavigateOptions, ShotBoardSearch } from "@/features/shot-board";
 
+const QueueMonitorPage = lazy(() => import("@/features/queue-monitor"));
+const ScriptStudioPage = lazy(() => import("@/features/script-studio"));
+const ShotBoardPage = lazy(() => import("@/features/shot-board"));
 const WorkflowCanvasPage = lazy(() => import("@/features/workflow-canvas"));
 const TimelineEditorPage = lazy(() =>
   import("@/features/timeline-editor").then((m) => ({ default: m.default })),

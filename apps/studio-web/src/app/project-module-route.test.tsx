@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -127,30 +127,32 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("ProjectModuleRoute", () => {
-  it("remounts the queue monitor when the project changes", () => {
-    const { rerender, getByTestId } = render(<ProjectModuleRoute />);
+  it("remounts the queue monitor when the project changes", async () => {
+    const { rerender } = render(<ProjectModuleRoute />);
+    expect((await screen.findByTestId("queue-stub")).textContent).toBe("project-a");
+
     mocks.params = { projectId: "project-b", module: "queue-monitor" };
     rerender(<ProjectModuleRoute />);
 
-    expect(getByTestId("queue-stub").textContent).toBe("project-b");
-    expect(mocks.mounts).toEqual(["project-a", "project-b"]);
+    expect((await screen.findByTestId("queue-stub")).textContent).toBe("project-b");
+    await waitFor(() => expect(mocks.mounts).toEqual(["project-a", "project-b"]));
   });
 
-  it("renders the Shot Board module", () => {
+  it("renders the Shot Board module", async () => {
     mocks.params = { projectId: "project-a", module: "shot-board" };
     render(<ProjectModuleRoute />);
 
-    expect(screen.getByTestId("shot-board-stub").textContent).toBe("project-a");
+    expect((await screen.findByTestId("shot-board-stub")).textContent).toBe("project-a");
     expect(screen.queryByTestId("project-module-placeholder")).toBeNull();
     // Module navigation moved to the app shell's project bar (see shell/stage-nav.test.tsx).
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("renders the Script Studio module", () => {
+  it("renders the Script Studio module", async () => {
     mocks.params = { projectId: "project-a", module: "script-studio" };
     render(<ProjectModuleRoute />);
 
-    expect(screen.getByTestId("script-studio-stub").textContent).toBe("project-a");
+    expect((await screen.findByTestId("script-studio-stub")).textContent).toBe("project-a");
     expect(screen.queryByTestId("project-module-placeholder")).toBeNull();
   });
 
@@ -199,9 +201,10 @@ describe("ProjectModuleRoute", () => {
     mocks.blocker = { status: "idle", proceed: vi.fn(), reset: vi.fn() };
   });
 
-  it("only blocks navigation when dirty and leaving the script-studio module/project (allows ?view= query updates)", () => {
+  it("only blocks navigation when dirty and leaving the script-studio module/project (allows ?view= query updates)", async () => {
     mocks.params = { projectId: "project-a", module: "script-studio" };
     render(<ProjectModuleRoute />);
+    await screen.findByTestId("script-studio-stub");
 
     // While clean: nothing is blocked
     expect(
@@ -266,11 +269,11 @@ describe("ProjectModuleRoute", () => {
     expect(screen.queryByTestId("queue-stub")).toBeNull();
   });
 
-  it("does not claim the project is missing when the project list cannot be read", () => {
+  it("does not claim the project is missing when the project list cannot be read", async () => {
     mocks.projects = { isPending: false, isSuccess: false, data: undefined };
     render(<ProjectModuleRoute />);
 
     expect(screen.queryByRole("heading", { name: "Project not found" })).toBeNull();
-    expect(screen.getByTestId("queue-stub")).toBeTruthy();
+    expect(await screen.findByTestId("queue-stub")).toBeTruthy();
   });
 });

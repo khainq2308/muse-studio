@@ -15,8 +15,8 @@ import ProjectModuleRoute from "@/app/project-module-route";
 import RouteErrorPage from "@/app/route-error-page";
 import { isProjectModule, legacyModuleTarget } from "@/app/project-modules";
 import { validateProjectModuleSearch } from "@/app/project-search";
-import OverviewPage from "@/features/workspace-overview/pages/overview-page";
 
+const OverviewPage = lazy(() => import("@/features/workspace-overview/pages/overview-page"));
 const ProjectsPage = lazy(() => import("@/features/projects"));
 const ConnectionsPage = lazy(() => import("@/features/connections"));
 const SystemPage = lazy(() => import("@/features/system-ops"));
@@ -44,7 +44,11 @@ const shellRoute = createRoute({
 const indexRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/",
-  component: OverviewPage,
+  component: () => (
+    <Suspense fallback={<ModuleLoadingFallback />}>
+      <OverviewPage />
+    </Suspense>
+  ),
 });
 
 // Workspace-level tools: not scoped to one project, so they never sit under /projects/$projectId.

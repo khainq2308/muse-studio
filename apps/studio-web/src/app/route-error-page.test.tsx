@@ -24,8 +24,10 @@ afterEach(() => {
 });
 
 describe("RouteErrorPage", () => {
-  it("renders error title, description, error message, and link to home", () => {
-    render(<RouteErrorPage error={new Error("Canvas calculation failed")} />);
+  it("shows a generic error and recovery link without exposing exception details", () => {
+    render(
+      <RouteErrorPage error={new Error("Canvas calculation failed: secret=internal-token")} />,
+    );
 
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
@@ -34,9 +36,9 @@ describe("RouteErrorPage", () => {
     expect(
       screen.getByText("Đã xảy ra lỗi bất ngờ trong quá trình hiển thị giao diện."),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("route-error-message")).toHaveTextContent(
-      "Canvas calculation failed",
-    );
+    expect(screen.queryByText(/Canvas calculation failed/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/internal-token/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("route-error-message")).toBeNull();
 
     const homeLink = screen.getByTestId("route-error-home");
     expect(homeLink).toHaveAttribute("href", "/");
@@ -62,7 +64,7 @@ describe("RouteErrorPage", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
       "Đã xảy ra sự cố khi tải trang",
     );
-    expect(screen.getByTestId("route-error-message")).toHaveTextContent("String error payload");
+    expect(screen.queryByText("String error payload")).not.toBeInTheDocument();
   });
 
   it("handles non-error objects gracefully without crashing", () => {
