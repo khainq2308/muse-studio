@@ -3,6 +3,7 @@
   "description": "Advanced: inspect the preset production pipeline as a graph, dry-run it to see execution order and cache hits, and step through manual approval gates. Shots themselves are generated from the Shot Board.",
   "simulationBadge": "Simulation",
   "persistNote": "The active workflow graph and saved node positions persist on the server and reload automatically for this project. Execution runs on this canvas are state-machine simulations; real video generation runs from the Shot Board.",
+  "topologyReadOnlyNotice": "This canvas runs a predefined pipeline. Node positions can be moved and saved; adding nodes, connecting edges, and editing graph topology are not supported yet.",
   "retry": "Retry",
   "loadResource": "the project workflow",
   "create": {

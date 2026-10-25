@@ -33,6 +33,8 @@ import { cn } from "@/lib/utils";
 
 const EMPTY_CLIPS: never[] = [];
 const FRAME_MAX_BYTES = 20 * 1024 * 1024;
+// Keep client-side preview bounded; large files should use a streaming media endpoint.
+const VIDEO_PREVIEW_MAX_BYTES = 200 * 1024 * 1024;
 
 const CHOICE =
   "rounded-xl border px-3 py-2 text-left transition-colors focus-within:ring-2 focus-within:ring-ring has-[:checked]:border-primary has-[:checked]:bg-primary/10";
@@ -91,6 +93,16 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       : null;
   }, [clips, shotsQuery.data]);
 
+  // Only preview the rendered video after a successful export of the currently saved sequence.
+  const renderedPreviewAssetId =
+    timeline &&
+    !exportOutdated &&
+    exportStatus?.state === "succeeded" &&
+    exportStatus.sequence_id === timeline.sequence_id
+      ? exportStatus.output_asset_id
+      : null;
+  const showingRenderedPreview = Boolean(renderedPreviewAssetId);
+
   const launchExport = () => {
     if (!timeline) return;
     launchExportMutation.mutate(
@@ -111,7 +123,11 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
   };
 
   return (
-    <MediaAspectContext.Provider value={parseMediaAspect(timeline?.aspect_ratio)}>
+    <MediaAspectContext.Provider
+      value={parseMediaAspect(
+        showingRenderedPreview ? session.aspectRatio : timeline?.aspect_ratio,
+      )}
+    >
       <div
         data-testid="deliver-page"
         data-project-id={projectId}
@@ -120,11 +136,13 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
         <figure className="flex flex-col items-center gap-3 lg:items-end">
           <div className="relative h-[min(64vh,640px)] max-w-full">
             <TakeMedia
-              assetId={posterAssetId}
-              label={t("deliver.preview")}
-              maxBytes={FRAME_MAX_BYTES}
+              assetId={renderedPreviewAssetId ?? posterAssetId}
+              label={t(
+                showingRenderedPreview ? "deliver.renderedPreview" : "deliver.firstClipFrame",
+              )}
+              maxBytes={showingRenderedPreview ? VIDEO_PREVIEW_MAX_BYTES : FRAME_MAX_BYTES}
               variant="hero"
-              still
+              still={!showingRenderedPreview}
               emptyText={t("deliver.noPreview")}
             />
             {timeline && (
@@ -133,7 +151,9 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
               </span>
             )}
           </div>
-          <figcaption className="text-xs text-muted-foreground">{t("deliver.preview")}</figcaption>
+          <figcaption className="text-xs text-muted-foreground">
+            {t(showingRenderedPreview ? "deliver.renderedPreview" : "deliver.firstClipFrame")}
+          </figcaption>
         </figure>
 
         <section

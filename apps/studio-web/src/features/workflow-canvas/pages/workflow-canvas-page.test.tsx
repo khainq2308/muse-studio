@@ -449,4 +449,15 @@ describe("WorkflowCanvasPage", () => {
       "Không thể tạo workflow: Name is too long.",
     );
   });
+
+  it("renders the predefined pipeline topology notice in a note region", async () => {
+    mockApi([{ method: "POST", path: BASE, status: 201, body: createdWorkflow }]);
+    renderPage();
+    await createWorkflow();
+
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent(
+      /Canvas hiện chạy pipeline dựng sẵn|This canvas runs a predefined pipeline/,
+    );
+  });
 });

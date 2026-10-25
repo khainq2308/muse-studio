@@ -3,6 +3,7 @@
   "description": "Nâng cao: xem pipeline sản xuất dựng sẵn dưới dạng đồ thị, chạy thử (dry-run) để xem thứ tự thực thi và cache hit, và đi qua từng cổng duyệt thủ công. Bản thân các shot được sinh ở stage Shot.",
   "simulationBadge": "Mô phỏng",
   "persistNote": "Đồ thị workflow đang hoạt động và vị trí các nút đã lưu được giữ trên máy chủ và tự nạp lại cho dự án này. Các lần chạy trên canvas này là mô phỏng máy trạng thái; việc sinh video thật diễn ra ở stage Shot.",
+  "topologyReadOnlyNotice": "Canvas hiện chạy pipeline dựng sẵn. Bạn có thể di chuyển node và lưu bố cục; việc thêm node, nối cạnh hoặc thay đổi topology chưa được hỗ trợ.",
   "retry": "Thử lại",
   "loadResource": "workflow của dự án",
   "create": {
