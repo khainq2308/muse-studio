@@ -326,11 +326,17 @@ jobs:
       - name: Run frontend unit tests
         working-directory: apps/studio-web
         run: npm test
+      - name: Test bundle size reporter
+        working-directory: apps/studio-web
+        run: npm run test:bundle-report
       - name: Build production frontend
         working-directory: apps/studio-web
         env:
           VITE_ORCHESTRATOR_URL: "."
         run: npm run build
+      - name: Report production bundle sizes
+        working-directory: apps/studio-web
+        run: npm run report:bundle
       - name: Install Playwright Chromium
         working-directory: apps/studio-web
         run: npx playwright install --with-deps chromium
