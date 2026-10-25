@@ -1292,9 +1292,9 @@ describe("ScriptStudioPage views", () => {
     const saveButton = within(editor).getByRole("button", { name: "Lưu mục" });
     await user.click(saveButton);
 
-    // Form baseline should reset, clearing dirty state
+    // Form baseline is reset in an effect after the success result renders.
     await screen.findByTestId("story-bible-upsert-result");
-    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
 
     // Clicking Cancel or Close now should close immediately without a discard confirmation dialog
     const cancelButton = within(editor).getByRole("button", { name: "Hủy" });
