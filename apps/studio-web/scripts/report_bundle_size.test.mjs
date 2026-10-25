@@ -29,9 +29,7 @@ afterEach(async () => {
 });
 
 describe("production bundle report", () => {
-  it(
-    "counts only index-linked local JS/CSS as initial assets and deduplicates preloads",
-    async () => {
+  it("counts only index-linked local JS/CSS as initial assets and deduplicates preloads", async () => {
     const directory = await makeDist(
       `<!doctype html>
       <head>
@@ -79,9 +77,7 @@ describe("production bundle report", () => {
   });
 
   it("fails clearly when index.html references a missing local JS/CSS asset", async () => {
-    const directory = await makeDist(
-      '<script type="module" src="/assets/missing.js"></script>',
-    );
+    const directory = await makeDist('<script type="module" src="/assets/missing.js"></script>');
 
     await assert.rejects(
       analyzeBundle(directory),
@@ -90,10 +86,9 @@ describe("production bundle report", () => {
   });
 
   it("fails clearly when no local JavaScript entry is referenced", async () => {
-    const directory = await makeDist(
-      '<link rel="stylesheet" href="/assets/index.css">',
-      { "index.css": "body { color: black; }" },
-    );
+    const directory = await makeDist('<link rel="stylesheet" href="/assets/index.css">', {
+      "index.css": "body { color: black; }",
+    });
 
     await assert.rejects(analyzeBundle(directory), /No local JavaScript entry asset/);
   });
