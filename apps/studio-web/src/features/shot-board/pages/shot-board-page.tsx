@@ -217,11 +217,40 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
     // A new shot opens on its default tab, in the focus layout.
     onSearchChange({ shot: shotId });
   };
-  const changeLayout = (next: "focus" | "board") =>
-    onSearchChange(
-      { shot: selectedShot?.id, tab: search.tab, layout: next === "board" ? "board" : undefined },
-      { replace: true },
-    );
+  const changeLayout = useCallback(
+    (next: "focus" | "board") =>
+      onSearchChange(
+        { shot: selectedShot?.id, tab: search.tab, layout: next === "board" ? "board" : undefined },
+        { replace: true },
+      ),
+    [onSearchChange, search.tab, selectedShot?.id],
+  );
+
+  // Pressing Escape in the focus layout closes the shot workspace and returns to the storyboard.
+  useEffect(() => {
+    if (layout === "board") return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (setupOpen || batchOpen || generateRequest !== null || editingShotId !== null) {
+        return;
+      }
+      event.preventDefault();
+      changeLayout("board");
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [batchOpen, changeLayout, editingShotId, generateRequest, layout, setupOpen]);
   // Opening a shot from inside the studio (Prev/Next, chain links) or from the storyboard
   // replaces the element that had focus, so the new shot's heading takes it.
   const focusWorkspaceNext = useRef(false);
