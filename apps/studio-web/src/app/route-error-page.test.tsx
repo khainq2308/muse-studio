@@ -25,7 +25,9 @@ afterEach(() => {
 
 describe("RouteErrorPage", () => {
   it("shows a generic error and recovery link without exposing exception details", () => {
-    render(<RouteErrorPage error={new Error("Canvas calculation failed: secret=internal-token")} />);
+    render(
+      <RouteErrorPage error={new Error("Canvas calculation failed: secret=internal-token")} />,
+    );
 
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
