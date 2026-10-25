@@ -635,10 +635,6 @@ def _unsupported_export_features(seq: TimelineSequenceRecord) -> list[str]:
     """Timeline features the exporter does not render yet, so the caller is never misled."""
     manifest = seq.manifest_json or {}
     features = ["clip_audio"]  # output always carries a silent AAC track, clip audio is not mixed
-    if manifest.get("title_card"):
-        features.append("title_card")
-    if manifest.get("has_subtitles"):
-        features.append("subtitles")
     if manifest.get("audio_tracks"):
         features.append("audio_tracks")
     return features

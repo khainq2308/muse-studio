@@ -336,3 +336,89 @@ def test_render_rejects_undecodable_input_instead_of_faking_success(tmp_path: Pa
     assert excinfo.value.status_code == 422
     assert excinfo.value.ffmpeg_args and excinfo.value.ffmpeg_args[0] == "ffmpeg"
     assert not (out_dir / "exp_bad.mp4").exists()
+
+
+def test_plan_with_title_card() -> None:
+    plan = TimelineValidationService.build_export_plan(
+        [_clip("/m/a.mp4", 3.0, start=0.0)],
+        "/o/out.mp4",
+        30,
+        "1080x1920",
+        title_card={"duration_seconds": 2.0},
+    )
+
+    assert plan.has_title_card is True
+    assert plan.expected_duration == 5.0
+    assert "title_card_rendered" in plan.notes
+    assert "color=c=black:s=1080x1920:r=30" in plan.args
+
+
+def test_plan_with_subtitles(tmp_path: Path) -> None:
+    srt_file = tmp_path / "sub.srt"
+    srt_file.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n", encoding="utf-8")
+    plan = TimelineValidationService.build_export_plan(
+        [_clip("/m/a.mp4", 3.0)],
+        "/o/out.mp4",
+        30,
+        "1080x1920",
+        subtitle_path=str(srt_file),
+    )
+
+    assert plan.has_subtitles is True
+    assert "subtitles_embedded" in plan.notes
+    assert "-c:s" in plan.args
+    assert "mov_text" in plan.args
+
+
+@needs_ffmpeg
+def test_render_with_title_card_and_srt_subtitles(tmp_path: Path) -> None:
+    first = tmp_path / "a.mp4"
+    _make_video(first, "320x240", 24, 4)
+    out_dir = tmp_path / "out"
+    sub_text = "1\n00:00:00,000 --> 00:00:02,000\nHello Title and Sub\n"
+
+    out_path, _size, _sha, _args, meta = TimelineValidationService.render_and_probe_mp4(
+        output_dir=str(out_dir),
+        export_id="exp_title_sub",
+        fps=24,
+        resolution="320x240",
+        clips=[_clip(str(first), 3.0, start=0.0)],
+        title_card={"duration_seconds": 2.0},
+        subtitle_content=sub_text,
+        subtitle_format="srt",
+    )
+
+    assert meta["valid"] is True
+    assert abs(meta["duration_seconds"] - 5.0) < 0.3
+    assert meta["codec_name"] == "h264"
+    assert meta["audio_codec"] == "aac"
+    assert meta["subtitle_codec"] == "mov_text"
+    assert "title_card_rendered" in meta["notes"]
+    assert "subtitles_embedded" in meta["notes"]
+    assert os.path.isfile(out_path)
+    # Temporary subtitle file must have been cleaned up
+    assert not any(f.startswith(".exp_title_sub_sub") for f in os.listdir(out_dir))
+
+
+@needs_ffmpeg
+def test_render_with_vtt_subtitles(tmp_path: Path) -> None:
+    first = tmp_path / "a.mp4"
+    _make_video(first, "320x240", 24, 3)
+    out_dir = tmp_path / "out"
+    sub_text = "WEBVTT\n\n00:00:00.000 --> 00:00:01.500\nHello WebVTT\n"
+
+    out_path, _size, _sha, _args, meta = TimelineValidationService.render_and_probe_mp4(
+        output_dir=str(out_dir),
+        export_id="exp_vtt_sub",
+        fps=24,
+        resolution="320x240",
+        clips=[_clip(str(first), 2.0, start=0.0)],
+        subtitle_content=sub_text,
+        subtitle_format="vtt",
+    )
+
+    assert meta["valid"] is True
+    assert abs(meta["duration_seconds"] - 2.0) < 0.3
+    assert meta["subtitle_codec"] == "mov_text"
+    assert "subtitles_embedded" in meta["notes"]
+    assert os.path.isfile(out_path)

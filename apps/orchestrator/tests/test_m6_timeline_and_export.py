@@ -193,8 +193,8 @@ async def test_m6_timeline_assemble_trim_subtitles_and_mp4_export(
     # stored as a downloadable asset. Real FFmpeg behaviour is covered in test_timeline_export.py.
     render_calls: list[dict] = []
 
-    def fake_render(*, output_dir: str, export_id: str, fps: int, resolution: str, clips: list):
-        render_calls.append({"fps": fps, "resolution": resolution, "clips": clips})
+    def fake_render(*, output_dir: str, export_id: str, fps: int, resolution: str, clips: list, **_kwargs):
+        render_calls.append({"fps": fps, "resolution": resolution, "clips": clips, **_kwargs})
         os.makedirs(output_dir, exist_ok=True)
         out_path = os.path.join(output_dir, f"{export_id}.mp4")
         data = b"\x00\x00\x00\x18ftypmp42" + b"exported-bytes"
@@ -219,7 +219,7 @@ async def test_m6_timeline_assemble_trim_subtitles_and_mp4_export(
     assert launched["aspect_ratio"] == "9:16"
     assert launched["fps"] == 30
     assert launched["resolution"] == "1080x1920"
-    assert launched["unsupported_features"] == ["clip_audio", "title_card", "subtitles", "audio_tracks"]
+    assert launched["unsupported_features"] == ["clip_audio", "audio_tracks"]
     export_id = launched["export_id"]
 
     worker_result = await _drive_export(export_id)
@@ -249,8 +249,8 @@ async def test_m6_timeline_assemble_trim_subtitles_and_mp4_export(
     assert all(os.path.isfile(c.path) for c in clips)
     assert clips[1].transition_type == "cross_dissolve"
 
-    # Title card, subtitles and audio tracks are not rendered yet, and the response says so.
-    assert exp["unsupported_features"] == ["clip_audio", "title_card", "subtitles", "audio_tracks"]
+    # Title card and subtitles are rendered; audio tracks are not rendered yet.
+    assert exp["unsupported_features"] == ["clip_audio", "audio_tracks"]
 
     # download_url points at a route that really serves the exported file.
     download = await client.get(exp["download_url"])
