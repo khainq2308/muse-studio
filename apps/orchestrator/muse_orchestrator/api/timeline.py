@@ -631,9 +631,8 @@ async def _resolve_export_clips(
     return clips, unresolved
 
 
-def _unsupported_export_features(seq: TimelineSequenceRecord) -> list[str]:
+def _unsupported_export_features(manifest: dict[str, Any]) -> list[str]:
     """Timeline features the exporter does not render yet, so the caller is never misled."""
-    manifest = seq.manifest_json or {}
     features = ["clip_audio"]  # output always carries a silent AAC track, clip audio is not mixed
     if manifest.get("audio_tracks"):
         features.append("audio_tracks")
@@ -678,7 +677,8 @@ async def launch_ffmpeg_export(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Timeline vượt giới hạn export {timeline_service.MAX_EXPORT_CLIPS} clip.",
         )
-    unsupported = _unsupported_export_features(seq)
+    normalized_manifest = await _normalize_timeline_manifest(seq, repository)
+    unsupported = _unsupported_export_features(normalized_manifest)
 
     export_id = f"exp_{uuid.uuid4().hex[:10]}"
     job = ExportJobRecord(
@@ -692,7 +692,7 @@ async def launch_ffmpeg_export(
         video_codec="h264",
         audio_codec="aac",
         manifest_snapshot_json={
-            **(seq.manifest_json or {}),
+            **normalized_manifest,
             # The worker renders from this resolved plan instead of re-reading
             # the timeline; a clip file deleted after launch fails the render.
             "resolved_clips": [asdict(clip) for clip in clips],

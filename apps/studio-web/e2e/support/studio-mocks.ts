@@ -333,7 +333,7 @@ export function exportLaunched(request: { resolution: string; aspect_ratio: stri
     aspect_ratio: request.aspect_ratio,
     fps: request.fps,
     resolution: request.resolution,
-    unsupported_features: ["subtitles", "audio_tracks"],
+    unsupported_features: ["audio_tracks"],
   };
 }
 

@@ -159,7 +159,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
             {titleSeconds > 0 && timeline && (
               <p className="text-xs text-muted-foreground" data-testid="export-duration-note">
                 {t("deliverMore.titleNote", {
-                  seconds: Number((timeline.total_duration_seconds - titleSeconds).toFixed(2)),
+                  seconds: Number(timeline.total_duration_seconds.toFixed(2)),
                   title: titleSeconds,
                 })}
               </p>

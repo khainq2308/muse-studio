@@ -119,7 +119,7 @@
     "warnings": "Cảnh báo khi ghép ({{count}})",
     "noClips": "Sequence này chưa có clip video. Sinh và chọn take ở stage Shot rồi ghép lại.",
     "allRemoved": "Bạn đã gỡ mọi clip khỏi bản nháp.",
-    "subtitles": "Phụ đề {{format}} đã lưu · không render vào MP4",
+    "subtitles": "Phụ đề {{format}} đã lưu · được nhúng vào MP4",
     "audio": "Âm thanh khi xuất: một track AAC câm. Âm thanh của shot không có trong MP4.",
     "audioTracks": "Track âm thanh lưu cùng timeline (chỉ metadata, không trộn vào MP4): {{tracks}}",
     "audioTrack": "{{name}} ({{type}} · fade in {{fadeIn}}s · fade out {{fadeOut}}s · {{level}})",
@@ -140,7 +140,7 @@
     "bgmVolume": "Âm lượng (0.0 – 1.0)",
     "subtitleFormat": "Định dạng phụ đề",
     "subtitleCues": "Phụ đề (nội dung SRT / VTT, tuỳ chọn)",
-    "subtitleNote": "Phụ đề được lưu cùng timeline; MP4 khi xuất chưa burn-in hay nhúng phụ đề.",
+    "subtitleNote": "Phụ đề được lưu cùng timeline và được nhúng vào file MP4 (mov_text) khi xuất.",
     "subtitlePlaceholderLine": "Lời thoại cảnh mở đầu..."
   },
   "features": {
@@ -153,7 +153,7 @@
     "contentsClips": "{{count}} clip theo thứ tự timeline, giữ trim và khoảng trống (màu đen); cross dissolve dài hơn clip kề bên sẽ được rút ngắn",
     "contentsFormat": "{{resolution}} ở {{fps}} fps",
     "contentsAudio": "một track âm thanh câm",
-    "titleNote": "MP4 dài khoảng {{seconds}}s: title card {{title}}s không được render",
+    "titleNote": "MP4 dài khoảng {{seconds}}s (đã gồm title card {{title}}s ở đầu video)",
     "statusLoading": "Đang tải trạng thái export…",
     "statusStale": " Trạng thái bên dưới có thể đã cũ.",
     "statusRetry": "Kiểm tra lại trạng thái",

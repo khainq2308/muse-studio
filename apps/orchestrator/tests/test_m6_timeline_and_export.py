@@ -248,6 +248,9 @@ async def test_m6_timeline_assemble_trim_subtitles_and_mp4_export(
     assert [round(c.effective_duration, 3) for c in clips] == [4.0, 6.0]
     assert all(os.path.isfile(c.path) for c in clips)
     assert clips[1].transition_type == "cross_dissolve"
+    assert render_calls[0]["title_card"] == {"title": "THÁM TỬ CONAN", "duration_seconds": 2.0}
+    assert render_calls[0]["subtitle_content"] == srt_text
+    assert render_calls[0]["subtitle_format"] == "srt"
 
     # Title card and subtitles are rendered; audio tracks are not rendered yet.
     assert exp["unsupported_features"] == ["clip_audio", "audio_tracks"]
@@ -347,6 +350,69 @@ async def test_get_latest_timeline_normalizes_legacy_empty_manifest(
         "video_clips": [],
         "audio_tracks": [],
     }
+
+
+@pytest.mark.asyncio
+async def test_export_falls_back_for_legacy_row_with_empty_manifest(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from muse_orchestrator.infrastructure.repositories import StudioRepository
+    from muse_orchestrator.models.domain import ExportJobRecord, TimelineSequenceRecord
+
+    legacy_sequence = TimelineSequenceRecord(
+        id="seq_legacy_export",
+        project_id="prj_legacy_export",
+        name="Legacy Export Cut",
+        aspect_ratio="9:16",
+        fps=30,
+        resolution_profile="1080x1920",
+        total_duration_seconds=12.0,
+        title_card_json={"title": "Legacy Movie", "duration_seconds": 2.0},
+        subtitle_format="vtt",
+        subtitle_content="WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello",
+        warnings_json=None,
+        manifest_json={},
+    )
+
+    created_jobs: list[ExportJobRecord] = []
+
+    async def get_legacy_sequence(self, project_id: str):
+        return legacy_sequence if project_id == legacy_sequence.project_id else None
+
+    async def create_export_job(self, job: ExportJobRecord):
+        created_jobs.append(job)
+
+    async def mock_resolve_clips(*args, **kwargs):
+        return ([], [])
+
+    async def mock_schedule(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(StudioRepository, "get_latest_timeline_sequence", get_legacy_sequence)
+    monkeypatch.setattr(StudioRepository, "create_export_job", create_export_job)
+    monkeypatch.setattr(
+        "muse_orchestrator.api.timeline._resolve_export_clips",
+        mock_resolve_clips,
+    )
+    monkeypatch.setattr(
+        "muse_orchestrator.api.timeline.schedule_export_job",
+        mock_schedule,
+    )
+
+    response = await client.post(
+        f"/api/v1/projects/{legacy_sequence.project_id}/timeline/exports",
+        json={"aspect_ratio": "9:16", "fps": 30},
+    )
+    assert response.status_code == 202, response.text
+    assert len(created_jobs) == 1
+    snapshot = created_jobs[0].manifest_snapshot_json
+    assert snapshot["title_card"] == {"title": "Legacy Movie", "duration_seconds": 2.0}
+    assert snapshot["subtitle_content"] == "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello"
+    assert snapshot["subtitle_format"] == "vtt"
+    assert snapshot["has_subtitles"] is True
+    assert "title_card" not in snapshot["unsupported_features"]
+    assert "subtitles" not in snapshot["unsupported_features"]
 
 
 @pytest.mark.asyncio

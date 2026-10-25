@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from muse_orchestrator.services import timeline_service
 from muse_orchestrator.services.timeline_service import (
@@ -422,3 +423,76 @@ def test_render_with_vtt_subtitles(tmp_path: Path) -> None:
     assert meta["subtitle_codec"] == "mov_text"
     assert "subtitles_embedded" in meta["notes"]
     assert os.path.isfile(out_path)
+
+
+def test_render_title_card_image_creates_valid_png(tmp_path: Path) -> None:
+    png_path = tmp_path / "title.png"
+    TimelineValidationService.render_title_card_image(640, 360, "THÁM TỬ CONAN", str(png_path))
+    assert png_path.is_file()
+
+    with Image.open(png_path) as img:
+        assert img.size == (640, 360)
+        assert img.mode == "RGB"
+        extrema = img.getextrema()
+        # Non-black pixels must exist (white text)
+        assert any(ch_max > 200 for _ch_min, ch_max in extrema)
+
+
+@needs_ffmpeg
+def test_render_with_title_card_text_draws_non_black_pixels_in_output_video(tmp_path: Path) -> None:
+    first = tmp_path / "a.mp4"
+    _make_video(first, "320x240", 24, 3)
+    out_dir = tmp_path / "out"
+
+    out_path, _size, _sha, _args, meta = TimelineValidationService.render_and_probe_mp4(
+        output_dir=str(out_dir),
+        export_id="exp_title_text",
+        fps=24,
+        resolution="320x240",
+        clips=[_clip(str(first), 2.0, start=0.0)],
+        title_card={"title": "THÁM TỬ CONAN", "duration_seconds": 2.0},
+    )
+    assert meta["valid"] is True
+    assert abs(meta["duration_seconds"] - 4.0) < 0.3
+
+    # Extract a video frame at t=1.0s (during the title card segment)
+    frame_path = tmp_path / "frame_title.png"
+    cmd = [
+        "ffmpeg", "-v", "error", "-y", "-ss", "1.0", "-i", out_path,
+        "-vframes", "1", "-f", "image2", str(frame_path),
+    ]
+    subprocess.run(cmd, check=True)
+    assert frame_path.is_file()
+
+    with Image.open(frame_path) as img:
+        assert img.size == (320, 240)
+        extrema = img.getextrema()
+        # Frame at t=1.0s must not be pure black; white title text must be present
+        assert any(ch_max > 180 for _ch_min, ch_max in extrema)
+
+
+@needs_ffmpeg
+def test_render_shifts_subtitles_by_title_card_duration(tmp_path: Path) -> None:
+    first = tmp_path / "a.mp4"
+    _make_video(first, "320x240", 24, 4)
+    out_dir = tmp_path / "out"
+    sub_text = "1\n00:00:00,000 --> 00:00:02,000\nDialogue at clip start\n"
+
+    out_path, _size, _sha, _args, meta = TimelineValidationService.render_and_probe_mp4(
+        output_dir=str(out_dir),
+        export_id="exp_sub_shift",
+        fps=24,
+        resolution="320x240",
+        clips=[_clip(str(first), 3.0, start=0.0)],
+        title_card={"duration_seconds": 2.0},
+        subtitle_content=sub_text,
+        subtitle_format="srt",
+    )
+    assert meta["valid"] is True
+
+    # Extract embedded subtitle stream as SRT to verify shifted timecode
+    extract_cmd = ["ffmpeg", "-v", "error", "-y", "-i", out_path, "-f", "srt", "-"]
+    res = subprocess.run(extract_cmd, capture_output=True, text=True, check=True)
+    # The cue originally at 00:00:00 -> 00:00:02 must be shifted by 2.0s to 00:00:02 -> 00:00:04
+    assert "00:00:02,000 --> 00:00:04,000" in res.stdout
+    assert "Dialogue at clip start" in res.stdout

@@ -24,6 +24,10 @@ ASPECT_RESOLUTION_MAP: dict[str, str] = {
 
 _SAFE_RES_RE = re.compile(r"^\d{2,4}x\d{2,4}$")
 
+_FONT_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)), "assets", "fonts", "NotoSans-Bold.ttf"
+)
+
 # Thresholds shared with analyze_clips_and_detect_anomalies.
 _GAP_TOLERANCE_SECONDS = 0.05
 _MIN_TRANSITION_MARGIN_SECONDS = 0.05
@@ -199,6 +203,7 @@ class TimelineValidationService:
         *,
         probe_budget_seconds: float | None = None,
         title_card: dict[str, Any] | None = None,
+        title_image_path: str | None = None,
         subtitle_path: str | None = None,
     ) -> ExportPlan:
         """
@@ -329,7 +334,22 @@ class TimelineValidationService:
                 title_dur = 0.0
 
         if title_dur > 0:
-            append_segment(add_black(title_dur), title_dur, 0.0)
+            if title_image_path and os.path.isfile(title_image_path):
+                idx = state["inputs"]
+                state["inputs"] += 1
+                inputs.extend([
+                    "-protocol_whitelist", "file,pipe",
+                    "-loop", "1", "-t", f"{title_dur:.3f}",
+                    "-i", title_image_path,
+                ])
+                label = next_label("tc")
+                filters.append(
+                    f"[{idx}:v]setpts=PTS-STARTPTS,scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={safe_fps},format=yuv420p[{label}]"
+                )
+                append_segment(label, title_dur, 0.0)
+            else:
+                append_segment(add_black(title_dur), title_dur, 0.0)
             has_title_card = True
             notes.append("title_card_rendered")
 
@@ -414,6 +434,8 @@ class TimelineValidationService:
         if subtitle_path and os.path.isfile(subtitle_path):
             sub_idx = state["inputs"]
             state["inputs"] += 1
+            if title_dur > 0:
+                inputs.extend(["-itsoffset", f"{title_dur:.3f}"])
             inputs.extend(["-protocol_whitelist", "file,pipe", "-i", subtitle_path])
             has_subtitles = True
             notes.append("subtitles_embedded")
@@ -631,6 +653,53 @@ class TimelineValidationService:
         meta["valid"] = not problems
         return meta
 
+    @staticmethod
+    def render_title_card_image(
+        width: int,
+        height: int,
+        text: str,
+        output_path: str,
+        *,
+        font_path: str | None = None,
+    ) -> None:
+        """Render title card text onto a centered black canvas as a PNG image."""
+        import textwrap
+        from PIL import Image, ImageDraw, ImageFont
+
+        img = Image.new("RGB", (width, height), color=(0, 0, 0))
+        draw = ImageDraw.Draw(img)
+
+        fpath = font_path or _FONT_PATH
+        font_size = max(16, min(120, int(height * 0.055)))
+
+        wrapped_lines: list[str] = []
+        for line in text.split("\n"):
+            stripped = line.strip()
+            if stripped:
+                wrapped_lines.extend(textwrap.wrap(stripped, width=36))
+            else:
+                wrapped_lines.append("")
+        wrapped_text = "\n".join(wrapped_lines) if wrapped_lines else text
+
+        font = None
+        if fpath and os.path.isfile(fpath):
+            try:
+                font = ImageFont.truetype(fpath, font_size)
+            except Exception:
+                font = None
+        if font is None:
+            font = ImageFont.load_default()
+
+        draw.text(
+            (width // 2, height // 2),
+            wrapped_text,
+            fill=(255, 255, 255),
+            font=font,
+            anchor="mm",
+            align="center",
+        )
+        img.save(output_path, format="PNG")
+
     @classmethod
     def render_and_probe_mp4(
         cls,
@@ -667,16 +736,38 @@ class TimelineValidationService:
         out_path = os.path.join(output_dir, f"{export_id}.mp4")
 
         sub_path: str | None = None
-        if subtitle_content and subtitle_content.strip():
-            safe_ext = "vtt" if str(subtitle_format).lower() in ("vtt", "webvtt") else "srt"
-            sub_path = os.path.join(output_dir, f".{export_id}_sub.{safe_ext}")
-            with open(sub_path, "w", encoding="utf-8") as f:
-                f.write(subtitle_content)
+        title_img_path: str | None = None
 
         try:
+            if subtitle_content and subtitle_content.strip():
+                safe_ext = "vtt" if str(subtitle_format).lower() in ("vtt", "webvtt") else "srt"
+                sub_path = os.path.join(output_dir, f".{export_id}_sub.{safe_ext}")
+                try:
+                    with open(sub_path, "w", encoding="utf-8") as f:
+                        f.write(subtitle_content)
+                except OSError as exc:
+                    raise ExportError(f"Không thể ghi file phụ đề tạm thời: {exc}", status_code=500) from exc
+
+            if title_card and isinstance(title_card, dict):
+                try:
+                    t_dur = float(title_card.get("duration_seconds", 0.0))
+                except (TypeError, ValueError):
+                    t_dur = 0.0
+                t_text = str(title_card.get("title") or title_card.get("text") or "").strip()
+                if t_dur > 0 and t_text:
+                    safe_res = cls.resolve_resolution("", resolution)
+                    w, h = (int(v) for v in safe_res.split("x"))
+                    title_img_path = os.path.join(output_dir, f".{export_id}_title.png")
+                    try:
+                        cls.render_title_card_image(w, h, t_text, title_img_path)
+                    except Exception as exc:
+                        raise ExportError(f"Không thể render ảnh title card: {exc}", status_code=500) from exc
+
             plan_kwargs: dict[str, Any] = {}
             if cls._accepts_kwarg(cls.build_export_plan, "title_card") and title_card:
                 plan_kwargs["title_card"] = title_card
+            if cls._accepts_kwarg(cls.build_export_plan, "title_image_path") and title_img_path:
+                plan_kwargs["title_image_path"] = title_img_path
             if cls._accepts_kwarg(cls.build_export_plan, "subtitle_path") and sub_path:
                 plan_kwargs["subtitle_path"] = sub_path
 
@@ -740,6 +831,8 @@ class TimelineValidationService:
         finally:
             if sub_path and os.path.exists(sub_path):
                 cls._discard(sub_path)
+            if title_img_path and os.path.exists(title_img_path):
+                cls._discard(title_img_path)
 
     @staticmethod
     def _run_render(
