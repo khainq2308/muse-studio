@@ -14,12 +14,13 @@ export interface RouteErrorPageProps {
  * Shared fallback for unexpected route render errors.
  * Replaces the unstyled default TanStack ErrorComponent with a theme-aware,
  * accessible fallback offering recovery actions (retry and home).
+ *
+ * The exception itself is intentionally not rendered: it can contain internal
+ * implementation details, API payloads, or provider/server diagnostics.
  */
-export function RouteErrorPage({ error, reset, headingLevel = 1 }: RouteErrorPageProps) {
+export function RouteErrorPage({ reset, headingLevel = 1 }: RouteErrorPageProps) {
   const { t } = useTranslation();
   const Heading = headingLevel === 1 ? "h1" : "h2";
-  const errorMessage =
-    error instanceof Error ? error.message : typeof error === "string" ? error : null;
 
   return (
     <div
@@ -36,14 +37,6 @@ export function RouteErrorPage({ error, reset, headingLevel = 1 }: RouteErrorPag
       <div className="max-w-md space-y-1.5">
         <Heading className="text-xl font-semibold tracking-tight">{t("routeError.title")}</Heading>
         <p className="text-sm text-muted-foreground">{t("routeError.description")}</p>
-        {errorMessage && (
-          <pre
-            data-testid="route-error-message"
-            className="mt-3 max-h-32 max-w-full overflow-x-auto rounded-lg border border-border bg-muted/60 p-2.5 text-left font-mono text-xs text-muted-foreground"
-          >
-            {errorMessage}
-          </pre>
-        )}
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
         {reset && (
