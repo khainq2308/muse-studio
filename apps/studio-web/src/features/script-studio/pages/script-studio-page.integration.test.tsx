@@ -1248,11 +1248,11 @@ describe("ScriptStudioPage views", () => {
     await user.click(submitButton);
 
     await screen.findByText(/Đã nhập revision kịch bản/);
-    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
 
     // F-001 regression: editing again while import result is still displayed must trigger dirty
     await user.type(textarea, "\nSHOT 3: Additional edited line");
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
   });
 
   it("resets dirty state on successful StoryBibleEntry update and closes cleanly without discard dialog", async () => {
