@@ -115,7 +115,10 @@ export function OverviewHero({
           {state.status === "error" && (
             <div role="alert" className="mt-5 flex flex-wrap items-center gap-3 text-sm">
               <p className="flex items-start gap-2 text-white/80">
-                <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-300" aria-hidden="true" />
+                <AlertCircle
+                  className="mt-0.5 size-4 shrink-0 text-destructive"
+                  aria-hidden="true"
+                />
                 {state.message}
               </p>
               <Button

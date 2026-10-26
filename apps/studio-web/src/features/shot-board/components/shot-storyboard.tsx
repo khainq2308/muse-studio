@@ -1,4 +1,5 @@
 import { ArrowRight, Dot } from "lucide-react";
+import { useMemo, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
 import {
@@ -41,6 +42,27 @@ function statusDotClass(state: ProjectShot["generation_state"]): string {
   }
 }
 
+interface CardLayout {
+  /** Tailwind width class for the card. */
+  widthClass: string;
+  /** Card width in rem, for the off-screen intrinsic size. */
+  widthRem: number;
+  /** One-line caption: wide frames are too short for a two-line overlay. */
+  compactCaption: boolean;
+  /** Frame ratio as W/H. */
+  ratio: number;
+}
+
+/** Card width follows the project aspect so every ratio keeps a usable frame height. */
+function cardLayout(aspect: { ratio: string; portrait: boolean }): CardLayout {
+  const [w, h] = aspect.ratio.split("/").map((part) => Number(part.trim()));
+  const ratio = w > 0 && h > 0 ? w / h : 16 / 9;
+  if (aspect.portrait) return { widthClass: "w-40", widthRem: 10, compactCaption: false, ratio };
+  if (ratio < 1.3) return { widthClass: "w-56", widthRem: 14, compactCaption: false, ratio };
+  if (ratio > 2) return { widthClass: "w-96", widthRem: 24, compactCaption: true, ratio };
+  return { widthClass: "w-72", widthRem: 18, compactCaption: false, ratio };
+}
+
 /**
  * Every shot as a storyboard, scene by scene: the selected take's last frame large, and an arrow
  * where a shot's first frame is chained from the shot before it.
@@ -48,11 +70,17 @@ function statusDotClass(state: ProjectShot["generation_state"]): string {
 export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotStoryboardProps) {
   const { t } = useTranslation("shot-board");
   const aspect = useMediaAspect();
-  const groups = filterSceneGroups(shots, filter);
-  const shotsById = new Map(shots.map((shot) => [shot.id, shot]));
-  const sceneNumbers = new Map(
-    groupShotsByScene(shots).map((group, index) => [group.sceneId, index + 1]),
+  const groups = useMemo(() => filterSceneGroups(shots, filter), [shots, filter]);
+  const shotsById = useMemo(() => new Map(shots.map((shot) => [shot.id, shot])), [shots]);
+  const sceneNumbers = useMemo(
+    () => new Map(groupShotsByScene(shots).map((group, index) => [group.sceneId, index + 1])),
+    [shots],
   );
+  const layout = cardLayout(aspect);
+  const itemStyle = {
+    "--cv-w": `${layout.widthRem + 4.5}rem`,
+    "--cv-h": `${(layout.widthRem / layout.ratio + 1).toFixed(2)}rem`,
+  } as CSSProperties;
 
   if (groups.length === 0) {
     return (
@@ -107,20 +135,27 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                           ? t("storyboard.emptyRunning")
                           : t("storyboard.emptyNotStarted");
 
+                const statusLabel = shotGenerationLabel(shot.generation_state);
+
                 return (
-                  <li key={shot.id} className="flex items-center">
+                  <li
+                    key={shot.id}
+                    className="cv-auto -m-2 flex items-center p-2"
+                    style={itemStyle}
+                  >
                     <button
                       type="button"
                       onClick={() => onOpen(shot.id)}
                       aria-current={shot.id === selectedShotId ? "true" : undefined}
                       className={cn(
-                        "group relative block overflow-hidden rounded-2xl border bg-media-well text-left transition-transform hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                        aspect.portrait ? "w-40" : "w-72",
+                        "group focus-ring interactive-card relative block overflow-hidden rounded-2xl border bg-media-well text-left",
+                        shot.id === selectedShotId && "shot-selected",
+                        layout.widthClass,
                         hasFrame
                           ? "border-white/10"
                           : isDanger
-                            ? "border-destructive/45 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.025)_0_12px,transparent_12px_24px)]"
-                            : "border-dashed border-border bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.025)_0_12px,transparent_12px_24px)]",
+                            ? "border-destructive/45 hatch"
+                            : "border-dashed border-border hatch",
                       )}
                       style={{ aspectRatio: aspect.ratio }}
                     >
@@ -151,11 +186,21 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                         <span className="sr-only">{t("storyboard.shotPrefix")}</span>
                         {String(shot.sequence_index).padStart(2, "0")}
                       </span>
-                      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-2.5 pt-8 text-white">
-                        <span className="line-clamp-2 block text-xs font-medium">
+                      <span
+                        className={cn(
+                          "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-2.5 text-white",
+                          layout.compactCaption ? "pt-6" : "pt-8",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "block text-xs font-medium",
+                            layout.compactCaption ? "truncate" : "line-clamp-2",
+                          )}
+                        >
                           {shot.title.trim() || shotLabel(shot)}
                         </span>
-                        <span className="mt-1 flex items-center font-mono text-xs text-white/70">
+                        <span className="mt-1 flex min-w-0 items-center font-mono text-xs text-white/70">
                           <span
                             aria-hidden="true"
                             className={cn(
@@ -163,9 +208,13 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                               statusDotClass(shot.generation_state),
                             )}
                           />
-                          {shotGenerationLabel(shot.generation_state)}
-                          <Dot className="size-3" aria-hidden="true" />
-                          {formatSeconds(shot.duration_seconds)}
+                          <span className="min-w-0 truncate" title={statusLabel}>
+                            {statusLabel}
+                          </span>
+                          <Dot className="size-3 shrink-0" aria-hidden="true" />
+                          <span className="shrink-0 whitespace-nowrap">
+                            {formatSeconds(shot.duration_seconds)}
+                          </span>
                         </span>
                       </span>
                     </button>

@@ -1,10 +1,13 @@
-import { CheckCircle2, Download, LoaderCircle, Play } from "lucide-react";
-import { useId, useMemo } from "react";
+import { CheckCircle2, Download, LoaderCircle, Play, RefreshCw, X } from "lucide-react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AspectStage } from "@/components/shared/aspect-stage";
+import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { TakeMedia } from "@/components/shared/take-media";
 import { Button } from "@/components/ui/button";
 import { useProjectShots } from "@/entities/shot/api";
 import {
+  useCancelExport,
   useDownloadExportedAsset,
   useLaunchTimelineExport,
   useProjectTimeline,
@@ -13,6 +16,8 @@ import {
 } from "@/features/timeline-editor/api";
 import {
   EXPORT_ASPECT_RATIOS,
+  EXPORT_DOWNLOAD_MAX_BYTES,
+  EXPORT_PREVIEW_MAX_BYTES,
   RESOLUTIONS_BY_ASPECT,
   defaultResolutionFor,
   skippedExportFeatures,
@@ -27,14 +32,32 @@ import {
 import { formatTimecode } from "@/features/timeline-editor/timecode";
 import { ApiError } from "@/lib/api/client";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
+import { formatNumber, formatSeconds } from "@/lib/i18n/formatters";
 import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 import { useSessionStore } from "@/lib/stores/session-store";
 import { cn } from "@/lib/utils";
 
 const EMPTY_CLIPS: never[] = [];
 const FRAME_MAX_BYTES = 20 * 1024 * 1024;
-// Keep client-side preview bounded; large files should use a streaming media endpoint.
-const VIDEO_PREVIEW_MAX_BYTES = 200 * 1024 * 1024;
+const MB = 1024 * 1024;
+
+function megabytes(bytes: number): string {
+  return formatNumber(bytes / MB, { maximumFractionDigits: 1 });
+}
+
+function stateBadgeClass(state: string): string {
+  return state === "succeeded"
+    ? "bg-success/15 text-success"
+    : state === "failed"
+      ? "bg-destructive/15 text-destructive"
+      : state === "canceled"
+        ? "bg-muted text-muted-foreground"
+        : "bg-info/15 text-info";
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
 
 const CHOICE =
   "rounded-xl border px-3 py-2 text-left transition-colors focus-within:ring-2 focus-within:ring-ring has-[:checked]:border-primary has-[:checked]:bg-primary/10";
@@ -56,6 +79,8 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
   const shotsQuery = useProjectShots(projectId);
   const launchExportMutation = useLaunchTimelineExport(projectId);
   const downloadAssetMutation = useDownloadExportedAsset(projectId);
+  const cancelExportMutation = useCancelExport(projectId);
+  const [confirmingCancelId, setConfirmingCancelId] = useState<string | null>(null);
   const idPrefix = useId();
   const timeline = timelineQuery.data;
   const storedSession = useExportSessionStore((state) => state.byProject[projectId]);
@@ -65,6 +90,11 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
     setSession(projectId, { ...session, ...patch });
   const exportStatusQuery = useTimelineExportStatus(projectId, session.activeExportId);
   const exportsQuery = useProjectTimelineExports(projectId);
+  const pollingStopped = exportStatusQuery.pollingStopped || exportsQuery.pollingStopped;
+  const refreshExports = () => {
+    if (session.activeExportId) void exportStatusQuery.refresh();
+    void exportsQuery.refresh();
+  };
   // The shown export was rendered from an earlier saved version of the sequence.
   const exportOutdated = Boolean(
     timeline && session.exportSequenceId && session.exportSequenceId !== timeline.sequence_id,
@@ -76,6 +106,21 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
   const clips = timeline?.manifest.video_clips ?? EMPTY_CLIPS;
   const skippedFeatures = timeline ? skippedExportFeatures(timeline) : [];
   const exportStatus = exportStatusQuery.data;
+  const cancelableExport = exportStatus?.state === "queued" || exportStatus?.state === "running";
+  // The cancel outcome only matters for the export it was issued for.
+  const cancelForShownExport = cancelExportMutation.variables?.exportId === exportStatus?.export_id;
+  const cancelFinishedTooLate =
+    cancelForShownExport &&
+    cancelExportMutation.error instanceof ApiError &&
+    (cancelExportMutation.error.status === 409 ||
+      cancelExportMutation.error.category === "export_already_finished");
+  const cancelFailed =
+    cancelForShownExport && cancelExportMutation.isError && !cancelFinishedTooLate;
+  const cancelActiveExport = () => {
+    if (!exportStatus) return;
+    setConfirmingCancelId(null);
+    cancelExportMutation.mutate(exportStatus.export_id);
+  };
   const historyItems = useMemo(
     () => (exportsQuery.data ?? []).filter((job) => job.export_id !== session.activeExportId),
     [exportsQuery.data, session.activeExportId],
@@ -103,6 +148,12 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       : null;
   const showingRenderedPreview = Boolean(renderedPreviewAssetId);
 
+  // A new object every render would re-render every media consumer below the provider.
+  const mediaAspect = useMemo(
+    () => parseMediaAspect(showingRenderedPreview ? session.aspectRatio : timeline?.aspect_ratio),
+    [showingRenderedPreview, session.aspectRatio, timeline?.aspect_ratio],
+  );
+
   const launchExport = () => {
     if (!timeline) return;
     launchExportMutation.mutate(
@@ -123,34 +174,48 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
   };
 
   return (
-    <MediaAspectContext.Provider
-      value={parseMediaAspect(
-        showingRenderedPreview ? session.aspectRatio : timeline?.aspect_ratio,
-      )}
-    >
+    <MediaAspectContext.Provider value={mediaAspect}>
       <div
         data-testid="deliver-page"
         data-project-id={projectId}
-        className="grid items-center gap-8 lg:min-h-[calc(100dvh-7.5rem)] lg:grid-cols-[minmax(0,1fr)_34rem] lg:px-6"
+        className="grid items-center gap-8 lg:min-h-[calc(100dvh-var(--app-chrome-h))] lg:grid-cols-[minmax(0,1fr)_34rem] lg:px-6"
       >
         <figure className="flex flex-col items-center gap-3 lg:items-end">
-          <div className="relative h-[min(64vh,640px)] max-w-full">
+          <AspectStage
+            ratio={mediaAspect.ratio}
+            className="h-[min(64dvh,640px)] w-full lg:justify-end"
+          >
             <TakeMedia
               assetId={renderedPreviewAssetId ?? posterAssetId}
               label={t(
                 showingRenderedPreview ? "deliver.renderedPreview" : "deliver.firstClipFrame",
               )}
-              maxBytes={showingRenderedPreview ? VIDEO_PREVIEW_MAX_BYTES : FRAME_MAX_BYTES}
+              maxBytes={showingRenderedPreview ? EXPORT_PREVIEW_MAX_BYTES : FRAME_MAX_BYTES}
               variant="hero"
+              fill
               still={!showingRenderedPreview}
               emptyText={t("deliver.noPreview")}
+              onDemand={
+                showingRenderedPreview
+                  ? {
+                      posterAssetId,
+                      loadLabel: t("deliver.loadVideo"),
+                      hint: t("deliver.loadVideoHint", {
+                        mb: megabytes(EXPORT_PREVIEW_MAX_BYTES),
+                      }),
+                      tooLargeMessage: t("deliver.videoTooLarge", {
+                        mb: megabytes(EXPORT_PREVIEW_MAX_BYTES),
+                      }),
+                    }
+                  : undefined
+              }
             />
             {timeline && (
-              <span className="absolute bottom-3 left-3 rounded-md bg-black/55 px-2 py-1 font-mono text-xs text-white backdrop-blur">
+              <span className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-black/55 px-2 py-1 font-mono text-xs text-white backdrop-blur">
                 {timeline.name} · {formatTimecode(timeline.total_duration_seconds)}
               </span>
             )}
-          </div>
+          </AspectStage>
           <figcaption className="text-xs text-muted-foreground">
             {t(showingRenderedPreview ? "deliver.renderedPreview" : "deliver.firstClipFrame")}
           </figcaption>
@@ -172,15 +237,17 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                 {t("deliver.meta", {
                   clips: clips.length,
                   format: `${timeline.resolution} · ${timeline.fps} fps`,
-                  duration: `${Number(timeline.total_duration_seconds.toFixed(2))}s`,
+                  duration: formatSeconds(timeline.total_duration_seconds),
                 })}
               </p>
             )}
             {titleSeconds > 0 && timeline && (
               <p className="text-xs text-muted-foreground" data-testid="export-duration-note">
                 {t("deliverMore.titleNote", {
-                  seconds: Number(timeline.total_duration_seconds.toFixed(2)),
-                  title: titleSeconds,
+                  seconds: formatNumber(timeline.total_duration_seconds, {
+                    maximumFractionDigits: 2,
+                  }),
+                  title: formatNumber(titleSeconds, { maximumFractionDigits: 2 }),
                 })}
               </p>
             )}
@@ -406,6 +473,20 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
             </div>
           )}
 
+          {pollingStopped && (
+            <div
+              role="status"
+              data-testid="export-polling-stopped"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning"
+            >
+              <span>{t("deliver.pollingStopped")}</span>
+              <Button type="button" variant="outline" size="sm" onClick={refreshExports}>
+                <RefreshCw aria-hidden="true" />
+                {t("deliver.pollingRefresh")}
+              </Button>
+            </div>
+          )}
+
           {exportStatus && (
             <section
               aria-labelledby={`${idPrefix}-status`}
@@ -420,11 +501,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                 <span
                   className={cn(
                     "rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
-                    exportStatus.state === "succeeded"
-                      ? "bg-success/15 text-success"
-                      : exportStatus.state === "failed"
-                        ? "bg-destructive/15 text-destructive"
-                        : "bg-info/15 text-info",
+                    stateBadgeClass(exportStatus.state),
                   )}
                 >
                   {t(`deliverMore.states.${exportStatus.state}`, {
@@ -462,6 +539,60 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                   {t("deliverMore.verified")}
                 </p>
               )}
+              {exportStatus.state === "canceled" && (
+                <p data-testid="export-canceled-note" className="text-xs text-muted-foreground">
+                  {t("exportCancel.canceledNote")}
+                </p>
+              )}
+              {cancelFinishedTooLate && (
+                <p
+                  role="status"
+                  data-testid="export-cancel-too-late"
+                  className="text-xs text-muted-foreground"
+                >
+                  {t("exportCancel.alreadyFinished")}
+                </p>
+              )}
+              {cancelableExport && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={cancelExportMutation.isPending}
+                  onClick={() => setConfirmingCancelId(exportStatus.export_id)}
+                >
+                  {cancelExportMutation.isPending ? (
+                    <LoaderCircle className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <X aria-hidden="true" />
+                  )}
+                  {cancelExportMutation.isPending
+                    ? t("exportCancel.canceling")
+                    : t("exportCancel.button")}
+                </Button>
+              )}
+              {cancelFailed && (
+                <div role="alert" className="space-y-2 text-xs text-destructive">
+                  <p>
+                    {actionErrorMessage(
+                      cancelExportMutation.error,
+                      activeAdminToken,
+                      t("exportCancel.action"),
+                    )}
+                  </p>
+                  {cancelableExport && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={cancelExportMutation.isPending}
+                      onClick={cancelActiveExport}
+                    >
+                      {t("exportCancel.retry")}
+                    </Button>
+                  )}
+                </div>
+              )}
               {exportStatus.state === "succeeded" && exportStatus.output_asset_id && (
                 <Button
                   type="button"
@@ -479,16 +610,70 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                   {t("deliverMore.download", { asset: exportStatus.output_asset_id })}
                 </Button>
               )}
-              {downloadAssetMutation.isError && (
-                <p role="alert" className="text-xs text-destructive">
-                  {actionErrorMessage(
-                    downloadAssetMutation.error,
-                    activeAdminToken,
-                    t("actions.download"),
-                  )}
-                </p>
-              )}
             </section>
+          )}
+
+          {cancelableExport && confirmingCancelId === exportStatus?.export_id && (
+            <ConfirmActionDialog
+              destructive
+              title={t("exportCancel.confirmTitle")}
+              confirmLabel={t("exportCancel.confirmLabel")}
+              isSubmitting={cancelExportMutation.isPending}
+              onConfirm={cancelActiveExport}
+              onCancel={() => setConfirmingCancelId(null)}
+            >
+              <p>{t("exportCancel.confirmBody")}</p>
+            </ConfirmActionDialog>
+          )}
+
+          {downloadAssetMutation.progress && (
+            <div
+              role="status"
+              data-testid="export-download-progress"
+              className="flex items-center justify-between gap-2 text-xs text-muted-foreground"
+            >
+              <span>
+                {downloadAssetMutation.progress.total !== null
+                  ? t("deliver.downloadingProgress", {
+                      loaded: megabytes(downloadAssetMutation.progress.loaded),
+                      total: megabytes(downloadAssetMutation.progress.total),
+                    })
+                  : t("deliver.downloadingUnknown", {
+                      loaded: megabytes(downloadAssetMutation.progress.loaded),
+                    })}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={downloadAssetMutation.cancel}
+              >
+                <X aria-hidden="true" />
+                {t("deliver.downloadCancel")}
+              </Button>
+            </div>
+          )}
+          {downloadAssetMutation.isError && (
+            <p
+              role={isAbortError(downloadAssetMutation.error) ? "status" : "alert"}
+              className={cn(
+                "text-xs",
+                isAbortError(downloadAssetMutation.error)
+                  ? "text-muted-foreground"
+                  : "text-destructive",
+              )}
+            >
+              {isAbortError(downloadAssetMutation.error)
+                ? t("deliver.downloadCanceled")
+                : downloadAssetMutation.error instanceof ApiError &&
+                    downloadAssetMutation.error.category === "too_large"
+                  ? t("deliver.downloadTooLarge", { mb: megabytes(EXPORT_DOWNLOAD_MAX_BYTES) })
+                  : actionErrorMessage(
+                      downloadAssetMutation.error,
+                      activeAdminToken,
+                      t("actions.download"),
+                    )}
+            </p>
           )}
 
           <section
@@ -561,11 +746,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                           <span
                             className={cn(
                               "rounded-full px-2 py-0.5 font-mono text-xs font-semibold",
-                              job.state === "succeeded"
-                                ? "bg-success/15 text-success"
-                                : job.state === "failed"
-                                  ? "bg-destructive/15 text-destructive"
-                                  : "bg-info/15 text-info",
+                              stateBadgeClass(job.state),
                             )}
                           >
                             {t(`deliverMore.states.${job.state}`, { defaultValue: job.state })}

@@ -6,9 +6,14 @@ import {
   Pencil,
   TriangleAlert,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import {
+  composerText,
+  isComposerDraftDirty,
+  useComposerDraftStore,
+} from "@/features/shot-board/composer-draft-store";
 import { StateBadge } from "@/features/shot-board/components/shot-badges";
 import {
   InspectorHeading,
@@ -17,6 +22,7 @@ import {
 } from "@/features/shot-board/components/shot-details";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
 import { SHOT_BOARD_TABS, type ShotBoardTab } from "@/features/shot-board/search";
+import { cameraMotionLabel, shotSizeLabel } from "@/features/shot-board/shot-labels";
 import {
   shotApprovalLabel,
   shotApprovalTone,
@@ -33,6 +39,13 @@ import {
   predecessorOrderWarning,
 } from "@/features/shot-board/takes";
 import { formatSeconds, shotLintSummary } from "@/features/shot-board/workspace";
+import {
+  hasCommandModifier,
+  isEditableTarget,
+  isImeComposing,
+  isInsideOverlay,
+  isMediaTarget,
+} from "@/lib/keyboard";
 import { useMediaAspect } from "@/lib/media/aspect";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +57,8 @@ export interface ShotPosition {
 }
 
 interface ShotWorkspaceProps {
+  /** Owner of the shot; composer drafts are kept per project and shot. */
+  projectId: string;
   shot: ProjectShot;
   /** All shots of the project, to name linked shots. */
   shots: readonly ProjectShot[];
@@ -94,6 +109,7 @@ interface ShotWorkspaceProps {
  * prompt, the shot's details and its continuity.
  */
 export function ShotWorkspace({
+  projectId,
   shot,
   shots,
   position,
@@ -138,16 +154,20 @@ export function ShotWorkspace({
   const tabId = (value: ShotBoardTab) => `${idPrefix}-tab-${value}`;
   const panelId = `${idPrefix}-panel`;
   const actionId = `${idPrefix}-action`;
-  // The composer's draft follows the saved action until the user edits it, so a change saved
-  // elsewhere (the shot editor, a refetch) is never overwritten by a stale draft.
-  const [action, setAction] = useState(shot.action);
-  const [baseAction, setBaseAction] = useState(shot.action);
-  if (shot.action !== baseAction) {
-    setBaseAction(shot.action);
-    if (action === baseAction) setAction(shot.action);
-  }
+  // The composer's draft lives in a store keyed by project and shot, so Prev/Next, the rail or
+  // the storyboard never drop typed text. Without an entry the composer follows the saved
+  // action; an entry is never overwritten by a refetched saved action, and it is dropped once
+  // the saved action equals it (the draft was saved, here or in the shot editor).
+  const draft = useComposerDraftStore((state) => state.drafts[`${projectId}:${shot.id}`]);
+  const setDraft = useComposerDraftStore((state) => state.setDraft);
+  const clearDraft = useComposerDraftStore((state) => state.clearDraft);
+  const action = composerText(draft, shot.action);
+  const setAction = (text: string) => setDraft(projectId, shot.id, text);
+  useEffect(() => {
+    if (draft !== undefined && draft === shot.action) clearDraft(projectId, shot.id);
+  }, [clearDraft, draft, projectId, shot.action, shot.id]);
   const trimmed = action.trim();
-  const dirty = trimmed !== shot.action.trim();
+  const dirty = isComposerDraftDirty(draft, shot.action);
   const localError = !trimmed
     ? t("composer.emptyAction")
     : trimmed.length > SHOT_LIMITS.actionMaxChars
@@ -170,13 +190,15 @@ export function ShotWorkspace({
   };
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "g" || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.defaultPrevented || event.repeat) return;
-      const target = event.target as HTMLElement | null;
+      // Caps Lock and Shift still type "G"; Ctrl, Cmd and Alt make it another shortcut.
+      if (event.key.toLowerCase() !== "g" || hasCommandModifier(event)) return;
+      if (event.defaultPrevented || event.repeat || isImeComposing(event)) return;
+      const target = event.target;
       if (
-        target?.closest(
-          "input, textarea, select, [contenteditable], [role=dialog], [role=alertdialog], [role=menu], [role=listbox], video, audio",
-        )
+        isEditableTarget(target) ||
+        isInsideOverlay(target) ||
+        isMediaTarget(target) ||
+        (target instanceof Element && target.closest("[role=tab]"))
       ) {
         return;
       }
@@ -207,13 +229,18 @@ export function ShotWorkspace({
     tabRefs.current[next]?.focus();
   };
 
+  // The model chip is a button and keeps the pill look; the other chips only inform.
   const chip =
     "inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs text-muted-foreground";
+  const info = "inline-flex h-8 cursor-default items-center px-1 text-xs text-muted-foreground";
 
   const composer = (
     <div className="space-y-2">
       {actions}
-      <div className="glass rounded-3xl px-4 pt-3 pb-3 sm:px-5" data-testid="shot-composer">
+      <div
+        className="glass focus-ring-within rounded-3xl px-4 pt-3 pb-3 sm:px-5"
+        data-testid="shot-composer"
+      >
         <label htmlFor={actionId} className="sr-only">
           {t("composer.actionLabel")}
         </label>
@@ -262,9 +289,15 @@ export function ShotWorkspace({
               <span aria-hidden="true">⌄</span>
             </button>
           )}
-          <span className={cn(chip, "font-mono")}>{formatSeconds(shot.duration_seconds)}</span>
-          {aspectRatio && <span className={cn(chip, "font-mono")}>{aspectRatio}</span>}
-          <span className={chip}>
+          <span className={cn(info, "font-mono")} title={t("composer.chips.duration")}>
+            {formatSeconds(shot.duration_seconds)}
+          </span>
+          {aspectRatio && (
+            <span className={cn(info, "font-mono")} title={t("composer.chips.aspect")}>
+              {aspectRatio}
+            </span>
+          )}
+          <span className={info} title={t("composer.chips.firstFrame")}>
             {predecessor
               ? t("composer.firstFrameFrom", {
                   shot: t("studio.shotNumber", { number: predecessor.sequence_index }),
@@ -333,8 +366,8 @@ export function ShotWorkspace({
           <p className="flex flex-wrap items-center justify-center gap-x-2.5 font-mono text-xs tracking-wider text-muted-foreground uppercase">
             <span>{t("studio.scene", { number: position.scene })}</span>
             <span>{t("studio.shotOf", { index: position.index, total: position.total })}</span>
-            {shot.shot_size && <span>{shot.shot_size.replace(/_/g, " ")}</span>}
-            {shot.camera_motion && <span>{shot.camera_motion.replace(/_/g, " ")}</span>}
+            {shot.shot_size && <span>{shotSizeLabel(shot.shot_size)}</span>}
+            {shot.camera_motion && <span>{cameraMotionLabel(shot.camera_motion)}</span>}
             <span>{formatSeconds(shot.duration_seconds)}</span>
           </p>
           <h3
@@ -488,12 +521,10 @@ export function ShotWorkspace({
                 <InspectorHeading>{t("studio.details")}</InspectorHeading>
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
                   <dt className="text-muted-foreground">{t("studio.shotSize")}</dt>
-                  <dd className="text-right font-medium">
-                    {shot.shot_size.replace(/_/g, " ") || "—"}
-                  </dd>
+                  <dd className="text-right font-medium">{shotSizeLabel(shot.shot_size) || "—"}</dd>
                   <dt className="text-muted-foreground">{t("studio.cameraMotion")}</dt>
                   <dd className="text-right font-medium">
-                    {shot.camera_motion.replace(/_/g, " ") || "—"}
+                    {cameraMotionLabel(shot.camera_motion) || "—"}
                   </dd>
                   <dt className="text-muted-foreground">{t("studio.duration")}</dt>
                   <dd className="text-right font-mono font-medium">

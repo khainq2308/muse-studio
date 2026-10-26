@@ -12,11 +12,8 @@ import {
   type DraftClip,
 } from "@/features/timeline-editor/clip-draft";
 import { formatTimecode } from "@/features/timeline-editor/timecode";
+import { formatSeconds } from "@/lib/i18n/formatters";
 import { cn } from "@/lib/utils";
-
-function formatSeconds(value: number): string {
-  return `${Number(value.toFixed(2))}s`;
-}
 
 /** Empty input becomes NaN so validation can flag it instead of silently saving 0. */
 function parseSeconds(raw: string): number {

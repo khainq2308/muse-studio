@@ -46,11 +46,11 @@ export function ProjectSwitcher({
           {projectInitials(name)}
         </span>
         <span className="min-w-0">
-          <span className="block max-w-24 truncate text-sm leading-tight font-semibold sm:max-w-40">
+          <span className="block max-w-24 truncate text-sm leading-snug font-semibold sm:max-w-40">
             {name}
           </span>
           {active && (
-            <span className="hidden truncate font-mono text-xs leading-tight text-muted-foreground sm:block">
+            <span className="hidden truncate font-mono text-xs leading-snug text-muted-foreground sm:block">
               {active.aspect_ratio} · {active.fps} fps
             </span>
           )}

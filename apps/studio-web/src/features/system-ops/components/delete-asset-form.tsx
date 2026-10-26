@@ -1,5 +1,5 @@
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,12 @@ export function DeleteAssetForm() {
   const [deleteAssetIdInput, setDeleteAssetIdInput] = useState("");
   const [forceDeleteAsset, setForceDeleteAsset] = useState(false);
   const [confirmDeleteAsset, setConfirmDeleteAsset] = useState(false);
+  const idInput = useRef<HTMLInputElement | null>(null);
+  const submitButton = useRef<HTMLButtonElement | null>(null);
+  const confirmOpen = confirmDeleteAsset && deleteAssetIdInput.trim() !== "";
+  const deleteAssetError = deleteAsset.isError
+    ? actionErrorMessage(deleteAsset.error, activeAdminToken, t("deleteAsset.action"))
+    : null;
   const [deleteAssetStatus, setDeleteAssetStatus] = useState<{
     id: string;
     force: boolean;
@@ -29,12 +35,15 @@ export function DeleteAssetForm() {
         event.preventDefault();
         if (!deleteAssetIdInput.trim() || deleteAsset.isPending) return;
         setDeleteAssetStatus(null);
+        // A failure from an earlier attempt must not greet the new confirmation.
+        deleteAsset.reset();
         setConfirmDeleteAsset(true);
       }}
     >
       <p className="text-xs text-muted-foreground">{t("deleteAsset.hint")}</p>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
+          ref={idInput}
           aria-label={t("deleteAsset.idLabel")}
           value={deleteAssetIdInput}
           onChange={(event) => {
@@ -57,6 +66,7 @@ export function DeleteAssetForm() {
           <span>{t("deleteAsset.force")}</span>
         </label>
         <Button
+          ref={submitButton}
           type="submit"
           variant="destructive"
           size="sm"
@@ -82,6 +92,14 @@ export function DeleteAssetForm() {
           }
           destructive
           isSubmitting={deleteAsset.isPending}
+          error={deleteAssetError}
+          // The submit button is disabled once the ID is cleared (after a success), so fall back
+          // to the ID field rather than dropping focus.
+          returnFocusTo={() =>
+            submitButton.current && !submitButton.current.disabled
+              ? submitButton.current
+              : idInput.current
+          }
           onConfirm={() => {
             const assetId = deleteAssetIdInput.trim();
             const force = forceDeleteAsset;
@@ -103,11 +121,8 @@ export function DeleteAssetForm() {
           <p>{t("deleteAsset.scope")}</p>
         </ConfirmActionDialog>
       )}
-      {deleteAsset.isError && (
-        <ActionError
-          message={actionErrorMessage(deleteAsset.error, activeAdminToken, t("deleteAsset.action"))}
-        />
-      )}
+      {/* While the confirmation is open the modal shows the error itself. */}
+      {deleteAssetError && !confirmOpen && <ActionError message={deleteAssetError} />}
       {deleteAssetStatus && !deleteAsset.isError && (
         <p role="status" className="text-xs text-success">
           {t(deleteAssetStatus.force ? "deleteAsset.forceDeleted" : "deleteAsset.deleted", {

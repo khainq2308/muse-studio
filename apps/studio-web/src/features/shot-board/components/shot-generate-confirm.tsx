@@ -1,6 +1,13 @@
-import { useEffect, useId, useRef } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { QueueMonitorLink } from "@/features/shot-board/components/queue-monitor-link";
 import {
   isMockConnection,
@@ -23,7 +30,10 @@ interface ShotGenerateConfirmProps {
   onCancel: () => void;
 }
 
-/** Inline confirmation before a quota-consuming single-shot enqueue. */
+/**
+ * Modal confirmation before a quota-consuming single-shot enqueue: focus is trapped in it,
+ * Cancel has focus, Escape cancels and focus returns to the control that opened it.
+ */
 export function ShotGenerateConfirm({
   shot,
   connection,
@@ -35,53 +45,60 @@ export function ShotGenerateConfirm({
   onCancel,
 }: ShotGenerateConfirmProps) {
   const { t } = useTranslation("shot-board");
-  const idPrefix = useId();
   const keepButton = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => keepButton.current?.focus(), []);
 
   return (
-    <div
-      role="alertdialog"
-      aria-labelledby={`${idPrefix}-title`}
-      aria-describedby={`${idPrefix}-body`}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.stopPropagation();
-        onCancel();
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel();
       }}
-      className="mt-4 space-y-3 rounded-lg border border-warning/40 bg-warning/5 p-4"
     >
-      <p id={`${idPrefix}-title`} className="font-semibold">
-        {forceRetry
-          ? t("generate.titleNew", { type: t(`taskTypes.${taskType}`), shot: shotLabel(shot) })
-          : t("generate.title", { type: t(`taskTypes.${taskType}`), shot: shotLabel(shot) })}
-      </p>
-      <div id={`${idPrefix}-body`} className="space-y-1 text-sm">
-        <p>
-          {t("confirm.connection")} <span className="font-medium">{connection.name}</span> ·{" "}
-          {isMockConnection(connection)
-            ? t("confirm.mockCost")
-            : t("confirm.liveCost", { provider: connection.provider_type })}
-        </p>
-        <p>
-          {t("confirm.model")} <span className="break-all font-medium">{modelId.trim()}</span> ·{" "}
-          {t("confirm.oneShot")}
-        </p>
-        {forceRetry ? (
-          <p className="text-xs font-medium text-warning">{t("generate.forceWarning")}</p>
-        ) : (
-          <p className="text-xs text-muted-foreground">{t("generate.dedupeNote")}</p>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" onClick={onConfirm} disabled={isSubmitting}>
-          {forceRetry ? t("generate.confirmNew") : t("generate.confirm")}
-        </Button>
-        <Button type="button" size="sm" variant="outline" ref={keepButton} onClick={onCancel}>
-          {t("cancel")}
-        </Button>
-      </div>
-    </div>
+      <DialogContent
+        role="alertdialog"
+        showCloseButton={false}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          keepButton.current?.focus();
+        }}
+        className="border border-warning/40 sm:max-w-md"
+      >
+        <DialogHeader>
+          <DialogTitle className="text-base">
+            {forceRetry
+              ? t("generate.titleNew", { type: t(`taskTypes.${taskType}`), shot: shotLabel(shot) })
+              : t("generate.title", { type: t(`taskTypes.${taskType}`), shot: shotLabel(shot) })}
+          </DialogTitle>
+          <DialogDescription asChild>
+            <div className="space-y-1 text-sm text-foreground">
+              <p>
+                {t("confirm.connection")} <span className="font-medium">{connection.name}</span> ·{" "}
+                {isMockConnection(connection)
+                  ? t("confirm.mockCost")
+                  : t("confirm.liveCost", { provider: connection.provider_type })}
+              </p>
+              <p>
+                {t("confirm.model")} <span className="break-all font-medium">{modelId.trim()}</span>{" "}
+                · {t("confirm.oneShot")}
+              </p>
+              {forceRetry ? (
+                <p className="text-xs font-medium text-warning">{t("generate.forceWarning")}</p>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("generate.dedupeNote")}</p>
+              )}
+            </div>
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" onClick={onConfirm} disabled={isSubmitting}>
+            {forceRetry ? t("generate.confirmNew") : t("generate.confirm")}
+          </Button>
+          <Button type="button" size="sm" variant="outline" ref={keepButton} onClick={onCancel}>
+            {t("cancel")}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

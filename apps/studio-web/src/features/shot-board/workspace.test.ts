@@ -37,7 +37,7 @@ describe("shot workspace helpers", () => {
     expect(textOrMissing(null)).toBe("—");
     expect(textOrMissing("wide")).toBe("wide");
     expect(formatSeconds(Number.NaN)).toBe("—");
-    expect(formatSeconds(0.1 + 0.2)).toBe("0.3s");
+    expect(formatSeconds(0.1 + 0.2)).toBe("0,3 s");
   });
 
   it("derives blocked state from generation state and lint blockers", () => {

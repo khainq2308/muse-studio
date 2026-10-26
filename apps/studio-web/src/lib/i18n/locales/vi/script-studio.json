@@ -83,8 +83,7 @@
       "outlineSceneCount": "{{count}} cảnh",
       "outlineDisclaimer": "Dàn ý xem trước cục bộ — không phải kết quả phân tích. Trình phân tích trên máy chủ báo các cảnh nhận ra sau khi nhập.",
       "noHeadingsTitle": "Chưa thấy tiêu đề cảnh nào",
-      "noHeadingsBefore": "Dán kịch bản hoặc bấm ",
-      "noHeadingsAfter": " để xem trước các tiêu đề cảnh tại đây.",
+      "noHeadings": "Dán kịch bản hoặc bấm <sample>{{sample}}</sample> để xem trước các tiêu đề cảnh tại đây.",
       "beforeFirstScene": "Trước cảnh đầu tiên",
       "keyElements": {
         "title": "Các yếu tố được theo dõi",

@@ -136,6 +136,12 @@ export interface ApiRequestOptions extends Omit<RequestInit, "body" | "headers">
 export const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
 /** Uploads, backup restores and file downloads can legitimately take minutes. */
 export const LONG_REQUEST_TIMEOUT_MS = 10 * 60_000;
+/**
+ * File downloads: once the response headers arrive, the body may stream for as long as bytes keep
+ * coming. The download is abandoned only after this long without receiving any data, so a slow
+ * link can finish a large file while a stalled connection still fails.
+ */
+export const DOWNLOAD_IDLE_TIMEOUT_MS = 60_000;
 
 export interface ApiErrorBody {
   status: number;
@@ -317,25 +323,35 @@ function isBodyInit(body: unknown): body is BodyInit {
   );
 }
 
-function requestTimeoutError(timeoutMs: number): ApiError {
+function requestTimeoutError(timeoutMs: number, idle = false): ApiError {
   return new ApiError({
     status: 0,
-    detail: `The API request timed out after ${Math.ceil(timeoutMs / 1000)} seconds.`,
+    detail: idle
+      ? `The download stalled: no data for ${Math.ceil(timeoutMs / 1000)} seconds.`
+      : `The API request timed out after ${Math.ceil(timeoutMs / 1000)} seconds.`,
     category: "timeout",
     retryable: true,
   });
 }
 
+/** Reports body progress to `execute` so a streaming read is bounded by idleness, not duration. */
+type BodyActivity = () => void;
+
 /**
  * Run one request — fetch plus response handling — under a combined caller/timeout signal.
  * The work is also raced against the signal so a transport that ignores AbortSignal (or a
  * stalled response body) still settles when the deadline passes.
+ *
+ * With `idleTimeoutMs`, the request timeout only covers waiting for the response headers. Once
+ * `handle` reports body activity, the total deadline is replaced by an idle deadline that every
+ * further report pushes back.
  */
 async function execute<T>(
   path: string,
   options: ApiRequestOptions,
   defaultTimeoutMs: number,
-  handle: (response: Response) => Promise<T>,
+  handle: (response: Response, bodyActivity: BodyActivity) => Promise<T>,
+  idleTimeoutMs?: number,
 ): Promise<T> {
   const {
     query,
@@ -382,10 +398,20 @@ async function execute<T>(
   };
   const onCallerAbort = () =>
     abort(callerSignal?.reason ?? new DOMException("The request was aborted.", "AbortError"));
-  const timer = setTimeout(() => {
+  let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => {
     timedOut = true;
     abort(requestTimeoutError(timeoutMs));
   }, timeoutMs);
+  let idleTimedOut = false;
+  const bodyActivity: BodyActivity = () => {
+    if (idleTimeoutMs === undefined || controller.signal.aborted) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timedOut = true;
+      idleTimedOut = true;
+      abort(requestTimeoutError(idleTimeoutMs, true));
+    }, idleTimeoutMs);
+  };
   if (callerSignal?.aborted) onCallerAbort();
   else callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
 
@@ -397,13 +423,14 @@ async function execute<T>(
         body: requestBody,
         signal: controller.signal,
       });
-      return handle(response);
+      return handle(response, bodyActivity);
     })();
     // Avoid an unhandled rejection when the abort race wins before `work` settles.
     work.catch(() => undefined);
     return await Promise.race([work, aborted]);
   } catch (error) {
-    if (timedOut) throw requestTimeoutError(timeoutMs);
+    if (timedOut)
+      throw requestTimeoutError(idleTimedOut ? idleTimeoutMs! : timeoutMs, idleTimedOut);
     throw error;
   } finally {
     clearTimeout(timer);
@@ -561,6 +588,61 @@ function mediaTypeOf(response: Response): string {
   return (response.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
 }
 
+/** Progress of a binary read; `total` is null when the server sent no usable Content-Length. */
+export type BlobProgressHandler = (loaded: number, total: number | null) => void;
+
+/**
+ * Read a successful binary response into a Blob under a size bound. The bound is checked against
+ * `Content-Length` before any byte is read and again against the running total while streaming,
+ * so a missing or wrong length cannot make the browser buffer an oversized body.
+ */
+async function readBoundedBlob(
+  response: Response,
+  maxBytes: number,
+  onProgress?: BlobProgressHandler,
+  onActivity?: BodyActivity,
+): Promise<Blob> {
+  const type = mediaTypeOf(response);
+  const lengthHeader = response.headers.get("content-length");
+  const declared = lengthHeader === null || lengthHeader.trim() === "" ? NaN : Number(lengthHeader);
+  const total = Number.isFinite(declared) && declared >= 0 ? declared : null;
+  if (total !== null && total > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw mediaTooLargeError(response.status, maxBytes);
+  }
+  if (!response.body) {
+    const blob = await response.blob();
+    if (blob.size > maxBytes) throw mediaTooLargeError(response.status, maxBytes);
+    onProgress?.(blob.size, total ?? blob.size);
+    return type && blob.type !== type ? new Blob([blob], { type }) : blob;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let loaded = 0;
+  // The idle clock starts when the body does, not when the headers were requested.
+  onActivity?.();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    onActivity?.();
+    loaded += value.byteLength;
+    if (loaded > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw mediaTooLargeError(response.status, maxBytes);
+    }
+    chunks.push(value as Uint8Array<ArrayBuffer>);
+    onProgress?.(loaded, total);
+  }
+  // Memory: the chunks are buffered (at most `maxBytes`) and the Blob constructor then copies
+  // them, so the peak while assembling is about twice the file size. The chunk array is emptied
+  // right after so only the Blob (which the browser may keep outside the JS heap) stays alive;
+  // the chunks are passed directly, with no intermediate concatenated buffer.
+  const blob = new Blob(chunks, { type });
+  chunks.length = 0;
+  return blob;
+}
+
 /**
  * Fetch an authenticated binary resource (for example `GET /api/v1/assets/{asset_id}/download`)
  * into a `Blob` whose `type` is the response media type. The admin token is sent as a header,
@@ -582,54 +664,13 @@ export function apiGetBlob(path: string, options: ApiGetBlobOptions): Promise<Bl
     LONG_REQUEST_TIMEOUT_MS,
     async (response) => {
       if (!response.ok) return throwApiError(response);
-      const type = mediaTypeOf(response);
-      const declared = Number(response.headers.get("content-length"));
-      if (Number.isFinite(declared) && declared > maxBytes) {
-        await response.body?.cancel().catch(() => undefined);
-        throw mediaTooLargeError(response.status, maxBytes);
-      }
-      if (!response.body) {
-        const blob = await response.blob();
-        if (blob.size > maxBytes) throw mediaTooLargeError(response.status, maxBytes);
-        return type && blob.type !== type ? new Blob([blob], { type }) : blob;
-      }
-
-      const reader = response.body.getReader();
-      const chunks: Uint8Array<ArrayBuffer>[] = [];
-      let total = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        total += value.byteLength;
-        if (total > maxBytes) {
-          await reader.cancel().catch(() => undefined);
-          throw mediaTooLargeError(response.status, maxBytes);
-        }
-        chunks.push(value as Uint8Array<ArrayBuffer>);
-      }
-      return new Blob(chunks, { type });
+      return readBoundedBlob(response, maxBytes);
     },
   );
 }
 
-/** Download a file with the same authentication and error normalization as JSON requests. */
-export async function downloadFile(
-  path: string,
-  filename: string,
-  options: Omit<ApiRequestOptions, "method" | "body"> = {},
-): Promise<void> {
-  const headers = new Headers(options.headers);
-  headers.set("Accept", "*/*");
-  const blob = await execute(
-    path,
-    { ...options, method: "GET", headers },
-    LONG_REQUEST_TIMEOUT_MS,
-    async (response) => {
-      if (!response.ok) return throwApiError(response);
-      return response.blob();
-    },
-  );
-
+/** Hand a Blob to the browser as a file download and release its object URL afterwards. */
+export function saveBlobAsFile(blob: Blob, filename: string): void {
   const objectUrl = URL.createObjectURL(blob);
   let anchor: HTMLAnchorElement | null = null;
   try {
@@ -649,4 +690,48 @@ export async function downloadFile(
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
     }
   }
+}
+
+export interface DownloadFileOptions extends Omit<ApiRequestOptions, "method" | "body"> {
+  /**
+   * Reject (category `too_large`) instead of buffering a body larger than this many bytes,
+   * checked against `Content-Length` first and then against the streamed total. Unbounded
+   * when omitted.
+   */
+  maxBytes?: number;
+  /** Called as bytes arrive; `total` is null when the server did not send a Content-Length. */
+  onProgress?: BlobProgressHandler;
+}
+
+/**
+ * Download a file with the same authentication and error normalization as JSON requests. The
+ * request timeout (`timeoutMs`, default 10 minutes) bounds the wait for the response headers; the
+ * body then streams under an idle timeout ({@link DOWNLOAD_IDLE_TIMEOUT_MS}) that every received
+ * chunk resets, so a slow link can finish a large file. A caller signal still cancels at any time.
+ * The file is buffered as a Blob (see `readBoundedBlob` for the memory behaviour).
+ */
+export async function downloadFile(
+  path: string,
+  filename: string,
+  options: DownloadFileOptions = {},
+): Promise<void> {
+  const { maxBytes, onProgress, ...requestOptions } = options;
+  const headers = new Headers(requestOptions.headers);
+  headers.set("Accept", "*/*");
+  const blob = await execute(
+    path,
+    { ...requestOptions, method: "GET", headers },
+    LONG_REQUEST_TIMEOUT_MS,
+    async (response, bodyActivity) => {
+      if (!response.ok) return throwApiError(response);
+      return readBoundedBlob(
+        response,
+        maxBytes ?? Number.POSITIVE_INFINITY,
+        onProgress,
+        bodyActivity,
+      );
+    },
+    DOWNLOAD_IDLE_TIMEOUT_MS,
+  );
+  saveBlobAsFile(blob, filename);
 }

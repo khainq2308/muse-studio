@@ -529,7 +529,7 @@ describe("TimelineEditorPage clip editing", () => {
 
     setNumber("Trim đầu (s)", "0.5");
     setNumber("Trim cuối (s)", "1");
-    expect(screen.getByTestId("clip-effective-duration")).toHaveTextContent("2.5s trên 4s nguồn");
+    expect(screen.getByTestId("clip-effective-duration")).toHaveTextContent("2,5 s trên 4 s nguồn");
     expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Thay đổi chưa lưu");
     expect(screen.getByText(/Nháp · tổng 00:00:11/)).toBeInTheDocument();
 
@@ -687,7 +687,7 @@ describe("TimelineEditorPage clip editing", () => {
     await advance(0);
 
     const dialog = screen.getByRole("alertdialog");
-    expect(dialog).toHaveTextContent(/phụ đề đã lưu sẽ bị xoá trừ khi bạn huỷ/);
+    expect(dialog).toHaveTextContent(/phụ đề đã lưu sẽ bị xoá trừ khi bạn hủy/);
     fireEvent.click(within(dialog).getByRole("button", { name: /cancel|hủy/i }));
     await advance(0);
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -804,6 +804,32 @@ describe("TimelineEditorPage clip editing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bỏ thay đổi" }));
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
     expect(screen.getByRole("button", { name: REASSEMBLE })).toBeEnabled();
+  });
+
+  it("reports unused subtitle text as unsaved work without locking re-assembly", async () => {
+    const onDirtyChange = vi.fn();
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeThreeClipTimeline()) });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TimelineEditorPage projectId="proj-1" onDirtyChange={onDirtyChange} />
+      </QueryClientProvider>,
+    );
+    await advance(0);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    const cues = screen.getByRole("textbox", { name: /Phụ đề \(nội dung/ });
+    fireEvent.change(cues, { target: { value: "1\n00:00:00,000 --> 00:00:02,000\nHello" } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    // The clips are untouched: assembling (which uses the subtitles) stays available.
+    expect(screen.getByRole("button", { name: REASSEMBLE })).toBeEnabled();
+    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Khớp bản đã lưu");
+
+    fireEvent.change(cues, { target: { value: "" } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
   it("exposes a keyboard-operable drag handle for every clip", async () => {

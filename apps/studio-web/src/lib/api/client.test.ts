@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   DEFAULT_REQUEST_TIMEOUT_MS,
+  DOWNLOAD_IDLE_TIMEOUT_MS,
   LONG_REQUEST_TIMEOUT_MS,
   apiDelete,
   apiGet,
@@ -12,6 +13,7 @@ import {
   apiGetText,
   apiGetBlob,
   downloadFile,
+  saveBlobAsFile,
   encodePathSegment,
   normalizeApiBaseUrl,
   parseRetryAfter,
@@ -626,6 +628,253 @@ describe("apiGetBlob (authenticated media)", () => {
     await expect(apiGetBlob("/api/v1/assets/a/download", { maxBytes: 0 })).rejects.toThrow(
       "positive maxBytes",
     );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("downloadFile bounds, progress and cancel", () => {
+  function stubDownloadUrls() {
+    const createObjectUrl = vi.fn<(object: Blob | MediaSource) => string>(() => "blob:bounded");
+    const revokeObjectUrl = vi.fn();
+    const NativeURL = globalThis.URL;
+    vi.stubGlobal(
+      "URL",
+      class extends NativeURL {
+        static createObjectURL = createObjectUrl;
+        static revokeObjectURL = revokeObjectUrl;
+      },
+    );
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
+    return { createObjectUrl, click };
+  }
+
+  it("refuses a file whose Content-Length exceeds maxBytes without reading the body", async () => {
+    const { createObjectUrl, click } = stubDownloadUrls();
+    const cancel = vi.fn(async () => undefined);
+    const body = new ReadableStream<Uint8Array>({
+      pull: (controller) => controller.enqueue(new Uint8Array(4)),
+      cancel,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(body, {
+          status: 200,
+          headers: { "content-type": "video/mp4", "content-length": "5000" },
+        }),
+      ),
+    );
+
+    const error = await downloadFile("/api/v1/assets/asset-1/download", "big.mp4", {
+      maxBytes: 1000,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ category: "too_large", retryable: false });
+    expect(cancel).toHaveBeenCalled();
+    expect(createObjectUrl).not.toHaveBeenCalled();
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it("stops reading once the streamed total passes maxBytes when no length was sent", async () => {
+    stubDownloadUrls();
+    const cancel = vi.fn(async () => undefined);
+    const body = new ReadableStream<Uint8Array>({
+      pull: (controller) => controller.enqueue(new Uint8Array(400)),
+      cancel,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          new Response(body, { status: 200, headers: { "content-type": "video/mp4" } }),
+        ),
+    );
+
+    await expect(
+      downloadFile("/api/v1/assets/asset-1/download", "big.mp4", { maxBytes: 1000 }),
+    ).rejects.toMatchObject({ category: "too_large" });
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it("reports progress against Content-Length and saves the assembled file", async () => {
+    const { createObjectUrl, click } = stubDownloadUrls();
+    const chunks = [new Uint8Array(30), new Uint8Array(70)];
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        chunks.forEach((chunk) => controller.enqueue(chunk));
+        controller.close();
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(body, {
+          status: 200,
+          headers: { "content-type": "video/mp4", "content-length": "100" },
+        }),
+      ),
+    );
+    const onProgress = vi.fn();
+
+    await downloadFile("/api/v1/assets/asset-1/download", "ok.mp4", {
+      maxBytes: 1000,
+      onProgress,
+    });
+
+    expect(onProgress.mock.calls).toEqual([
+      [30, 100],
+      [100, 100],
+    ]);
+    expect(createObjectUrl.mock.calls[0]?.[0]).toMatchObject({ size: 100, type: "video/mp4" });
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a null total when the server sends no Content-Length", async () => {
+    stubDownloadUrls();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(new Uint8Array(10), {
+          status: 200,
+          headers: { "content-type": "video/mp4" },
+        }),
+      ),
+    );
+    const onProgress = vi.fn();
+
+    await downloadFile("/api/v1/assets/asset-1/download", "ok.mp4", { onProgress });
+
+    expect(onProgress).toHaveBeenLastCalledWith(10, null);
+  });
+
+  it("aborts with the caller signal and never saves a partial file", async () => {
+    const { createObjectUrl } = stubDownloadUrls();
+    const controller = new AbortController();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((_input, init) => {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        });
+      }),
+    );
+
+    const pending = downloadFile("/api/v1/assets/asset-1/download", "ok.mp4", {
+      signal: controller.signal,
+    }).catch((caught: unknown) => caught);
+    controller.abort();
+
+    expect(await pending).toMatchObject({ name: "AbortError" });
+    expect(createObjectUrl).not.toHaveBeenCalled();
+  });
+
+  describe("idle timeout while the body streams", () => {
+    function streamingFetch() {
+      let controller!: ReadableStreamDefaultController<Uint8Array>;
+      const body = new ReadableStream<Uint8Array>({
+        start: (c) => {
+          controller = c;
+        },
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn<typeof fetch>()
+          .mockResolvedValue(
+            new Response(body, { status: 200, headers: { "content-type": "video/mp4" } }),
+          ),
+      );
+      return { push: (bytes: number) => controller.enqueue(new Uint8Array(bytes)), controller };
+    }
+
+    it("lets a slow but steady download outlast the overall request timeout", async () => {
+      vi.useFakeTimers();
+      const { createObjectUrl } = stubDownloadUrls();
+      const stream = streamingFetch();
+
+      const done = downloadFile("/api/v1/assets/asset-1/download", "slow.mp4");
+      const settled = vi.fn();
+      done.then(settled, settled);
+
+      // A chunk every 30 s for 12 minutes: longer than the 10 minute request timeout, but the
+      // link never goes quiet for the idle window.
+      const step = DOWNLOAD_IDLE_TIMEOUT_MS / 2;
+      for (let elapsed = 0; elapsed <= LONG_REQUEST_TIMEOUT_MS + 2 * 60_000; elapsed += step) {
+        stream.push(8);
+        await vi.advanceTimersByTimeAsync(step);
+      }
+      expect(settled).not.toHaveBeenCalled();
+
+      stream.controller.close();
+      await vi.advanceTimersByTimeAsync(0);
+      await expect(done).resolves.toBeUndefined();
+      expect(createObjectUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it("rejects with a retryable timeout once no bytes arrive for the idle window", async () => {
+      vi.useFakeTimers();
+      const { createObjectUrl } = stubDownloadUrls();
+      const stream = streamingFetch();
+
+      const done = downloadFile("/api/v1/assets/asset-1/download", "stalled.mp4");
+      const outcome = done.catch((reason: unknown) => reason);
+      stream.push(8);
+      await vi.advanceTimersByTimeAsync(DOWNLOAD_IDLE_TIMEOUT_MS - 1);
+      stream.push(8);
+      await vi.advanceTimersByTimeAsync(DOWNLOAD_IDLE_TIMEOUT_MS - 1);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(await outcome).toMatchObject({ category: "timeout", retryable: true });
+      expect(createObjectUrl).not.toHaveBeenCalled();
+    });
+
+    it("still bounds the wait for the response headers by the request timeout", async () => {
+      vi.useFakeTimers();
+      stubDownloadUrls();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>(() => new Promise<Response>(() => undefined)),
+      );
+
+      const outcome = downloadFile("/api/v1/assets/asset-1/download", "none.mp4").catch(
+        (reason: unknown) => reason,
+      );
+      await vi.advanceTimersByTimeAsync(LONG_REQUEST_TIMEOUT_MS);
+
+      expect(await outcome).toMatchObject({ category: "timeout", retryable: true });
+    });
+
+    it("keeps caller abort semantics while streaming", async () => {
+      vi.useFakeTimers();
+      stubDownloadUrls();
+      const stream = streamingFetch();
+      const controller = new AbortController();
+
+      const outcome = downloadFile("/api/v1/assets/asset-1/download", "abort.mp4", {
+        signal: controller.signal,
+      }).catch((reason: unknown) => reason);
+      stream.push(8);
+      await vi.advanceTimersByTimeAsync(1_000);
+      controller.abort();
+
+      expect(await outcome).toMatchObject({ name: "AbortError" });
+    });
+  });
+
+  it("saves an already loaded Blob without any request", () => {
+    const { createObjectUrl, click } = stubDownloadUrls();
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+    const blob = new Blob(["cached"], { type: "video/mp4" });
+
+    saveBlobAsFile(blob, "cached.mp4");
+
+    expect(createObjectUrl).toHaveBeenCalledWith(blob);
+    expect(click).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

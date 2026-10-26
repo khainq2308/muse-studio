@@ -440,7 +440,6 @@ export function ScriptStudioPage({
           </Button>
         )}
         <ScriptImportPanel
-          key={sessionVersion}
           projectId={projectId}
           existingEntriesCount={entries.length}
           existingShotsCount={shots.length}

@@ -3,6 +3,7 @@ import {
   deriveNextStep,
   nextStepCopy,
   posterFrame,
+  shouldReadExports,
   summarizeProgress,
   type ProgressShot,
 } from "@/features/workspace-overview/progress";
@@ -124,6 +125,103 @@ describe("deriveNextStep", () => {
   });
 });
 
+describe("deriveNextStep with project context", () => {
+  const done = () => [shot({ selected_take_id: "a" }), shot({ selected_take_id: "b" })];
+
+  it("puts a waiting provider question ahead of blockers and failures", () => {
+    const shots = [
+      shot({ generation_state: "blocked_reference" }),
+      shot({ generation_state: "failed" }),
+    ];
+    expect(deriveNextStep(shots, { awaitingInput: 2 })).toEqual({
+      kind: "answer_question",
+      module: "queue-monitor",
+      count: 2,
+    });
+    expect(deriveNextStep(shots, { awaitingInput: 0 }).kind).toBe("resolve_blocked");
+    expect(deriveNextStep([], { awaitingInput: 2 }).kind).toBe("import_script");
+  });
+
+  it("sends generation steps to Connections when a connection has a problem", () => {
+    expect(deriveNextStep([shot()], { connectionProblem: true })).toEqual({
+      kind: "fix_connection",
+      module: "connections",
+      count: 1,
+    });
+    expect(
+      deriveNextStep([shot({ generation_state: "queued" })], { connectionProblem: true }),
+    ).toEqual({ kind: "fix_connection", module: "connections", count: 1 });
+    expect(deriveNextStep([shot()]).kind).toBe("pick_takes");
+    expect(deriveNextStep([shot({ generation_state: "queued" })]).kind).toBe("wait_generation");
+  });
+
+  it("keeps the existing priority around fix_connection", () => {
+    const problem = { connectionProblem: true };
+    // A provider question comes first, then blockers; failures still point at the queue.
+    expect(deriveNextStep([shot()], { ...problem, awaitingInput: 1 }).kind).toBe("answer_question");
+    expect(deriveNextStep([shot({ generation_state: "blocked_reference" })], problem).kind).toBe(
+      "resolve_blocked",
+    );
+    expect(deriveNextStep([shot({ generation_state: "failed" })], problem)).toMatchObject({
+      kind: "check_failed",
+      connectionProblem: true,
+    });
+    expect(deriveNextStep(done(), problem)).toEqual({
+      kind: "assemble",
+      module: "timeline-editor",
+    });
+  });
+
+  it("walks the delivery chain from the export history", () => {
+    expect(deriveNextStep(done(), { exports: [] }).kind).toBe("assemble");
+    expect(deriveNextStep(done(), { exports: undefined }).kind).toBe("assemble");
+    expect(
+      deriveNextStep(done(), { exports: [{ state: "failed" }, { state: "running" }] }),
+    ).toEqual({ kind: "wait_export", module: "deliver", count: 1 });
+    // The history is newest first: the newest finished job decides.
+    expect(
+      deriveNextStep(done(), { exports: [{ state: "succeeded" }, { state: "failed" }] }),
+    ).toEqual({ kind: "deliver", module: "deliver" });
+    expect(
+      deriveNextStep(done(), { exports: [{ state: "failed" }, { state: "succeeded" }] }),
+    ).toEqual({ kind: "export_failed", module: "deliver" });
+    expect(
+      deriveNextStep(done(), { exports: [{ state: "failed" }, { state: "canceled" }] }),
+    ).toEqual({ kind: "export_failed", module: "deliver" });
+  });
+
+  it("does not treat a user-canceled export as a failure", () => {
+    // Only canceled exports: nothing was delivered or failed, so the next step is to export.
+    expect(deriveNextStep(done(), { exports: [{ state: "canceled" }] })).toEqual({
+      kind: "assemble",
+      module: "timeline-editor",
+    });
+    expect(
+      deriveNextStep(done(), { exports: [{ state: "canceled" }, { state: "canceled" }] }).kind,
+    ).toBe("assemble");
+    // A cancel after a verified export leaves that export deliverable.
+    expect(
+      deriveNextStep(done(), { exports: [{ state: "canceled" }, { state: "succeeded" }] }),
+    ).toEqual({ kind: "deliver", module: "deliver" });
+    // A cancel after a failure does not hide the failure.
+    expect(
+      deriveNextStep(done(), { exports: [{ state: "canceled" }, { state: "failed" }] }).kind,
+    ).toBe("export_failed");
+    expect(shouldReadExports(done())).toBe(true);
+  });
+
+  it("ignores the export history while earlier steps are open", () => {
+    expect(deriveNextStep([shot()], { exports: [{ state: "succeeded" }] }).kind).toBe("pick_takes");
+  });
+
+  it("asks for the export history only when every shot has a take", () => {
+    expect(shouldReadExports(done())).toBe(true);
+    expect(shouldReadExports([shot()])).toBe(false);
+    expect(shouldReadExports([])).toBe(false);
+    expect(shouldReadExports(done(), { awaitingInput: 1 })).toBe(false);
+  });
+});
+
 describe("nextStepCopy", () => {
   it("pluralizes counts", () => {
     expect(
@@ -138,6 +236,30 @@ describe("nextStepCopy", () => {
     expect(nextStepCopy({ kind: "check_failed", module: "queue-monitor", count: 3 }).title).toBe(
       "Kiểm tra 3 shot thất bại",
     );
+  });
+
+  it("has copy for every delivery step and notes a connection problem", () => {
+    expect(nextStepCopy({ kind: "deliver", module: "deliver" }).title).toBe("Tải MP4 của bạn");
+    expect(nextStepCopy({ kind: "wait_export", module: "deliver", count: 2 }).title).toBe(
+      "2 lượt xuất đang render",
+    );
+    expect(nextStepCopy({ kind: "export_failed", module: "deliver" }).action).toBe("Mở stage Xuất");
+    expect(nextStepCopy({ kind: "answer_question", module: "queue-monitor", count: 1 }).title).toBe(
+      "Trả lời 1 câu hỏi của provider",
+    );
+    expect(
+      nextStepCopy({
+        kind: "check_failed",
+        module: "queue-monitor",
+        count: 1,
+        connectionProblem: true,
+      }).detail,
+    ).toContain("Kết nối");
+    expect(nextStepCopy({ kind: "fix_connection", module: "connections", count: 2 })).toEqual({
+      title: "Sửa kết nối trước khi sinh media",
+      detail: expect.stringContaining("không có kết nối dùng được"),
+      action: "Mở Kết nối",
+    });
   });
 });
 

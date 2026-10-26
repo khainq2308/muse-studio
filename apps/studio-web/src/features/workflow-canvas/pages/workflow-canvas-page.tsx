@@ -378,6 +378,8 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
                 disabled={createWorkflow.isPending || confirmingReplace}
                 onClick={() => {
                   if (workflow) {
+                    // A failure from an earlier attempt must not greet the new confirmation.
+                    createWorkflow.reset();
                     setConfirmingReplace(true);
                     return;
                   }
@@ -452,6 +454,11 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
           title={t("create.replaceTitle")}
           confirmLabel={t("create.replaceAction")}
           isSubmitting={createWorkflow.isPending}
+          error={
+            createWorkflow.isError
+              ? actionErrorMessage(createWorkflow.error, activeAdminToken, t("create.action"))
+              : null
+          }
           onConfirm={submitCreate}
           onCancel={() => setConfirmingReplace(false)}
         >
@@ -466,7 +473,8 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
         </ConfirmActionDialog>
       )}
 
-      {createWorkflow.isError && (
+      {/* While the replace confirmation is open the modal shows the error itself. */}
+      {createWorkflow.isError && !(confirmingReplace && workflow) && (
         <p role="alert" className="text-xs text-destructive">
           {actionErrorMessage(createWorkflow.error, activeAdminToken, t("create.action"))}
         </p>

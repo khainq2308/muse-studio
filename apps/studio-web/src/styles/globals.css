@@ -26,6 +26,8 @@
   --accent: #23262b;
   --accent-foreground: #f5f5f6;
   --destructive: #ff6f66;
+  /* Text on a solid destructive fill: dark on the light red (white would be 2.7:1). */
+  --destructive-foreground: #1a0604;
   --border: rgb(255 255 255 / 0.09);
   --input: rgb(255 255 255 / 0.15);
   --ring: #a9d2ff;
@@ -33,13 +35,47 @@
   --warning: #ffc261;
   --info: #7cc4ff;
   --selection: #a9d2ff;
+  /* Text/glyphs drawn on a solid selection fill. */
+  --selection-foreground: #07080a;
   --glass: rgb(17 18 21 / 0.64);
   --glass-strong: rgb(30 32 36 / 0.8);
   --glass-border: rgb(255 255 255 / 0.08);
   --media-well: #000000;
   --ambient-opacity: 0.4;
   --shadow-float: 0 24px 70px rgb(0 0 0 / 0.55);
+  --shadow-viewer: 0 40px 100px rgb(0 0 0 / 0.55);
+  --overlay-scrim: rgb(0 0 0 / 0.5);
   --radius: 0.75rem;
+}
+
+/*
+ * Theme-independent tokens. Motion: one easing and three durations shared by every overlay.
+ * Chrome geometry: the REAL height a full-height stage must leave for the app shell. It is the
+ * sum of the pieces app/app-shell.tsx actually renders, so a stage sized with
+ * `h-[calc(100dvh-var(--app-chrome-h))]` ends exactly at the viewport bottom (no page scroll):
+ * header top padding (pt-3) + island (md:h-14) + main padding-top (pt-6) + padding-bottom (pb-12).
+ * Below md the island wraps and is taller, but full-height stages only apply from lg up.
+ * `--app-max-w` is the single container width for header island and main.
+ * `--hatch-line` is the diagonal "no media yet" stripe; media wells are black in both themes, so
+ * it stays white-based. Theme colour for the browser chrome (meta theme-color) is duplicated in
+ * lib/theme/index.ts (THEME_COLOR) because the CSP forbids inline scripts: keep `--background`
+ * in sync with it (lib/theme/index.ts reads the live token first and only falls back to it).
+ */
+:root {
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-soft: cubic-bezier(0.4, 0, 1, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --app-header-pt: 0.75rem;
+  --app-header-h: 3.5rem;
+  --app-main-pt: 1.5rem;
+  --app-main-pb: 3rem;
+  --app-chrome-h: calc(
+    var(--app-header-pt) + var(--app-header-h) + var(--app-main-pt) + var(--app-main-pb)
+  );
+  --app-max-w: 1440px;
+  --hatch-line: rgb(255 255 255 / 0.025);
 }
 
 :root[data-theme="light"] {
@@ -59,19 +95,23 @@
   --accent: #e7e9ed;
   --accent-foreground: #0b0c0e;
   --destructive: #b42318;
+  --destructive-foreground: #ffffff;
   --border: rgb(12 14 18 / 0.1);
   --input: rgb(12 14 18 / 0.17);
   --ring: #1d56c0;
-  --success: #0f7a4a;
+  --success: #0c6e43;
   --warning: #8a5a00;
   --info: #1866b0;
   --selection: #1d56c0;
+  --selection-foreground: #ffffff;
   --glass: rgb(255 255 255 / 0.72);
   --glass-strong: rgb(255 255 255 / 0.88);
   --glass-border: rgb(12 14 18 / 0.08);
   --media-well: #000000;
   --ambient-opacity: 0.22;
   --shadow-float: 0 24px 60px rgb(20 24 32 / 0.16);
+  --shadow-viewer: 0 32px 80px rgb(20 24 32 / 0.3);
+  --overlay-scrim: rgb(12 14 18 / 0.45);
 }
 
 @theme inline {
@@ -94,6 +134,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -101,11 +142,14 @@
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-selection: var(--selection);
+  --color-selection-foreground: var(--selection-foreground);
+  --color-scrim: var(--overlay-scrim);
   --color-glass: var(--glass);
   --color-glass-strong: var(--glass-strong);
   --color-glass-border: var(--glass-border);
   --color-media-well: var(--media-well);
   --shadow-float: var(--shadow-float);
+  --shadow-viewer: var(--shadow-viewer);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -128,6 +172,77 @@
   box-shadow: var(--shadow-float);
   backdrop-filter: blur(26px) saturate(150%);
   -webkit-backdrop-filter: blur(26px) saturate(150%);
+}
+
+/*
+ * Focus: a 2px ring offset by 2px so it stays distinguishable on a white primary button. The
+ * ring colour (--ring) is >= 3:1 against the page in both themes (see theme-contrast.test.ts);
+ * the offset gap shows the page behind the control, so the ring never merges with the fill.
+ * Outline (not box-shadow) so it follows border-radius and survives forced-colors mode.
+ */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Same ring on a wrapper whose inner control (textarea, input) holds focus. */
+@utility focus-ring-within {
+  &:focus-within {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Selected item: a ring that does not depend on border colour, so a red-bordered blocked shot is
+   still visibly selected. */
+@utility shot-selected {
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 5px var(--selection);
+}
+
+/* Diagonal "no media yet" stripe for empty media wells. */
+@utility hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--hatch-line) 0 12px,
+    transparent 12px 24px
+  );
+}
+
+/* One hover idiom for clickable cards: lift on hover-capable pointers, press on active. */
+@utility interactive-card {
+  transition: transform var(--duration-base) var(--ease-out-soft);
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-3px);
+    }
+  }
+  &:active {
+    transform: translateY(0) scale(0.99);
+  }
+}
+
+/* Skip layout/paint of off-screen cards. Paint containment clips at the padding box, so give the
+   element padding for rings and lift (and offset it with a negative margin). */
+@utility cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--cv-w, 18rem) auto var(--cv-h, 10rem);
+}
+
+/* Loading placeholder: a highlight sweeping across (background-position, no layout). Tint with
+   `[--shimmer-color:...]`; static under prefers-reduced-motion. */
+@utility shimmer {
+  background-image: linear-gradient(
+    110deg,
+    transparent 25%,
+    var(--shimmer-color, color-mix(in srgb, var(--foreground) 10%, transparent)) 50%,
+    transparent 75%
+  );
+  background-size: 200% 100%;
+  animation: muse-shimmer 1.6s linear infinite;
 }
 
 @layer base {
@@ -194,18 +309,39 @@
     color: var(--popover-foreground);
   }
 
-  /* Dialog motion choreography: smooth opacity and subtle scale */
-  [data-slot="dialog-overlay"][data-state="open"] {
-    animation: muse-overlay-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /*
+   * Overlay motion. Dialog content is centred with Tailwind's `translate` property
+   * (translate-x/y-[-50%]), so these keyframes must never set `transform: translate(...)` or
+   * `translate`: they only animate opacity and `scale`, which compose with the centring
+   * instead of adding a second offset.
+   */
+  [data-slot="dialog-overlay"][data-state="open"],
+  [data-slot="sheet-overlay"][data-state="open"] {
+    animation: muse-overlay-in var(--duration-base) var(--ease-out-soft) both;
   }
-  [data-slot="dialog-overlay"][data-state="closed"] {
-    animation: muse-overlay-out 120ms cubic-bezier(0.4, 0, 1, 1) both;
+  [data-slot="dialog-overlay"][data-state="closed"],
+  [data-slot="sheet-overlay"][data-state="closed"] {
+    animation: muse-overlay-out var(--duration-fast) var(--ease-in-soft) both;
   }
   [data-slot="dialog-content"][data-state="open"] {
-    animation: muse-dialog-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: muse-dialog-in var(--duration-base) var(--ease-out-soft) both;
   }
   [data-slot="dialog-content"][data-state="closed"] {
-    animation: muse-dialog-out 120ms cubic-bezier(0.4, 0, 1, 1) both;
+    animation: muse-dialog-out var(--duration-fast) var(--ease-in-soft) both;
+  }
+  [data-slot="sheet-content"][data-state="open"] {
+    animation: muse-sheet-in var(--duration-slow) var(--ease-out-soft) both;
+  }
+  [data-slot="sheet-content"][data-state="closed"] {
+    animation: muse-sheet-out var(--duration-base) var(--ease-in-soft) both;
+  }
+  [data-slot="popover-content"][data-state="open"],
+  [data-slot="dropdown-menu-content"][data-state="open"] {
+    animation: muse-pop-in var(--duration-fast) var(--ease-out-soft) both;
+  }
+  [data-slot="popover-content"][data-state="closed"],
+  [data-slot="dropdown-menu-content"][data-state="closed"] {
+    animation: muse-pop-out var(--duration-fast) var(--ease-in-soft) both;
   }
 
   @keyframes muse-overlay-in {
@@ -229,22 +365,77 @@
   @keyframes muse-dialog-in {
     from {
       opacity: 0;
-      transform: translate(-50%, -48%) scale(0.985);
+      scale: 0.97;
     }
     to {
       opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+      scale: 1;
     }
   }
 
   @keyframes muse-dialog-out {
     from {
       opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+      scale: 1;
     }
     to {
       opacity: 0;
-      transform: translate(-50%, -48%) scale(0.985);
+      scale: 0.97;
+    }
+  }
+
+  @keyframes muse-sheet-in {
+    from {
+      opacity: 0;
+      transform: translateX(1.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes muse-sheet-out {
+    from {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateX(1.5rem);
+    }
+  }
+
+  /* Popover and menu are positioned by Radix on a wrapper, so animating the content's own
+     transform/scale from the Radix transform-origin never fights the placement. */
+  @keyframes muse-pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes muse-pop-out {
+    from {
+      opacity: 1;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+
+  @keyframes muse-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
     }
   }
 
@@ -255,6 +446,17 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+    }
+
+    /* A spinner that stops mid-turn reads as frozen. Without rotation the lucide spinner glyph
+       is still a visible three-quarter arc, so keep that static arc as the busy cue (the
+       surrounding button/status text carries the aria-busy / label) instead of a 0.01ms spin. */
+    .animate-spin {
+      animation: none !important;
+    }
+
+    .shimmer {
+      animation: none !important;
     }
   }
 }

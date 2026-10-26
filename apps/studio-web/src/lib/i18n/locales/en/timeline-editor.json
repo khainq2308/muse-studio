@@ -71,7 +71,17 @@
     "preview": "Preview: frame of the first clip",
     "renderedPreview": "Rendered MP4 preview",
     "firstClipFrame": "Reference frame from the first clip",
-    "noPreview": "No preview frame yet"
+    "noPreview": "No preview frame yet",
+    "loadVideo": "Load video preview",
+    "loadVideoHint": "Loads the whole file into browser memory (up to {{mb}} MB). You can download it without previewing.",
+    "videoTooLarge": "This file is too large to preview in the browser ({{mb}} MB limit). Download it to watch.",
+    "downloadingUnknown": "Downloading… {{loaded}} MB",
+    "downloadingProgress": "Downloading… {{loaded}} / {{total}} MB",
+    "downloadCancel": "Cancel download",
+    "downloadCanceled": "Download canceled.",
+    "downloadTooLarge": "The file is larger than the {{mb}} MB in-browser download limit.",
+    "pollingStopped": "Auto-refresh stopped after 30 minutes. The status shown may be out of date.",
+    "pollingRefresh": "Refresh"
   },
   "sequence": {
     "assemble": "Assemble timeline",
@@ -152,6 +162,17 @@
     "title_card": "title card",
     "subtitles": "subtitles",
     "audio_tracks": "audio tracks (background music)"
+  },
+  "exportCancel": {
+    "button": "Cancel export",
+    "canceling": "Canceling…",
+    "confirmTitle": "Cancel this export?",
+    "confirmBody": "Only the render progress is lost. Nothing is charged and you can export again right away.",
+    "confirmLabel": "Yes, cancel export",
+    "canceledNote": "Export canceled. No file was produced.",
+    "alreadyFinished": "The export had already finished, so it could not be canceled. The final state is shown below.",
+    "retry": "Try canceling again",
+    "action": "cancel the export"
   },
   "deliverMore": {
     "contentsClips_one": "{{count}} video clip in timeline order, with its trims and gaps (as black)",

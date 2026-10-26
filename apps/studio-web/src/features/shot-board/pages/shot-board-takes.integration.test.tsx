@@ -16,6 +16,7 @@ import {
   makeTake,
   makeTaskPage,
 } from "@/features/shot-board/test-fixtures";
+import { useComposerDraftStore } from "@/features/shot-board/composer-draft-store";
 import { useGenerationSettingsStore } from "@/features/shot-board/generation-settings-store";
 import { chooseConnection } from "@/features/shot-board/test-actions";
 import { ShotBoardHarness } from "@/features/shot-board/test-harness";
@@ -161,6 +162,7 @@ function mount() {
 
 beforeEach(() => {
   useGenerationSettingsStore.setState({ byProject: {} });
+  useComposerDraftStore.setState({ drafts: {} });
   useSessionStore.getState().setAdminToken("test-token");
 });
 
@@ -453,7 +455,7 @@ describe("Shot Board take review", () => {
     await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
     await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
 
-    const confirm = within(form).getByRole("alertdialog");
+    const confirm = screen.getByRole("alertdialog");
     expect(confirm).toHaveTextContent("Provider mock (không tốn chi phí provider)");
     expect(confirm).toHaveTextContent("muse-video-mock-v1");
     await user.click(within(confirm).getByRole("button", { name: "Xác nhận và sinh lại" }));
@@ -464,7 +466,7 @@ describe("Shot Board take review", () => {
 
     await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
     await user.click(
-      within(within(form).getByRole("alertdialog")).getByRole("button", {
+      within(screen.getByRole("alertdialog")).getByRole("button", {
         name: "Xác nhận và sinh lại",
       }),
     );
@@ -680,7 +682,7 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Lamp is missing.");
     await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
     await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
-    await user.click(within(form).getByRole("button", { name: "Xác nhận và sinh lại" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận và sinh lại" }));
 
     const alert = await within(form).findByRole("alert");
     expect(alert).toHaveAttribute("data-outcome-unknown", "true");
@@ -719,7 +721,7 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Lamp is missing.");
     await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
     await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
-    await user.click(within(form).getByRole("button", { name: "Xác nhận và sinh lại" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận và sinh lại" }));
 
     expect(await within(form).findByRole("alert")).toHaveAttribute("data-outcome-unknown", "true");
   });
@@ -793,12 +795,12 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
     await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
 
-    await user.click(within(form).getByRole("button", { name: "Quay lại" }));
+    await user.click(screen.getByRole("button", { name: "Quay lại" }));
     expect(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" })).toHaveFocus();
 
     await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
     await user.keyboard("{Escape}");
-    expect(within(form).queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" })).toHaveFocus();
 
     await user.click(within(form).getByRole("button", { name: "Hủy" }));

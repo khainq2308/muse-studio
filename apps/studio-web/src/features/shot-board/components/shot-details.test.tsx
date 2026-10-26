@@ -60,7 +60,7 @@ describe("ShotDetails", () => {
     expect(screen.getByTestId("shot-dialogue")).toHaveTextContent(/^—$/);
     expect(field(details, "Hành động & chủ thể")).toHaveTextContent("Hero waits.");
     // Float durations are rounded (0.1 + 0.2).
-    expect(field(details, "Thời lượng")).toHaveTextContent(/^0\.3s$/);
+    expect(field(details, "Thời lượng")).toHaveTextContent(/^0,3 s$/);
   });
 
   it("names linked shots and shows stored asset IDs", () => {

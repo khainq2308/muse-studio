@@ -1,41 +1,36 @@
-import { useBlocker, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
-import { lazy, Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { LeaveGuardDialog } from "@/components/shared/leave-guard-dialog";
+import { useLeaveGuard } from "@/components/shared/use-leave-guard";
 import ModuleLoadingFallback from "@/app/module-loading-fallback";
 import NotFoundPage from "@/app/not-found-page";
 import { isProjectModule } from "@/app/project-modules";
 import { useProjects } from "@/entities/project/api";
 import type { ScriptStudioView } from "@/features/script-studio";
 import type { ShotBoardNavigateOptions, ShotBoardSearch } from "@/features/shot-board";
+import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
-const QueueMonitorPage = lazy(() => import("@/features/queue-monitor"));
-const ScriptStudioPage = lazy(() => import("@/features/script-studio"));
-const ShotBoardPage = lazy(() => import("@/features/shot-board"));
-const WorkflowCanvasPage = lazy(() => import("@/features/workflow-canvas"));
-const TimelineEditorPage = lazy(() =>
+const QueueMonitorPage = lazyWithRetry(() => import("@/features/queue-monitor"));
+const ScriptStudioPage = lazyWithRetry(() => import("@/features/script-studio"));
+const ShotBoardPage = lazyWithRetry(() => import("@/features/shot-board"));
+const WorkflowCanvasPage = lazyWithRetry(() => import("@/features/workflow-canvas"));
+const TimelineEditorPage = lazyWithRetry(() =>
   import("@/features/timeline-editor").then((m) => ({ default: m.default })),
 );
-const DeliverPage = lazy(() =>
+const DeliverPage = lazyWithRetry(() =>
   import("@/features/timeline-editor").then((m) => ({ default: m.DeliverPage })),
 );
-const ProjectSettingsPage = lazy(() =>
+const ProjectSettingsPage = lazyWithRetry(() =>
   import("@/features/projects").then((m) => ({ default: m.ProjectSettingsPage })),
 );
-const ProjectDataPage = lazy(() =>
+const ProjectDataPage = lazyWithRetry(() =>
   import("@/features/system-ops").then((m) => ({ default: m.ProjectDataPage })),
 );
 
 export default function ProjectModuleRoute() {
+  const { t } = useTranslation();
   const { projectId, module } = useParams({ from: "/_shell/projects/$projectId/$module" });
   // The API has no GET /api/v1/projects/{project_id}; the unpaginated project list is the
   // contract for checking that a deep-linked project exists.
@@ -44,7 +39,7 @@ export default function ProjectModuleRoute() {
     return (
       <p role="status" className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
         <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-        Loading project...
+        {t("projectRoute.loading")}
       </p>
     );
   }
@@ -62,8 +57,8 @@ export default function ProjectModuleRoute() {
       >
         <NotFoundPage
           headingLevel={2}
-          title="Project not found"
-          message={`No project with ID "${projectId}" exists, or it has been deleted.`}
+          title={t("projectRoute.notFoundTitle")}
+          message={t("projectRoute.notFoundMessage", { projectId })}
         />
       </section>
     );
@@ -111,18 +106,10 @@ export default function ProjectModuleRoute() {
 /** Connects Script & Story Bible to its URL state (`?view=script|bible`) with an unsaved guard. */
 function ScriptStudioModule({ projectId }: { projectId: string }) {
   const { t } = useTranslation("script-studio");
-  const { t: tCommon } = useTranslation();
   const { view } = useSearch({ from: "/_shell/projects/$projectId/$module" });
   const navigate = useNavigate();
   const [dirty, setDirty] = useState(false);
-  const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) => {
-      if (!dirty) return false;
-      return next.pathname !== current.pathname;
-    },
-    enableBeforeUnload: () => dirty,
-    withResolver: true,
-  });
+  const guard = useLeaveGuard({ dirty });
   const onViewChange = useCallback(
     (next: ScriptStudioView, options?: { replace?: boolean }) =>
       void navigate({
@@ -135,35 +122,14 @@ function ScriptStudioModule({ projectId }: { projectId: string }) {
   );
   return (
     <>
-      <Dialog
-        open={blocker.status === "blocked"}
-        onOpenChange={(open) => {
-          if (!open && blocker.status === "blocked") blocker.reset();
-        }}
-      >
-        <DialogContent role="alertdialog" showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>{t("leaveTitle")}</DialogTitle>
-            <DialogDescription>{t("leaveBody")}</DialogDescription>
-          </DialogHeader>
-          <div className="flex justify-end gap-2">
-            <DialogClose asChild>
-              <Button type="button" variant="outline" autoFocus>
-                {tCommon("actions.cancel")}
-              </Button>
-            </DialogClose>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => {
-                if (blocker.status === "blocked") blocker.proceed();
-              }}
-            >
-              {t("leaveConfirm")}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <LeaveGuardDialog
+        open={guard.blocked}
+        title={t("leaveTitle")}
+        description={t("leaveBody")}
+        confirmLabel={t("leaveConfirm")}
+        onStay={guard.stay}
+        onLeave={guard.leave}
+      />
       <ScriptStudioPage
         projectId={projectId}
         view={view}
@@ -176,8 +142,15 @@ function ScriptStudioModule({ projectId }: { projectId: string }) {
 
 /** Connects the Shot Board to its URL state (`?shot=<id>&tab=<tab>`). */
 function ShotBoardModule({ projectId }: { projectId: string }) {
+  const { t } = useTranslation();
   const search = useSearch({ from: "/_shell/projects/$projectId/$module" });
   const navigate = useNavigate();
+  // An open shot editor with unsaved changes blocks leaving the stage (another module, another
+  // project, reload); switching shots inside the board is confirmed by the page itself.
+  const [dirty, setDirty] = useState(false);
+  // A composer draft survives switching modules, so it only arms the reload/close-tab prompt.
+  const [unsavedWork, setUnsavedWork] = useState(false);
+  const guard = useLeaveGuard({ dirty, unloadDirty: unsavedWork });
   const onSearchChange = useCallback(
     (next: ShotBoardSearch, options?: ShotBoardNavigateOptions) =>
       void navigate({
@@ -188,7 +161,25 @@ function ShotBoardModule({ projectId }: { projectId: string }) {
       }),
     [navigate, projectId],
   );
-  return <ShotBoardPage projectId={projectId} search={search} onSearchChange={onSearchChange} />;
+  return (
+    <>
+      <LeaveGuardDialog
+        open={guard.blocked}
+        title={t("leaveGuard.shotEditTitle")}
+        description={t("leaveGuard.shotEditBody")}
+        confirmLabel={t("leaveGuard.confirm")}
+        onStay={guard.stay}
+        onLeave={guard.leave}
+      />
+      <ShotBoardPage
+        projectId={projectId}
+        search={search}
+        onSearchChange={onSearchChange}
+        onDirtyChange={setDirty}
+        onUnsavedWorkChange={setUnsavedWork}
+      />
+    </>
+  );
 }
 
 /** Opens another module of the same project. */
@@ -207,49 +198,20 @@ function useOpenModule(projectId: string) {
  */
 function EditStageModule({ projectId }: { projectId: string }) {
   const { t } = useTranslation("timeline-editor");
-  const { t: tCommon } = useTranslation();
   const openModule = useOpenModule(projectId);
   const [dirty, setDirty] = useState(false);
-  const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) => {
-      if (!dirty) return false;
-      return next.pathname !== current.pathname;
-    },
-    enableBeforeUnload: () => dirty,
-    withResolver: true,
-  });
+  const guard = useLeaveGuard({ dirty });
   return (
     <>
       {/* Modal, so nothing can be edited while the leave is pending; Cancel has focus. */}
-      <Dialog
-        open={blocker.status === "blocked"}
-        onOpenChange={(open) => {
-          if (!open && blocker.status === "blocked") blocker.reset();
-        }}
-      >
-        <DialogContent role="alertdialog" showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>{t("timeline.leaveTitle")}</DialogTitle>
-            <DialogDescription>{t("timeline.leaveBody")}</DialogDescription>
-          </DialogHeader>
-          <div className="flex justify-end gap-2">
-            <DialogClose asChild>
-              <Button type="button" variant="outline" autoFocus>
-                {tCommon("actions.cancel")}
-              </Button>
-            </DialogClose>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => {
-                if (blocker.status === "blocked") blocker.proceed();
-              }}
-            >
-              {t("timeline.leaveConfirm")}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <LeaveGuardDialog
+        open={guard.blocked}
+        title={t("timeline.leaveTitle")}
+        description={t("timeline.leaveBody")}
+        confirmLabel={t("timeline.leaveConfirm")}
+        onStay={guard.stay}
+        onLeave={guard.leave}
+      />
       <TimelineEditorPage
         projectId={projectId}
         onDirtyChange={setDirty}

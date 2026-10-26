@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useCallback, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +19,7 @@ vi.mock("@/entities/shot/api", () => ({
 
 import { CommandPalette } from "@/app/shell/command-palette";
 import { useCommandPaletteShortcut } from "@/app/shell/use-command-palette-shortcut";
+import i18n from "@/lib/i18n";
 import { useThemeStore } from "@/lib/stores/theme-store";
 import { clearStoredThemePreference } from "@/lib/theme/storage";
 
@@ -90,5 +91,62 @@ describe("CommandPalette", () => {
     await user.keyboard("{Control>}k{/Control}");
     await user.click(await screen.findByRole("option", { name: "Giao diện: Sáng" }));
     expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("finds Vietnamese labels typed without diacritics", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(await screen.findByPlaceholderText(/Tìm dự án, shot/), "kich ban");
+
+    expect(await screen.findByRole("option", { name: "Kịch bản" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Dựng" })).toBeNull();
+  });
+
+  it("does not match a shot by typing part of its id as a label", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(await screen.findByPlaceholderText(/Tìm dự án, shot/), "dome");
+    expect(screen.getByRole("option", { name: /Dome opens/ })).toHaveAttribute(
+      "data-value",
+      expect.not.stringContaining("shot-7"),
+    );
+  });
+
+  it("lists the real hotkeys in a Keyboard shortcuts group", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(await screen.findByPlaceholderText(/Tìm dự án, shot/), "phim tat");
+
+    expect(await screen.findByText("Phím tắt")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Mở bảng lệnh/ })).toHaveTextContent("⌘K");
+    expect(screen.getByRole("option", { name: /Sinh take/ })).toHaveTextContent("G");
+    expect(screen.getByRole("option", { name: /Lưu thay đổi/ })).toHaveTextContent("⌘S");
+  });
+
+  it("ignores Ctrl+K while an input method is composing", async () => {
+    render(<Harness />);
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true, isComposing: true });
+    expect(screen.queryByPlaceholderText(/Tìm dự án, shot/)).toBeNull();
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    expect(await screen.findByPlaceholderText(/Tìm dự án, shot/)).toBeInTheDocument();
+  });
+
+  it("keeps the palette open and reports a failed language change", async () => {
+    const user = userEvent.setup();
+    const change = vi.spyOn(i18n, "changeLanguage").mockRejectedValueOnce(new Error("offline"));
+    render(<Harness />);
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(await screen.findByRole("option", { name: "English" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Không đổi được ngôn ngữ/);
+    expect(screen.getByPlaceholderText(/Tìm dự án, shot/)).toBeInTheDocument();
+    change.mockRestore();
   });
 });

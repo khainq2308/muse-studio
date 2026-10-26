@@ -555,6 +555,31 @@ export const shotOneTakes = [
   }),
 ];
 
+function takeComparison(take: (typeof shotOneTakes)[number]) {
+  return {
+    take_id: take.id,
+    take_number: take.take_number,
+    asset_id: take.asset_id,
+    first_frame_asset_id: take.first_frame_asset_id,
+    last_frame_asset_id: take.last_frame_asset_id,
+    model_id: take.model_id,
+    prompt_hash: take.prompt_hash,
+    account_used: take.account_used,
+    continuity_flagged: take.continuity_flagged,
+    director_notes: take.director_notes,
+    is_selected: take.is_selected,
+  };
+}
+
+/** Compare payload for shot-1 takes 1 and 2 (take_a_id/take_b_id are not inspected). */
+export const compareTakes = {
+  shot_id: "shot-1",
+  same_prompt_hash: false,
+  same_model: true,
+  take_a: takeComparison(shotOneTakes[0]),
+  take_b: takeComparison(shotOneTakes[1]),
+};
+
 /** CRC-32 for PNG chunks. */
 function crc32(bytes: Buffer): number {
   let crc = 0xffffffff;
@@ -646,16 +671,32 @@ export type MockResponse = { status: number; body: unknown } | undefined;
 
 const P = `/api/v1/projects/${PROJECT_ID}`;
 
+export interface MockOptions {
+  /** Project output shape ("W:H") for the mock project and its timeline; defaults to 16:9. */
+  aspectRatio?: string;
+}
+
 /** Populated GET responses for every module page. */
-function defaultResponse({ method, pathname }: Recorded): MockResponse {
+function defaultResponse(
+  { method, pathname }: Recorded,
+  { aspectRatio }: MockOptions = {},
+): MockResponse {
   if (method !== "GET") return undefined;
+  const project = aspectRatio ? { ...testProject, aspect_ratio: aspectRatio } : testProject;
+  const sequence = aspectRatio
+    ? {
+        ...timeline,
+        aspect_ratio: aspectRatio,
+        manifest: { ...timeline.manifest, aspect_ratio: aspectRatio },
+      }
+    : timeline;
   const table: Record<string, unknown> = {
-    "/api/v1/projects": [testProject, secondProject],
+    "/api/v1/projects": [project, secondProject],
     [`${P}/revisions`]: revisions,
     "/api/v1/connections": connections,
     "/api/v1/connections/conn-live/accounts": accounts,
     "/api/v1/connections/conn-mock/accounts": [],
-    [`${P}/timeline`]: timeline,
+    [`${P}/timeline`]: sequence,
     [`${P}/timeline/exports`]: [],
     [`${P}/backups`]: backups,
     "/api/v1/metrics/summary": metricsSummary,
@@ -664,6 +705,7 @@ function defaultResponse({ method, pathname }: Recorded): MockResponse {
     // The second project has no shots yet, so the overview asks for a script.
     "/api/v1/projects/second-project/shots": [],
     "/api/v1/queue/shots/shot-1/takes": shotOneTakes,
+    [`${P}/shots/shot-1/compare-takes`]: compareTakes,
     "/api/v1/queue/shots/shot-2/takes": [],
     "/api/v1/queue/shots/shot-3/takes": [],
     [`${P}/story-bible`]: storyBible,
@@ -679,6 +721,7 @@ function defaultResponse({ method, pathname }: Recorded): MockResponse {
 export async function mockStudioApi(
   page: Page,
   overrides: (request: Recorded) => MockResponse = () => undefined,
+  options: MockOptions = {},
 ): Promise<Recorded[]> {
   const requests: Recorded[] = [];
   await page.route("**/healthz", (route) =>
@@ -713,7 +756,7 @@ export async function mockStudioApi(
       return;
     }
 
-    const response = overrides(recorded) ?? defaultResponse(recorded);
+    const response = overrides(recorded) ?? defaultResponse(recorded, options);
     if (response && response.status === 204) {
       await route.fulfill({ status: 204, body: "" });
       return;

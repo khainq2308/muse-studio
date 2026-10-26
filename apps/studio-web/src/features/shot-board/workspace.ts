@@ -7,14 +7,14 @@ import {
   type ShotSceneGroup,
 } from "@/features/shot-board/state";
 import i18n from "@/lib/i18n";
+import { formatSeconds as formatSecondsShared } from "@/lib/i18n/formatters";
 
 /** Placeholder for a value the API did not provide; never replaced by an invented default. */
 export const MISSING = "—";
 
-/** Rounds to centiseconds so float sums never render as 0.30000000000000004. */
+/** Locale-aware seconds ("1,5 s" / "1.5 s"); the missing-value dash for a non-finite value. */
 export function formatSeconds(value: number): string {
-  if (!Number.isFinite(value)) return MISSING;
-  return `${Math.round(value * 100) / 100}s`;
+  return formatSecondsShared(value) || MISSING;
 }
 
 /** A non-empty trimmed string, or the missing-value dash. */

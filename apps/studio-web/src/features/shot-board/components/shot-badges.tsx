@@ -17,6 +17,7 @@ export function StateBadge({ tone, children, testId, title, size = "md" }: State
       title={title}
       className={cn(
         "inline-flex items-center gap-1 rounded-full font-medium",
+        // leading-4 (16px) keeps the 12px text clear of Vietnamese diacritics at this size.
         size === "sm" ? "px-1.5 py-0.5 text-xs leading-4" : "px-2.5 py-1 text-xs",
         tone,
       )}

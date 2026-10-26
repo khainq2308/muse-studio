@@ -76,6 +76,22 @@ export function formatNumber(
   return new Intl.NumberFormat(locale, options).format(value);
 }
 
+/**
+ * Seconds for display with the locale's decimal separator and a unit, e.g. "1,5 s" in
+ * Vietnamese and "1.5 s" in English. At most two decimals by default, no trailing zeros.
+ * The one shared helper for durations in the UI: use it instead of `toFixed` or template
+ * strings, which print a "." in every language.
+ */
+export function formatSeconds(
+  value: number | null | undefined,
+  options: { maximumFractionDigits?: number; minimumFractionDigits?: number } = {},
+  language?: string,
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "";
+  const formatted = formatNumber(value, { maximumFractionDigits: 2, ...options }, language);
+  return `${formatted} s`;
+}
+
 const RELATIVE_UNITS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
   ["year", 365 * 24 * 3600],
   ["month", 30 * 24 * 3600],

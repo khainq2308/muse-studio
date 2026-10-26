@@ -7,7 +7,7 @@ import {
   redirect,
   rootRouteId,
 } from "@tanstack/react-router";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import AppShell from "@/app/app-shell";
 import ModuleLoadingFallback from "@/app/module-loading-fallback";
 import NotFoundPage from "@/app/not-found-page";
@@ -15,11 +15,14 @@ import ProjectModuleRoute from "@/app/project-module-route";
 import RouteErrorPage from "@/app/route-error-page";
 import { isProjectModule, legacyModuleTarget } from "@/app/project-modules";
 import { validateProjectModuleSearch } from "@/app/project-search";
+import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
-const OverviewPage = lazy(() => import("@/features/workspace-overview/pages/overview-page"));
-const ProjectsPage = lazy(() => import("@/features/projects"));
-const ConnectionsPage = lazy(() => import("@/features/connections"));
-const SystemPage = lazy(() => import("@/features/system-ops"));
+const OverviewPage = lazyWithRetry(
+  () => import("@/features/workspace-overview/pages/overview-page"),
+);
+const ProjectsPage = lazyWithRetry(() => import("@/features/projects"));
+const ConnectionsPage = lazyWithRetry(() => import("@/features/connections"));
+const SystemPage = lazyWithRetry(() => import("@/features/system-ops"));
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,

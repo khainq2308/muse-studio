@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle, Save, TriangleAlert, X } from "lucide-react";
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -25,6 +25,7 @@ import {
 } from "@/features/shot-board/state";
 import { isPredecessorOutOfOrder, predecessorOrderWarning } from "@/features/shot-board/takes";
 import i18n from "@/lib/i18n";
+import { useRegisterOpenOverlay } from "@/lib/stores/open-overlay-store";
 import { cn } from "@/lib/utils";
 
 /**
@@ -79,6 +80,8 @@ interface ShotEditPanelProps {
   review: ShotReview | null;
   onSave: (update: ShotUpdate) => void;
   onClose: () => void;
+  /** Reports whether the form has unsaved edits (false again when it closes). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const inputClass = cn(
@@ -96,6 +99,7 @@ export function ShotEditPanel({
   review,
   onSave,
   onClose,
+  onDirtyChange,
 }: ShotEditPanelProps) {
   const { t, i18n: i18nInstance } = useTranslation("shot-board");
   // Rebuilt on a language change so validation messages follow the UI language.
@@ -123,6 +127,15 @@ export function ShotEditPanel({
   useEffect(() => {
     setFocus("action");
   }, [setFocus]);
+
+  // The open editor is something a global shortcut must not close the workspace under.
+  useRegisterOpenOverlay();
+  const dirtyCallback = useRef(onDirtyChange);
+  dirtyCallback.current = onDirtyChange;
+  useEffect(() => {
+    dirtyCallback.current?.(isDirty);
+  }, [isDirty]);
+  useEffect(() => () => dirtyCallback.current?.(false), []);
 
   // After a successful save the submitted values become the new baseline.
   const { reset, getValues } = form;

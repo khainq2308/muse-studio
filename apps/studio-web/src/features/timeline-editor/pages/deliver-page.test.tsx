@@ -166,7 +166,10 @@ async function advance(ms: number) {
 }
 
 /** Mounts with an existing timeline, launches an export and lets the first status fetch run. */
-async function launchExport(statusResponses: Array<() => Response>) {
+async function launchExport(
+  statusResponses: Array<() => Response>,
+  extraRoutes: Record<string, Handler> = {},
+) {
   let statusCall = 0;
   const fetchMock = stubApi({
     [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()),
@@ -185,6 +188,7 @@ async function launchExport(statusResponses: Array<() => Response>) {
       statusCall += 1;
       return respond();
     },
+    ...extraRoutes,
   });
   const queryClient = mount();
   await advance(0);
@@ -532,6 +536,335 @@ describe("DeliverPage defaults and versions", () => {
       screen.getByText(/^(?:Xem trước MP4 đã xuất|Rendered MP4 preview)$/),
     ).toBeInTheDocument();
 
+    queryClient.clear();
+  });
+});
+
+describe("DeliverPage rendered video and download", () => {
+  const RENDERED_PATH = "/api/v1/assets/asset-rendered/download";
+
+  function stubBlobUrls() {
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:deliver", revokeObjectURL: () => {} }),
+    );
+    return vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  }
+
+  const succeeded = () =>
+    json(makeExportStatus({ state: "succeeded", output_asset_id: "asset-rendered" }));
+
+  it("does not fetch the rendered MP4 just because the export succeeded", async () => {
+    const { fetchMock, queryClient } = await launchExport([succeeded]);
+    await advance(1000);
+
+    expect(callsTo(fetchMock, "GET", RENDERED_PATH)).toHaveLength(0);
+    expect(
+      screen.getByRole("button", { name: /Tải video xem trước|Load video preview/ }),
+    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Tải MP4 đã kiểm tra/ })).toBeEnabled();
+    queryClient.clear();
+  });
+
+  it("loads the video only after the button and then reuses it for the download", async () => {
+    const click = stubBlobUrls();
+    const { fetchMock, queryClient } = await launchExport([succeeded]);
+    fetchMock.mockImplementation(async (input) =>
+      new URL(String(input)).pathname === RENDERED_PATH
+        ? new Response(new Uint8Array(16), {
+            status: 200,
+            headers: { "content-type": "video/mp4" },
+          })
+        : json([]),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Tải video xem trước|Load video preview/ }));
+    await advance(0);
+    expect(callsTo(fetchMock, "GET", RENDERED_PATH)).toHaveLength(1);
+    expect(screen.getByTestId("take-media-video")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Tải MP4 đã kiểm tra/ }));
+    await advance(0);
+
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(callsTo(fetchMock, "GET", RENDERED_PATH)).toHaveLength(1);
+    queryClient.clear();
+  });
+
+  it("shows determinate progress while downloading and can cancel it", async () => {
+    stubBlobUrls();
+    const { fetchMock, queryClient } = await launchExport([succeeded]);
+    let signal: AbortSignal | null | undefined;
+    fetchMock.mockImplementation(async (_input, init) => {
+      signal = init?.signal;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(1024 * 1024));
+        },
+      });
+      init?.signal?.addEventListener("abort", () => undefined);
+      return new Response(body, {
+        status: 200,
+        headers: { "content-type": "video/mp4", "content-length": String(4 * 1024 * 1024) },
+      });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Tải MP4 đã kiểm tra/ }));
+    await advance(0);
+
+    expect(screen.getByTestId("export-download-progress")).toHaveTextContent(/1\s*\/\s*4 MB/);
+    fireEvent.click(screen.getByRole("button", { name: /Huỷ tải xuống|Cancel download/ }));
+    await advance(0);
+
+    expect(signal?.aborted).toBe(true);
+    expect(screen.queryByTestId("export-download-progress")).toBeNull();
+    expect(screen.getByText(/Đã hủy tải xuống|Download canceled/)).toBeInTheDocument();
+    queryClient.clear();
+  });
+});
+
+describe("DeliverPage cancel export", () => {
+  const CANCEL_PATH = `${EXPORT_STATUS_PATH}/cancel`;
+  const canceled = (overrides: Partial<ExportJobStatus> = {}) =>
+    makeExportStatus({ state: "canceled", message: "Export was canceled.", ...overrides });
+
+  async function openCancelDialog() {
+    fireEvent.click(screen.getByRole("button", { name: "Hủy export" }));
+    await advance(0);
+  }
+
+  it("asks first, posts the cancel, flips to canceled at once and stops polling", async () => {
+    const { fetchMock, queryClient } = await launchExport(
+      [() => json(makeExportStatus({ state: "running" })), () => json(canceled())],
+      { [`POST ${CANCEL_PATH}`]: () => json(canceled()) },
+    );
+    expect(screen.getByTestId("export-job-status")).toHaveAttribute("data-state", "running");
+
+    await openCancelDialog();
+    expect(callsTo(fetchMock, "POST", CANCEL_PATH)).toHaveLength(0);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(/Hủy lần xuất này/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Có, hủy export" }));
+    await advance(0);
+
+    expect(callsTo(fetchMock, "POST", CANCEL_PATH)).toHaveLength(1);
+    const status = screen.getByTestId("export-job-status");
+    expect(status).toHaveAttribute("data-state", "canceled");
+    expect(screen.getByTestId("export-canceled-note")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hủy export" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Tải MP4 đã kiểm tra/i })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The launch button is usable again.
+    expect(screen.getByRole("button", { name: "Xuất MP4" })).toBeEnabled();
+
+    const statusCalls = callsTo(fetchMock, "GET", EXPORT_STATUS_PATH).length;
+    await advance(EXPORT_STATUS_POLL_INTERVAL_MS * 10);
+    expect(callsTo(fetchMock, "GET", EXPORT_STATUS_PATH)).toHaveLength(statusCalls);
+    queryClient.clear();
+  });
+
+  it("does nothing when the confirmation is dismissed", async () => {
+    const { fetchMock, queryClient } = await launchExport(
+      [() => json(makeExportStatus({ state: "running" }))],
+      { [`POST ${CANCEL_PATH}`]: () => json(canceled()) },
+    );
+    await openCancelDialog();
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Hủy" }));
+    await advance(0);
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(callsTo(fetchMock, "POST", CANCEL_PATH)).toHaveLength(0);
+    expect(screen.getByTestId("export-job-status")).toHaveAttribute("data-state", "running");
+    queryClient.clear();
+  });
+
+  it("disables the button while the request is pending so it cannot be double-submitted", async () => {
+    let release: (() => void) | undefined;
+    let serverCanceled = false;
+    const { fetchMock, queryClient } = await launchExport(
+      [() => json(makeExportStatus({ state: "running" }))],
+      {},
+    );
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      const key = `${init?.method ?? "GET"} ${url.pathname}`;
+      if (key === `POST ${CANCEL_PATH}`) {
+        await new Promise<void>((resolve) => (release = resolve));
+        serverCanceled = true;
+        return json(canceled());
+      }
+      if (key === `GET ${EXPORT_STATUS_PATH}`) {
+        return json(serverCanceled ? canceled() : makeExportStatus({ state: "running" }));
+      }
+      return json([]);
+    });
+    await openCancelDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Có, hủy export" }));
+    await advance(0);
+
+    const pending = screen.getByRole("button", { name: "Đang hủy…" });
+    expect(pending).toBeDisabled();
+    fireEvent.click(pending);
+    await act(async () => release?.());
+    await advance(0);
+    expect(callsTo(fetchMock, "POST", CANCEL_PATH)).toHaveLength(1);
+    expect(screen.getByTestId("export-job-status")).toHaveAttribute("data-state", "canceled");
+    queryClient.clear();
+  });
+
+  it("treats a second cancel of an already canceled export as success (idempotent 200)", async () => {
+    const { fetchMock, queryClient } = await launchExport(
+      [() => json(makeExportStatus({ state: "running" }))],
+      { [`POST ${CANCEL_PATH}`]: () => json(canceled()) },
+    );
+    await openCancelDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Có, hủy export" }));
+    await advance(0);
+    expect(callsTo(fetchMock, "POST", CANCEL_PATH)).toHaveLength(1);
+
+    let secondCancelSent = false;
+    // A stale tab still showing "running" cancels again; the server answers 200 canceled.
+    fetchMock.mockImplementation(async (input, init) => {
+      const key = `${init?.method ?? "GET"} ${new URL(String(input)).pathname}`;
+      if (key === `GET ${EXPORT_STATUS_PATH}`) {
+        return json(secondCancelSent ? canceled() : makeExportStatus({ state: "running" }));
+      }
+      if (key === `POST ${CANCEL_PATH}`) {
+        secondCancelSent = true;
+        return json(canceled());
+      }
+      return json([]);
+    });
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["timeline-export"] });
+    });
+    await advance(0);
+    expect(screen.getByTestId("export-job-status")).toHaveAttribute("data-state", "running");
+
+    await openCancelDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Có, hủy export" }));
+    await advance(0);
+    expect(screen.getByTestId("export-job-status")).toHaveAttribute("data-state", "canceled");
+    expect(screen.queryByRole("alert")).toBeNull();
+    queryClient.clear();
+  });
+
+  it("refetches and shows the real final state with a neutral notice on 409", async () => {
+    let finished = false;
+    const { fetchMock, queryClient } = await launchExport(
+      [
+        () =>
+          json(
+            finished
+              ? makeExportStatus({ state: "succeeded", output_asset_id: "asset-9" })
+              : makeExportStatus({ state: "running" }),
+          ),
+      ],
+      {
+        [`POST ${CANCEL_PATH}`]: () => {
+          finished = true;
+          return json(
+            { detail: "Export already succeeded.", category: "export_already_finished" },
+            409,
+          );
+        },
+      },
+    );
+    await openCancelDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Có, hủy export" }));
+    await advance(0);
+
+    expect(callsTo(fetchMock, "POST", CANCEL_PATH)).toHaveLength(1);
+    expect(screen.getByTestId("export-job-status")).toHaveAttribute("data-state", "succeeded");
+    expect(screen.getByTestId("export-cancel-too-late")).toHaveTextContent(/đã hoàn tất/);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: /Tải MP4 đã kiểm tra \(asset-9\)/ })).toBeEnabled();
+    queryClient.clear();
+  });
+
+  it("shows other errors inline and allows retrying the cancel", async () => {
+    let attempt = 0;
+    const { fetchMock, queryClient } = await launchExport(
+      [() => json(attempt >= 2 ? canceled() : makeExportStatus({ state: "running" }))],
+      {
+        [`POST ${CANCEL_PATH}`]: () => {
+          attempt += 1;
+          return attempt === 1 ? json({ detail: "boom" }, 500) : json(canceled());
+        },
+      },
+    );
+    await openCancelDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Có, hủy export" }));
+    await advance(0);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/hủy export/i);
+    expect(screen.getByTestId("export-job-status")).toHaveAttribute("data-state", "running");
+    expect(screen.queryByTestId("export-cancel-too-late")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Thử hủy lại" }));
+    await advance(0);
+    expect(callsTo(fetchMock, "POST", CANCEL_PATH)).toHaveLength(2);
+    expect(screen.getByTestId("export-job-status")).toHaveAttribute("data-state", "canceled");
+    expect(screen.queryByRole("alert")).toBeNull();
+    queryClient.clear();
+  });
+
+  it("renders a canceled history row with a badge and no download", async () => {
+    stubApi({
+      [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()),
+      [`GET ${EXPORTS_PATH}`]: () =>
+        json([canceled({ export_id: "exp-old", output_asset_id: null })]),
+    });
+    const queryClient = mount();
+    await advance(0);
+
+    const item = within(screen.getByTestId("export-history")).getByTestId("export-history-item");
+    expect(item).toHaveAttribute("data-state", "canceled");
+    expect(item).toHaveTextContent("Đã hủy");
+    expect(within(item).queryByRole("button")).toBeNull();
+    queryClient.clear();
+  });
+
+  it("does not offer cancel for a finished export", async () => {
+    const { queryClient } = await launchExport([
+      () => json(makeExportStatus({ state: "succeeded", output_asset_id: "asset-9" })),
+    ]);
+    expect(screen.queryByRole("button", { name: "Hủy export" })).toBeNull();
+    queryClient.clear();
+  });
+});
+
+describe("DeliverPage export polling window", () => {
+  const running = () => json(makeExportStatus({ state: "running" }));
+
+  it("backs off from 2s to 5s and stops at 30 minutes with a Refresh that restarts the window", async () => {
+    const { fetchMock, queryClient } = await launchExport([running]);
+    const count = () => callsTo(fetchMock, "GET", EXPORT_STATUS_PATH).length;
+
+    await advance(10_000);
+    const fast = count();
+    expect(fast).toBeGreaterThanOrEqual(4);
+    expect(fast).toBeLessThanOrEqual(7);
+
+    await advance(60_000);
+    const before = count();
+    await advance(20_000);
+    const slow = count() - before;
+    expect(slow).toBeGreaterThanOrEqual(3);
+    expect(slow).toBeLessThanOrEqual(5);
+
+    await advance(31 * 60_000);
+    expect(screen.getByTestId("export-polling-stopped")).toBeInTheDocument();
+    const stopped = count();
+    await advance(5 * 60_000);
+    expect(count()).toBe(stopped);
+
+    fireEvent.click(screen.getByRole("button", { name: /^(?:Làm mới|Refresh)$/ }));
+    await advance(0);
+    expect(count()).toBe(stopped + 1);
+    expect(screen.queryByTestId("export-polling-stopped")).toBeNull();
+    await advance(2_100);
+    expect(count()).toBeGreaterThanOrEqual(stopped + 2);
     queryClient.clear();
   });
 });

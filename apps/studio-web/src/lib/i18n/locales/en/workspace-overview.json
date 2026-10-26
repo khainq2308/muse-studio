@@ -36,11 +36,39 @@
       "detail": "Tasks are queued or running. Follow them in the queue.",
       "action": "Open Generation Queue"
     },
+    "fixConnection": {
+      "title": "Fix a connection before generating",
+      "detail": "No usable connection is available, so generation would fail. Check the connection's health and credentials.",
+      "action": "Open Connections"
+    },
     "assemble": {
       "title": "Assemble and export",
       "detail": "Every shot has a selected take. Assemble the timeline and export an MP4.",
       "action": "Open Timeline & Export"
-    }
+    },
+    "answerQuestion": {
+      "title_one": "Answer {{count}} provider question",
+      "title_other": "Answer {{count}} provider questions",
+      "detail": "The provider is waiting for your answer before it continues.",
+      "action": "Open Generation Queue"
+    },
+    "waitExport": {
+      "title_one": "{{count}} export rendering",
+      "title_other": "{{count}} exports rendering",
+      "detail": "An MP4 is being rendered and verified. Follow it in Deliver.",
+      "action": "Open Deliver"
+    },
+    "deliver": {
+      "title": "Download your MP4",
+      "detail": "A verified export is ready. Preview and download it, or export again.",
+      "action": "Open Deliver"
+    },
+    "exportFailed": {
+      "title": "Export did not finish",
+      "detail": "No export of this project succeeded. Open Deliver to see why and retry.",
+      "action": "Open Deliver"
+    },
+    "connectionHint": "A connection needs attention, so generation may fail. Check Connections first."
   },
   "checkingProgress": "Checking progress...",
   "retryProgress": "Retry loading progress for {{name}}",

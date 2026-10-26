@@ -2,6 +2,13 @@ import { AlertTriangle, LoaderCircle, OctagonAlert, Rocket } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { QueueMonitorLink } from "@/features/shot-board/components/queue-monitor-link";
 import {
   batchTargetShots,
@@ -59,7 +66,11 @@ export function BatchLaunchPanel({
   const [runAllAcknowledged, setRunAllAcknowledged] = useState(false);
   const keepButton = useRef<HTMLButtonElement | null>(null);
   const launchButton = useRef<HTMLButtonElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
   const wasConfirming = useRef(false);
+  // After confirming, the launch button turns disabled while the batch starts, so focus goes to
+  // the panel heading instead of being lost. After cancelling, the launch button gets it back.
+  const focusHeadingNext = useRef(false);
 
   const scope: BatchScope = sceneId ? { kind: "scene", sceneId } : { kind: "project" };
   const targetCount = batchTargetShots(shots, scope).length;
@@ -76,9 +87,24 @@ export function BatchLaunchPanel({
 
   useEffect(() => {
     if (confirming) keepButton.current?.focus();
-    else if (wasConfirming.current) launchButton.current?.focus();
+    else if (wasConfirming.current) {
+      const launch = launchButton.current;
+      if (!focusHeadingNext.current && launch && !launch.disabled) launch.focus();
+      else headingRef.current?.focus();
+      focusHeadingNext.current = false;
+    }
     wasConfirming.current = confirming;
   }, [confirming]);
+
+  // The dialog only renders with a connection; without one, leave confirming too so the launch
+  // button and the scope controls do not stay hidden or disabled behind a closed dialog.
+  const hasConnection = Boolean(connection);
+  useEffect(() => {
+    if (!hasConnection && confirming) {
+      setConfirming(false);
+      setRunAllAcknowledged(false);
+    }
+  }, [hasConnection, confirming]);
 
   const closeConfirmation = () => {
     setConfirming(false);
@@ -95,6 +121,7 @@ export function BatchLaunchPanel({
         onlyChanged: !runAll,
       }),
     );
+    focusHeadingNext.current = true;
     closeConfirmation();
   };
 
@@ -106,7 +133,12 @@ export function BatchLaunchPanel({
     >
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h3 id={`${idPrefix}-heading`} className="font-semibold">
+          <h3
+            id={`${idPrefix}-heading`}
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             {t("batch.title")}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">{t("batch.description")}</p>
@@ -172,72 +204,89 @@ export function BatchLaunchPanel({
         </Button>
       )}
 
-      {confirming && connection && (
-        <div
+      <Dialog
+        open={confirming && Boolean(connection)}
+        onOpenChange={(open) => {
+          if (!open) closeConfirmation();
+        }}
+      >
+        <DialogContent
           role="alertdialog"
-          aria-labelledby={`${idPrefix}-confirm-title`}
-          aria-describedby={`${idPrefix}-confirm-body`}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.stopPropagation();
-            closeConfirmation();
+          showCloseButton={false}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            keepButton.current?.focus();
           }}
-          className="space-y-3 rounded-lg border border-warning/40 bg-warning/5 p-4"
+          // The launch button returns after the confirmation (effect on `confirming`).
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          className="border border-warning/40 sm:max-w-lg"
         >
-          <p id={`${idPrefix}-confirm-title`} className="font-semibold">
-            {t("batch.confirmTitle", { count: targetCount })}
-          </p>
-          <div id={`${idPrefix}-confirm-body`} className="space-y-1 text-sm">
-            <p>
-              {t("confirm.connection")} <span className="font-medium">{connection.name}</span> ·{" "}
-              {isMockConnection(connection)
-                ? t("confirm.mockCost")
-                : t("confirm.liveCost", { provider: connection.provider_type })}
-            </p>
-            <p>
-              {t("confirm.model")} <span className="break-all font-medium">{trimmedModel}</span> ·{" "}
-              {t("batch.scopeLabel")}{" "}
-              {scope.kind === "scene"
-                ? t("batch.scopeScene", { scene: scope.sceneId })
-                : t("batch.scopeAll")}
-            </p>
-            <p>{runAll ? t("batch.runAllNote", { count: targetCount }) : t("batch.skipNote")}</p>
-          </div>
-          {runAll && (
-            <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
-              <input
-                id={`${idPrefix}-run-all-ack`}
-                type="checkbox"
-                checked={runAllAcknowledged}
-                onChange={(event) => setRunAllAcknowledged(event.target.checked)}
-                className="mt-0.5 size-4 accent-primary"
-              />
-              <label htmlFor={`${idPrefix}-run-all-ack`} className="text-sm">
-                {t("batch.acknowledge", { count: targetCount })}
-              </label>
-            </div>
+          {connection && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-base">
+                  {t("batch.confirmTitle", { count: targetCount })}
+                </DialogTitle>
+                <DialogDescription asChild>
+                  <div className="space-y-1 text-sm text-foreground">
+                    <p>
+                      {t("confirm.connection")}{" "}
+                      <span className="font-medium">{connection.name}</span> ·{" "}
+                      {isMockConnection(connection)
+                        ? t("confirm.mockCost")
+                        : t("confirm.liveCost", { provider: connection.provider_type })}
+                    </p>
+                    <p>
+                      {t("confirm.model")}{" "}
+                      <span className="break-all font-medium">{trimmedModel}</span> ·{" "}
+                      {t("batch.scopeLabel")}{" "}
+                      {scope.kind === "scene"
+                        ? t("batch.scopeScene", { scene: scope.sceneId })
+                        : t("batch.scopeAll")}
+                    </p>
+                    <p>
+                      {runAll ? t("batch.runAllNote", { count: targetCount }) : t("batch.skipNote")}
+                    </p>
+                  </div>
+                </DialogDescription>
+              </DialogHeader>
+              {runAll && (
+                <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
+                  <input
+                    id={`${idPrefix}-run-all-ack`}
+                    type="checkbox"
+                    checked={runAllAcknowledged}
+                    onChange={(event) => setRunAllAcknowledged(event.target.checked)}
+                    className="mt-0.5 size-4 accent-primary"
+                  />
+                  <label htmlFor={`${idPrefix}-run-all-ack`} className="text-sm">
+                    {t("batch.acknowledge", { count: targetCount })}
+                  </label>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={confirmLaunch}
+                  disabled={isLaunching || (runAll && !runAllAcknowledged)}
+                >
+                  {t("batch.confirm")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  ref={keepButton}
+                  onClick={closeConfirmation}
+                >
+                  {t("batch.keepEditing")}
+                </Button>
+              </div>
+            </>
           )}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={confirmLaunch}
-              disabled={isLaunching || (runAll && !runAllAcknowledged)}
-            >
-              {t("batch.confirm")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              ref={keepButton}
-              onClick={closeConfirmation}
-            >
-              {t("batch.keepEditing")}
-            </Button>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {errorMessage && (
         <p

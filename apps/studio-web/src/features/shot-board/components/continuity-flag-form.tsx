@@ -2,6 +2,13 @@ import { Flag, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { QueueMonitorLink } from "@/features/shot-board/components/queue-monitor-link";
 import { isMockConnection, type Connection } from "@/features/shot-board/state";
 import {
@@ -11,6 +18,7 @@ import {
   type FlagErrorFeedback,
   type ShotTake,
 } from "@/features/shot-board/takes";
+import { useRegisterOpenOverlay } from "@/lib/stores/open-overlay-store";
 import { cn } from "@/lib/utils";
 
 interface ContinuityFlagFormProps {
@@ -61,6 +69,7 @@ export function ContinuityFlagForm({
   const [regenerate, setRegenerate] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  useRegisterOpenOverlay();
   const notesRef = useRef<HTMLTextAreaElement | null>(null);
   const confirmCancelRef = useRef<HTMLButtonElement | null>(null);
   const submitRef = useRef<HTMLButtonElement | null>(null);
@@ -124,7 +133,8 @@ export function ContinuityFlagForm({
       data-testid={`continuity-flag-form-${take.id}`}
       className="mt-3 space-y-3 rounded-lg border border-warning/40 bg-warning/5 p-4"
       onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
+        // The confirmation dialog handles its own Escape (and prevents the default).
+        if (event.key !== "Escape" || event.defaultPrevented) return;
         event.stopPropagation();
         if (confirming) leaveConfirm();
         else onCancel();
@@ -239,29 +249,47 @@ export function ContinuityFlagForm({
         )}
       </form>
 
-      {confirming && wantsRegenerate && connection && (
-        <div
+      <Dialog
+        open={confirming && wantsRegenerate && Boolean(connection)}
+        onOpenChange={(open) => {
+          if (!open) leaveConfirm();
+        }}
+      >
+        <DialogContent
           role="alertdialog"
-          aria-labelledby={`${idPrefix}-confirm-title`}
-          aria-describedby={`${idPrefix}-confirm-body`}
-          className="space-y-3 rounded-lg border border-warning/40 bg-background p-4"
+          showCloseButton={false}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            confirmCancelRef.current?.focus();
+          }}
+          // Focus goes back to the submit button by the effect on `confirming`.
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          className="border border-warning/40 sm:max-w-md"
         >
-          <p id={`${idPrefix}-confirm-title`} className="font-semibold">
-            {t("flagForm.confirmTitle", { take: label, shot: shotLabel })}
-          </p>
-          <div id={`${idPrefix}-confirm-body`} className="space-y-1 text-sm">
-            <p>
-              {t("confirm.connection")} <span className="font-medium">{connection.name}</span> ·{" "}
-              {isMockConnection(connection)
-                ? t("confirm.mockCost")
-                : t("confirm.liveCost", { provider: connection.provider_type })}
-            </p>
-            <p>
-              {t("confirm.model")} <span className="break-all font-medium">{modelId.trim()}</span> ·{" "}
-              {t("flagForm.scopeVideo")}
-            </p>
-            <p className="text-xs text-muted-foreground">{t("flagForm.alwaysNew")}</p>
-          </div>
+          <DialogHeader>
+            <DialogTitle className="text-base">
+              {t("flagForm.confirmTitle", { take: label, shot: shotLabel })}
+            </DialogTitle>
+            {connection && (
+              <DialogDescription asChild>
+                <div className="space-y-1 text-sm text-foreground">
+                  <p>
+                    {t("confirm.connection")} <span className="font-medium">{connection.name}</span>{" "}
+                    ·{" "}
+                    {isMockConnection(connection)
+                      ? t("confirm.mockCost")
+                      : t("confirm.liveCost", { provider: connection.provider_type })}
+                  </p>
+                  <p>
+                    {t("confirm.model")}{" "}
+                    <span className="break-all font-medium">{modelId.trim()}</span> ·{" "}
+                    {t("flagForm.scopeVideo")}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t("flagForm.alwaysNew")}</p>
+                </div>
+              </DialogDescription>
+            )}
+          </DialogHeader>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -285,8 +313,8 @@ export function ContinuityFlagForm({
               {t("flagForm.back")}
             </Button>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

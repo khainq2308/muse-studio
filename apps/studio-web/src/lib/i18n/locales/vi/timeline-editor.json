@@ -70,7 +70,17 @@
     "preview": "Xem trước: frame của clip đầu tiên",
     "renderedPreview": "Xem trước MP4 đã xuất",
     "firstClipFrame": "Khung hình tham chiếu của clip đầu tiên",
-    "noPreview": "Chưa có frame xem trước"
+    "noPreview": "Chưa có frame xem trước",
+    "loadVideo": "Tải video xem trước",
+    "loadVideoHint": "Tải toàn bộ file vào bộ nhớ trình duyệt (tối đa {{mb}} MB). Bạn vẫn tải được file mà không cần xem trước.",
+    "videoTooLarge": "File quá lớn để xem trước trong trình duyệt (giới hạn {{mb}} MB). Hãy tải file về để xem.",
+    "downloadingUnknown": "Đang tải xuống… {{loaded}} MB",
+    "downloadingProgress": "Đang tải xuống… {{loaded}} / {{total}} MB",
+    "downloadCancel": "Huỷ tải xuống",
+    "downloadCanceled": "Đã hủy tải xuống.",
+    "downloadTooLarge": "File lớn hơn giới hạn {{mb}} MB của tải xuống trong trình duyệt.",
+    "pollingStopped": "Đã dừng tự động làm mới sau 30 phút. Trạng thái hiển thị có thể đã cũ.",
+    "pollingRefresh": "Làm mới"
   },
   "sequence": {
     "assemble": "Ghép timeline",
@@ -109,7 +119,7 @@
     "overlap": "Clip đã lưu {{clips}} chồng lên clip trước mà không có cross dissolve tương ứng, nên bộ xuất sẽ từ chối. Trình dựng đặt nó ngay sau clip trước; lưu sẽ áp dụng vị trí này.",
     "subtitleLossTitle": "Lưu thay đổi và xoá phụ đề đã lưu?",
     "subtitleLossConfirm": "Lưu không kèm phụ đề",
-    "subtitleLossBody": "Sequence này có phụ đề {{format}} đã lưu nhưng không thể nạp lại nội dung vào trình dựng. Lưu sẽ thay thế sequence, nên phụ đề đã lưu sẽ bị xoá trừ khi bạn huỷ và nhập lại ở ô Phụ đề.",
+    "subtitleLossBody": "Sequence này có phụ đề {{format}} đã lưu nhưng không thể nạp lại nội dung vào trình dựng. Lưu sẽ thay thế sequence, nên phụ đề đã lưu sẽ bị xoá trừ khi bạn hủy và nhập lại ở ô Phụ đề.",
     "selectClip": "Chọn clip #{{n}}"
   },
   "track": {
@@ -151,6 +161,17 @@
     "subtitles": "phụ đề",
     "audio_tracks": "track âm thanh (nhạc nền)"
   },
+  "exportCancel": {
+    "button": "Hủy export",
+    "canceling": "Đang hủy…",
+    "confirmTitle": "Hủy lần xuất này?",
+    "confirmBody": "Chỉ mất tiến độ render. Không tốn quota và bạn có thể xuất lại ngay.",
+    "confirmLabel": "Có, hủy export",
+    "canceledNote": "Đã hủy export. Không có file nào được tạo.",
+    "alreadyFinished": "Lần xuất đã hoàn tất trước đó nên không thể hủy. Trạng thái cuối cùng hiển thị bên dưới.",
+    "retry": "Thử hủy lại",
+    "action": "hủy export"
+  },
   "deliverMore": {
     "contentsClips": "{{count}} clip theo thứ tự timeline, giữ trim và khoảng trống (màu đen); cross dissolve dài hơn clip kề bên sẽ được rút ngắn",
     "contentsFormat": "{{resolution}} ở {{fps}} fps",
@@ -171,7 +192,7 @@
       "running": "Đang chạy",
       "succeeded": "Thành công",
       "failed": "Thất bại",
-      "canceled": "Đã huỷ"
+      "canceled": "Đã hủy"
     },
     "shotsError": "Không tải được danh sách shot."
   },
@@ -231,8 +252,8 @@
     "over": "{{clip}} đang ở vị trí {{n}}.",
     "droppedAt": "Đã thả {{clip}} tại vị trí {{n}}.",
     "dropped": "Đã thả {{clip}}.",
-    "cancelled": "Đã huỷ sắp xếp; {{clip}} giữ nguyên vị trí.",
-    "instructions": "Để sắp xếp lại clip, nhấn Space hoặc Enter trên tay nắm, dùng phím mũi tên trái và phải để di chuyển, rồi nhấn Space hoặc Enter lần nữa để thả, hoặc Escape để huỷ.",
+    "cancelled": "Đã hủy sắp xếp; {{clip}} giữ nguyên vị trí.",
+    "instructions": "Để sắp xếp lại clip, nhấn Space hoặc Enter trên tay nắm, dùng phím mũi tên trái và phải để di chuyển, rồi nhấn Space hoặc Enter lần nữa để thả, hoặc Escape để hủy.",
     "frame": "Frame của clip {{n}}",
     "sourceVideo": "Video nguồn của clip {{n}}",
     "invalid": "có lỗi cần sửa",

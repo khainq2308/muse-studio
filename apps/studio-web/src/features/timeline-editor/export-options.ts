@@ -47,3 +47,8 @@ export function titleCardSeconds(timeline: TimelineSequence): number {
   const value = Number(timeline.manifest.title_card?.duration_seconds ?? 0);
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
+
+/** Largest rendered MP4 the Deliver preview may load into memory (only after "Load video"). */
+export const EXPORT_PREVIEW_MAX_BYTES = 200 * 1024 * 1024;
+/** Upper bound for the Blob-based MP4 download; larger files are refused instead of crashing. */
+export const EXPORT_DOWNLOAD_MAX_BYTES = 2 * 1024 * 1024 * 1024;

@@ -1,5 +1,5 @@
-import { ChevronDown, Clapperboard, Film, ImageOff, Link2 } from "lucide-react";
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { ChevronDown, Clapperboard, Film, ImageOff, Link2, Pencil } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { StateBadge } from "@/features/shot-board/components/shot-badges";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
@@ -11,6 +11,11 @@ import {
   shotLabel,
   type ProjectShot,
 } from "@/features/shot-board/state";
+import {
+  composerDraftKey,
+  isComposerDraftDirty,
+  useComposerDraftStore,
+} from "@/features/shot-board/composer-draft-store";
 import { FRAME_PREVIEW_MAX_BYTES } from "@/features/shot-board/takes";
 import {
   filterSceneGroups,
@@ -23,6 +28,8 @@ import {
 import { cn } from "@/lib/utils";
 
 interface ShotRailProps {
+  /** Scopes the unsaved-draft marker to this project's composer drafts. */
+  projectId: string;
   shots: readonly ProjectShot[];
   /** Shot shown in the main panel. */
   selectedShotId: string | undefined;
@@ -31,45 +38,94 @@ interface ShotRailProps {
 }
 
 const NAV_ITEM_SELECTOR = "[data-shot-nav]";
+const PAGE_STEP = 5;
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 /**
- * Scene → shot navigator. Each shot is a button (`aria-current` marks the open one); Arrow
- * Up/Down, Home and End move focus through the list and Enter/Space opens the focused shot.
- * Below `lg` the list collapses behind a toggle so the selected shot stays on screen.
+ * Scene → shot navigator. Each shot is a button (`aria-current` marks the open one) in a roving
+ * tab order: the open shot is the single tab stop (the first visible shot when it is filtered
+ * out), so Tab crosses the rail in one step. Arrow Up/Down, Home/End and Page Up/Down move focus
+ * through the list and Enter/Space opens the focused shot. The open shot is scrolled into view
+ * when it changes. A "skip to workspace" link jumps past the list. Below `lg` the list collapses
+ * behind a toggle so the selected shot stays on screen.
+ *
+ * Size trade-off: every shot renders one button with a thumbnail wrapper (about 15 DOM nodes);
+ * off-screen items use `content-visibility: auto` and thumbnails fetch only near the viewport
+ * (4 at a time), so a 100-shot project costs roughly 1.5k nodes. Real virtualization is worth
+ * adding past about 300 shots.
  */
-export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailProps) {
+export function ShotRail({ projectId, shots, selectedShotId, filter, onSelect }: ShotRailProps) {
   const { t } = useTranslation("shot-board");
   const listId = useId();
   const [open, setOpen] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
 
-  const groups = filterSceneGroups(shots, filter);
-  const sceneTotals = new Map(
-    groupShotsByScene(shots).map((group) => [
-      group.sceneId,
-      {
-        count: group.shots.length,
-        seconds: group.shots.reduce(
-          (sum, shot) => sum + (Number.isFinite(shot.duration_seconds) ? shot.duration_seconds : 0),
-          0,
-        ),
-      },
-    ]),
-  );
-  const sceneNumbers = new Map(
-    groupShotsByScene(shots).map((group, index) => [group.sceneId, index + 1]),
-  );
+  const { portrait } = useMediaAspect();
+  const groups = useMemo(() => filterSceneGroups(shots, filter), [shots, filter]);
+  const { sceneTotals, sceneNumbers } = useMemo(() => {
+    const all = groupShotsByScene(shots);
+    return {
+      sceneTotals: new Map(
+        all.map((group) => [
+          group.sceneId,
+          {
+            count: group.shots.length,
+            seconds: group.shots.reduce(
+              (sum, shot) =>
+                sum + (Number.isFinite(shot.duration_seconds) ? shot.duration_seconds : 0),
+              0,
+            ),
+          },
+        ]),
+      ),
+      sceneNumbers: new Map(all.map((group, index) => [group.sceneId, index + 1])),
+    };
+  }, [shots]);
   const selectedShot = shots.find((shot) => shot.id === selectedShotId);
   const selectedHidden =
     selectedShot !== undefined &&
     !groups.some((group) => group.shots.some((shot) => shot.id === selectedShot.id));
+  // Roving tab stop: the open shot, or the first visible one when it is filtered out.
+  const tabStopId = selectedHidden || !selectedShot ? groups[0]?.shots[0]?.id : selectedShot.id;
+
+  useEffect(() => {
+    if (!selectedShotId) return;
+    const item = listRef.current?.querySelector<HTMLElement>(
+      `${NAV_ITEM_SELECTOR}[aria-current="true"]`,
+    );
+    if (item && typeof item.scrollIntoView === "function") {
+      item.scrollIntoView({
+        block: "nearest",
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+      });
+    }
+  }, [selectedShotId]);
+
+  const skipToWorkspace = () => {
+    const nav = navRef.current;
+    const scope = nav?.closest("main") ?? document;
+    const target = [...scope.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].find(
+      (element) => !nav?.contains(element),
+    );
+    target?.focus();
+  };
 
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    if (!["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(event.key)) return;
     const items = [...(listRef.current?.querySelectorAll<HTMLElement>(NAV_ITEM_SELECTOR) ?? [])];
     if (items.length === 0) return;
     const current = items.indexOf(document.activeElement as HTMLElement);
-    if (current < 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) return;
+    if (current < 0 && event.key !== "Home" && event.key !== "End") return;
     event.preventDefault();
     const next =
       event.key === "Home"
@@ -78,17 +134,29 @@ export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailPr
           ? items.length - 1
           : event.key === "ArrowDown"
             ? Math.min(current + 1, items.length - 1)
-            : Math.max(current - 1, 0);
+            : event.key === "PageDown"
+              ? Math.min(current + PAGE_STEP, items.length - 1)
+              : event.key === "PageUp"
+                ? Math.max(current - PAGE_STEP, 0)
+                : Math.max(current - 1, 0);
     items[next]?.focus();
   };
 
   return (
     <nav
+      ref={navRef}
       aria-label={t("rail.navigator")}
       data-testid="shot-rail"
       className="glass rounded-3xl lg:flex lg:h-full lg:min-h-0 lg:flex-col"
       data-layout="filmstrip"
     >
+      <button
+        type="button"
+        onClick={skipToWorkspace}
+        className="focus-ring sr-only rounded-md bg-background px-2 py-1 text-xs font-medium text-foreground focus-visible:not-sr-only focus-visible:m-2"
+      >
+        {t("rail.skipToWorkspace")}
+      </button>
       <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-1">
         <h3 className="sr-only">
           {t("rail.heading")} {shots.length}
@@ -154,10 +222,20 @@ export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailPr
                   </h4>
                   <ul className="grid gap-2">
                     {group.shots.map((shot) => (
-                      <li key={shot.id}>
+                      <li
+                        key={shot.id}
+                        // Paint containment clips at the padding box, so pad for the selection
+                        // ring and cancel the padding with a negative margin.
+                        className={cn(
+                          "cv-auto -mx-1.5 -my-1.5 px-1.5 py-1.5",
+                          portrait ? "[--cv-h:9.5rem]" : "[--cv-h:5rem]",
+                        )}
+                      >
                         <ShotRailItem
+                          projectId={projectId}
                           shot={shot}
                           selected={shot.id === selectedShotId}
+                          tabbable={shot.id === tabStopId}
                           onSelect={() => {
                             onSelect(shot.id);
                             setOpen(false);
@@ -177,12 +255,16 @@ export function ShotRail({ shots, selectedShotId, filter, onSelect }: ShotRailPr
 }
 
 function ShotRailItem({
+  projectId,
   shot,
   selected,
+  tabbable,
   onSelect,
 }: {
+  projectId: string;
   shot: ProjectShot;
   selected: boolean;
+  tabbable: boolean;
   onSelect: () => void;
 }) {
   const { t } = useTranslation("shot-board");
@@ -192,6 +274,11 @@ function ShotRailItem({
   const blocked = isShotBlocked(shot);
   const hasSelectedFrame = Boolean(shot.selected_take_id && shot.last_frame_asset_id);
   const aspect = useMediaAspect();
+  // A boolean selector: this item re-renders only when its own draft flips between dirty and
+  // clean, not on every keystroke in the composer of another shot (or of this one).
+  const hasUnsavedDraft = useComposerDraftStore((state) =>
+    isComposerDraftDirty(state.drafts[composerDraftKey(projectId, shot.id)], shot.action),
+  );
 
   const statusDot =
     blocked || shot.generation_state === "failed"
@@ -209,23 +296,26 @@ function ShotRailItem({
       type="button"
       data-shot-nav=""
       data-testid={`shot-card-${shot.id}`}
+      tabIndex={tabbable ? 0 : -1}
       aria-current={selected ? "true" : undefined}
       aria-label={label}
       aria-describedby={statusId}
       onClick={onSelect}
       title={label}
       className={cn(
-        "group flex w-full justify-center rounded-xl p-0.5 transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "group flex w-full justify-center rounded-xl p-0.5 transition-transform hover:scale-[1.03] focus-ring",
       )}
     >
       <span
         className={cn(
           "relative block overflow-hidden rounded-lg border-2 bg-media-well",
           aspect.portrait ? "w-[4.75rem]" : "w-full",
-          selected ? "border-primary" : "border-transparent",
+          // A blocked shot keeps its red border; the selection ring is a shadow, so a selected
+          // blocked shot still reads as selected.
+          blocked ? "border-destructive" : selected ? "border-primary" : "border-transparent",
+          selected && "shot-selected",
           !shot.selected_take_id &&
             "bg-[repeating-linear-gradient(135deg,transparent_0_8px,var(--border)_8px_9px)]",
-          blocked && "border-destructive",
         )}
         style={{ aspectRatio: aspect.ratio }}
       >
@@ -256,6 +346,15 @@ function ShotRailItem({
             statusDot,
           )}
         />
+        {hasUnsavedDraft && (
+          <span
+            aria-hidden="true"
+            data-testid="shot-draft-marker"
+            className="absolute right-1 bottom-1 grid size-4 place-items-center rounded-full bg-warning text-black ring-2 ring-black/40"
+          >
+            <Pencil className="size-2.5" />
+          </span>
+        )}
       </span>
       {/* Full status for assistive technology; the dot carries it visually. */}
       <span id={statusId} className="sr-only">
@@ -276,6 +375,7 @@ function ShotRailItem({
             {t("frameChain")}
           </StateBadge>
         )}
+        {hasUnsavedDraft && <span data-testid="shot-draft-status">{t("rail.unsavedDraft")}</span>}
         {!shot.selected_take_id && (
           <span data-testid="shot-take-status">{t("noSelectedTake")}</span>
         )}

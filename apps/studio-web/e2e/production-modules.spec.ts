@@ -144,17 +144,17 @@ test.describe("Connections module", () => {
     await expect(backup).toContainText("HTTP 401: invalid API key");
 
     await primary.getByRole("button", { name: /^(?:Remove|Xóa)$/i }).click();
-    const dialog = primary.getByRole("alertdialog");
+    const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(
       /(?:Remove pool account "Primary account"\?|Xóa tài khoản "Primary account" khỏi nhóm\?)/i,
     );
     await expect(dialog.getByRole("button", { name: /^(?:Cancel|Hủy)$/i })).toBeFocused();
     await dialog.getByRole("button", { name: /^(?:Cancel|Hủy)$/i }).click();
-    await expect(primary.getByRole("alertdialog")).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     expect(requests.filter((request) => request.method === "DELETE")).toEqual([]);
 
     await primary.getByRole("button", { name: /^(?:Remove|Xóa)$/i }).click();
-    await primary
+    await page
       .getByRole("alertdialog")
       .getByRole("button", { name: /^(?:Remove account|Xóa tài khoản)$/i })
       .click();
@@ -364,7 +364,7 @@ test.describe("Timeline Editor clip editing", () => {
     await inspector.getByLabel(/^(?:Trim start|Trim đầu) \(s\)$/i).fill("0.5");
     await inspector.getByLabel(/^(?:Trim end|Trim cuối) \(s\)$/i).fill("1");
     await expect(inspector.getByTestId("clip-effective-duration")).toHaveText(
-      /^3\.5s (?:of|trên) 5s (?:source|nguồn)$/,
+      /^3[.,]5 ?s (?:of|trên) 5 ?s (?:source|nguồn)$/,
     );
     await expect(edits.getByTestId("clip-edit-status")).toHaveText("Thay đổi chưa lưu");
 
@@ -407,7 +407,7 @@ test.describe("Timeline Editor clip editing", () => {
 
     // The mocked (legacy) sequence has subtitles but no saved subtitle text, so saving asks first.
     await edits.getByRole("button", { name: "Lưu thay đổi" }).click();
-    const confirm = edits.getByRole("alertdialog");
+    const confirm = page.getByRole("alertdialog");
     await expect(confirm).toContainText("phụ đề đã lưu sẽ bị xoá");
     await page.screenshot({
       path: "test-results/ui-evidence/timeline-editor-clip-edits-dirty.png",
@@ -522,14 +522,14 @@ test.describe("Project backups and System maintenance", () => {
     const deleteBackupName = new RegExp(`^(?:Delete backup|Xóa bản sao lưu) ${backupFile}$`);
     const deleteBackupTitle = new RegExp(`(?:Delete backup|Xóa bản sao lưu) ${backupFile}\\?`);
     await backupsRegion.getByRole("button", { name: deleteBackupName }).click();
-    const dialog = backupsRegion.getByRole("alertdialog");
+    const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(deleteBackupTitle);
     await dialog.getByRole("button", { name: /^(?:Cancel|Hủy)$/i }).click();
-    await expect(backupsRegion.getByRole("alertdialog")).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     expect(deletes()).toEqual([]);
 
     await backupsRegion.getByRole("button", { name: deleteBackupName }).click();
-    await backupsRegion
+    await page
       .getByRole("alertdialog")
       .getByRole("button", { name: /^(?:Delete backup|Xóa bản sao lưu)$/i })
       .click();
@@ -565,12 +565,12 @@ test.describe("Project backups and System maintenance", () => {
     await expect(realCleanup).toBeEnabled();
 
     await realCleanup.click();
-    const cleanupDialog = orphans.getByRole("alertdialog");
+    const cleanupDialog = page.getByRole("alertdialog");
     await expect(cleanupDialog).toContainText(
       /Delete orphan files older than 24h across all projects\?|Xóa các file mồ côi cũ hơn 24 giờ trên mọi dự án\?/,
     );
     await cleanupDialog.getByRole("button", { name: /^(?:Cancel|Hủy)$/i }).click();
-    await expect(orphans.getByRole("alertdialog")).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
     // Changing the retention window invalidates the preview and disables real cleanup again.
     await orphans.getByLabel(/^(?:Retention window \(hours\)|Khoảng lưu giữ \(giờ\))$/i).fill("48");
