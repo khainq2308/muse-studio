@@ -179,6 +179,39 @@ describe("Script Studio state helpers", () => {
     ]);
   });
 
+  it("summarizes a parser-created location with empty scene facts as nothing, not as blanks", () => {
+    const location = makeEntry({
+      entry_type: "location",
+      code_name: "loc_dock",
+      immutable_traits: "",
+      requires_reference_lock: false,
+      mutable_attributes: {
+        time_of_day: "",
+        lighting_rule: "  ",
+        spatial_anchors: {},
+        immutable_traits_note: null,
+        forbidden_terms: [],
+      } as StoryBibleEntry["mutable_attributes"],
+    });
+    expect(summarizeMutableAttributes(location)).toEqual([]);
+    expect(summarizeMutableAttributes({ ...location, mutable_attributes: {} })).toEqual([]);
+  });
+
+  it("keeps empty scene facts empty through the editor defaults and the save request", () => {
+    const location = makeEntry({
+      entry_type: "location",
+      code_name: "loc_dock",
+      immutable_traits: "",
+      requires_reference_lock: false,
+      mutable_attributes: { time_of_day: "", lighting_rule: "" },
+    });
+    const defaults = bibleEntryFormDefaults(location);
+    expect(defaults).toMatchObject({ time_of_day: "", lighting_rule: "", immutable_traits: "" });
+    const request = buildBibleEntryCreateRequest(defaults, location);
+    expect(request.immutable_traits).toBe("");
+    expect(request.mutable_attributes).toEqual({});
+  });
+
   it("clears replace_existing when auto_apply_proposal is false in buildScriptImportRequest", () => {
     expect(
       buildScriptImportRequest({

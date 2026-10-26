@@ -154,7 +154,7 @@ jobs:
   arq-e2e:
     name: Real Redis/ARQ worker end-to-end
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     services:
       redis:
         image: redis:7-alpine
@@ -181,17 +181,28 @@ jobs:
       - name: Sync locked orchestrator and media-engine dependencies
         working-directory: apps/orchestrator
         run: uv sync --locked --project . --extra dev
-      - name: Run API + ARQ worker processes against real Redis (enqueue, dedupe, cancel, reply, recovery cron)
+      - name: Install FFmpeg and FFprobe (the full-pipeline E2E renders and probes real media)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+      - name: Run API + ARQ worker processes against real Redis (enqueue, dedupe, cancel, reply, recovery cron, offline full pipeline)
         working-directory: apps/orchestrator
         env:
           TEST_REDIS_URL: redis://127.0.0.1:6379/0
-          # A missing TEST_REDIS_URL fails the module instead of skipping it.
+          # A missing TEST_REDIS_URL fails the modules instead of skipping them.
           REQUIRE_ARQ_E2E: "1"
+          # Missing ffmpeg/ffprobe fails the full-pipeline module instead of skipping it.
+          REQUIRE_FFMPEG: "1"
+          # Offline mode: in-process fake gateway, no credentials, no spend. The live mode
+          # (scripts/live_e2e.sh, .github/workflows/live-e2e.yml) never runs in this job.
+          PIPELINE_E2E_MODE: offline
         run: |
           uv run --locked --project . --extra dev python -m pytest -q -p no:cacheprovider \
-            tests/test_arq_e2e.py -rsx --junitxml="$RUNNER_TEMP/arq-e2e.xml"
+            tests/test_arq_e2e.py tests/test_pipeline_e2e.py -rsx --junitxml="$RUNNER_TEMP/arq-e2e.xml"
           if grep -q '<skipped' "$RUNNER_TEMP/arq-e2e.xml"; then
-            echo "Real Redis/ARQ end-to-end tests were skipped; failing." >&2
+            echo "Real Redis/ARQ or full-pipeline end-to-end tests were skipped; failing." >&2
             exit 1
           fi
 

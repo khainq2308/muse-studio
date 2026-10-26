@@ -277,6 +277,14 @@ test.describe("Timeline Editor module", () => {
     await expect(ruler.getByText("Shot: shot-3")).toBeVisible();
     await expect(ruler).toContainText("Shot 4 has no selected take and was skipped.");
 
+    // Clip posters are first frames, never the last frame of a clip that has a first frame.
+    const downloaded = () =>
+      requests
+        .filter((r) => r.method === "GET" && /^\/api\/v1\/assets\/frame-/.test(r.pathname))
+        .map((r) => r.pathname);
+    await expect.poll(downloaded).toContain("/api/v1/assets/frame-clip-1-first/download");
+    expect(downloaded()).not.toContain("/api/v1/assets/frame-clip-1-last/download");
+
     // Export is its own stage and renders the saved sequence.
     await page
       .getByRole("navigation", { name: /Project modules|Module dự án/i })

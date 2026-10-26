@@ -1,0 +1,164 @@
+name: Live E2E (real muse2api, PAID)
+
+# MANUAL AND OPTIONAL. Every run generates one real, paid ~4 s video on a real muse.ai account.
+#
+# * `workflow_dispatch` ONLY. Never add push / pull_request / schedule triggers: repository
+#   secrets must not reach pull requests or forks, and every run costs money.
+# * The gateway URL (secret MUSE2API_LIVE_URL) must be reachable FROM GITHUB RUNNERS. A gateway
+#   on 127.0.0.1 of a laptop is NOT reachable: you need a hosted gateway, a tunnel, or a
+#   self-hosted runner (change `runs-on` for the latter). That is why this workflow is optional;
+#   the primary way to run the live check is the local script `scripts/live_e2e.sh live --yes-spend`
+#   (see ops/MUSE2API_LIVE_CHECK.md, section "Full pipeline live E2E").
+# * Create the GitHub environment `live-e2e` (Settings -> Environments) and add required
+#   reviewers so that nobody can spend money without an approval; store the two secrets there.
+# * Start the gateway with the browser driver and MUSE2API_VIDEO_TIMEOUT=1200.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_spend:
+        description: "Type SPEND to confirm that this run creates one real, paid video"
+        required: true
+        type: string
+      video_model:
+        description: "Gateway video model id"
+        required: false
+        default: muse-video
+        type: string
+      timeout_seconds:
+        description: "Maximum seconds to wait for the video (60-3000)"
+        required: false
+        default: "1500"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # One paid video at a time on the (single) account.
+  group: live-e2e
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Validate inputs (no secrets, no approval needed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require the literal spend confirmation and sane inputs
+        env:
+          CONFIRM_SPEND: ${{ inputs.confirm_spend }}
+          VIDEO_MODEL: ${{ inputs.video_model }}
+          TIMEOUT_SECONDS: ${{ inputs.timeout_seconds }}
+        run: |
+          if [ "$CONFIRM_SPEND" != "SPEND" ]; then
+            echo "confirm_spend must be exactly SPEND; refusing to start a paid run." >&2
+            exit 1
+          fi
+          if ! printf '%s' "$VIDEO_MODEL" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'; then
+            echo "video_model contains characters that are not allowed in a model id." >&2
+            exit 1
+          fi
+          if ! printf '%s' "$TIMEOUT_SECONDS" | grep -Eq '^[0-9]{2,4}$' \
+              || [ "$TIMEOUT_SECONDS" -lt 60 ] || [ "$TIMEOUT_SECONDS" -gt 3000 ]; then
+            echo "timeout_seconds must be an integer between 60 and 3000." >&2
+            exit 1
+          fi
+
+  live-e2e:
+    name: Full pipeline against a real muse2api gateway
+    needs: guard
+    runs-on: ubuntu-latest
+    # Setup + (up to 3000 s) generation + export, with margin.
+    timeout-minutes: 75
+    environment: live-e2e
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      LIVE_E2E_REPORT_DIR: ${{ runner.temp }}/live-e2e-report
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg and FFprobe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.10.0"
+          enable-cache: true
+          cache-dependency-glob: |
+            apps/orchestrator/pyproject.toml
+            apps/orchestrator/uv.lock
+            apps/media-engine/pyproject.toml
+      - name: Sync locked orchestrator and media-engine dependencies
+        working-directory: apps/orchestrator
+        run: uv sync --locked --project . --extra dev
+      - name: Require the gateway secrets and check the gateway is ready (no key is sent)
+        env:
+          MUSE2API_LIVE_URL: ${{ secrets.MUSE2API_LIVE_URL }}
+          MUSE2API_LIVE_KEY: ${{ secrets.MUSE2API_LIVE_KEY }}
+        run: |
+          if [ -n "$MUSE2API_LIVE_KEY" ]; then echo "::add-mask::$MUSE2API_LIVE_KEY"; fi
+          missing=""
+          [ -n "$MUSE2API_LIVE_URL" ] || missing="$missing MUSE2API_LIVE_URL"
+          [ -n "$MUSE2API_LIVE_KEY" ] || missing="$missing MUSE2API_LIVE_KEY"
+          if [ -n "$missing" ]; then
+            echo "Missing required secret(s):$missing (store them in the live-e2e environment)." >&2
+            exit 1
+          fi
+          # The secret URL is not echoed; /readyz needs no key.
+          code="$(curl -sS --max-time 20 -o "$RUNNER_TEMP/readyz.json" -w '%{http_code}' "${MUSE2API_LIVE_URL%/}/readyz" 2>/dev/null || true)"
+          if [ "$code" != "200" ]; then
+            echo "Gateway /readyz did not answer 200 (HTTP ${code:-none}). Is the gateway reachable from GitHub runners? A gateway on 127.0.0.1 of a laptop is not." >&2
+            exit 1
+          fi
+          python3 - "$RUNNER_TEMP/readyz.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          accounts = data.get("accounts") if isinstance(data, dict) else None
+          available = accounts.get("available") if isinstance(accounts, dict) else None
+          if not (isinstance(data, dict) and data.get("ready") is True):
+              sys.exit("Gateway reports ready != true.")
+          if isinstance(available, bool) or not isinstance(available, int) or available < 1:
+              sys.exit("Gateway reports accounts.available < 1.")
+          print("Gateway is ready with at least one available account.")
+          PY
+      - name: Run the live full-pipeline E2E (ONE paid video)
+        working-directory: apps/orchestrator
+        env:
+          TEST_REDIS_URL: redis://127.0.0.1:6379/0
+          REQUIRE_ARQ_E2E: "1"
+          REQUIRE_FFMPEG: "1"
+          PIPELINE_E2E_MODE: live
+          MUSE2API_LIVE_CONFIRM_SPEND: "1"
+          MUSE2API_LIVE_URL: ${{ secrets.MUSE2API_LIVE_URL }}
+          MUSE2API_LIVE_KEY: ${{ secrets.MUSE2API_LIVE_KEY }}
+          MUSE2API_LIVE_VIDEO_MODEL: ${{ inputs.video_model }}
+          MUSE2API_LIVE_TIMEOUT: ${{ inputs.timeout_seconds }}
+        run: |
+          if [ -n "$MUSE2API_LIVE_KEY" ]; then echo "::add-mask::$MUSE2API_LIVE_KEY"; fi
+          uv run --locked --project . --extra dev python -m pytest -q -s -rs --tb=short \
+            -p no:cacheprovider tests/test_pipeline_e2e.py -k full_pipeline
+      - name: Upload the evidence report (no secrets; curate into docs/evidence/ by hand)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: live-e2e-report
+          path: ${{ runner.temp }}/live-e2e-report/
+          if-no-files-found: warn
+          retention-days: 30

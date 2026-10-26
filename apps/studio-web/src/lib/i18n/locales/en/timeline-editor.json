@@ -48,7 +48,9 @@
   },
   "deliver": {
     "eyebrow": "Deliver",
-    "meta": "{{clips}} clips · {{format}} · {{duration}}",
+    "meta": "{{clips}} clips · will export {{format}} · {{duration}}",
+    "metaRendered": "{{clips}} clips · exported {{format}} · {{duration}}",
+    "sequenceSettings": "Saved sequence: {{format}}",
     "aspect": "Aspect ratio",
     "resolution": "Resolution",
     "fps": "Frames per second",

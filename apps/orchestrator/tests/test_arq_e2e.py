@@ -21,60 +21,31 @@ server); the module flushes that database when it finishes.
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import signal
-import socket
-import sqlite3
 import struct
-import subprocess
-import sys
-import tempfile
 import threading
 import time
 import uuid
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any
 
 import pytest
 
-_REDIS_URL = os.environ.get("TEST_REDIS_URL", "").strip()
-if not _REDIS_URL:
-    if os.environ.get("REQUIRE_ARQ_E2E") == "1":
-        pytest.fail(
-            "REQUIRE_ARQ_E2E=1 but TEST_REDIS_URL is not set; the real Redis/ARQ "
-            "end-to-end suite must not be silently skipped.",
-            pytrace=False,
-        )
-    pytest.skip(
-        "TEST_REDIS_URL not set (redis://host:port/db); real Redis/ARQ end-to-end tests skipped.",
-        allow_module_level=True,
-    )
-if not _REDIS_URL.startswith("redis://"):
-    pytest.fail("TEST_REDIS_URL must be a redis:// URL.", pytrace=False)
+from tests.arq_harness import (
+    ARQ_JOB_PREFIX,
+    ARQ_QUEUE,
+    RECOVERY_CRON_PROGRESS_PATTERN,
+    Stack,
+    redis_url_or_skip,
+    run_stack,
+)
 
-# Deliberately no muse_orchestrator import: the API and worker run in their own processes
-# with their own settings. Importing the app here would bind this pytest process's
-# settings, which other modules configure for in-memory SQLite.
-import httpx  # noqa: E402
-import redis  # noqa: E402
+_REDIS_URL = redis_url_or_skip(require_env="REQUIRE_ARQ_E2E", suite="real Redis/ARQ end-to-end")
 
-T = TypeVar("T")
-
-ORCHESTRATOR_DIR = Path(__file__).resolve().parents[1]
-REPO_ROOT = ORCHESTRATOR_DIR.parents[1]
 ADMIN_TOKEN = "e2e-admin-token-" + uuid.uuid4().hex
 GATEWAY_KEY = "sk-e2e-gateway-" + uuid.uuid4().hex[:16]
-
-ARQ_QUEUE = "arq:queue"
-ARQ_JOB_PREFIX = "arq:job:"
-ARQ_IN_PROGRESS_PREFIX = "arq:in-progress:"
-ARQ_HEALTH_KEY = "arq:queue:health-check"
-RECOVERY_CRON_PROGRESS_PATTERN = "arq:in-progress:cron:recover_pending_generation_tasks_job:*"
 
 # Gateway scenarios are selected by the model id sent with the generate request.
 MODEL_OK = "e2e-image-ok"  # first poll: completed
@@ -262,46 +233,10 @@ class FakeGateway:
 # ----------------------------------------------------------------------------- stack
 
 
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
-def _tail(path: Path, lines: int = 40) -> str:
-    try:
-        return "\n".join(path.read_text(errors="replace").splitlines()[-lines:])
-    except OSError:
-        return "<no log>"
-
-
 @dataclass
-class Stack:
-    api_url: str
-    api: httpx.Client
-    redis: redis.Redis
-    gateway: FakeGateway
-    media_root: Path
-    api_log: Path
-    worker_log: Path
+class ArqStack(Stack):
+    """Generic harness stack plus the two-shot project helpers of this module."""
 
-    def diagnostics(self) -> str:
-        return (
-            f"\n--- worker log tail ---\n{_tail(self.worker_log)}"
-            f"\n--- api log tail ---\n{_tail(self.api_log)}"
-        )
-
-    def wait_for(self, predicate: Callable[[], T], timeout: float, what: str, interval: float = 0.1) -> T:
-        deadline = time.monotonic() + timeout
-        while True:
-            value = predicate()
-            if value:
-                return value
-            if time.monotonic() > deadline:
-                raise AssertionError(f"Timed out after {timeout}s waiting for {what}.{self.diagnostics()}")
-            time.sleep(interval)
-
-    # -- API helpers ---------------------------------------------------------
     def setup_project(self, *, provider_type: str, max_concurrency: int = 2) -> tuple[str, str, list[str]]:
         project = self.api.post("/api/v1/projects", json={"name": f"arq-e2e-{uuid.uuid4().hex[:6]}"})
         assert project.status_code == 201, project.text
@@ -345,186 +280,28 @@ class Stack:
         assert body["state"] == "queued"
         return body
 
-    def task(self, project_id: str, task_id: str) -> dict[str, Any]:
-        response = self.api.get("/api/v1/queue/tasks", params={"project_id": project_id, "limit": 100})
-        assert response.status_code == 200, response.text
-        matches = [item for item in response.json()["items"] if item["id"] == task_id]
-        assert len(matches) == 1
-        return matches[0]
-
-    def wait_state(self, project_id: str, task_id: str, state: str, timeout: float) -> dict[str, Any]:
-        def check() -> dict[str, Any] | None:
-            task = self.task(project_id, task_id)
-            if task["state"] == state:
-                return task
-            if task["state"] in ("failed", "poll_timeout", "canceled") and task["state"] != state:
-                raise AssertionError(f"Task ended in {task['state']} instead of {state}: {task}")
-            return None
-
-        return self.wait_for(check, timeout, f"task {task_id} to reach {state}", interval=0.2)
-
-    # -- Redis helpers -------------------------------------------------------
-    def step_jobs(self, task_id: str) -> dict[str, float]:
-        """Pending (queued or in-progress) ``process_generation_task_step`` jobs of a task."""
-        prefix = f"generation-step:{task_id}:"
-        jobs = {
-            member.decode(): score
-            for member, score in self.redis.zrange(ARQ_QUEUE, 0, -1, withscores=True)
-            if member.decode().startswith(prefix)
-        }
-        return jobs
-
-    def job_alive(self, job_id: str) -> bool:
-        return bool(
-            self.redis.exists(ARQ_JOB_PREFIX + job_id)
-            or self.redis.exists(ARQ_IN_PROGRESS_PREFIX + job_id)
-            or self.redis.zscore(ARQ_QUEUE, job_id) is not None
-        )
-
-
-def _stop(process: subprocess.Popen[bytes]) -> None:
-    if process.poll() is not None:
-        return
-    process.send_signal(signal.SIGTERM)
-    try:
-        process.wait(timeout=15)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=5)
-
 
 @pytest.fixture(scope="module")
-def stack() -> Iterator[Stack]:
-    client = redis.Redis.from_url(_REDIS_URL, socket_timeout=5, socket_connect_timeout=5)
-    try:
-        client.ping()
-    except redis.RedisError as exc:
-        pytest.fail(f"TEST_REDIS_URL is set but Redis is unreachable ({type(exc).__name__}).", pytrace=False)
-    if client.dbsize() != 0:
-        pytest.fail(
-            "The Redis database in TEST_REDIS_URL is not empty; point the suite at a dedicated, "
-            "empty database (it is flushed after the run).",
-            pytrace=False,
-        )
-
-    workdir = Path(tempfile.mkdtemp(prefix="muse_arq_e2e_"))
-    media_root = workdir / "media"
-    media_root.mkdir()
-    db_path = workdir / "e2e.db"
-    api_port = _free_port()
-    api_log = workdir / "api.log"
-    worker_log = workdir / "worker.log"
-
-    env = {
-        key: value
-        for key, value in os.environ.items()
-        if key.lower() not in {"http_proxy", "https_proxy", "all_proxy"}
-    }
-    env.update(
-        {
-            "ENVIRONMENT": "development",
-            # A configured token also exercises the product-route admin dependency.
-            "STUDIO_ADMIN_TOKEN": ADMIN_TOKEN,
-            "SECRET_ENCRYPTION_KEY": "e2e-only-encryption-key-" + uuid.uuid4().hex,
-            # Two processes share the file; wait for SQLite's write lock instead of failing.
-            "DATABASE_URL": f"sqlite+aiosqlite:///{db_path}?timeout=30",
-            "REDIS_URL": _REDIS_URL,
-            "MEDIA_ROOT": str(media_root),
-            "ORPHAN_CLEANUP_ENABLED": "false",
-            "MUSE2API_VIDEO_PAYLOAD_PROFILE": "compat",
-            "LOG_LEVEL": "INFO",
-            "NO_PROXY": "127.0.0.1,localhost",
-            "no_proxy": "127.0.0.1,localhost",
-            "PYTHONUNBUFFERED": "1",
-            "PYTHONPATH": os.pathsep.join(
-                [str(ORCHESTRATOR_DIR), str(REPO_ROOT / "apps" / "media-engine")]
-            ),
-        }
-    )
-
-    # The working directory is the temp dir so no developer .env is picked up.
-    migrate = subprocess.run(
-        [sys.executable, "-m", "alembic", "-c", str(ORCHESTRATOR_DIR / "alembic.ini"), "upgrade", "head"],
-        cwd=workdir,
-        env=env,
-        capture_output=True,
-        timeout=120,
-    )
-    assert migrate.returncode == 0, migrate.stderr.decode(errors="replace")[-2000:]
-    with sqlite3.connect(db_path) as conn:
-        versions = [row[0] for row in conn.execute("SELECT version_num FROM alembic_version")]
-        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert len(versions) == 1 and versions[0]
-    assert {"generation_tasks", "generation_dispatch_leases", "shot_takes"} <= tables
-
+def stack() -> Iterator[ArqStack]:
     gateway = FakeGateway()
     gateway.start()
-
-    processes: list[subprocess.Popen[bytes]] = []
-    api_out = api_log.open("wb")
-    worker_out = worker_log.open("wb")
-    api_client = httpx.Client(
-        base_url=f"http://127.0.0.1:{api_port}",
-        headers={"X-Studio-Admin-Token": ADMIN_TOKEN},
-        timeout=30.0,
-        trust_env=False,
-    )
     try:
-        processes.append(
-            subprocess.Popen(
-                [sys.executable, "-m", "uvicorn", "muse_orchestrator.main:app",
-                 "--host", "127.0.0.1", "--port", str(api_port), "--log-level", "warning"],
-                cwd=workdir, env=env, stdout=api_out, stderr=subprocess.STDOUT,
-            )
-        )
-        processes.append(
-            subprocess.Popen(
-                [sys.executable, "-m", "arq", "muse_orchestrator.workers.queue_worker.WorkerSettings"],
-                cwd=workdir, env=env, stdout=worker_out, stderr=subprocess.STDOUT,
-            )
-        )
-        built = Stack(
-            api_url=f"http://127.0.0.1:{api_port}",
-            api=api_client,
-            redis=client,
+        with run_stack(
+            _REDIS_URL,
             gateway=gateway,
-            media_root=media_root,
-            api_log=api_log,
-            worker_log=worker_log,
-        )
-
-        def api_ready() -> bool:
-            for process in processes:
-                if process.poll() is not None:
-                    raise AssertionError(f"A stack process exited early.{built.diagnostics()}")
-            try:
-                return api_client.get("/readyz").status_code == 200
-            except httpx.TransportError:
-                return False
-
-        built.wait_for(api_ready, 60, "API /readyz (database + Redis)", interval=0.2)
-        # The worker records its health-check key on its first loop iteration.
-        built.wait_for(lambda: client.exists(ARQ_HEALTH_KEY), 60, "ARQ worker health-check key", interval=0.2)
-        yield built
+            admin_token=ADMIN_TOKEN,
+            stack_factory=ArqStack,
+        ) as built:
+            assert isinstance(built, ArqStack)
+            yield built
     finally:
-        for process in reversed(processes):
-            _stop(process)
-        api_client.close()
-        api_out.close()
-        worker_out.close()
         gateway.stop()
-        try:
-            # Verified empty at start, so this only removes keys created by this run.
-            client.flushdb()
-        finally:
-            client.close()
-        shutil.rmtree(workdir, ignore_errors=True)
 
 
 # ----------------------------------------------------------------------------- tests
 
 
-def test_enqueue_is_dispatched_polled_and_completed_by_worker_mock_provider(stack: Stack) -> None:
+def test_enqueue_is_dispatched_polled_and_completed_by_worker_mock_provider(stack: ArqStack) -> None:
     """POST /queue/tasks -> real ARQ job -> worker dispatch, polls, take + asset (mock video)."""
     project_id, connection_id, shots = stack.setup_project(provider_type="mock")
     task = stack.enqueue(shots[0], connection_id, task_type="video", model_id="muse-video-mock-v1")
@@ -548,7 +325,7 @@ def test_enqueue_is_dispatched_polled_and_completed_by_worker_mock_provider(stac
     stack.wait_for(lambda: not stack.step_jobs(task["id"]), 10, "no pending step jobs")
 
 
-def test_muse2api_adapter_task_completes_through_worker(stack: Stack) -> None:
+def test_muse2api_adapter_task_completes_through_worker(stack: ArqStack) -> None:
     """The real Muse2ApiAdapter, driven by the worker, dispatches once, polls and downloads."""
     project_id, connection_id, shots = stack.setup_project(provider_type="muse2api")
     task = stack.enqueue(shots[0], connection_id, task_type="image", model_id=MODEL_OK)
@@ -565,7 +342,7 @@ def test_muse2api_adapter_task_completes_through_worker(stack: Stack) -> None:
     stack.wait_for(lambda: not stack.step_jobs(task["id"]), 10, "no pending step jobs")
 
 
-def test_manual_step_supersedes_scheduled_job_without_forking_chain(stack: Stack) -> None:
+def test_manual_step_supersedes_scheduled_job_without_forking_chain(stack: ArqStack) -> None:
     """An extra HTTP step makes the already-scheduled ARQ job stale: it exits without polling."""
     project_id, connection_id, shots = stack.setup_project(provider_type="muse2api")
     task = stack.enqueue(shots[0], connection_id, task_type="image", model_id=MODEL_HOLD)
@@ -609,7 +386,7 @@ def test_manual_step_supersedes_scheduled_job_without_forking_chain(stack: Stack
     stack.wait_for(lambda: not stack.step_jobs(task["id"]), 10, "no pending step jobs")
 
 
-def test_cancel_running_task_stops_the_worker_chain(stack: Stack) -> None:
+def test_cancel_running_task_stops_the_worker_chain(stack: ArqStack) -> None:
     """Cancelling a RUNNING task: its scheduled job runs, sees the terminal row, polls nothing."""
     project_id, connection_id, shots = stack.setup_project(provider_type="muse2api")
     task = stack.enqueue(shots[0], connection_id, task_type="image", model_id=MODEL_HOLD)
@@ -638,7 +415,7 @@ def test_cancel_running_task_stops_the_worker_chain(stack: Stack) -> None:
     assert stack.api.get(f"/api/v1/queue/shots/{shots[0]}/takes").json() == []
 
 
-def test_awaiting_input_reply_resumes_and_completes(stack: Stack) -> None:
+def test_awaiting_input_reply_resumes_and_completes(stack: ArqStack) -> None:
     """needs_input -> AWAITING_INPUT -> POST /reply -> RUNNING -> SUCCEEDED, all via the worker."""
     project_id, connection_id, shots = stack.setup_project(provider_type="muse2api")
     task = stack.enqueue(shots[0], connection_id, task_type="image", model_id=MODEL_ASK)
@@ -667,7 +444,7 @@ def test_awaiting_input_reply_resumes_and_completes(stack: Stack) -> None:
     assert stack.gateway.generate_count(task["idempotency_key"]) == 1
 
 
-def test_recovery_cron_reschedules_queued_task_whose_job_was_lost(stack: Stack) -> None:
+def test_recovery_cron_reschedules_queued_task_whose_job_was_lost(stack: ArqStack) -> None:
     """A QUEUED task with no ARQ job is picked up by the real per-minute recovery cron."""
     project_id, connection_id, shots = stack.setup_project(provider_type="muse2api", max_concurrency=1)
     blocker = stack.enqueue(shots[0], connection_id, task_type="image", model_id=MODEL_HOLD)
@@ -715,7 +492,7 @@ def test_recovery_cron_reschedules_queued_task_whose_job_was_lost(stack: Stack) 
     stack.wait_for(lambda: not stack.step_jobs(task["id"]), 10, "no pending step jobs")
 
 
-def _recovery_runs_since(stack: Stack, since_ms: int) -> list[int]:
+def _recovery_runs_since(stack: ArqStack, since_ms: int) -> list[int]:
     """Scheduled times (ms) of recovery cron runs ARQ recorded since ``since_ms``.
 
     ARQ keeps a finished cron job's in-progress key for 60 s

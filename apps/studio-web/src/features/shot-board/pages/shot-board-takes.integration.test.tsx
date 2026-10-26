@@ -13,6 +13,7 @@ import {
   makeFlagResult,
   makeSelection,
   makeShot,
+  makeQueueTask,
   makeTake,
   makeTaskPage,
 } from "@/features/shot-board/test-fixtures";
@@ -336,6 +337,54 @@ describe("Shot Board take review", () => {
     expect(await within(panel).findByRole("alert")).toHaveTextContent(
       "Token quản trị cấu hình bị từ chối khi đọc danh sách take. Hãy cập nhật token và kết nối lại.",
     );
+  });
+
+  it.each(["queued", "running", "awaiting_input"] as const)(
+    "hides the first-take hint while a %s task exists for a shot without takes",
+    async (state) => {
+      stubObjectUrls();
+      stubApi(
+        baseHandler(({ method, pathname }) =>
+          method === "GET" && pathname === "/api/v1/queue/tasks"
+            ? {
+                status: 200,
+                body: makeTaskPage([makeQueueTask({ id: "t-2", shot_id: "shot-2", state })]),
+              }
+            : undefined,
+        ),
+      );
+      mount();
+
+      await openReview("Shot 2 · Chase");
+      const review = await screen.findByTestId("shot-take-review-shot-2");
+      expect(await within(review).findByLabelText("T1 đang sinh")).toBeInTheDocument();
+      expect(
+        within(review).queryByText("Bấm Sinh take để tạo take đầu tiên cho shot này."),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("shows the first-take hint again when the only task failed", async () => {
+    stubObjectUrls();
+    stubApi(
+      baseHandler(({ method, pathname }) =>
+        method === "GET" && pathname === "/api/v1/queue/tasks"
+          ? {
+              status: 200,
+              body: makeTaskPage([
+                makeQueueTask({ id: "t-2", shot_id: "shot-2", state: "failed" }),
+              ]),
+            }
+          : undefined,
+      ),
+    );
+    mount();
+
+    await openReview("Shot 2 · Chase");
+    const review = await screen.findByTestId("shot-take-review-shot-2");
+    expect(
+      await within(review).findByText("Bấm Sinh take để tạo take đầu tiên cho shot này."),
+    ).toBeInTheDocument();
   });
 
   it("compares two takes side by side and selects one, refreshing shots and reporting downstream shots", async () => {

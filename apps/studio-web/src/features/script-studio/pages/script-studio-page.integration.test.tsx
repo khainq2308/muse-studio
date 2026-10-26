@@ -705,6 +705,54 @@ describe("ScriptStudioPage", () => {
       within(importPanel).getByRole("button", { name: "Nhập & áp dụng kịch bản" }),
     ).not.toBeDisabled();
   });
+  it("renders a parser-created location with empty scene facts without blanks and saves it empty", async () => {
+    const posts: unknown[] = [];
+    const location = {
+      id: "sbe_dock",
+      entry_type: "location",
+      code_name: "loc_dock",
+      display_name: "Harbor dock",
+      immutable_traits: "",
+      mutable_attributes: { time_of_day: "", lighting_rule: "" },
+      reference_asset_ids: [],
+      requires_reference_lock: false,
+    };
+    stubApi(({ method, pathname, body }) => {
+      if (pathname === "/api/v1/projects/project-1/story-bible") {
+        if (method === "POST") {
+          posts.push(body);
+          return { status: 200, body: { ...(body as Record<string, unknown>), id: "sbe_dock" } };
+        }
+        return { status: 200, body: [location] };
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    mount();
+
+    const panel = await screen.findByTestId("story-bible-panel");
+    const card = await within(panel).findByTestId("story-bible-entry-loc_dock");
+    expect(card.textContent).not.toMatch(/undefined|null|\{\}|·\s*·|,\s*,|·\s*$/);
+    expect(card).not.toHaveTextContent("Thời điểm trong ngày");
+    expect(card).not.toHaveTextContent("Quy tắc ánh sáng");
+
+    await user.click(
+      within(card).getByRole("button", { name: "Chỉnh sửa Harbor dock (loc_dock)" }),
+    );
+    const editor = within(panel).getByTestId("story-bible-editor-loc_dock");
+    expect(within(editor).getByLabelText(/^Thời điểm trong ngày/)).toHaveValue("");
+    expect(within(editor).getByLabelText(/^Quy tắc ánh sáng/)).toHaveValue("");
+
+    await user.click(within(editor).getByRole("button", { name: "Lưu mục" }));
+    await screen.findByTestId("story-bible-upsert-result");
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({
+      entry_type: "location",
+      immutable_traits: "",
+      mutable_attributes: {},
+    });
+  });
+
   it("opens the editor in place of the grid and returns focus to the card on close", async () => {
     const user = userEvent.setup();
     stubApi(({ pathname }) => {

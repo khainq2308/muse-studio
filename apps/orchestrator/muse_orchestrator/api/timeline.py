@@ -124,6 +124,8 @@ class TimelineClipOut(BaseModel):
     shot_id: str | None = None
     take_id: str | None = None
     asset_id: str | None = None
+    # Extracted opening / closing frame of the clip's take (None when the take is gone or has none).
+    first_frame_asset_id: str | None = None
     last_frame_asset_id: str | None = None
     order_index: int
     start_time_seconds: float
@@ -305,8 +307,10 @@ async def assemble_or_update_timeline(
             clip_dict = c.model_dump()
             if c.take_id is not None:
                 take = await repository.get_timeline_shot_take(c.take_id)
+                clip_dict["first_frame_asset_id"] = take.first_frame_asset_id if take else None
                 clip_dict["last_frame_asset_id"] = take.last_frame_asset_id if take else None
             else:
+                clip_dict["first_frame_asset_id"] = None
                 clip_dict["last_frame_asset_id"] = None
             clip_dicts.append(clip_dict)
         for s in shots:
@@ -325,6 +329,7 @@ async def assemble_or_update_timeline(
                 "shot_id": s.id,
                 "take_id": take.id,
                 "asset_id": take.asset_id,
+                "first_frame_asset_id": take.first_frame_asset_id,
                 "last_frame_asset_id": take.last_frame_asset_id,
                 "order_index": idx + 1,
                 "start_time_seconds": None,
@@ -458,6 +463,7 @@ def _clip_record_to_manifest_item(row: TimelineClipRecord) -> dict[str, Any]:
         "shot_id": row.shot_id,
         "take_id": row.take_id,
         "asset_id": row.asset_id,
+        "first_frame_asset_id": None,
         "last_frame_asset_id": None,
         "order_index": row.order_index,
         "start_time_seconds": row.start_time_seconds,
@@ -513,10 +519,18 @@ async def _normalize_timeline_manifest(
         if not isinstance(item, dict):
             continue
         clip_item = dict(item)
-        if clip_item.get("last_frame_asset_id") is None and isinstance(clip_item.get("take_id"), str):
+        if (
+            clip_item.get("first_frame_asset_id") is None or clip_item.get("last_frame_asset_id") is None
+        ) and isinstance(clip_item.get("take_id"), str):
             take = await repository.get_timeline_shot_take(clip_item["take_id"])
-            clip_item["last_frame_asset_id"] = take.last_frame_asset_id if take else None
+            if take is not None and take.project_id != seq.project_id:
+                take = None  # never surface frame ids of another project's take
+            if clip_item.get("first_frame_asset_id") is None:
+                clip_item["first_frame_asset_id"] = take.first_frame_asset_id if take else None
+            if clip_item.get("last_frame_asset_id") is None:
+                clip_item["last_frame_asset_id"] = take.last_frame_asset_id if take else None
         else:
+            clip_item.setdefault("first_frame_asset_id", None)
             clip_item.setdefault("last_frame_asset_id", None)
         normalized_clips.append(clip_item)
 

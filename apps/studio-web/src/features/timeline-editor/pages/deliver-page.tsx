@@ -14,6 +14,7 @@ import {
   useProjectTimelineExports,
   useTimelineExportStatus,
 } from "@/features/timeline-editor/api";
+import { clipPosterAssetId } from "@/features/timeline-editor/clip-draft";
 import {
   EXPORT_ASPECT_RATIOS,
   EXPORT_DOWNLOAD_MAX_BYTES,
@@ -131,7 +132,8 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
   const posterAssetId = useMemo(() => {
     const first = [...clips].sort((a, b) => a.order_index - b.order_index)[0];
     if (!first) return null;
-    if (first.last_frame_asset_id) return first.last_frame_asset_id;
+    const persisted = clipPosterAssetId(first);
+    if (persisted) return persisted;
     const shot = shotsQuery.data?.find((candidate) => candidate.id === first.shot_id);
     return shot && first.take_id && shot.selected_take_id === first.take_id
       ? shot.last_frame_asset_id
@@ -147,6 +149,12 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       ? exportStatus.output_asset_id
       : null;
   const showingRenderedPreview = Boolean(renderedPreviewAssetId);
+  // The heading describes what is exported: the rendered file once it exists, otherwise the
+  // options chosen below (not the saved sequence's own settings).
+  const headingFormat =
+    showingRenderedPreview && exportStatus
+      ? { resolution: exportStatus.resolution, fps: exportStatus.fps }
+      : { resolution: session.resolution, fps: session.fps };
 
   // A new object every render would re-render every media consumer below the provider.
   const mediaAspect = useMemo(
@@ -233,14 +241,26 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
               {timeline ? timeline.name : t("deliverTitle")}
             </h1>
             {timeline && (
-              <p className="text-sm text-muted-foreground">
-                {t("deliver.meta", {
+              <p className="text-sm text-muted-foreground" data-testid="deliver-meta">
+                {t(showingRenderedPreview ? "deliver.metaRendered" : "deliver.meta", {
                   clips: clips.length,
-                  format: `${timeline.resolution} · ${timeline.fps} fps`,
+                  format: `${headingFormat.resolution} · ${headingFormat.fps} fps`,
                   duration: formatSeconds(timeline.total_duration_seconds),
                 })}
               </p>
             )}
+            {timeline &&
+              (timeline.resolution !== headingFormat.resolution ||
+                timeline.fps !== headingFormat.fps) && (
+                <p
+                  className="text-xs text-muted-foreground"
+                  data-testid="deliver-sequence-settings"
+                >
+                  {t("deliver.sequenceSettings", {
+                    format: `${timeline.resolution} · ${timeline.fps} fps`,
+                  })}
+                </p>
+              )}
             {titleSeconds > 0 && timeline && (
               <p className="text-xs text-muted-foreground" data-testid="export-duration-note">
                 {t("deliverMore.titleNote", {

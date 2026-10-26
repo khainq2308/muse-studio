@@ -199,6 +199,43 @@ describe("TimelineEditorPage timeline loading", () => {
   });
 });
 
+describe("TimelineEditorPage clip poster frame", () => {
+  const download = (id: string) => `/api/v1/assets/${id}/download`;
+  const png = () =>
+    new Response(new Uint8Array(8), { status: 200, headers: { "content-type": "image/png" } });
+
+  it("shows each clip's FIRST frame and falls back to the last frame only when it is missing", async () => {
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:frame", revokeObjectURL: () => {} }),
+    );
+    const timeline = makeThreeClipTimeline();
+    const [one, two, three] = timeline.manifest.video_clips;
+    one!.first_frame_asset_id = "first-1";
+    one!.last_frame_asset_id = "last-1";
+    // An older stored sequence: no first frame persisted yet.
+    two!.first_frame_asset_id = null;
+    two!.last_frame_asset_id = "last-2";
+    three!.first_frame_asset_id = "first-3";
+    three!.last_frame_asset_id = null;
+    const fetchMock = stubApi({
+      [`GET ${TIMELINE_PATH}`]: () => json(timeline),
+      [`GET ${download("first-1")}`]: png,
+      [`GET ${download("last-1")}`]: png,
+      [`GET ${download("first-3")}`]: png,
+      [`GET ${download("last-2")}`]: png,
+    });
+    mount();
+    await advance(0);
+    await advance(0);
+
+    expect(callsTo(fetchMock, "GET", download("first-1")).length).toBeGreaterThan(0);
+    expect(callsTo(fetchMock, "GET", download("last-1"))).toHaveLength(0);
+    expect(callsTo(fetchMock, "GET", download("last-2")).length).toBeGreaterThan(0);
+    expect(callsTo(fetchMock, "GET", download("first-3")).length).toBeGreaterThan(0);
+  });
+});
+
 describe("TimelineEditorPage honest sequence view", () => {
   it("states the export carries a silent AAC track and does not claim shot audio", async () => {
     stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()) });

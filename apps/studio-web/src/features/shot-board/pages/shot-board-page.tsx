@@ -497,6 +497,7 @@ export function ShotBoardPage({
         <ShotEnqueueResult
           projectId={projectId}
           task={enqueueMutation.data}
+          liveTask={tasksQuery.data?.items.find((item) => item.id === enqueueMutation.data.id)}
           onDismiss={resetEnqueue}
           onRetry={generateDisabledReason ? undefined : () => openGenerate(shot.id, true)}
         />
@@ -802,6 +803,9 @@ export function ShotBoardPage({
                           modelId={settings.modelId}
                           regenerateDisabledReason={generateDisabledReason}
                           composer={composer}
+                          hasActiveTask={isQueueTaskActive(
+                            latestTasks.get(selectedShot.id)?.state ?? "succeeded",
+                          )}
                           onSelectShot={openShotAndFocus}
                           onNewTake={
                             generateDisabledReason ||

@@ -247,7 +247,8 @@ export function TimelineEditorPage({
   );
   // A clip's frame is persisted on the clip manifest, with fallback to the shot's selected take.
   const frameFor = (clip: DraftClip): string | null => {
-    if (clip.lastFrameAssetId) return clip.lastFrameAssetId;
+    const persisted = clip.firstFrameAssetId || clip.lastFrameAssetId;
+    if (persisted) return persisted;
     const shot = clip.shotId ? shotsById.get(clip.shotId) : undefined;
     return shot && clip.takeId && shot.selected_take_id === clip.takeId
       ? shot.last_frame_asset_id

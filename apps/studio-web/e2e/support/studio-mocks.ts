@@ -203,6 +203,9 @@ function clip(index: number, shotId: string, duration: number, start: number) {
     shot_id: shotId,
     take_id: `take-${index + 1}`,
     asset_id: `ast-video-${index + 1}`,
+    // Clip 1 has both frames, clip 2 only a last frame (older sequence), clip 3 neither.
+    first_frame_asset_id: index === 0 ? "frame-clip-1-first" : null,
+    last_frame_asset_id: index <= 1 ? `frame-clip-${index + 1}-last` : null,
     start_time_seconds: start,
     source_duration_seconds: duration,
     trim_start_seconds: 0,

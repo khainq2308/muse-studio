@@ -283,6 +283,21 @@ def _action_section(action: str, action_start: str, action_end: str) -> str:
     return " ".join(parts)
 
 
+def _location_text(loc: LocationLock) -> str:
+    """Render a location, omitting clauses the script/Story Bible left empty.
+
+    Non-empty values keep the exact historical text (``"{name}, {time}. Anchors: {anchors}."``)
+    so prompt hashes of existing locations are unchanged.
+    """
+    head = loc.name
+    if loc.time_of_day.strip():
+        head = f"{head}, {loc.time_of_day}"
+    text = f"{head}."
+    if loc.spatial_anchors.strip():
+        text = f"{text} Anchors: {loc.spatial_anchors}."
+    return text
+
+
 def _prompt_hash(sections: dict[str, str], negative_prompt: str) -> str:
     return hashlib.sha256(
         json.dumps({"s": sections, "n": negative_prompt}, sort_keys=True).encode()
@@ -348,7 +363,7 @@ class PromptCompiler:
             char_descriptions.append(f"{c.name} ({c.immutable_traits}, wearing {c.current_outfit})")
 
         loc = locations.get(shot.location_id)
-        loc_text = f"{loc.name}, {loc.time_of_day}. Anchors: {loc.spatial_anchors}." if loc else shot.location_id
+        loc_text = _location_text(loc) if loc else shot.location_id
 
         if is_static_camera_motion(shot.camera_motion):
             for text_field, val in [("composition", shot.composition), ("action", shot.action)]:

@@ -36,6 +36,10 @@ _SHOT_HEADER_RE = re.compile(r"^(?:#+\s*|\*\*)?(?:SHOT|NODE|CÚ MÁY)\s*(\d+)\s*
 # the line itself is split with str methods so parsing is linear in the line length.
 _KV_KEY_RE = re.compile(r"[A-Za-zÀ-ỹ_ ]+")
 _DURATION_RE = re.compile(r"\d{1,7}(?:\.\d{1,6})?")
+# The script grammar has no syntax for time of day, lighting or location traits, so the parser
+# stores them as explicitly empty instead of inventing values that would reach the provider prompt.
+# Keys stay present (empty) so the prompt compiler does not substitute its own "day" defaults.
+_UNSPECIFIED_LOCATION_ATTRIBUTES: dict[str, str] = {"time_of_day": "", "lighting_rule": ""}
 
 
 def _parse_kv_line(line: str) -> tuple[str, str] | None:
@@ -151,8 +155,8 @@ class ScriptAnalyzerService:
                 locations_map.setdefault(loc_code, {
                     "code_name": loc_code,
                     "display_name": "Main Stage",
-                    "immutable_traits": "indoor cinematic room with window light",
-                    "mutable_attributes": {"time_of_day": "night", "lighting_rule": "moody contrast"},
+                    "immutable_traits": "",
+                    "mutable_attributes": dict(_UNSPECIFIED_LOCATION_ATTRIBUTES),
                 })
                 scene_index = 1
                 while scene_index in used_scene_indexes:
@@ -162,8 +166,8 @@ class ScriptAnalyzerService:
                     "scene_index": scene_index,
                     "title": f"Scene {scene_index}",
                     "location_code": loc_code,
-                    "time_of_day": "night",
-                    "lighting_mood": "moody contrast",
+                    "time_of_day": "",
+                    "lighting_mood": "",
                     "summary": "Auto-detected opening scene",
                 }
                 scenes.append(current_scene)
@@ -193,15 +197,15 @@ class ScriptAnalyzerService:
                 location_name = title.split("-")[0].strip() or f"Location {idx}"
                 loc_code = ensure_location(location_name, {
                     "display_name": location_name,
-                    "immutable_traits": f" key environment for {title}",
-                    "mutable_attributes": {"time_of_day": "rainy night", "lighting_rule": "cinematic rim light"},
+                    "immutable_traits": "",
+                    "mutable_attributes": dict(_UNSPECIFIED_LOCATION_ATTRIBUTES),
                 })
                 current_scene = {
                     "scene_index": idx,
                     "title": title,
                     "location_code": loc_code,
-                    "time_of_day": "rainy night",
-                    "lighting_mood": "cinematic rim light",
+                    "time_of_day": "",
+                    "lighting_mood": "",
                     "summary": title,
                 }
                 scenes.append(current_scene)
@@ -253,8 +257,8 @@ class ScriptAnalyzerService:
                 elif key in ("location", "bối cảnh"):
                     l_code = ensure_location(val, {
                         "display_name": val,
-                        "immutable_traits": f"architectural layout of {val}",
-                        "mutable_attributes": {"time_of_day": "night", "lighting_rule": "dramatic"},
+                        "immutable_traits": "",
+                        "mutable_attributes": dict(_UNSPECIFIED_LOCATION_ATTRIBUTES),
                     })
                     current_shot["location_code"] = l_code
                 elif key in ("camera", "camera_motion", "chuyển động máy"):
