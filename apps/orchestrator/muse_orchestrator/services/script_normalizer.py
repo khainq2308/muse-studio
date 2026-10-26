@@ -54,6 +54,7 @@ Format rules:
 
 Language: write everything a video model reads (appearance, outfit, layout, framing, start/end frames, action, negatives, voice descriptions) in English. Keep titles, spoken lines and narration in {language}.
 Keep every story beat of the source; do not invent plot, characters or places. Split long scenes into several shots.
+Spoken lines come only from the source: narration or voice-over in the source stays NARRATOR (ngoài khung) with its original wording, and you never write new lines for a character that the source does not give them.
 
 Example of a complete v2 script:
 """ + V2_EXAMPLE
