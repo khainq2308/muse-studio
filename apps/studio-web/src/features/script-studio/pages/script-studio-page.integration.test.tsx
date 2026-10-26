@@ -1240,7 +1240,7 @@ describe("ScriptStudioPage views", () => {
 
     const textarea = await screen.findByPlaceholderText("Dán kịch bản vào đây...");
     await user.type(textarea, "SCENE 1: Neon Alley - Night");
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
 
     const submitButton = screen.getByRole("button", {
       name: "Lưu bản thảo revision & phân tích",
@@ -1286,7 +1286,7 @@ describe("ScriptStudioPage views", () => {
     const editor = within(panel).getByTestId("story-bible-editor-char_linh");
     const nameInput = within(editor).getByLabelText(/^Tên hiển thị/);
     await user.type(nameInput, " Modified");
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
 
     // Save changes
     const saveButton = within(editor).getByRole("button", { name: "Lưu mục" });

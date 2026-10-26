@@ -68,6 +68,8 @@
     "noClips": "Timeline chưa có clip nào.",
     "goEdit": "Mở stage Dựng",
     "preview": "Xem trước: frame của clip đầu tiên",
+    "renderedPreview": "Xem trước MP4 đã xuất",
+    "firstClipFrame": "Khung hình tham chiếu của clip đầu tiên",
     "noPreview": "Chưa có frame xem trước"
   },
   "sequence": {

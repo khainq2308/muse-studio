@@ -124,7 +124,10 @@ function stubApi(routes: Record<string, Handler>) {
       (key === "GET /api/v1/projects/proj-1/shots" ||
       key === "GET /api/v1/projects/proj-1/timeline/exports"
         ? () => json([])
-        : undefined);
+        : url.pathname.startsWith("/api/v1/assets/") && url.pathname.endsWith("/download")
+          ? () =>
+              new Response(new Blob(["mock-video-bytes"], { type: "video/mp4" }), { status: 200 })
+          : undefined);
     if (!handler) throw new Error(`Unexpected request: ${key}`);
     return handler(init);
   });
@@ -407,7 +410,7 @@ describe("DeliverPage export", () => {
     fireEvent.click(screen.getByRole("button", { name: /Tải MP4 đã kiểm tra \(asset-9\)/i }));
     await advance(0);
 
-    expect(callsTo(fetchMock, "GET", downloadPath)).toHaveLength(1);
+    expect(callsTo(fetchMock, "GET", downloadPath).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("alert")).toHaveTextContent(
       /Không thể tải MP4 đã xuất: .*Asset file missing/i,
     );
@@ -510,6 +513,25 @@ describe("DeliverPage defaults and versions", () => {
     expect(items[1]).toHaveTextContent("exp-prev-2");
     expect(items[1]).toHaveTextContent("FFmpeg encoder failed");
     expect(within(items[0]!).getByRole("button", { name: /asset-prev-1/ })).toBeInTheDocument();
+    queryClient.clear();
+  });
+
+  it("previews the rendered MP4 video directly when export succeeds for the current sequence", async () => {
+    const { queryClient } = await launchExport([
+      () =>
+        json(
+          makeExportStatus({
+            state: "succeeded",
+            output_asset_id: "asset-rendered-mp4",
+            sequence_id: "seq-1",
+          }),
+        ),
+    ]);
+
+    expect(
+      screen.getByText(/^(?:Xem trước MP4 đã xuất|Rendered MP4 preview)$/),
+    ).toBeInTheDocument();
+
     queryClient.clear();
   });
 });

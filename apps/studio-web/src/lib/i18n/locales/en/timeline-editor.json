@@ -69,6 +69,8 @@
     "noClips": "The timeline has no clips yet.",
     "goEdit": "Open the Edit stage",
     "preview": "Preview: frame of the first clip",
+    "renderedPreview": "Rendered MP4 preview",
+    "firstClipFrame": "Reference frame from the first clip",
     "noPreview": "No preview frame yet"
   },
   "sequence": {

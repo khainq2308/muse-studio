@@ -420,13 +420,15 @@ export function WorkflowCanvasPage({ projectId }: WorkflowCanvasPageProps) {
         }
       />
 
-      <p
+      <div
         role="note"
-        className="flex items-start gap-2 rounded-lg border border-border bg-secondary/40 px-3 py-2 text-xs text-muted-foreground"
+        className="flex items-start gap-2 rounded-xl border border-info/25 bg-info/5 p-3 text-sm text-muted-foreground"
       >
-        <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        <span>{t("persistNote")}</span>
-      </p>
+        <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
+        <p>
+          <span>{t("persistNote")}</span> <span>{t("topologyReadOnlyNotice")}</span>
+        </p>
+      </div>
 
       {workflowQuery.isError && !isNoWorkflowYet && !workflow && (
         <div
