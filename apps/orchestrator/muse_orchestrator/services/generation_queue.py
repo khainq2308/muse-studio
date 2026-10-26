@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from muse_media.boundary_frames import BoundaryFrames, extract_boundary_frames
 from muse_media.probe import MediaProcessingError
-from muse_orchestrator.core.config import settings, SecretRedactor
+from muse_orchestrator.core.config import MOCK_PROVIDER_DISABLED_MESSAGE, settings, SecretRedactor
 from muse_orchestrator.core.security import vault
 from muse_orchestrator.models.domain import (
     ShotRecord, ShotGenerationState, ProviderConnection, ConnectionHealthState,
@@ -44,9 +44,11 @@ from muse_orchestrator.services.asset_storage import (
 from muse_orchestrator.services.generation_guards import (
     ACTIVE_SLOT_TASK_STATES,
     BLOCK_CONNECTION_DISABLED,
+    BLOCK_MOCK_PROVIDER_DISABLED,
     ConditioningFrame,
     GenerationGuardError,
     evaluate_generation_guard,
+    resolve_generation_model_id,
     lint_blocker_message,
     request_snapshot_entry,
     request_snapshot_of,
@@ -975,7 +977,7 @@ class GenerationQueueService:
         shot: ShotRecord,
         conn: ProviderConnection,
         task_type: str = "video",
-        model_id: str = "muse-video-mock-v1",
+        model_id: str | None = None,
         priority: int = 10,
         idempotency_key: str | None = None,
         force_retry: bool = False,
@@ -989,8 +991,11 @@ class GenerationQueueService:
           model or frame, and a lost insert race on ``uq_generation_tasks_active_shot_type``
           returns the winner;
         - a refused enqueue only records a blocked shot state when no task is active.
-        Raises GenerationGuardError (a ValueError) when the guard refuses.
+        Raises GenerationGuardError (a ValueError) when the guard refuses, and
+        ModelIdRequiredError (a ValueError) when ``model_id`` is omitted for a real provider.
         """
+        # Omitted model_id: only the mock provider has a default; real providers need a choice.
+        model_id = resolve_generation_model_id(conn, model_id, task_type)
         decision = await evaluate_generation_guard(db, shot, conn, task_type=task_type, phase="enqueue")
         # Serialize enqueues per shot (row lock; no-op on SQLite).
         await db.execute(select(ShotRecord.id).where(ShotRecord.id == shot.id).with_for_update())
@@ -1393,6 +1398,15 @@ class GenerationQueueService:
         shot = await db.get(ShotRecord, task.shot_id)
         if not conn or not shot:
             raise ValueError("Connection hoặc Shot liên kết không tồn tại.")
+
+        if conn.provider_type == "mock" and not settings.mock_provider_allowed:
+            # Fail closed for new dispatches and for polling a task that was already
+            # dispatched to the mock provider before it was disabled.
+            return await GenerationQueueService._fail_task(
+                db, task, shot,
+                category=BLOCK_MOCK_PROVIDER_DISABLED,
+                message=MOCK_PROVIDER_DISABLED_MESSAGE,
+            )
 
         planned_frame: str | None = None
         if not task.external_task_id:

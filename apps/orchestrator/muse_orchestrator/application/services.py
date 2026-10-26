@@ -10,7 +10,12 @@ from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
-from muse_orchestrator.core.config import SecretRedactor, settings
+from muse_orchestrator.core.config import (
+    MOCK_PROVIDER_DISABLED_CATEGORY,
+    MOCK_PROVIDER_DISABLED_MESSAGE,
+    SecretRedactor,
+    settings,
+)
 from muse_orchestrator.core.security import SecretVault, vault
 from muse_orchestrator.models.domain import (
     Asset,
@@ -182,6 +187,14 @@ async def _video_first_frame_status(provider: Any, healthy: bool) -> str:
     return "supported" if advertised else "unsupported"
 
 
+def require_mock_provider_allowed() -> None:
+    """Refuse the fabricating mock provider outside development unless explicitly opted in."""
+    if not settings.mock_provider_allowed:
+        raise ApplicationError(
+            403, MOCK_PROVIDER_DISABLED_MESSAGE, category=MOCK_PROVIDER_DISABLED_CATEGORY, retryable=False
+        )
+
+
 class ConnectionService:
     def __init__(self, repository: StudioRepository, secret_vault: SecretVault = vault) -> None:
         self.repository = repository
@@ -192,6 +205,8 @@ class ConnectionService:
         if not name:
             raise ApplicationError(422, "Connection name cannot be blank.")
         base_url = validate_provider_base_url(str(values.get("base_url", "")))
+        if values.get("provider_type") == "mock":
+            require_mock_provider_allowed()
         for existing in await self.repository.list_connections():
             if existing.name.lower() == name.lower():
                 raise ApplicationError(409, f"Connection '{name}' already exists.")
@@ -227,6 +242,8 @@ class ConnectionService:
         connection = await self.repository.get_connection(connection_id)
         if connection is None:
             raise ApplicationError(404, "Không tìm thấy Connection Profile.")
+        if connection.provider_type == "mock":
+            require_mock_provider_allowed()
 
         raw_api_key = self.secret_vault.decrypt(connection.encrypted_api_key)
         provider = (

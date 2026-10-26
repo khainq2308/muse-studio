@@ -67,6 +67,8 @@ services:
       STUDIO_ADMIN_TOKEN: ${STUDIO_ADMIN_TOKEN:?Set a strong STUDIO_ADMIN_TOKEN}
       MUSE2API_VIDEO_PAYLOAD_PROFILE: ${MUSE2API_VIDEO_PAYLOAD_PROFILE:?Set a provider-verified MUSE2API_VIDEO_PAYLOAD_PROFILE}
       MUSE2API_VIDEO_SIZE: ${MUSE2API_VIDEO_SIZE:-}
+      # The fabricating mock provider is refused in production unless explicitly enabled.
+      ALLOW_MOCK_PROVIDER: ${ALLOW_MOCK_PROVIDER:-false}
     volumes:
       - media_storage:/data/media
     depends_on:
@@ -75,8 +77,10 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      # Liveness only (the process answers HTTP). Switch to /readyz (DB + Redis) once the
-      # orchestrator exposes that route.
+      # Readiness, not liveness: /readyz checks the database and Redis and answers 503 when
+      # either is down, so the API turns unhealthy during a dependency outage and the services
+      # that depend on it (studio-web, orchestrator-worker) are not started until it recovers.
+      # See docs/OPERATIONS.md ("Healthchecks and dependency outages").
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
       interval: 10s
       timeout: 3s

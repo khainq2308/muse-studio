@@ -66,3 +66,25 @@ Scope rules:
 ## Worker recovery and readiness
 
 The generation and export recovery crons, the stale RUNNING export sweep and export cancellation are described in [ARCHITECTURE.md](ARCHITECTURE.md#generation-queue-and-arq-worker). Use `/healthz` for liveness and `/readyz` (database and Redis) for readiness probes. Logs go to stdout, secret-redacted, with `X-Request-ID`; configure with `LOG_LEVEL` and `LOG_FORMAT`.
+
+## Mock provider in production
+
+`ALLOW_MOCK_PROVIDER` (default `false`, documented in `.env.example`, passed through by both Compose files) controls the fabricating `mock` provider. It is implicitly allowed when `ENVIRONMENT` is development/dev/local/test. In production it stays refused unless you set it to `true` for an explicit offline demo: creating or testing a mock connection returns 403 `mock_provider_disabled`, and a task that already points at a mock connection fails with the same non-retryable error category instead of fabricating media. Do not enable it on an instance that produces real output. The CI `arq-e2e` job and the test suite run with `ENVIRONMENT=development`, so they need no override.
+
+## Healthchecks and dependency outages
+
+`GET /healthz` is liveness only. `GET /readyz` checks the database and Redis and returns 503 when either is unreachable. In `docker-compose.prod.yml` the `orchestrator-api` container healthcheck probes `/readyz` (not `/healthz`), and `studio-web` and `orchestrator-worker` use `depends_on: condition: service_healthy` on it. Consequences:
+
+- When PostgreSQL or Redis is down for longer than the healthcheck allows (about 10 retries x 10 s), Docker marks the API `unhealthy`. Docker does not restart a container for being unhealthy, and `depends_on` is only evaluated when services are created or started, so already-running `studio-web` and workers keep running; the API itself keeps answering other routes and returns 503 from `/readyz`. Anything that watches container health (an orchestrator such as Swarm, an external restart policy, `docker compose up` re-run) will treat the API as down.
+- During `docker compose up` or a restart, `studio-web` and `orchestrator-worker` wait for the API, and the API waits for a reachable database (migrations run in its startup) and Redis, so a cold start while Redis is down does not bring the worker or UI up half-working. The worker does not run migrations; only the API does.
+- Requests that need the queue while Redis is down already return 503 `queue_dispatch_unavailable` with the task persisted as QUEUED; the worker's recovery cron schedules it after Redis returns.
+- This is intentional (a not-ready API should not receive traffic) rather than a bug, so the behaviour is unchanged. If you put the API behind a load balancer, probe `/readyz` for traffic routing and `/healthz` for restarts.
+- Only one API process should run migrations at a time: scale the API only after the first replica is healthy (the Compose files start a single API replica).
+
+## TLS and HSTS
+
+The bundled Nginx (`apps/studio-web/nginx.prod.conf`) serves plain HTTP (published on `127.0.0.1:${STUDIO_WEB_PORT:-8080}` by Compose) and sets CSP, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and a restrictive `Permissions-Policy` (camera, microphone, geolocation, payment, USB and sensor APIs denied). It deliberately does not send `Strict-Transport-Security`: HSTS is only valid over HTTPS and a wrong value can lock users out. Terminate TLS in front of it (a reverse proxy, load balancer or ingress), redirect HTTP to HTTPS there and add `Strict-Transport-Security: max-age=31536000; includeSubDomains` at that TLS terminator once HTTPS is verified for every subdomain. Provider base URLs must use https outside development unless `ALLOW_INSECURE_PROVIDER_HTTP=true`, and the admin token travels in a header, so never expose the stack over plain HTTP.
+
+### Idempotency keys and omitted `model_id` (mock only)
+
+`model_id` is resolved before the idempotency key is derived. For a mock connection and a video task that omitted `model_id` the key is unchanged (the API schema used to default it to `muse-video-mock-v1`, which is still the resolved value). A mock **image** task that omitted `model_id` used to be keyed and stored with `muse-video-mock-v1`; it now resolves to `muse-image-mock-v1`, so replaying such a request against a task created before the upgrade derives a different key and creates a new (mock) task instead of returning the old one. Real provider connections are unaffected: they always required an explicit model. Both keys are pinned in `tests/test_mock_provider_gate.py`.

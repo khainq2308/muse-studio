@@ -154,4 +154,4 @@ async def test_batch_does_not_warn_for_supported_gateway_or_standard_shots(clien
 
     other = await _connection(client, "muse2api")
     pid2, _ = await _project_with_chain(client, chained=False)
-    assert (await client.post(f"/api/v1/projects/{pid2}/batch/launch", json={"connection_id": other})).json()["warnings"] == []
+    assert (await client.post(f"/api/v1/projects/{pid2}/batch/launch", json={"connection_id": other, "model_id": "muse-video-v1"})).json()["warnings"] == []

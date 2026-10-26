@@ -2,6 +2,7 @@ from __future__ import annotations
 import hashlib
 import inspect
 import json
+import logging
 import math
 import os
 import re
@@ -97,7 +98,9 @@ MAX_EXPORT_CLIPS = int(settings.export_max_clips)
 # frame rounding, small enough to catch a dropped or duplicated clip.
 _VERIFY_MIN_TOLERANCE_SECONDS = 0.5
 _VERIFY_RELATIVE_TOLERANCE = 0.01
+logger = logging.getLogger(__name__)
 _CANCEL_POLL_SECONDS = 0.25
+_TERMINATE_GRACE_SECONDS = 5.0
 # ARCH-005: total wall-clock budget build_export_plan may spend probing source clips.
 # One ARQ export job covers source probing + the FFmpeg render + output verification
 # (two FFprobe calls). Settings guarantees job timeout > render + verification; half of
@@ -140,6 +143,27 @@ class ExportError(Exception):
         self.status_code = status_code
         self.ffmpeg_args = ffmpeg_args or []
         self.probe_meta = probe_meta or {}
+
+
+def _stop_child(child: subprocess.Popen[bytes]) -> None:
+    """Stop and reap a still-running FFmpeg child with a bounded wait.
+
+    SIGTERM first so FFmpeg can close its muxer, then SIGKILL; every wait is bounded so a
+    wedged child can never hang the render thread (and with it the worker's cancel path).
+    """
+    if child.poll() is not None:
+        return
+    child.terminate()
+    try:
+        child.wait(timeout=_TERMINATE_GRACE_SECONDS)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    child.kill()
+    try:
+        child.wait(timeout=_TERMINATE_GRACE_SECONDS)
+    except subprocess.TimeoutExpired:
+        logger.error("FFmpeg child %s did not exit after SIGKILL; leaving it to the OS", child.pid)
 
 
 class ExportCanceledError(ExportError):
@@ -978,9 +1002,7 @@ class TimelineValidationService:
                     if time.monotonic() >= deadline:
                         raise subprocess.TimeoutExpired(args, timeout_seconds)
             finally:
-                if child.poll() is None:
-                    child.kill()
-                    child.wait()
+                _stop_child(child)
             stderr_file.seek(0)
             # Only the tail is ever reported; never read an unbounded log into memory.
             stderr_file.seek(max(0, os.fstat(stderr_file.fileno()).st_size - 64 * 1024))

@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from muse_orchestrator.core.config import MOCK_PROVIDER_DISABLED_MESSAGE, settings
 from muse_orchestrator.core.security import vault
-from muse_orchestrator.providers.base import VideoProvider
+from muse_orchestrator.providers.base import ErrorCategory, ProviderFailure, VideoProvider
 from muse_orchestrator.providers.mock_provider import MockVideoProvider
 
 from muse_orchestrator.models.domain import (
@@ -91,6 +92,11 @@ def build_provider_for_account(
     """
 
     if connection.provider_type == "mock":
+        if not settings.mock_provider_allowed:
+            # Defence in depth: the guard and the step already refuse; never build one anyway.
+            raise ProviderFailure(
+                ErrorCategory.INVALID_REQUEST, MOCK_PROVIDER_DISABLED_MESSAGE, retryable=False
+            )
         return MockVideoProvider()
     if account is None:
         return Muse2ApiAdapter(

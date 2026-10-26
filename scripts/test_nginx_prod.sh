@@ -136,7 +136,7 @@ grep -iq '^cache-control: no-store' "$TMP_DIR/api-headers.txt" || {
     exit 1
 }
 for header in 'x-content-type-options: nosniff' 'x-frame-options: deny' 'referrer-policy:' \
-    "content-security-policy: default-src 'self'"; do
+    'permissions-policy: camera=()' "content-security-policy: default-src 'self'"; do
     grep -iqF "$header" "$TMP_DIR/api-headers.txt" || { echo "/api/ response lacks header: $header" >&2; exit 1; }
 done
 grep -iq '^server: nginx[[:space:]]*$' "$TMP_DIR/api-headers.txt" || {
@@ -169,6 +169,7 @@ curl --silent --show-error --fail --dump-header "$TMP_DIR/headers.txt" --output 
     "$BASE_URL/projects/test-project/queue-monitor"
 grep -iq '^cache-control: no-cache' "$TMP_DIR/headers.txt" || { echo "Deep link index.html is cacheable" >&2; exit 1; }
 for header in 'x-content-type-options: nosniff' 'x-frame-options: deny' 'referrer-policy:' \
+    'permissions-policy: camera=()' \
     "content-security-policy: default-src 'self'; script-src 'self'; style-src 'self'" \
     "frame-ancestors 'none'" "base-uri 'self'" "form-action 'self'" "connect-src 'self'"; do
     grep -iqF "$header" "$TMP_DIR/headers.txt" || { echo "Deep link response lacks header: $header" >&2; exit 1; }
