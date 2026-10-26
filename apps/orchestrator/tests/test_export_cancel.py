@@ -333,7 +333,11 @@ async def test_cancel_of_a_job_the_worker_already_finished_is_409(env: Env) -> N
 
 
 def _ffmpeg_processes_for(token: str) -> list[str]:
-    listing = subprocess.run(["ps", "-eo", "pid=,args="], capture_output=True, text=True, check=True).stdout
+    # `-ww` disables width truncation: without it procps cuts long command lines at 80 columns
+    # when COLUMNS is set (as under pytest), hiding the output path at the end of FFmpeg's argv.
+    listing = subprocess.run(
+        ["ps", "-ww", "-eo", "pid=,args="], capture_output=True, text=True, check=True
+    ).stdout
     return [line for line in listing.splitlines() if token in line and "ffmpeg" in line]
 
 

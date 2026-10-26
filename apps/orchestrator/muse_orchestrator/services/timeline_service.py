@@ -390,10 +390,13 @@ class TimelineValidationService:
                 )
                 state["end"] = round(state["end"] + duration - dissolve, 3)
             else:
-                # concat emits a 1/1000000 timebase; xfade needs both inputs on the same
-                # timebase, so pin it back to the output frame rate.
+                # concat emits a 1/1000000 timebase and no frame rate; xfade needs both inputs on
+                # the same timebase and a constant frame rate (newer FFmpeg rejects a 1/0 rate),
+                # so pin both back to the output frame rate. Every segment is already fps-normalised,
+                # so the fps filter only declares the rate and does not drop or duplicate frames.
                 filters.append(
-                    f"[{state['acc']}][{label}]concat=n=2:v=1:a=0,settb=1/{safe_fps}[{out}]"
+                    f"[{state['acc']}][{label}]concat=n=2:v=1:a=0,"
+                    f"fps={safe_fps},settb=1/{safe_fps}[{out}]"
                 )
                 state["end"] = round(state["end"] + duration, 3)
             state["acc"], state["last"] = out, duration
