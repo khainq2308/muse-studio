@@ -82,8 +82,8 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-    env:
-      LIVE_E2E_REPORT_DIR: ${{ runner.temp }}/live-e2e-report
+    # No job-level `env` with `runner.*`: that context only exists inside steps, and using it at
+    # job level makes GitHub reject the whole file (a failed, job-less run on every push).
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -145,6 +145,7 @@ jobs:
           REQUIRE_ARQ_E2E: "1"
           REQUIRE_FFMPEG: "1"
           PIPELINE_E2E_MODE: live
+          LIVE_E2E_REPORT_DIR: ${{ runner.temp }}/live-e2e-report
           MUSE2API_LIVE_CONFIRM_SPEND: "1"
           MUSE2API_LIVE_URL: ${{ secrets.MUSE2API_LIVE_URL }}
           MUSE2API_LIVE_KEY: ${{ secrets.MUSE2API_LIVE_KEY }}
