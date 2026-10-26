@@ -16,7 +16,9 @@
     "test": "vitest run",
     "test:bundle-report": "node --test scripts/report_bundle_size.test.mjs",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:real": "node scripts/print_e2e_real_usage.mjs",
+    "typecheck:e2e-real": "tsc -p e2e-real/tsconfig.json"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
