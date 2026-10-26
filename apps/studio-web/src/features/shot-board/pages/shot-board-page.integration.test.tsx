@@ -343,7 +343,7 @@ describe("ShotBoardPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Xác nhận và đưa vào hàng đợi" }));
 
     const result = await within(workspace).findByTestId("shot-enqueue-result");
-    expect(result).toHaveTextContent("trùng với tác vụ đã có: task-old (trạng thái: failed)");
+    expect(result).toHaveTextContent("trùng với tác vụ đã có: task-old (trạng thái: Thất bại)");
     expect(result).toHaveTextContent("Không có lượt sinh mới nào được bắt đầu.");
     await waitFor(() =>
       expect(requests.find((request) => request.method === "POST")?.body).toEqual({

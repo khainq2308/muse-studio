@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/api/client";
 import type { TimelineSequence } from "@/features/timeline-editor/api";
 import {
   clipErrorFromApi,
+  clipPosterAssetId,
   draftFromClips,
   isDraftDirty,
   layoutClips,
@@ -37,6 +38,24 @@ function clip(index: number, start: number, duration: number, overrides: Partial
 }
 
 const THREE = [clip(0, 0, 4), clip(1, 4, 5), clip(2, 9, 4)];
+
+describe("clip poster", () => {
+  it("prefers the first frame and falls back to the last frame, then to nothing", () => {
+    expect(clipPosterAssetId({ first_frame_asset_id: "f", last_frame_asset_id: "l" })).toBe("f");
+    expect(clipPosterAssetId({ first_frame_asset_id: null, last_frame_asset_id: "l" })).toBe("l");
+    expect(clipPosterAssetId({ last_frame_asset_id: "l" })).toBe("l");
+    expect(clipPosterAssetId({ first_frame_asset_id: null, last_frame_asset_id: null })).toBeNull();
+  });
+
+  it("keeps both persisted frames on the draft clip", () => {
+    const { clips } = draftFromClips([
+      clip(0, 0, 4, { first_frame_asset_id: "f", last_frame_asset_id: "l" }),
+      clip(1, 4, 4),
+    ]);
+    expect(clips[0]).toMatchObject({ firstFrameAssetId: "f", lastFrameAssetId: "l" });
+    expect(clips[1]).toMatchObject({ firstFrameAssetId: null, lastFrameAssetId: null });
+  });
+});
 
 describe("draftFromClips", () => {
   it("orders by order_index and treats back-to-back clips as sequential placement", () => {

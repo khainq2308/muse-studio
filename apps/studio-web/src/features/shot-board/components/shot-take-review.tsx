@@ -49,6 +49,8 @@ interface ShotTakeReviewProps {
   composer?: ReactNode;
   /** Starts a new take (the "+" tile); null when generating is not possible right now. */
   onNewTake?: (() => void) | null;
+  /** The shot's latest task is queued, running or awaiting input (it may precede the shot state). */
+  hasActiveTask?: boolean;
   /** Navigates to another shot (e.g. predecessor when blocked by frame chain). */
   onSelectShot?: (shotId: string) => void;
 }
@@ -66,6 +68,7 @@ export function ShotTakeReview({
   regenerateDisabledReason,
   composer,
   onNewTake = null,
+  hasActiveTask = false,
   onSelectShot,
 }: ShotTakeReviewProps) {
   const { t } = useTranslation("shot-board");
@@ -244,7 +247,8 @@ export function ShotTakeReview({
   const previousShot = shot.previous_shot_id
     ? shots.find((candidate) => candidate.id === shot.previous_shot_id)
     : undefined;
-  const isGenerating = shot.generation_state === "running" || shot.generation_state === "queued";
+  const isGenerating =
+    hasActiveTask || shot.generation_state === "running" || shot.generation_state === "queued";
 
   return (
     <section
@@ -499,7 +503,7 @@ export function ShotTakeReview({
               : t("takes.chooseTwo", { count: compareIds.length })}
           </p>
         )}
-        {takesQuery.data && takes.length === 0 && (
+        {takesQuery.data && takes.length === 0 && !isGenerating && (
           <p className="text-center text-xs text-muted-foreground">{t("takes.emptyDescription")}</p>
         )}
       </QueryState>

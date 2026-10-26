@@ -288,6 +288,8 @@
     "queued": "Queued {{type}} task",
     "matched": "This request matched an existing task",
     "state": "(state: {{state}}).",
+    "endedTask": "{{type}} task",
+    "seeLatest": "See \"Latest generation\" for the reason.",
     "noNewGeneration": "No new generation was started.",
     "startNew": "Start a new task"
   },

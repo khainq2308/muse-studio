@@ -47,7 +47,9 @@
   },
   "deliver": {
     "eyebrow": "Xuất video",
-    "meta": "{{clips}} clip · {{format}} · {{duration}}",
+    "meta": "{{clips}} clip · sẽ xuất {{format}} · {{duration}}",
+    "metaRendered": "{{clips}} clip · đã xuất {{format}} · {{duration}}",
+    "sequenceSettings": "Sequence đã lưu: {{format}}",
     "aspect": "Tỉ lệ khung hình",
     "resolution": "Độ phân giải",
     "fps": "Khung hình / giây",

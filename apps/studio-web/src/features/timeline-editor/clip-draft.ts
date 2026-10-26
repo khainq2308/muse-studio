@@ -43,6 +43,8 @@ export interface DraftClip {
   shotId: string | null;
   takeId: string | null;
   assetId: string | null;
+  /** The take's extracted first frame; null for older sequences or when extraction failed. */
+  firstFrameAssetId: string | null;
   lastFrameAssetId: string | null;
   sourceDurationSeconds: number;
   trimStartSeconds: number;
@@ -59,6 +61,18 @@ export interface ClipDraft {
   clips: DraftClip[];
   /** Saved clips whose start overlapped the previous clip without a matching dissolve. */
   normalizedOverlaps: number[];
+}
+
+/**
+ * Poster for a clip: the take's first frame, else its last frame (older stored sequences and
+ * takes whose first-frame extraction failed). With a trim-in the first frame is not the clip's
+ * in-point, but it is still the closest persisted still.
+ */
+export function clipPosterAssetId(clip: {
+  first_frame_asset_id?: string | null;
+  last_frame_asset_id?: string | null;
+}): string | null {
+  return clip.first_frame_asset_id || clip.last_frame_asset_id || null;
 }
 
 function round3(value: number): number {
@@ -99,6 +113,7 @@ export function draftFromClips(saved: readonly TimelineClip[]): ClipDraft {
       shotId: clip.shot_id ?? null,
       takeId: clip.take_id ?? null,
       assetId: clip.asset_id ?? null,
+      firstFrameAssetId: clip.first_frame_asset_id ?? null,
       lastFrameAssetId: clip.last_frame_asset_id ?? null,
       sourceDurationSeconds: clip.source_duration_seconds,
       trimStartSeconds: clip.trim_start_seconds,

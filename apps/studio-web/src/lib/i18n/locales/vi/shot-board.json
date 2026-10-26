@@ -285,6 +285,8 @@
     "queued": "Đã đưa tác vụ {{type}} vào hàng đợi:",
     "matched": "Yêu cầu này trùng với tác vụ đã có:",
     "state": "(trạng thái: {{state}}).",
+    "endedTask": "Tác vụ {{type}}",
+    "seeLatest": "Xem lý do ở thẻ \"Lần sinh gần nhất\".",
     "noNewGeneration": "Không có lượt sinh mới nào được bắt đầu.",
     "startNew": "Bắt đầu tác vụ mới"
   },

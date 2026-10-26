@@ -210,6 +210,46 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("DeliverPage reference frame", () => {
+  const download = (id: string) => `/api/v1/assets/${id}/download`;
+  const png = () =>
+    new Response(new Uint8Array(8), { status: 200, headers: { "content-type": "image/png" } });
+
+  async function mountWithFirstClip(frames: { first: string | null; last: string | null }) {
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:frame", revokeObjectURL: () => {} }),
+    );
+    const timeline = makeThreeClipTimeline();
+    const clip = timeline.manifest.video_clips[0]!;
+    clip.first_frame_asset_id = frames.first;
+    clip.last_frame_asset_id = frames.last;
+    const fetchMock = stubApi({
+      [`GET ${TIMELINE_PATH}`]: () => json(timeline),
+      [`GET ${download("first-1")}`]: png,
+      [`GET ${download("last-1")}`]: png,
+    });
+    mount();
+    await advance(0);
+    await advance(0);
+    return fetchMock;
+  }
+
+  it("shows the first clip's first frame, not its last frame", async () => {
+    const fetchMock = await mountWithFirstClip({ first: "first-1", last: "last-1" });
+
+    expect(callsTo(fetchMock, "GET", download("first-1")).length).toBeGreaterThan(0);
+    expect(callsTo(fetchMock, "GET", download("last-1"))).toHaveLength(0);
+  });
+
+  it("falls back to the last frame when the first frame is missing", async () => {
+    const fetchMock = await mountWithFirstClip({ first: null, last: "last-1" });
+
+    expect(callsTo(fetchMock, "GET", download("last-1")).length).toBeGreaterThan(0);
+    expect(callsTo(fetchMock, "GET", download("first-1"))).toHaveLength(0);
+  });
+});
+
 describe("DeliverPage preflight", () => {
   it("lists what the MP4 will contain from the saved clips and the chosen format", async () => {
     stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeThreeClipTimeline()) });
@@ -223,6 +263,45 @@ describe("DeliverPage preflight", () => {
     expect(contents).toHaveTextContent("một track âm thanh câm");
     fireEvent.click(screen.getByRole("radio", { name: /1280x720/ }));
     expect(contents).toHaveTextContent("1280x720 ở 24 fps");
+  });
+
+  it("describes the selected export format in the heading and the saved sequence as secondary", async () => {
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeThreeClipTimeline()) });
+    mount();
+    await advance(0);
+
+    const meta = screen.getByTestId("deliver-meta");
+    expect(meta).toHaveTextContent("sẽ xuất 1920x1080 · 24 fps");
+    // Same as the saved sequence: no secondary fact needed.
+    expect(screen.queryByTestId("deliver-sequence-settings")).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: /1280x720/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /30 fps/ }));
+    expect(meta).toHaveTextContent("sẽ xuất 1280x720 · 30 fps");
+    expect(meta).not.toHaveTextContent("1920x1080 · 24 fps");
+    expect(screen.getByTestId("deliver-sequence-settings")).toHaveTextContent(
+      "Sequence đã lưu: 1920x1080 · 24 fps",
+    );
+  });
+
+  it("shows the rendered file's resolution and fps once the export succeeded", async () => {
+    await launchExport(
+      [
+        () =>
+          json(
+            makeExportStatus({
+              state: "succeeded",
+              output_asset_id: "asset-rendered-mp4",
+              resolution: "1280x720",
+              fps: 30,
+            }),
+          ),
+      ],
+      {},
+    );
+    const meta = screen.getByTestId("deliver-meta");
+    expect(meta).toHaveTextContent("đã xuất 1280x720 · 30 fps");
+    expect(meta).not.toHaveTextContent("sẽ xuất");
   });
 
   it("offers no export and points to the Edit stage when the sequence has no clips", async () => {

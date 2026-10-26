@@ -254,7 +254,7 @@ export function summarizeMutableAttributes(entry: StoryBibleEntry): MutableAttri
         .join(", ");
       if (text) items.push({ label, value: text });
     } else if (typeof rawValue === "object") {
-      items.push({ label, value: JSON.stringify(rawValue) });
+      if (Object.keys(rawValue).length > 0) items.push({ label, value: JSON.stringify(rawValue) });
     } else {
       const text = String(rawValue).trim();
       if (text) items.push({ label, value: text });
