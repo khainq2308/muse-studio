@@ -38,6 +38,14 @@ export function NextStepLink({
   className: string;
   children: React.ReactNode;
 }) {
+  if (step.kind === "fix_connection") {
+    // Connections are workspace-level, not a project module.
+    return (
+      <Link to="/connections" className={className}>
+        {children}
+      </Link>
+    );
+  }
   if (step.kind === "resolve_blocked" || step.kind === "pick_takes") {
     return (
       <Link
@@ -127,7 +135,10 @@ export function ProjectProgressCard({
         {state.status === "error" && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <p className="flex items-start gap-1.5 text-white/80">
-              <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-red-300" aria-hidden="true" />
+              <AlertCircle
+                className="mt-0.5 size-3.5 shrink-0 text-destructive"
+                aria-hidden="true"
+              />
               {state.message}
             </p>
             <Button
@@ -168,8 +179,9 @@ export function ProjectProgressCard({
                 className={cn(
                   "min-w-0 text-xs",
                   ready.nextStep.kind === "resolve_blocked" ||
-                    ready.nextStep.kind === "check_failed"
-                    ? "text-red-200"
+                    ready.nextStep.kind === "check_failed" ||
+                    ready.nextStep.kind === "fix_connection"
+                    ? "text-destructive"
                     : "text-white/80",
                 )}
               >

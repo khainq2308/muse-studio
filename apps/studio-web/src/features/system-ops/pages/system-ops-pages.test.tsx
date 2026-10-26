@@ -147,6 +147,10 @@ describe("System and project data pages", () => {
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xóa bản sao lưu" }),
     );
     expect(await screen.findByText("Không thể xóa bản sao lưu: Backup locked")).toBeVisible();
+    // The failure is announced inside the modal, not behind its overlay.
+    expect(within(screen.getByRole("alertdialog")).getByRole("alert")).toHaveTextContent(
+      "Không thể xóa bản sao lưu: Backup locked",
+    );
     expect(requestsTo(fetchMock, "/backups/bk-1", "DELETE")).toHaveLength(1);
   });
 
@@ -306,9 +310,53 @@ describe("System and project data pages", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Xóa cưỡng bức asset" }));
     expect(await screen.findByText("Đã xóa cưỡng bức asset asset-7.")).toBeVisible();
+    // The submit button is disabled again (the ID was cleared), so focus lands on the ID field
+    // instead of being lost with the dialog.
+    await waitFor(() => expect(screen.getByLabelText("ID asset cần xóa")).toHaveFocus());
     const calls = requestsTo(fetchMock, "/assets/asset-7", "DELETE");
     expect(calls).toHaveLength(1);
     expect(String(calls[0]?.[0])).toContain("force=true");
+  });
+
+  it("shows a failed asset delete inside the confirmation, keeps it open and blocks dismissal while pending", async () => {
+    const user = userEvent.setup();
+    let release: (() => void) | undefined;
+    const fetchMock = stubFetch();
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (init?.method === "DELETE" && String(input).includes("/assets/asset-9")) {
+        await new Promise<void>((resolve) => (release = resolve));
+        return json({ detail: "Asset is in use" }, 409);
+      }
+      return base(input, init);
+    });
+    renderWithQueryClient(<SystemPage />);
+
+    await user.type(screen.getByLabelText("ID asset cần xóa"), "asset-9");
+    await user.click(screen.getByRole("button", { name: /^Xóa asset$/ }));
+    const dialog = screen.getByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Xóa asset" }));
+
+    // Mid-mutation: Escape and Cancel do nothing, so the outcome cannot be missed.
+    await waitFor(() => expect(release).toBeDefined());
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /cancel|hủy/i })).toBeDisabled();
+
+    release?.();
+    // The failure is inside the modal (not behind its overlay) and the dialog stays for a retry.
+    const alert = await within(screen.getByRole("alertdialog")).findByRole("alert");
+    expect(alert).toHaveTextContent("Asset is in use");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: /cancel|hủy/i }),
+    );
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    // Cancelling returns focus to the (enabled) submit button that opened the confirmation.
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Xóa asset$/ })).toHaveFocus());
+    // After dismissing, the same failure remains visible on the page.
+    expect(screen.getByRole("alert")).toHaveTextContent("Asset is in use");
   });
 
   it("renders the System page in English with singular and plural counts", async () => {

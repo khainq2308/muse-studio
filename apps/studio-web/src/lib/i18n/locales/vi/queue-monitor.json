@@ -1,6 +1,6 @@
 {
   "title": "Hàng đợi sinh media",
-  "description": "Mọi tác vụ sinh media của dự án này: theo dõi tiến trình, trả lời câu hỏi của nhà cung cấp và tạm dừng, tiếp tục hoặc huỷ tác vụ.",
+  "description": "Mọi tác vụ sinh media của dự án này: theo dõi tiến trình, trả lời câu hỏi của nhà cung cấp và tạm dừng, tiếp tục hoặc hủy tác vụ.",
   "refresh": "Làm mới",
   "summary": {
     "label": "Tổng quan hàng đợi",
@@ -54,9 +54,9 @@
     "waitingNoQuestion": "Nhà cung cấp đang chờ phản hồi nhưng chưa gửi câu hỏi. Hãy làm mới để kiểm tra lại.",
     "lastError": "Lỗi gần nhất:",
     "latestEvent": "Sự kiện gần nhất: {{event}}",
-    "confirmCancelLabel": "Xác nhận huỷ tác vụ {{id}}",
+    "confirmCancelLabel": "Xác nhận hủy tác vụ {{id}}",
     "confirmCancelText": "Huỷ tác vụ này? Không thể hoàn tác và có thể dừng quá trình sinh.",
-    "confirmCancel": "Xác nhận huỷ",
+    "confirmCancel": "Xác nhận hủy",
     "keepTask": "Giữ tác vụ"
   },
   "question": {

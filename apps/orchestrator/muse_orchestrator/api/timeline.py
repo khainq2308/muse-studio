@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from muse_orchestrator.api.arq_dispatch import schedule_export_job
-from muse_orchestrator.api.dependencies import get_studio_repository
+from muse_orchestrator.api.dependencies import get_export_job_service, get_studio_repository
+from muse_orchestrator.application.export_service import ExportJobService
 from muse_orchestrator.core.config import settings
 from muse_orchestrator.core.security import verify_single_admin
 from muse_orchestrator.infrastructure.repositories import StudioRepository
@@ -729,6 +730,8 @@ def _serialize_export_job_status(job: ExportJobRecord) -> dict[str, Any]:
         result["ffprobe_verification"] = job.ffprobe_verification_json
     elif job.state == ExportJobState.FAILED:
         result["message"] = job.error_message_redacted or "Export failed."
+    elif job.state == ExportJobState.CANCELED:
+        result["message"] = job.error_message_redacted or "Export was canceled."
     return result
 
 
@@ -758,4 +761,25 @@ async def get_export_job_status(
     if not job or job.project_id != project_id:
         raise HTTPException(status_code=404, detail="Không tìm thấy Export Job.")
 
+    return _serialize_export_job_status(job)
+
+
+@router.post(
+    "/exports/{export_id}/cancel",
+    response_model=ExportJobStatusOut,
+    response_model_exclude_unset=True,
+)
+async def cancel_export_job(
+    project_id: str,
+    export_id: str,
+    service: ExportJobService = Depends(get_export_job_service),
+    actor: str = Depends(verify_single_admin),
+) -> ExportJobStatusOut:
+    """
+    Cancel a queued or running export. 404 for an unknown export or one of another project;
+    409 (category export_already_finished) once it succeeded or failed; idempotent (200) for
+    an already canceled export. A running render is stopped by the worker within about a
+    second; no output asset is ever registered for a canceled export.
+    """
+    job = await service.cancel_export(project_id, export_id)
     return _serialize_export_job_status(job)

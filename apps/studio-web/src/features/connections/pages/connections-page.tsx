@@ -27,7 +27,7 @@ import {
   type Connection,
 } from "@/entities/connection/api";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
-import { formatTime } from "@/lib/i18n/formatters";
+import { formatNumber, formatTime } from "@/lib/i18n/formatters";
 import { useSessionStore } from "@/lib/stores/session-store";
 import { cn } from "@/lib/utils";
 
@@ -53,7 +53,7 @@ function clampNumber(value: number, limits: { min: number; max: number }): numbe
 
 function formatLatency(latencyMs: number | null): string {
   if (latencyMs === null) return "—";
-  return `${Number(latencyMs.toFixed(1))} ms`;
+  return `${formatNumber(latencyMs, { maximumFractionDigits: 1 })} ms`;
 }
 
 function healthBadgeClass(state: Connection["health_state"]): string {

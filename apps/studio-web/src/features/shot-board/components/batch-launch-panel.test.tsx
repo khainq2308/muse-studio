@@ -26,27 +26,77 @@ const shots = [
   makeShot({ id: "shot-3", scene_id: "scene-2", sequence_index: 3, title: "Rooftop" }),
 ];
 
+function panelProps(
+  onLaunch: () => void,
+  overrides: Partial<Parameters<typeof BatchLaunchPanel>[0]> = {},
+): Parameters<typeof BatchLaunchPanel>[0] {
+  return {
+    projectId: "project-1",
+    shots,
+    sceneIds: ["scene-1", "scene-2"],
+    connection: makeConnection({ provider_type: "muse2api", name: "Live gateway" }),
+    modelId: "muse-video-v1",
+    taskType: "video",
+    isLaunching: false,
+    result: null,
+    errorMessage: null,
+    onLaunch,
+    ...overrides,
+  };
+}
+
 function renderPanel(overrides: Partial<Parameters<typeof BatchLaunchPanel>[0]> = {}) {
   const onLaunch = vi.fn();
-  render(
-    <BatchLaunchPanel
-      projectId="project-1"
-      shots={shots}
-      sceneIds={["scene-1", "scene-2"]}
-      connection={makeConnection({ provider_type: "muse2api", name: "Live gateway" })}
-      modelId="muse-video-v1"
-      taskType="video"
-      isLaunching={false}
-      result={null}
-      errorMessage={null}
-      onLaunch={onLaunch}
-      {...overrides}
-    />,
-  );
-  return { onLaunch };
+  const view = render(<BatchLaunchPanel {...panelProps(onLaunch, overrides)} />);
+  return { onLaunch, view, props: panelProps(onLaunch, overrides) };
 }
 
 describe("BatchLaunchPanel", () => {
+  it("does not stay stuck in confirming when the connection disappears behind the dialog", async () => {
+    const user = userEvent.setup();
+    const { view, props } = renderPanel();
+
+    await user.click(screen.getByRole("button", { name: "Khởi chạy hàng loạt" }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+
+    view.rerender(<BatchLaunchPanel {...props} connection={undefined} />);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    // The launch control is back (disabled by the missing connection), not hidden.
+    expect(screen.getByRole("button", { name: "Khởi chạy hàng loạt" })).toBeDisabled();
+    expect(screen.getByLabelText("Phạm vi")).toBeEnabled();
+
+    // The connection returns: the panel is idle, not silently re-opening a stale confirmation.
+    view.rerender(<BatchLaunchPanel {...props} />);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Khởi chạy hàng loạt" })).toBeEnabled();
+  });
+
+  it("returns focus to the panel heading when the launch button is disabled after confirming", async () => {
+    const user = userEvent.setup();
+    const { view, props } = renderPanel();
+
+    await user.click(screen.getByRole("button", { name: "Khởi chạy hàng loạt" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xác nhận khởi chạy" }),
+    );
+    view.rerender(<BatchLaunchPanel {...props} isLaunching />);
+
+    const heading = screen.getByRole("heading", { name: "Sinh hàng loạt" });
+    expect(screen.getByRole("button", { name: "Đang khởi chạy..." })).toBeDisabled();
+    expect(heading).toHaveFocus();
+  });
+
+  it("returns focus to the launch button after cancelling the confirmation", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(screen.getByRole("button", { name: "Khởi chạy hàng loạt" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Tiếp tục chỉnh sửa" }),
+    );
+    expect(screen.getByRole("button", { name: "Khởi chạy hàng loạt" })).toHaveFocus();
+  });
+
   it("confirms provider, model and shot count before launching a scene batch", async () => {
     const user = userEvent.setup();
     const { onLaunch } = renderPanel();

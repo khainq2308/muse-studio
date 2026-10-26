@@ -11,6 +11,7 @@ import {
   type CompareShotTakes,
   type TakeComparison,
 } from "@/features/shot-board/takes";
+import { useRegisterOpenOverlay } from "@/lib/stores/open-overlay-store";
 
 const SAME_TONE = "border border-success/30 bg-success/10 text-success";
 const DIFFERENT_TONE = "border border-warning/30 bg-warning/10 text-warning";
@@ -38,6 +39,7 @@ export function TakeCompare({
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   useEffect(() => headingRef.current?.focus(), []);
+  useRegisterOpenOverlay();
 
   return (
     <section
@@ -45,7 +47,7 @@ export function TakeCompare({
       data-testid="take-compare"
       className="mt-4 space-y-4 rounded-lg border border-primary/40 bg-background/60 p-4"
       onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
+        if (event.key !== "Escape" || event.defaultPrevented) return;
         event.stopPropagation();
         onClose();
       }}

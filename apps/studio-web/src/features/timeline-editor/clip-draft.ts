@@ -1,6 +1,7 @@
 import type { components } from "@/lib/api/schema";
 import { ApiError } from "@/lib/api/client";
 import i18n from "@/lib/i18n";
+import { formatSeconds } from "@/lib/i18n/formatters";
 
 /**
  * Local, unsaved clip edits for the timeline editor. The draft is UI state derived from the saved
@@ -170,7 +171,7 @@ function hasNumber(value: number): boolean {
 }
 
 function formatLimit(value: number): string {
-  return `${Number(Math.max(0, value).toFixed(2))} s`;
+  return formatSeconds(Math.max(0, value));
 }
 
 /** Live validation mirroring the backend bounds; an empty object means the clip can be saved. */

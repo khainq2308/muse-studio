@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ import {
   type ScriptImportResult,
   type ScriptRevision,
 } from "@/features/script-studio/state";
+import { formatNumber } from "@/lib/i18n/formatters";
 import { cn } from "@/lib/utils";
 
 const SAMPLE_MUSEFLOW_SCRIPT = `SCENE 1: Neon Alley - Rainy Night
@@ -164,7 +165,7 @@ function buildScriptImportSchema(t: TFunction<"script-studio">) {
       .max(
         SCRIPT_IMPORT_LIMITS.maxScriptChars,
         t("validation.scriptMaxChars", {
-          max: SCRIPT_IMPORT_LIMITS.maxScriptChars.toLocaleString(),
+          max: formatNumber(SCRIPT_IMPORT_LIMITS.maxScriptChars),
         }),
       ),
     source_format: z
@@ -542,9 +543,12 @@ export function ScriptImportPanel({
             <div className="mt-3 rounded-xl border border-dashed border-border bg-background/70 p-3.5 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">{t("import.desk.noHeadingsTitle")}</p>
               <p className="mt-1 leading-relaxed">
-                {t("import.desk.noHeadingsBefore")}
-                <strong>{t("import.insertSample")}</strong>
-                {t("import.desk.noHeadingsAfter")}
+                <Trans
+                  t={t}
+                  i18nKey="import.desk.noHeadings"
+                  values={{ sample: t("import.insertSample") }}
+                  components={{ sample: <strong /> }}
+                />
               </p>
             </div>
           ) : (
@@ -649,8 +653,8 @@ export function ScriptImportPanel({
               </label>
               <span className="font-mono text-xs text-muted-foreground">
                 {t("import.desk.charCount", {
-                  count: rawContent.length.toLocaleString(),
-                  max: SCRIPT_IMPORT_LIMITS.maxScriptChars.toLocaleString(),
+                  count: formatNumber(rawContent.length),
+                  max: formatNumber(SCRIPT_IMPORT_LIMITS.maxScriptChars),
                 })}
               </span>
             </div>

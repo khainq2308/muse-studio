@@ -46,6 +46,9 @@ export function SystemPage() {
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
   const [restoreInputKey, setRestoreInputKey] = useState(0);
   const [confirmRestore, setConfirmRestore] = useState(false);
+  const restoreError = restoreBackup.isError
+    ? actionErrorMessage(restoreBackup.error, activeAdminToken, t("restore.action"))
+    : null;
   const [restoreReport, setRestoreReport] = useState<BackupRestoreResult | null>(null);
 
   const [retentionInput, setRetentionInput] = useState("24");
@@ -54,6 +57,9 @@ export function SystemPage() {
   const [scanResult, setScanResult] = useState<OrphanScanResult | null>(null);
   const [dryRunResult, setDryRunResult] = useState<OrphanCleanupResult | null>(null);
   const [cleanupResult, setCleanupResult] = useState<OrphanCleanupResult | null>(null);
+  const cleanupError = cleanupOrphans.isError
+    ? actionErrorMessage(cleanupOrphans.error, activeAdminToken, t("orphans.cleanupAction"))
+    : null;
   // Real deletion is only offered for the exact retention window the operator previewed.
   const canRunRealCleanup =
     retentionHours !== null &&
@@ -166,6 +172,8 @@ export function SystemPage() {
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!restoreFile || restoreBackup.isPending) return;
+                // A failure from an earlier attempt must not greet the new confirmation.
+                restoreBackup.reset();
                 setConfirmRestore(true);
               }}
             >
@@ -199,6 +207,7 @@ export function SystemPage() {
                     restoreBackup.isPending ? t("restore.restoring") : t("restore.confirmAction")
                   }
                   isSubmitting={restoreBackup.isPending}
+                  error={restoreError}
                   onConfirm={() =>
                     restoreBackup.mutate(
                       { file: restoreFile },
@@ -217,14 +226,9 @@ export function SystemPage() {
                   <p>{t("restore.confirmBody")}</p>
                 </ConfirmActionDialog>
               )}
-              {restoreBackup.isError && (
-                <ActionError
-                  message={actionErrorMessage(
-                    restoreBackup.error,
-                    activeAdminToken,
-                    t("restore.action"),
-                  )}
-                />
+              {/* While the confirmation is open the modal shows the error itself. */}
+              {restoreError && !(confirmRestore && restoreFile) && (
+                <ActionError message={restoreError} />
               )}
               {restoreReport && <RestoreReport restored={restoreReport} />}
             </form>
@@ -316,7 +320,11 @@ export function SystemPage() {
                 variant="destructive"
                 size="sm"
                 disabled={!canRunRealCleanup || cleanupOrphans.isPending || confirmCleanupDelete}
-                onClick={() => setConfirmCleanupDelete(true)}
+                onClick={() => {
+                  // A failed dry-run or earlier attempt must not greet the new confirmation.
+                  cleanupOrphans.reset();
+                  setConfirmCleanupDelete(true);
+                }}
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
                 {t("orphans.delete")}
@@ -329,6 +337,7 @@ export function SystemPage() {
                   }
                   destructive
                   isSubmitting={cleanupOrphans.isPending}
+                  error={cleanupError}
                   onConfirm={() =>
                     cleanupOrphans.mutate(
                       { dryRun: false, retentionHours },
@@ -364,14 +373,9 @@ export function SystemPage() {
                 )}
               />
             )}
-            {cleanupOrphans.isError && (
-              <ActionError
-                message={actionErrorMessage(
-                  cleanupOrphans.error,
-                  activeAdminToken,
-                  t("orphans.cleanupAction"),
-                )}
-              />
+            {/* While the confirmation is open the modal shows the error itself. */}
+            {cleanupError && !(confirmCleanupDelete && canRunRealCleanup) && (
+              <ActionError message={cleanupError} />
             )}
 
             {scanResult && (

@@ -13,7 +13,7 @@ from arq import cron, func
 from arq.connections import RedisSettings
 from muse_orchestrator.core.config import SecretRedactor, settings
 from muse_orchestrator.core.database import AsyncSessionLocal
-from muse_orchestrator.infrastructure.repositories import StudioRepository
+from muse_orchestrator.infrastructure.repositories import ExportJobStateConflict, StudioRepository
 from muse_orchestrator.models.domain import (
     Asset,
     ExportJobRecord,
@@ -29,6 +29,7 @@ from muse_orchestrator.services.generation_queue import (
 )
 from muse_orchestrator.services.maintenance_service import cleanup_orphan_media
 from muse_orchestrator.services.timeline_service import (
+    ExportCanceledError,
     ExportClip,
     ExportError,
     TimelineValidationService,
@@ -46,6 +47,8 @@ _EXPORT_STARTED_AT_KEY = "worker_started_at"
 RECOVERY_MAX_TASKS_PER_RUN = 500
 # How long a cancelled export waits for the render thread to kill FFmpeg and clean up.
 _EXPORT_CANCEL_GRACE_SECONDS = 30.0
+# How often a RUNNING render checks whether the API canceled the job (state CANCELED).
+_EXPORT_CANCEL_POLL_SECONDS = 1.0
 
 
 def _accepts_kwarg(function: Any, name: str) -> bool:
@@ -154,7 +157,11 @@ async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, A
         manifest = dict(job.manifest_snapshot_json or {})
         manifest[_EXPORT_STARTED_AT_KEY] = datetime.now(timezone.utc).isoformat()
         job.manifest_snapshot_json = manifest
-        await repository.update_export_job(job)
+        try:
+            # Guarded: a cancel that landed between the read above and now wins.
+            await repository.update_export_job(job, expected_states=(ExportJobState.QUEUED,))
+        except ExportJobStateConflict as conflict:
+            return {"export_id": export_id, "state": _state_value(conflict.current_state)}
 
         out_dir = os.path.join(settings.media_root, job.project_id, "exports")
         cancel_event = threading.Event()
@@ -190,6 +197,9 @@ async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, A
                 if _accepts_kwarg(render, "subtitle_format"):
                     render_kwargs["subtitle_format"] = manifest.get("subtitle_format", "srt")
             render_future = asyncio.ensure_future(asyncio.to_thread(render, **render_kwargs))
+            # An API cancel only flips the stored state; this watcher turns it into the
+            # cancel event so the render thread kills FFmpeg (the API may be another process).
+            watcher = asyncio.ensure_future(_watch_export_cancellation(export_id, cancel_event))
             try:
                 out_path, size_bytes, sha256_hex, ffmpeg_args, probe_meta = await asyncio.shield(
                     render_future
@@ -201,26 +211,31 @@ async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, A
                 if render_future.done() and not render_future.cancelled():
                     render_future.exception()  # consume ExportCanceledError / result
                 raise
+            finally:
+                watcher.cancel()
             if not probe_meta.get("valid"):
                 raise ExportError(
                     "File export không vượt qua kiểm tra FFprobe.",
                     ffmpeg_args=ffmpeg_args,
                     probe_meta=probe_meta,
                 )
+        except ExportCanceledError:
+            # FFmpeg was killed and the partial output removed by the render. The API already
+            # stored CANCELED; only a render canceled without that (should not happen) needs
+            # a terminal state here, written with the same guard so CANCELED is never replaced.
+            return await _finish_export_canceled(repository, job, export_id)
         except ExportError as exc:
             job.state = ExportJobState.FAILED
             job.ffmpeg_args_json = exc.ffmpeg_args or []
             job.ffprobe_verification_json = exc.probe_meta or {}
             job.error_message_redacted = SecretRedactor.redact_text(exc.message)
             job.finished_at = datetime.now(timezone.utc)
-            await repository.update_export_job(job)
-            return {"export_id": export_id, "state": ExportJobState.FAILED.value}
+            return await _persist_export_terminal(repository, job, export_id)
         except Exception as exc:
             job.state = ExportJobState.FAILED
             job.error_message_redacted = f"Unexpected export worker error ({type(exc).__name__})."
             job.finished_at = datetime.now(timezone.utc)
-            await repository.update_export_job(job)
-            return {"export_id": export_id, "state": ExportJobState.FAILED.value}
+            return await _persist_export_terminal(repository, job, export_id)
         except BaseException as exc:
             # CancelledError (ARQ job timeout / shutdown) must not leave the job RUNNING
             # forever. The current session may be mid-statement, so use a fresh one.
@@ -250,6 +265,11 @@ async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, A
             job.ffprobe_verification_json = probe_meta
             job.finished_at = datetime.now(timezone.utc)
             await repository.create_export_result(asset, job)
+        except ExportJobStateConflict as conflict:
+            # Canceled (or otherwise finalised) while the render finished: nothing was
+            # written, so drop the rendered file and register no asset.
+            _discard_file(out_path)
+            return {"export_id": export_id, "state": _state_value(conflict.current_state)}
         except BaseException as exc:
             # Persisting the verified result failed (DB error or cancellation): never leave
             # a RUNNING job or an untracked MP4 behind.
@@ -266,6 +286,53 @@ async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, A
             "state": ExportJobState.SUCCEEDED.value,
             "output_asset_id": asset_id,
         }
+
+
+def _state_value(state: ExportJobState | None) -> str:
+    return state.value if state is not None else "missing"
+
+
+async def _watch_export_cancellation(export_id: str, cancel_event: threading.Event) -> None:
+    """Set ``cancel_event`` once the export's stored state becomes CANCELED.
+
+    Uses a fresh short-lived session per poll (the worker's own session belongs to the job
+    flow). A transient DB error is logged by type only and retried on the next poll.
+    """
+    while not cancel_event.is_set():
+        await asyncio.sleep(_EXPORT_CANCEL_POLL_SECONDS)
+        try:
+            async with AsyncSessionLocal() as poll_session:
+                state = await StudioRepository(poll_session).get_export_job_state(export_id)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - keep rendering; the next poll retries
+            logger.warning(
+                "Could not poll cancel state of export %s (error type %s)", export_id, type(exc).__name__
+            )
+            continue
+        if state == ExportJobState.CANCELED:
+            cancel_event.set()
+
+
+async def _persist_export_terminal(
+    repository: StudioRepository, job: ExportJobRecord, export_id: str
+) -> dict[str, Any]:
+    """Write a terminal state for a RUNNING job unless another writer (a cancel) won."""
+    terminal = job.state
+    try:
+        await repository.update_export_job(job, expected_states=(ExportJobState.RUNNING,))
+    except ExportJobStateConflict as conflict:
+        return {"export_id": export_id, "state": _state_value(conflict.current_state)}
+    return {"export_id": export_id, "state": terminal.value}
+
+
+async def _finish_export_canceled(
+    repository: StudioRepository, job: ExportJobRecord, export_id: str
+) -> dict[str, Any]:
+    job.state = ExportJobState.CANCELED
+    job.error_message_redacted = "Export was canceled; the render was stopped."
+    job.finished_at = datetime.now(timezone.utc)
+    return await _persist_export_terminal(repository, job, export_id)
 
 
 def _discard_file(path: str) -> None:
@@ -294,7 +361,9 @@ async def _mark_export_failed_fresh_session(export_id: str, message: str) -> Non
             job.state = ExportJobState.FAILED
             job.error_message_redacted = SecretRedactor.redact_text(message)
             job.finished_at = datetime.now(timezone.utc)
-            await repository.update_export_job(job)
+            await repository.update_export_job(job, expected_states=(ExportJobState.RUNNING,))
+    except ExportJobStateConflict:
+        return  # canceled/finished concurrently; keep that state
     except Exception as exc:  # noqa: BLE001 - never mask the original interruption
         logger.error(
             "Could not mark interrupted export %s as FAILED (error type %s); the stale-RUNNING sweep will retry",
@@ -323,7 +392,12 @@ async def fail_stale_running_export_jobs(db: Any, now: datetime | None = None) -
     repository = StudioRepository(db)
     cutoff = (now or datetime.now(timezone.utc)) - timedelta(seconds=EXPORT_STALE_RUNNING_AFTER_SECONDS)
     failed = 0
-    for job in await repository.list_export_jobs_in_state(ExportJobState.RUNNING):
+    running_ids = [job.id for job in await repository.list_export_jobs_in_state(ExportJobState.RUNNING)]
+    for export_id in running_ids:
+        # Re-read per job: a guarded-write conflict rolls the session back and expires it.
+        job = await repository.get_export_job(export_id)
+        if job is None or job.state != ExportJobState.RUNNING:
+            continue
         started = _export_started_at(job)
         if started is None or started > cutoff:
             continue
@@ -332,7 +406,10 @@ async def fail_stale_running_export_jobs(db: Any, now: datetime | None = None) -
             "Export worker stopped without finishing (stale RUNNING job); please launch the export again."
         )
         job.finished_at = datetime.now(timezone.utc)
-        await repository.update_export_job(job)
+        try:
+            await repository.update_export_job(job, expected_states=(ExportJobState.RUNNING,))
+        except ExportJobStateConflict:
+            continue  # canceled/finished concurrently; keep that state
         failed += 1
     return failed
 

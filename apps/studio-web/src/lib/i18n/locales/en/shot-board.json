@@ -32,7 +32,8 @@
     "flag": "save the continuity flag",
     "load": "load takes",
     "compare": "compare the takes",
-    "preview": "load the preview"
+    "preview": "load the preview",
+    "retryFailed": "retry the failed shots"
   },
   "layout": {
     "label": "View",
@@ -62,7 +63,9 @@
     "hiddenByFilter": "{{shot}} is open but hidden by the \"{{filter}}\" filter.",
     "noMatch": "No shots match the \"{{filter}}\" filter.",
     "selectedFrame": "{{label}} selected take last frame",
-    "sceneNumber": "Scene {{number}}"
+    "sceneNumber": "Scene {{number}}",
+    "skipToWorkspace": "Skip to workspace",
+    "unsavedDraft": "Unsaved draft"
   },
   "storyboard": {
     "noMatch": "No shots match this filter.",
@@ -464,7 +467,11 @@
     "refreshAndRetry": "{{reason}}. Refresh and try again.",
     "flagOutcomeUnknown": "The outcome is unknown: the continuity flag and a regeneration task may already exist. Check the Generation Queue and refresh the take list before retrying, otherwise a second generation may be started.",
     "flagRefusedRegen": "The regeneration was refused: {{message}}. The continuity flag may already be saved; refresh the take list to check it before retrying.",
-    "shotNotFound": "This shot no longer exists in the project. Refresh the shot list."
+    "shotNotFound": "This shot no longer exists in the project. Refresh the shot list.",
+    "retryFailedFailed": "The failed shots were not retried: {{message}}",
+    "retryPreconditionFailed": "No task was created because some shots cannot be queued:",
+    "retryPartiallyApplied_one": "{{count}} task was created before it stopped ({{message}}). Do not rerun the whole batch; check the queue.",
+    "retryPartiallyApplied_other": "{{count}} tasks were created before it stopped ({{message}}). Do not rerun the whole batch; check the queue."
   },
   "composer": {
     "actionLabel": "Shot action",
@@ -476,7 +483,12 @@
     "tooLong": "The action can be at most {{max}} characters.",
     "editorOpen": "The shot editor is open: save or close it to generate from here.",
     "confirmOpen": "Waiting for confirmation to generate with this action.",
-    "willSave": "This action is saved to the shot (and its prompt recompiled) before generating."
+    "willSave": "This action is saved to the shot (and its prompt recompiled) before generating.",
+    "chips": {
+      "duration": "Shot duration. Change it in the shot editor (Details tab).",
+      "aspect": "Output format, set in the project settings.",
+      "firstFrame": "Where this shot's first frame comes from."
+    }
   },
   "studio": {
     "scene": "Scene {{number}}",
@@ -500,5 +512,72 @@
     "title": "Shots",
     "dock_one": "{{count}} shot without a take · {{blocked}} blocked will be skipped",
     "dock_other": "{{count}} shots without a take · {{blocked}} blocked will be skipped"
+  },
+  "labels": {
+    "shotSize": {
+      "wide": "Wide",
+      "wide_shot": "Wide shot",
+      "extreme_wide": "Extreme wide",
+      "extreme_wide_shot": "Extreme wide shot",
+      "long_shot": "Long shot",
+      "full": "Full",
+      "full_shot": "Full shot",
+      "medium": "Medium",
+      "medium_shot": "Medium shot",
+      "medium_wide": "Medium wide",
+      "medium_wide_shot": "Medium wide shot",
+      "medium_close_up": "Medium close-up",
+      "close_up": "Close-up",
+      "extreme_close_up": "Extreme close-up",
+      "over_the_shoulder": "Over the shoulder",
+      "pov": "POV",
+      "establishing": "Establishing",
+      "establishing_shot": "Establishing shot",
+      "two_shot": "Two-shot"
+    },
+    "cameraMotion": {
+      "static": "Static",
+      "pan": "Pan",
+      "pan_left": "Pan left",
+      "pan_right": "Pan right",
+      "tilt": "Tilt",
+      "tilt_up": "Tilt up",
+      "tilt_down": "Tilt down",
+      "dolly": "Dolly",
+      "dolly_in": "Dolly in",
+      "dolly_out": "Dolly out",
+      "tracking": "Tracking",
+      "tracking_shot": "Tracking shot",
+      "handheld": "Handheld",
+      "zoom": "Zoom",
+      "zoom_in": "Zoom in",
+      "zoom_out": "Zoom out",
+      "crane": "Crane",
+      "orbit": "Orbit",
+      "push_in": "Push in",
+      "pull_out": "Pull out"
+    }
+  },
+  "retryFailed": {
+    "open": "Retry failed shots ({{count}})",
+    "title_one": "Retry {{count}} failed shot?",
+    "title_other": "Retry {{count}} failed shots?",
+    "model": "Model:",
+    "modelNote": "applied to every retried shot instead of the model of the previous attempt.",
+    "notVideo": "Retrying failed shots only produces video. Switch the output to Video in Generation settings.",
+    "noModel": "Enter a model ID in Generation settings before retrying.",
+    "quota": "Each retried shot creates a new task and may use provider quota. Shots that already generated successfully are not affected.",
+    "noConnection": "Choose a connection in Generation settings before retrying.",
+    "confirm": "Confirm and retry",
+    "cancel": "Cancel",
+    "retrying": "Retrying…",
+    "close": "Close",
+    "summary_one": "Queued {{count}} retry task.",
+    "summary_other": "Queued {{count}} retry tasks.",
+    "none": "No task was created: the backend found no failed shot to retry.",
+    "notRetried_one": "{{count}} failed shot was not retried.",
+    "notRetried_other": "{{count}} failed shots were not retried.",
+    "refusedShots": "Refused shots",
+    "resultTitle": "Retry result"
   }
 }

@@ -210,7 +210,7 @@ SHOT 2: Hero looks out over ocean
     assert patch_res.status_code == 200
 
     # Verify Shot 2 is blocked from dispatch before Shot 1 finishes
-    launch = (await client.post(f"/api/v1/projects/{proj_id}/batch/launch", json={"connection_id": conn_id})).json()
+    launch = (await client.post(f"/api/v1/projects/{proj_id}/batch/launch", json={"connection_id": conn_id, "model_id": "muse-video-v1"})).json()
     assert launch["enqueued_count"] == 1
     assert shot2["id"] in launch["blocked_shot_ids"]
 

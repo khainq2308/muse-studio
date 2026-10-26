@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Record which asset each media well asks for; the real component downloads through the API.
 vi.mock("@/features/shot-board/components/take-media", () => ({
@@ -16,11 +17,13 @@ vi.mock("@/features/shot-board/components/take-media", () => ({
   }) => <div data-testid={`media-${variant}`} data-asset-id={assetId ?? ""} aria-label={label} />,
 }));
 
+import { useComposerDraftStore } from "@/features/shot-board/composer-draft-store";
 import { ShotWorkspace } from "@/features/shot-board/components/shot-workspace";
 import type { ShotBoardTab } from "@/features/shot-board/search";
 import { makeShot } from "@/features/shot-board/test-fixtures";
 import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 
+beforeEach(() => useComposerDraftStore.setState({ drafts: {} }));
 afterEach(() => cleanup());
 
 const previous = makeShot({ id: "shot-1", sequence_index: 1, title: "Arrival" });
@@ -62,6 +65,7 @@ function renderWorkspace(
   const element = (current: typeof shot) => (
     <MediaAspectContext.Provider value={parseMediaAspect("9:16")}>
       <ShotWorkspace
+        projectId="project-1"
         shot={current}
         shots={[previous, shot, following]}
         position={{ scene: 1, index: 2, total: 3 }}
@@ -243,6 +247,97 @@ describe("ShotWorkspace", () => {
     expect(onSelectShot).toHaveBeenLastCalledWith("shot-1");
     await user.click(within(panel).getByRole("button", { name: "Shot 3 · Dome" }));
     expect(onSelectShot).toHaveBeenLastCalledWith("shot-3");
+  });
+});
+
+describe("ShotWorkspace composer draft", () => {
+  const textbox = () => screen.getByRole("textbox", { name: "Mô tả hành động của shot" });
+
+  it("restores typed text after the workspace is remounted for another shot and back", async () => {
+    const user = userEvent.setup();
+    const first = renderWorkspace("prompt");
+    await user.clear(textbox());
+    await user.type(textbox(), "Unsent idea");
+    cleanup();
+    // Another shot opens (remounted by key) and then the first one again.
+    renderWorkspace("prompt", { shot: previous });
+    expect(textbox()).toHaveValue(previous.action);
+    cleanup();
+    renderWorkspace("prompt");
+    expect(textbox()).toHaveValue("Unsent idea");
+    expect(first.onGenerate).not.toHaveBeenCalled();
+  });
+
+  it("drops the draft once the saved action catches up, so it follows later changes", async () => {
+    const user = userEvent.setup();
+    const { rerenderWith } = renderWorkspace("prompt");
+    await user.clear(textbox());
+    await user.type(textbox(), "Saved elsewhere");
+    expect(Object.keys(useComposerDraftStore.getState().drafts)).toHaveLength(1);
+    rerenderWith({ ...shot, action: "Saved elsewhere" });
+    expect(Object.keys(useComposerDraftStore.getState().drafts)).toHaveLength(0);
+    rerenderWith({ ...shot, action: "Changed later" });
+    expect(textbox()).toHaveValue("Changed later");
+  });
+
+  it("keeps drafts of different projects apart", async () => {
+    const user = userEvent.setup();
+    renderWorkspace("prompt");
+    await user.type(textbox(), " extra");
+    expect(useComposerDraftStore.getState().drafts["project-1:shot-2"]).toBe(
+      `${shot.action} extra`,
+    );
+    expect(useComposerDraftStore.getState().drafts["project-2:shot-2"]).toBeUndefined();
+  });
+});
+
+describe("ShotWorkspace G shortcut", () => {
+  it("accepts a capital G (Caps Lock or Shift) but not with Ctrl, Cmd or Alt held", () => {
+    const { onGenerate } = renderWorkspace("prompt");
+    fireEvent.keyDown(document.body, { key: "G" });
+    expect(onGenerate).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document.body, { key: "g", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "g", metaKey: true });
+    fireEvent.keyDown(document.body, { key: "g", altKey: true });
+    expect(onGenerate).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores IME composition, tabs, ARIA text widgets and open dialogs", () => {
+    const { onGenerate } = renderWorkspace("prompt");
+    fireEvent.keyDown(document.body, { key: "g", isComposing: true });
+    fireEvent.keyDown(screen.getAllByRole("tab")[0]!, { key: "g" });
+    const box = document.createElement("div");
+    box.setAttribute("role", "textbox");
+    document.body.append(box);
+    fireEvent.keyDown(box, { key: "g" });
+    box.remove();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+    fireEvent.keyDown(dialog, { key: "g" });
+    dialog.remove();
+    expect(onGenerate).not.toHaveBeenCalled();
+    act(() => undefined);
+  });
+});
+
+describe("ShotWorkspace labels and chips", () => {
+  it("translates known shot size and motion and falls back to the raw value", () => {
+    renderWorkspace("prompt", {
+      shot: { ...shot, shot_size: "close_up", camera_motion: "whip_pan" },
+    });
+    const panel = screen.getByTestId("shot-tab-panel-prompt");
+    expect(panel).toHaveTextContent("Cận cảnh");
+    expect(panel).toHaveTextContent("whip pan");
+    expect(panel).not.toHaveTextContent("close_up");
+  });
+
+  it("marks the composer chips as information with a tooltip, not as buttons", () => {
+    renderWorkspace("prompt");
+    const duration = within(screen.getByTestId("shot-composer")).getByTitle(/Thời lượng shot/);
+    expect(duration.tagName).toBe("SPAN");
+    expect(duration.className).not.toContain("border");
+    expect(screen.getByTestId("shot-composer")).toHaveClass("focus-ring-within");
   });
 });
 

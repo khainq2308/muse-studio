@@ -13,15 +13,18 @@ export function ShotBoardHarness({
   projectId,
   initialSearch = {},
   onNavigate,
+  onUnsavedWorkChange,
 }: {
   projectId: string;
   initialSearch?: ShotBoardSearch;
   onNavigate?: (search: ShotBoardSearch, options?: ShotBoardNavigateOptions) => void;
+  onUnsavedWorkChange?: (unsaved: boolean) => void;
 }) {
   const [search, setSearch] = useState<ShotBoardSearch>(initialSearch);
   return (
     <ShotBoardPage
       projectId={projectId}
+      onUnsavedWorkChange={onUnsavedWorkChange}
       search={search}
       onSearchChange={(next, options) => {
         onNavigate?.(next, options);

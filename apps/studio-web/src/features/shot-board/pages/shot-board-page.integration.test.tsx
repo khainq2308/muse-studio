@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,9 +17,11 @@ import {
   makeTaskPage,
   makeQueueTask,
 } from "@/features/shot-board/test-fixtures";
+import { useComposerDraftStore } from "@/features/shot-board/composer-draft-store";
 import { useGenerationSettingsStore } from "@/features/shot-board/generation-settings-store";
 import { closeGenerationSetup, openGenerationSetup } from "@/features/shot-board/test-actions";
 import { ShotBoardHarness } from "@/features/shot-board/test-harness";
+import { useOpenOverlayStore } from "@/lib/stores/open-overlay-store";
 import { useSessionStore } from "@/lib/stores/session-store";
 
 // Exercises the real hooks and API client; only fetch is stubbed.
@@ -27,6 +29,7 @@ import { useSessionStore } from "@/lib/stores/session-store";
 interface RecordedRequest {
   method: string;
   pathname: string;
+  search: string;
   body: unknown;
 }
 
@@ -48,6 +51,7 @@ function stubApi(handler: Handler) {
       const request: RecordedRequest = {
         method: init?.method ?? "GET",
         pathname: url.pathname,
+        search: url.search,
         body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
       };
       requests.push(request);
@@ -82,7 +86,10 @@ const shots = [
   makeShot({ id: "shot-3", scene_id: "scene-2", sequence_index: 3, title: "Rooftop" }),
 ];
 
-function mount(initialSearch: ShotBoardSearch = {}) {
+function mount(
+  initialSearch: ShotBoardSearch = {},
+  onUnsavedWorkChange?: (unsaved: boolean) => void,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -93,6 +100,7 @@ function mount(initialSearch: ShotBoardSearch = {}) {
         projectId="project-1"
         initialSearch={initialSearch}
         onNavigate={onNavigate}
+        onUnsavedWorkChange={onUnsavedWorkChange}
       />
     </QueryClientProvider>,
   );
@@ -112,6 +120,7 @@ function boardHandler(takes: Record<string, unknown[]> = {}): Handler {
 
 beforeEach(() => {
   useGenerationSettingsStore.setState({ byProject: {} });
+  useComposerDraftStore.setState({ drafts: {} });
   useSessionStore.getState().setAdminToken("test-token");
 });
 
@@ -326,7 +335,7 @@ describe("ShotBoardPage", () => {
     await user.click(generate);
     // The confirmation opens inside the selected shot's panel, under its header.
     const workspace = screen.getByTestId("shot-workspace-shot-1");
-    const dialog = within(workspace).getByRole("alertdialog");
+    const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveTextContent(
       "Đưa yêu cầu sinh video cho Shot 1 · Hero enters vào hàng đợi?",
     );
@@ -351,6 +360,47 @@ describe("ShotBoardPage", () => {
 });
 
 describe("ShotBoardPage composer", () => {
+  it("drops drafts of shots that no longer exist once the shot list loads", async () => {
+    stubApi(boardHandler());
+    useComposerDraftStore.setState({
+      drafts: {
+        "project-1:shot-1": "Still here",
+        "project-1:deleted-shot": "Lost with its shot",
+        "project-2:other-shot": "Another project",
+      },
+    });
+    mount({ shot: "shot-1" });
+
+    await screen.findByTestId("shot-composer");
+    await waitFor(() =>
+      expect(useComposerDraftStore.getState().drafts).toEqual({
+        "project-1:shot-1": "Still here",
+        "project-2:other-shot": "Another project",
+      }),
+    );
+  });
+
+  it("reports an unsent composer draft as unsaved work so a reload can be guarded", async () => {
+    const user = userEvent.setup();
+    stubApi(boardHandler());
+    const onUnsavedWorkChange = vi.fn();
+    mount({ shot: "shot-1" }, onUnsavedWorkChange);
+
+    const composer = within(await screen.findByTestId("shot-composer"));
+    await waitFor(() => expect(onUnsavedWorkChange).toHaveBeenLastCalledWith(false));
+    await user.type(
+      composer.getByRole("textbox", { name: "Mô tả hành động của shot" }),
+      " and waves",
+    );
+    await waitFor(() => expect(onUnsavedWorkChange).toHaveBeenLastCalledWith(true));
+
+    // A draft left on another shot is still lost by a reload.
+    useComposerDraftStore.setState({ drafts: { "project-1:shot-2": "Another take on the chase" } });
+    await waitFor(() => expect(onUnsavedWorkChange).toHaveBeenLastCalledWith(true));
+    useComposerDraftStore.setState({ drafts: {} });
+    await waitFor(() => expect(onUnsavedWorkChange).toHaveBeenLastCalledWith(false));
+  });
+
   it("saves a changed action before opening the generate confirmation and shows a 422 on the composer", async () => {
     const user = userEvent.setup();
     let patchCount = 0;
@@ -385,7 +435,7 @@ describe("ShotBoardPage composer", () => {
     });
     mount();
 
-    const workspace = await screen.findByTestId("shot-workspace-shot-1");
+    await screen.findByTestId("shot-workspace-shot-1");
     const composer = within(screen.getByTestId("shot-composer"));
     const action = composer.getByRole("textbox", { name: "Mô tả hành động của shot" });
     expect(action).toHaveValue(shots[0]!.action);
@@ -402,7 +452,7 @@ describe("ShotBoardPage composer", () => {
     expect(await composer.findByRole("alert")).toHaveTextContent(
       "String should have at most 4000 characters",
     );
-    expect(within(workspace).queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(requests.filter((r) => r.method === "PATCH").map((r) => r.body)).toEqual([
       { action: "Hero sprints through the rain" },
     ]);
@@ -411,7 +461,7 @@ describe("ShotBoardPage composer", () => {
 
     // Retrying saves again (trimmed) and only then opens the confirmation.
     await user.click(generate);
-    const confirm = await within(workspace).findByRole("alertdialog");
+    const confirm = await screen.findByRole("alertdialog");
     expect(confirm).toHaveTextContent("Shot 1 · Hero enters");
     expect(composer.queryByRole("alert")).not.toBeInTheDocument();
     expect(requests.filter((r) => r.method === "PATCH").map((r) => r.body)).toEqual([
@@ -488,7 +538,7 @@ describe("ShotBoardPage composer", () => {
     });
     await waitFor(() => expect(generate).toBeEnabled());
     await user.click(generate);
-    expect(await within(workspace).findByRole("alertdialog")).toBeInTheDocument();
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
     expect(requests.filter((r) => r.method === "PATCH")).toHaveLength(0);
   });
 });
@@ -736,6 +786,132 @@ describe("ShotBoardPage workspace navigation", () => {
     await waitFor(() => expect(screen.queryByTestId("batch-launch-panel")).not.toBeInTheDocument());
     // Focus returns to the dock button that opened the dialog.
     await waitFor(() => expect(open).toHaveFocus());
+  });
+
+  it("retries failed shots from the storyboard dock only after a quota confirmation", async () => {
+    const user = userEvent.setup();
+    const failedShots = [
+      makeShot({
+        id: "shot-1",
+        sequence_index: 1,
+        title: "Hero enters",
+        generation_state: "failed",
+      }),
+      makeShot({ id: "shot-2", sequence_index: 2, title: "Chase", generation_state: "failed" }),
+      makeShot({ id: "shot-3", scene_id: "scene-2", sequence_index: 3, title: "Rooftop" }),
+    ];
+    const requests = stubApi(({ method, pathname }) => {
+      if (pathname === "/api/v1/projects/project-1/shots")
+        return { status: 200, body: failedShots };
+      if (pathname === "/api/v1/connections") {
+        return {
+          status: 200,
+          body: [
+            makeConnection({
+              id: "conn-live",
+              name: "Live gateway",
+              provider_type: "muse2api",
+              capabilities_snapshot: {
+                models: [{ model_id: "veo-3", modality: "video", verification_status: "verified" }],
+              },
+            }),
+          ],
+        };
+      }
+      if (method === "POST" && pathname === "/api/v1/projects/project-1/batch/retry-failed") {
+        return { status: 200, body: { retried_count: 2, new_task_ids: ["task-a", "task-b"] } };
+      }
+      return undefined;
+    });
+    mount({ layout: "board" });
+
+    const open = await screen.findByRole("button", { name: "Thử lại shot lỗi (2)" });
+    expect(open).toHaveAttribute("aria-haspopup", "dialog");
+    const retryRequests = () =>
+      requests.filter((request) => request.pathname.endsWith("/batch/retry-failed"));
+    expect(retryRequests()).toHaveLength(0);
+
+    await user.click(open);
+    const dialog = await screen.findByRole("alertdialog", { name: "Thử lại 2 shot lỗi?" });
+    expect(dialog).toHaveTextContent("Live gateway");
+    expect(dialog).toHaveTextContent("Provider thật (muse2api)");
+    expect(within(dialog).getByTestId("retry-failed-model")).toHaveTextContent("veo-3");
+    expect(within(dialog).getByTestId("retry-failed-quota")).toHaveTextContent(
+      "có thể tốn quota của provider",
+    );
+    // Cancelling sends nothing.
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(retryRequests()).toHaveLength(0);
+
+    await user.click(open);
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Xác nhận và thử lại",
+      }),
+    );
+    const result = await screen.findByTestId("retry-failed-result");
+    expect(result).toHaveTextContent("Đã đưa 2 tác vụ thử lại vào hàng đợi.");
+    expect(retryRequests()).toEqual([
+      expect.objectContaining({
+        method: "POST",
+        pathname: "/api/v1/projects/project-1/batch/retry-failed",
+        // Always both the selected connection and the model, like batch launch.
+        search: "?connection_id=conn-live&model_id=veo-3",
+        body: undefined,
+      }),
+    ]);
+    // The shots are refetched after the retry.
+    await waitFor(() =>
+      expect(
+        requests.filter((request) => request.pathname === "/api/v1/projects/project-1/shots")
+          .length,
+      ).toBeGreaterThan(1),
+    );
+  });
+
+  it("shows a refused retry inline and has no retry entry when nothing failed", async () => {
+    const user = userEvent.setup();
+    stubApi(boardHandler());
+    mount({ layout: "board" });
+    await screen.findByRole("button", { name: "Sinh media hàng loạt" });
+    expect(screen.queryByRole("button", { name: /Thử lại shot lỗi/ })).not.toBeInTheDocument();
+    cleanup();
+
+    stubApi(({ method, pathname }) => {
+      if (pathname === "/api/v1/projects/project-1/shots") {
+        return {
+          status: 200,
+          body: [makeShot({ id: "shot-1", title: "Hero enters", generation_state: "failed" })],
+        };
+      }
+      if (pathname === "/api/v1/connections") {
+        return {
+          status: 200,
+          body: [
+            makeConnection({ id: "conn-live", name: "Live gateway", provider_type: "muse2api" }),
+          ],
+        };
+      }
+      if (method === "POST" && pathname.endsWith("/batch/retry-failed")) {
+        return {
+          status: 422,
+          body: {
+            detail: {
+              code: "retry_precondition_failed",
+              shots: [{ shot_id: "shot-1", message: "Missing reference" }],
+            },
+          },
+        };
+      }
+      return undefined;
+    });
+    mount({ layout: "board" });
+    await user.click(await screen.findByRole("button", { name: "Thử lại shot lỗi (1)" }));
+    await user.click(await screen.findByRole("button", { name: "Xác nhận và thử lại" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Shot 1 · Hero enters: Missing reference");
+    expect(screen.queryByTestId("retry-failed-result")).not.toBeInTheDocument();
   });
 
   it("shows a take list failure on the stage with Retry and does not refetch in a loop", async () => {
@@ -1062,5 +1238,137 @@ describe("ShotBoardPage generation setup and queue status", () => {
     // The last one sits next to the disabled Generate button.
     await user.click(shortcuts[shortcuts.length - 1]!);
     await waitFor(() => expect(screen.getByLabelText("Kết nối")).toHaveFocus());
+  });
+});
+
+describe("ShotBoardPage lost-input protection", () => {
+  const composerTextbox = () =>
+    within(screen.getByTestId("shot-composer")).getByRole("textbox", {
+      name: "Mô tả hành động của shot",
+    });
+
+  it("keeps the composer draft when another shot is opened and the first one again", async () => {
+    const user = userEvent.setup();
+    stubApi(boardHandler());
+    mount();
+    await screen.findByTestId("shot-workspace-shot-1");
+    await user.type(composerTextbox(), " and then leaps");
+    const typed = (composerTextbox() as HTMLTextAreaElement).value;
+    expect(typed).toContain("and then leaps");
+
+    await user.click(screen.getByTestId("shot-card-shot-2"));
+    await screen.findByTestId("shot-workspace-shot-2");
+    expect(composerTextbox()).not.toHaveValue(typed);
+
+    await user.click(screen.getByTestId("shot-card-shot-1"));
+    await screen.findByTestId("shot-workspace-shot-1");
+    expect(composerTextbox()).toHaveValue(typed);
+  });
+
+  async function openEditorAndType(user: ReturnType<typeof userEvent.setup>, text?: string) {
+    await user.click(await screen.findByRole("tab", { name: "Chi tiết" }));
+    await user.click(await screen.findByRole("button", { name: "Chỉnh sửa Shot 1 · Hero enters" }));
+    const panel = screen.getByTestId("shot-edit-panel-shot-1");
+    if (text) await user.type(within(panel).getByLabelText("Hành động"), text);
+    return panel;
+  }
+
+  it("asks before a shot switch discards unsaved edits in the shot editor", async () => {
+    const user = userEvent.setup();
+    stubApi(boardHandler());
+    mount();
+    await openEditorAndType(user, " edited");
+
+    await user.click(screen.getByTestId("shot-card-shot-2"));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Bỏ các chỉnh sửa shot?");
+    // Staying keeps the shot and the typed edit.
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByTestId("shot-workspace-shot-1")).toBeInTheDocument();
+    expect(
+      (
+        within(screen.getByTestId("shot-edit-panel-shot-1")).getByLabelText(
+          "Hành động",
+        ) as HTMLTextAreaElement
+      ).value,
+    ).toContain("edited");
+
+    // Layout switches ask too; confirming discards the edits and continues.
+    await user.click(screen.getByRole("button", { name: "Storyboard" }));
+    const again = await screen.findByRole("alertdialog");
+    await user.click(within(again).getByRole("button", { name: "Bỏ thay đổi và tiếp tục" }));
+    expect(await screen.findByTestId("shot-board-page")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByTestId("shot-workspace-shot-1")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("switches shots without a prompt when the editor has no unsaved edits", async () => {
+    const user = userEvent.setup();
+    stubApi(boardHandler());
+    mount();
+    await openEditorAndType(user);
+    await user.click(screen.getByTestId("shot-card-shot-2"));
+    expect(await screen.findByTestId("shot-workspace-shot-2")).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  describe("Escape closes the workspace only when nothing else could own it", () => {
+    const closedToBoard = (onNavigate: ReturnType<typeof vi.fn>) =>
+      onNavigate.mock.calls.some(([search]) => (search as ShotBoardSearch).layout === "board");
+
+    it("closes from a focused button, but not during IME composition", async () => {
+      const user = userEvent.setup();
+      stubApi(boardHandler());
+      const { onNavigate } = mount({ shot: "shot-1" });
+      const button = await screen.findByRole("button", { name: "Shot sau: Shot 2 · Chase" });
+      button.focus();
+      fireEvent.keyDown(button, { key: "Escape", isComposing: true });
+      expect(closedToBoard(onNavigate)).toBe(false);
+      await user.keyboard("{Escape}");
+      expect(closedToBoard(onNavigate)).toBe(true);
+    });
+
+    it("does nothing while an inline overlay or form is registered as open", async () => {
+      stubApi(boardHandler());
+      const { onNavigate } = mount({ shot: "shot-1" });
+      await screen.findByTestId("shot-workspace-shot-1");
+      useOpenOverlayStore.getState().add("test-inline-form");
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(closedToBoard(onNavigate)).toBe(false);
+      useOpenOverlayStore.getState().remove("test-inline-form");
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(closedToBoard(onNavigate)).toBe(true);
+    });
+
+    it("ignores Escape on media controls and inside dialogs", async () => {
+      stubApi(boardHandler());
+      const { onNavigate } = mount({ shot: "shot-1" });
+      await screen.findByTestId("shot-workspace-shot-1");
+      const video = document.createElement("video");
+      video.controls = true;
+      document.body.append(video);
+      fireEvent.keyDown(video, { key: "Escape" });
+      video.remove();
+      const menu = document.createElement("div");
+      menu.setAttribute("role", "menu");
+      document.body.append(menu);
+      fireEvent.keyDown(menu, { key: "Escape" });
+      menu.remove();
+      expect(closedToBoard(onNavigate)).toBe(false);
+    });
+
+    it("does nothing while the composer holds an unsaved draft or the editor is open", async () => {
+      const user = userEvent.setup();
+      stubApi(boardHandler());
+      const { onNavigate } = mount({ shot: "shot-1" });
+      await screen.findByTestId("shot-workspace-shot-1");
+      await user.type(composerTextbox(), " more");
+      (document.activeElement as HTMLElement | null)?.blur();
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(closedToBoard(onNavigate)).toBe(false);
+      expect((composerTextbox() as HTMLTextAreaElement).value).toContain("more");
+    });
   });
 });

@@ -6,7 +6,14 @@ from pydantic import BaseModel, Field
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.api.dependencies import get_pipeline_service, get_studio_repository
 from muse_orchestrator.application.pipeline_service import PipelineService, ShotPromptHashes
+from muse_orchestrator.application.services import ApplicationError
+from muse_orchestrator.core.config import (
+    MOCK_PROVIDER_DISABLED_CATEGORY,
+    MOCK_PROVIDER_DISABLED_MESSAGE,
+    settings,
+)
 from muse_orchestrator.core.security import verify_single_admin
+from muse_orchestrator.services.generation_guards import resolve_generation_model_id, resolve_retry_model_id
 from muse_orchestrator.models.domain import (
     ShotGenerationState,
     GenerationTaskRecord,
@@ -25,11 +32,23 @@ from muse_orchestrator.services.generation_queue import (
 router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["M5 Batch Render & Continuity QA"])
 
 
+def _mock_provider_disabled_error() -> ApplicationError:
+    """The shared 422 envelope (``category``/``retryable``) for a disabled mock provider."""
+    return ApplicationError(
+        422, MOCK_PROVIDER_DISABLED_MESSAGE, category=MOCK_PROVIDER_DISABLED_CATEGORY, retryable=False
+    )
+
+
+def _is_mock_disabled(conn: Any) -> bool:
+    return conn.provider_type == "mock" and not settings.mock_provider_allowed
+
+
 class BatchLaunchIn(BaseModel):
     connection_id: str
     scene_id: str | None = None
     shot_ids: list[str] | None = None
-    model_id: str = Field(default="muse-video-mock-v1", min_length=1, max_length=128)
+    # Omit only for a mock connection (its default mock model); real providers need a model.
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
     only_changed: bool = Field(default=True)
     priority_shot_ids: list[str] = Field(default_factory=list)
 
@@ -39,7 +58,8 @@ class ContinuityFlagIn(BaseModel):
     director_notes: str = Field(default="Continuity mismatch detected during review.")
     regenerate_now: bool = False
     connection_id: str | None = None
-    model_id: str = Field(default="muse-video-mock-v1", min_length=1, max_length=128)
+    # Defaults to the flagged take's model.
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class BatchWarningOut(BaseModel):
@@ -166,6 +186,14 @@ async def launch_batch_render(
     conn = await repository.get_connection(payload.connection_id)
     if not conn or not conn.enabled:
         raise HTTPException(status_code=400, detail="Connection không tồn tại hoặc đang bị tắt.")
+    # Resolve the model once, up front: enqueue refusals below are recorded as "blocked"
+    # shots, which would hide a client error (missing model / disabled mock provider).
+    try:
+        model_id = resolve_generation_model_id(conn, payload.model_id, "video")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if _is_mock_disabled(conn):
+        raise _mock_provider_disabled_error()
 
     # Biên dịch lại toàn bộ prompt_hash và lint_report_json mới nhất
     all_shots, prompt_hashes = await pipeline.recompile_project_shots_with_prompt_hashes(project_id)
@@ -194,7 +222,7 @@ async def launch_batch_render(
             if (
                 sel_take is not None
                 and hashes.take_is_current(sel_take.prompt_hash, sel_task)
-                and sel_take.model_id == payload.model_id
+                and sel_take.model_id == model_id
             ):
                 conditioning = await GenerationQueueService.resolve_conditioning_frame(
                     repository.session, s
@@ -217,7 +245,7 @@ async def launch_batch_render(
                 shot=s,
                 conn=conn,
                 task_type="video",
-                model_id=payload.model_id,
+                model_id=model_id,
                 priority=prio,
                 force_retry=not payload.only_changed,
             )
@@ -238,7 +266,7 @@ async def launch_batch_render(
         project_id=project_id,
         scene_id=payload.scene_id,
         connection_id=conn.id,
-        model_id=payload.model_id,
+        model_id=model_id,
         status="running" if enqueued_task_ids else "completed",
         total_shots=len(target_shots),
         enqueued_count=len(enqueued_task_ids),
@@ -379,6 +407,7 @@ async def retry_failed_project_tasks(
     project_id: str,
     request: Request,
     connection_id: str | None = None,
+    model_id: str | None = Query(default=None, min_length=1, max_length=128),
     repository: StudioRepository = Depends(get_studio_repository),
     actor: str = Depends(verify_single_admin),
 ) -> RetryFailedTasksOut:
@@ -388,6 +417,11 @@ async def retry_failed_project_tasks(
     never leaves a partially committed retry behind (400 disabled/missing connection,
     422 for shots that cannot be enqueued). Shots whose previous connection is now
     disabled/missing are skipped when no explicit ``connection_id`` is given.
+
+    Model rule: an explicit ``model_id`` applies to every retried shot. Otherwise a shot
+    reuses its previous task's model only when it is retried on that same connection; on a
+    different connection (explicit ``connection_id``) a non-mock connection requires
+    ``model_id`` (422 ``retry_precondition_failed`` naming the shots).
     """
     if not await repository.get_project(project_id):
         raise HTTPException(status_code=404, detail="Project không tồn tại.")
@@ -396,6 +430,8 @@ async def retry_failed_project_tasks(
         explicit_conn = await repository.get_connection(connection_id)
         if explicit_conn is None or not explicit_conn.enabled:
             raise HTTPException(status_code=400, detail="Connection không tồn tại hoặc đang bị tắt.")
+        if _is_mock_disabled(explicit_conn):
+            raise _mock_provider_disabled_error()
 
     failed_shots = await repository.list_failed_project_shots(project_id)
     if not failed_shots:
@@ -412,12 +448,25 @@ async def retry_failed_project_tasks(
             conn = await repository.get_connection(last_task.connection_id)
             if conn is None or not conn.enabled:
                 continue
+        if _is_mock_disabled(conn):
+            # A previous mock connection: the same refusal as an explicit one, for every shot.
+            raise _mock_provider_disabled_error()
         error = await GenerationQueueService.check_enqueue_preconditions(repository.session, s, conn)
         if error is not None:
             precondition_errors.append({"shot_id": s.id, "message": error})
             continue
-        model_id = last_task.model_id if last_task else "muse-video-mock-v1"
-        plan.append((s, conn, model_id))
+        try:
+            shot_model_id = resolve_retry_model_id(
+                conn,
+                model_id,
+                last_task.connection_id if last_task else None,
+                last_task.model_id if last_task else None,
+                "video",
+            )
+        except ValueError as exc:
+            precondition_errors.append({"shot_id": s.id, "message": str(exc)})
+            continue
+        plan.append((s, conn, shot_model_id))
 
     if precondition_errors:
         raise HTTPException(
@@ -428,14 +477,14 @@ async def retry_failed_project_tasks(
     new_task_ids: list[str] = []
     created_tasks: list[GenerationTaskRecord] = []
     refused: tuple[str, str] | None = None
-    for s, conn, model_id in plan:
+    for s, conn, planned_model_id in plan:
         try:
             t, _ = await GenerationQueueService.enqueue_shot_generation(
                 db=repository.session,
                 shot=s,
                 conn=conn,
                 task_type="video",
-                model_id=model_id,
+                model_id=planned_model_id,
                 force_retry=True,
             )
         except ValueError as exc:
@@ -479,6 +528,7 @@ async def flag_take_continuity_and_regenerate(
 
     # Validate the regenerate request before persisting anything.
     conn = None
+    regen_model_id: str | None = None
     if payload.regenerate_now:
         orig_task = await repository.get_generation_task(take.task_id)
         conn_id = payload.connection_id or (orig_task.connection_id if orig_task else None)
@@ -489,9 +539,22 @@ async def flag_take_continuity_and_regenerate(
             raise HTTPException(status_code=404, detail="Connection không tồn tại.")
         if not conn.enabled:
             raise HTTPException(status_code=400, detail="Connection đang bị tắt.")
+        if _is_mock_disabled(conn):
+            raise _mock_provider_disabled_error()
         error = await GenerationQueueService.check_enqueue_preconditions(repository.session, shot, conn)
         if error is not None:
             raise HTTPException(status_code=422, detail=error)
+        # The take's model is only valid on the connection it ran on.
+        try:
+            regen_model_id = resolve_retry_model_id(
+                conn,
+                payload.model_id,
+                orig_task.connection_id if orig_task else None,
+                take.model_id,
+                "video",
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     previous_flag = (take.continuity_flagged, take.director_notes)
     take.continuity_flagged = payload.continuity_flagged
@@ -506,7 +569,7 @@ async def flag_take_continuity_and_regenerate(
                 shot=shot,
                 conn=conn,
                 task_type="video",
-                model_id=payload.model_id or take.model_id,
+                model_id=regen_model_id,
                 priority=80,
                 force_retry=True,
             )

@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Home, RefreshCw } from "lucide-react";
+import { AlertTriangle, Home, RefreshCw, RotateCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { isChunkLoadError } from "@/lib/lazy-with-retry";
 
 export interface RouteErrorPageProps {
   error: unknown;
@@ -18,8 +19,11 @@ export interface RouteErrorPageProps {
  * The exception itself is intentionally not rendered: it can contain internal
  * implementation details, API payloads, or provider/server diagnostics.
  */
-export function RouteErrorPage({ reset, headingLevel = 1 }: RouteErrorPageProps) {
+export function RouteErrorPage({ error, reset, headingLevel = 1 }: RouteErrorPageProps) {
   const { t } = useTranslation();
+  // React.lazy caches a rejected import, so "Try again" would throw the same error: a failed
+  // chunk (usually a new deploy) needs a full page reload instead.
+  const chunkFailed = isChunkLoadError(error);
   const Heading = headingLevel === 1 ? "h1" : "h2";
 
   return (
@@ -36,10 +40,23 @@ export function RouteErrorPage({ reset, headingLevel = 1 }: RouteErrorPageProps)
       </div>
       <div className="max-w-md space-y-1.5">
         <Heading className="text-xl font-semibold tracking-tight">{t("routeError.title")}</Heading>
-        <p className="text-sm text-muted-foreground">{t("routeError.description")}</p>
+        <p className="text-sm text-muted-foreground">
+          {chunkFailed ? t("routeError.chunkDescription") : t("routeError.description")}
+        </p>
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-        {reset && (
+        {chunkFailed && (
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => window.location.reload()}
+            data-testid="route-error-reload"
+          >
+            <RotateCw className="size-3.5" aria-hidden="true" />
+            {t("routeError.reload")}
+          </Button>
+        )}
+        {reset && !chunkFailed && (
           <Button
             type="button"
             variant="outline"
@@ -51,7 +68,7 @@ export function RouteErrorPage({ reset, headingLevel = 1 }: RouteErrorPageProps)
             {t("routeError.retry")}
           </Button>
         )}
-        <Button asChild size="sm" variant="default">
+        <Button asChild size="sm" variant={chunkFailed ? "outline" : "default"}>
           <Link to="/" data-testid="route-error-home">
             <Home className="size-3.5" aria-hidden="true" />
             {t("routeError.returnHome")}

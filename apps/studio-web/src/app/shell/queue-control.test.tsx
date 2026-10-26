@@ -1,0 +1,154 @@
+import type { ReactNode } from "react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { QueueTask } from "@/entities/task/state";
+
+const mocks = vi.hoisted(() => ({
+  tasks: vi.fn(),
+  shots: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({
+    to,
+    params,
+    search,
+    children,
+    ...rest
+  }: {
+    to: string;
+    params?: Record<string, string>;
+    search?: Record<string, string>;
+    children: ReactNode;
+  } & Record<string, unknown>) => (
+    <a
+      href={to
+        .replace("$projectId", params?.projectId ?? "")
+        .replace("$module", params?.module ?? "")}
+      data-search={search ? JSON.stringify(search) : undefined}
+      {...rest}
+    >
+      {children}
+    </a>
+  ),
+}));
+vi.mock("@/entities/task/api", () => ({ useRecentProjectTasks: mocks.tasks }));
+vi.mock("@/entities/shot/api", () => ({ useProjectShots: mocks.shots }));
+
+import { QueueControl } from "@/app/shell/queue-control";
+
+function task(id: string, state: QueueTask["state"], shotId: string | null): QueueTask {
+  return {
+    id,
+    state,
+    shot_id: shotId,
+    model_id: "model-x",
+    attempt_count: 1,
+    max_attempts: 3,
+  } as QueueTask;
+}
+
+function page(items: QueueTask[], active = 0, awaiting = 0) {
+  return {
+    items,
+    summary: { active_tasks: active, awaiting_input_tasks: awaiting },
+  };
+}
+
+function tasksResult(overrides: Record<string, unknown>) {
+  return {
+    isPending: false,
+    isError: false,
+    data: page([]),
+    refetch: vi.fn(),
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  mocks.shots.mockReturnValue({
+    data: [{ id: "shot-a", sequence_index: 1, title: "Arrival" }],
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  mocks.tasks.mockReset();
+  mocks.shots.mockReset();
+});
+
+async function openDrawer() {
+  const user = userEvent.setup();
+  await user.click(screen.getByTestId("queue-pill"));
+  return { user, drawer: await screen.findByRole("dialog") };
+}
+
+describe("QueueControl", () => {
+  it("shows a loading state while the queue is fetched", async () => {
+    mocks.tasks.mockReturnValue(tasksResult({ isPending: true, data: undefined }));
+    render(<QueueControl projectId="p1" current={false} />);
+    const { drawer } = await openDrawer();
+    expect(within(drawer).getByRole("status")).toHaveTextContent("Đang tải hàng đợi");
+  });
+
+  it("shows an error with a retry that refetches", async () => {
+    const refetch = vi.fn();
+    mocks.tasks.mockReturnValue(tasksResult({ isError: true, data: undefined, refetch }));
+    render(<QueueControl projectId="p1" current={false} />);
+    const { user, drawer } = await openDrawer();
+    expect(within(drawer).getByRole("alert")).toHaveTextContent("Không tải được hàng đợi");
+    await user.click(within(drawer).getByRole("button", { name: "Thử lại" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows an empty state when the project has no tasks", async () => {
+    mocks.tasks.mockReturnValue(tasksResult({}));
+    render(<QueueControl projectId="p1" current={false} />);
+    const { drawer } = await openDrawer();
+    expect(within(drawer).getByText("Chưa có tác vụ nào trong dự án này.")).toBeInTheDocument();
+    expect(screen.getByTestId("queue-pill")).toHaveAccessibleName(/Hàng đợi/);
+  });
+
+  it("lists active tasks by group, links rows and summarises the pill", async () => {
+    mocks.tasks.mockReturnValue(
+      tasksResult({
+        data: page(
+          [
+            task("t3", "awaiting_input", "shot-a"),
+            task("t2", "running", "shot-b"),
+            task("t1", "failed", "shot-c"),
+          ],
+          2,
+          1,
+        ),
+      }),
+    );
+    render(<QueueControl projectId="p1" current={false} />);
+
+    expect(screen.getByTestId("queue-pill")).toHaveAccessibleName(
+      "Mở hàng đợi sinh media: 1 cần phản hồi, 1 đang chạy, 1 lỗi",
+    );
+    const { drawer } = await openDrawer();
+    expect(within(drawer).getByRole("heading", { name: /Cần bạn/ })).toBeInTheDocument();
+    expect(within(drawer).getByRole("heading", { name: /Đang chạy/ })).toBeInTheDocument();
+    expect(within(drawer).getByRole("heading", { name: /Lỗi/ })).toBeInTheDocument();
+
+    const reply = within(drawer).getByRole("link", { name: /Arrival · Trả lời/ });
+    expect(reply).toHaveAttribute("href", "/projects/p1/queue-monitor");
+    const shotRow = within(drawer).getByRole("link", { name: /shot-b · Mở shot/ });
+    expect(shotRow).toHaveAttribute("data-search", JSON.stringify({ shot: "shot-b" }));
+    expect(within(drawer).getByRole("link", { name: "Mở trang hàng đợi" })).toHaveAttribute(
+      "href",
+      "/projects/p1/queue-monitor",
+    );
+  });
+
+  it("marks the pill as the current page only on the queue page", () => {
+    mocks.tasks.mockReturnValue(tasksResult({}));
+    const { rerender } = render(<QueueControl projectId="p1" current />);
+    expect(screen.getByTestId("queue-pill")).toHaveAttribute("aria-current", "page");
+    rerender(<QueueControl projectId="p1" current={false} />);
+    expect(screen.getByTestId("queue-pill")).not.toHaveAttribute("aria-current");
+  });
+});

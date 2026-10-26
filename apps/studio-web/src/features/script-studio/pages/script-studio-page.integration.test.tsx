@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1165,6 +1165,23 @@ describe("ScriptStudioPage views", () => {
       "1 shot đang bị chặn; xem chi tiết nguyên nhân trên Shot Board.",
     );
     expect(screen.queryByTestId("story-bible-attention")).toBeNull();
+  });
+
+  it("keeps a pasted script when the admin token changes", async () => {
+    stubApi(({ pathname }) =>
+      pathname === "/api/v1/projects/project-1/story-bible" ? { status: 200, body: [] } : undefined,
+    );
+    const user = userEvent.setup();
+    mount("script");
+    const script = await screen.findByLabelText("Nội dung kịch bản");
+    await user.click(script);
+    await user.paste("INT. OFFICE - NIGHT\nLinh studies the case file.");
+    expect(script).toHaveValue("INT. OFFICE - NIGHT\nLinh studies the case file.");
+
+    act(() => useSessionStore.getState().setAdminToken("another-token"));
+    // The form is the same element with the same text: only mutation results are reset.
+    expect(screen.getByLabelText("Nội dung kịch bản")).toBe(script);
+    expect(script).toHaveValue("INT. OFFICE - NIGHT\nLinh studies the case file.");
   });
 
   it("asks for confirmation before closing StoryBibleEditor with unsaved edits, and keeps edits if cancelled", async () => {

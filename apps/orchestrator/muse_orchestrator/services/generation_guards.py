@@ -18,6 +18,11 @@ from typing import Any, Literal
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from muse_orchestrator.core.config import (
+    MOCK_PROVIDER_DISABLED_CATEGORY,
+    MOCK_PROVIDER_DISABLED_MESSAGE,
+    settings,
+)
 from muse_orchestrator.models.domain import (
     ACTIVE_GENERATION_TASK_STATES,
     Asset,
@@ -39,6 +44,7 @@ ACTIVE_SLOT_TASK_STATES = ACTIVE_GENERATION_TASK_STATES
 BLOCK_BLOCKED_REFERENCE = "blocked_reference"
 BLOCK_LINT = "lint_blocker"
 BLOCK_CONNECTION_DISABLED = "connection_disabled"
+BLOCK_MOCK_PROVIDER_DISABLED = MOCK_PROVIDER_DISABLED_CATEGORY
 BLOCK_UPSTREAM_FRAME = "blocked_upstream_frame"
 BLOCK_CONDITIONING_FRAME_INVALID = "conditioning_frame_invalid"
 
@@ -77,6 +83,58 @@ class GenerationGuardDecision:
     @property
     def allowed(self) -> bool:
         return self.code is None
+
+
+DEFAULT_MOCK_MODEL_IDS = {"video": "muse-video-mock-v1", "image": "muse-image-mock-v1"}
+
+
+class ModelIdRequiredError(ValueError):
+    """A real provider connection was used without an explicit ``model_id``."""
+
+
+def resolve_generation_model_id(
+    conn: ProviderConnection, requested: str | None, task_type: str = "video"
+) -> str:
+    """The model to request: the caller's choice, else a default only the mock provider has.
+
+    A real gateway must never receive a made-up mock model name, and the connection's
+    probed model list is a catalogue, not a choice, so a missing model is a client error.
+    """
+    chosen = (requested or "").strip()
+    if chosen:
+        return chosen
+    if conn.provider_type == "mock":
+        return DEFAULT_MOCK_MODEL_IDS.get(task_type, DEFAULT_MOCK_MODEL_IDS["video"])
+    raise ModelIdRequiredError(
+        f"model_id is required for provider '{conn.provider_type}' connections; "
+        "pick a model discovered by testing the connection."
+    )
+
+
+def resolve_retry_model_id(
+    conn: ProviderConnection,
+    explicit: str | None,
+    previous_connection_id: str | None,
+    previous_model_id: str | None,
+    task_type: str = "video",
+) -> str:
+    """The model for a retried shot.
+
+    An explicit choice wins. The previous task's model is reused only on the very same
+    connection: a model id is meaningful per gateway, so replaying it on another connection
+    could be rejected or run an unintended model. Otherwise fall back to the shared rule
+    (mock default, else ``ModelIdRequiredError``).
+    """
+    if (explicit or "").strip():
+        return resolve_generation_model_id(conn, explicit, task_type)
+    if previous_connection_id == conn.id and previous_model_id:
+        return resolve_generation_model_id(conn, previous_model_id, task_type)
+    try:
+        return resolve_generation_model_id(conn, None, task_type)
+    except ModelIdRequiredError as exc:
+        raise ModelIdRequiredError(
+            f"{exc} A retry on a different connection than the previous attempt cannot reuse its model."
+        ) from exc
 
 
 class GenerationGuardError(ValueError):
@@ -132,6 +190,12 @@ def decide_generation_guard(
     if conn is not None and not conn.enabled:
         return GenerationGuardDecision(
             BLOCK_CONNECTION_DISABLED, MSG_CONNECTION_DISABLED, None, conditioning
+        )
+    if conn is not None and conn.provider_type == "mock" and not settings.mock_provider_allowed:
+        # Fail closed: a mock connection that predates a production deployment (or was
+        # created while the opt-in was set) must never reach dispatch or polling.
+        return GenerationGuardDecision(
+            BLOCK_MOCK_PROVIDER_DISABLED, MOCK_PROVIDER_DISABLED_MESSAGE, None, conditioning
         )
     if conditioning.missing:
         if conditioning.source == "upstream":

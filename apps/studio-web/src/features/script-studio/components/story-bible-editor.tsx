@@ -28,6 +28,7 @@ import {
   type StoryBibleUpsertResult,
   type UploadedAsset,
 } from "@/features/script-studio/state";
+import { formatNumber } from "@/lib/i18n/formatters";
 import { cn } from "@/lib/utils";
 
 type ScriptStudioT = TFunction<"script-studio">;
@@ -132,7 +133,7 @@ function buildBibleEntryFormSchema(t: ScriptStudioT, existingEntry: StoryBibleEn
           code: z.ZodIssueCode.custom,
           path: ["immutable_traits"],
           message: t("validation.mutableAttributesTooLarge", {
-            max: BIBLE_ENTRY_LIMITS.mutableAttributesMaxJsonChars.toLocaleString(),
+            max: formatNumber(BIBLE_ENTRY_LIMITS.mutableAttributesMaxJsonChars),
           }),
         });
       }

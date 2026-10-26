@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
+import { useProjectExportHistory } from "@/entities/export/api";
 import { useConnections } from "@/entities/connection/api";
 import { useProjects, type Project } from "@/entities/project/api";
 import { projectShotsQueryOptions, type ProjectShot } from "@/entities/shot/api";
@@ -29,7 +30,9 @@ import {
 import {
   deriveNextStep,
   posterFrame,
+  shouldReadExports,
   summarizeProgress,
+  type NextStep,
 } from "@/features/workspace-overview/progress";
 import { authErrorMessage } from "@/lib/api/errors";
 import { useSessionStore } from "@/lib/stores/session-store";
@@ -55,7 +58,9 @@ export function OverviewPage() {
     queries: recentProjects.map((project) => projectShotsQueryOptions(sessionVersion, project.id)),
   });
 
-  function progressState(index: number): ProgressState {
+  // `heroStep` is the hero project's next step enriched with its queue, the connections and its
+  // export history; every other card only knows its shots.
+  function progressState(index: number, heroStep?: NextStep | null): ProgressState {
     const query = shotQueries[index];
     if (!query || query.isPending) return { status: "loading" };
     if (query.isError) {
@@ -68,7 +73,7 @@ export function OverviewPage() {
     return {
       status: "ready",
       progress: summarizeProgress(query.data),
-      nextStep: deriveNextStep(query.data),
+      nextStep: (index === 0 && heroStep) || deriveNextStep(query.data),
       posterAssetId: posterFrame(query.data),
     };
   }
@@ -102,49 +107,54 @@ export function OverviewPage() {
             shotsQuery={heroShotsQuery}
             connections={connections}
           >
-            <section
-              aria-labelledby="overview-projects-heading"
-              className="glass min-w-0 space-y-3 rounded-3xl p-4"
-            >
-              <div className="flex items-baseline justify-between gap-2 px-1">
-                <h2 id="overview-projects-heading" className="text-lg font-semibold tracking-tight">
-                  {t("projects.title")}
-                </h2>
-                {allProjects.length > recentProjects.length ? (
-                  <Link
-                    to="/projects"
-                    className="text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    {t("viewAllCount", { count: allProjects.length })}
-                  </Link>
-                ) : (
-                  <span className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
-                    {t("projects.recent")}
-                  </span>
-                )}
-              </div>
-              <ul
-                aria-label={t("recentlyUpdated")}
-                className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4"
+            {(heroStep) => (
+              <section
+                aria-labelledby="overview-projects-heading"
+                className="glass min-w-0 space-y-3 rounded-3xl p-4"
               >
-                {recentProjects.map((project, index) => (
-                  <ProjectProgressCard
-                    key={project.id}
-                    project={project}
-                    state={progressState(index)}
-                  />
-                ))}
-                <li className="min-h-72">
-                  <Link
-                    to="/projects"
-                    className="flex h-full min-h-72 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                <div className="flex items-baseline justify-between gap-2 px-1">
+                  <h2
+                    id="overview-projects-heading"
+                    className="text-lg font-semibold tracking-tight"
                   >
-                    <Plus className="size-7" aria-hidden="true" />
-                    {t("projects.newProject")}
-                  </Link>
-                </li>
-              </ul>
-            </section>
+                    {t("projects.title")}
+                  </h2>
+                  {allProjects.length > recentProjects.length ? (
+                    <Link
+                      to="/projects"
+                      className="text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      {t("viewAllCount", { count: allProjects.length })}
+                    </Link>
+                  ) : (
+                    <span className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+                      {t("projects.recent")}
+                    </span>
+                  )}
+                </div>
+                <ul
+                  aria-label={t("recentlyUpdated")}
+                  className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4"
+                >
+                  {recentProjects.map((project, index) => (
+                    <ProjectProgressCard
+                      key={project.id}
+                      project={project}
+                      state={progressState(index, heroStep)}
+                    />
+                  ))}
+                  <li className="min-h-72">
+                    <Link
+                      to="/projects"
+                      className="flex h-full min-h-72 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      <Plus className="size-7" aria-hidden="true" />
+                      {t("projects.newProject")}
+                    </Link>
+                  </li>
+                </ul>
+              </section>
+            )}
           </HeroAndInbox>
         )}
       </QueryState>
@@ -200,7 +210,8 @@ function HeroAndInbox({
   state: ProgressState;
   shotsQuery: UseQueryResult<ProjectShot[]>;
   connections: ConnectionState;
-  children: ReactNode;
+  /** Receives the hero project's enriched next step so its card agrees with the hero. */
+  children: (heroStep: NextStep | null) => ReactNode;
 }) {
   const tasksQuery = useRecentProjectTasks(project.id);
   const shots = shotsQuery.data;
@@ -209,6 +220,29 @@ function HeroAndInbox({
     () => (shots && tasks ? projectAttention(shots, tasks) : null),
     [shots, tasks],
   );
+
+  // Next step with what is already loaded: provider questions from the queue summary and
+  // connection problems from the connections list (no extra requests). The export history is
+  // one more GET, read only for this hero project and only once every shot has a take, so it
+  // is not fetched per card (the API has no project summary endpoint).
+  const nextStepContext = useMemo(
+    () => ({
+      awaitingInput: tasks?.summary.awaiting_input_tasks,
+      connectionProblem: connections.items.length > 0,
+    }),
+    [tasks?.summary.awaiting_input_tasks, connections.items.length],
+  );
+  const exportsQuery = useProjectExportHistory(
+    project.id,
+    shots !== undefined && shouldReadExports(shots, nextStepContext),
+  );
+  const heroStep = useMemo(
+    () =>
+      shots ? deriveNextStep(shots, { ...nextStepContext, exports: exportsQuery.data }) : null,
+    [shots, nextStepContext, exportsQuery.data],
+  );
+  const heroState: ProgressState =
+    state.status === "ready" && heroStep ? { ...state, nextStep: heroStep } : state;
 
   // Shots are not polled here; refresh them when a task finishes so a new take, failure or
   // unblocked shot shows up together with the queue that reported it.
@@ -240,7 +274,7 @@ function HeroAndInbox({
     <>
       <OverviewHero
         project={project}
-        state={state}
+        state={heroState}
         sceneCount={shots ? groupShotsByScene(shots).length : null}
         attentionCount={complete ? items.length : null}
         generating={projectItems ? projectItems.generating : null}
@@ -253,7 +287,7 @@ function HeroAndInbox({
           gaps={gaps}
           loading={loading}
         />
-        {children}
+        {children(heroStep)}
       </div>
     </>
   );

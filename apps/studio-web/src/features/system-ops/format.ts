@@ -1,3 +1,5 @@
+import { formatNumber } from "@/lib/i18n/formatters";
+
 /** Backend bounds for `retention_hours` (`OrphanScanIn` / `OrphanCleanupIn`: ge=1, le=8760). */
 export const MIN_RETENTION_HOURS = 1;
 export const MAX_RETENTION_HOURS = 8760;
@@ -5,9 +7,11 @@ export const MAX_RETENTION_HOURS = 8760;
 export const MAX_LISTED_ROWS = 50;
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes < 1024) return `${formatNumber(bytes)} B`;
+  if (bytes < 1024 * 1024) {
+    return `${formatNumber(bytes / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`;
+  }
+  return `${formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MB`;
 }
 
 /** Parse the retention field; null when empty, non-numeric or outside the backend bounds. */

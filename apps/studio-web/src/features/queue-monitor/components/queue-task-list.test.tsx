@@ -66,7 +66,7 @@ describe("QueueTaskList", () => {
 
     fireEvent.click(screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` }));
     expect(onAction).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Xác nhận huỷ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận hủy" }));
     expect(onAction).toHaveBeenLastCalledWith(task.id, "cancel");
   });
 
@@ -96,7 +96,7 @@ describe("QueueTaskList", () => {
     fireEvent.click(cancel);
 
     const dialog = screen.getByRole("alertdialog", {
-      name: `Xác nhận huỷ tác vụ ${task.id}`,
+      name: `Xác nhận hủy tác vụ ${task.id}`,
     });
     expect(dialog).toHaveAccessibleDescription(/Huỷ tác vụ này\?/);
     expect(screen.getByRole("button", { name: "Giữ tác vụ" })).toHaveFocus();
@@ -223,7 +223,7 @@ describe("QueueTaskList", () => {
       expect(screen.queryByRole("button", { name: `Tiếp tục tác vụ ${task.id}` })).toBeNull();
 
       fireEvent.click(screen.getByRole("button", { name: `Huỷ tác vụ ${task.id}` }));
-      fireEvent.click(screen.getByRole("button", { name: "Xác nhận huỷ" }));
+      fireEvent.click(screen.getByRole("button", { name: "Xác nhận hủy" }));
       expect(onAction).toHaveBeenCalledWith(task.id, "cancel");
     });
 

@@ -11,7 +11,7 @@ from muse_orchestrator.core.security import SecretVault, vault
 from muse_orchestrator.providers.base import ErrorCategory, ProviderFailure
 from muse_orchestrator.providers.mock_provider import MockVideoProvider
 
-from muse_orchestrator.application.services import ApplicationError
+from muse_orchestrator.application.services import ApplicationError, require_mock_provider_allowed
 from muse_orchestrator.application.system_service import write_audit
 from muse_orchestrator.core.config import SecretRedactor
 from muse_orchestrator.infrastructure.repositories import StudioRepository
@@ -189,6 +189,9 @@ class ConnectionAccountService:
         if account is None:
             raise ApplicationError(404, "Connection account not found.")
         connection = await self._require_connection(account.connection_id)
+
+        if connection.provider_type == "mock":
+            require_mock_provider_allowed()
 
         raw_api_key = self.secret_vault.decrypt(account.encrypted_api_key)
         raw_proxy_url = self.secret_vault.decrypt(account.encrypted_proxy_url)

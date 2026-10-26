@@ -22,14 +22,11 @@ import { TakeMedia } from "@/components/shared/take-media";
 import type { ClipLayout, DraftClip } from "@/features/timeline-editor/clip-draft";
 import { transitionFor } from "@/features/timeline-editor/clip-draft";
 import i18n from "@/lib/i18n";
+import { formatSeconds } from "@/lib/i18n/formatters";
 import { cn } from "@/lib/utils";
 
 /** Clips only move along the track. */
 const lockToHorizontalAxis: Modifier = ({ transform }) => ({ ...transform, y: 0 });
-
-function formatSeconds(value: number): string {
-  return `${Number(value.toFixed(2))}s`;
-}
 
 function clipLabel(clip: DraftClip | undefined, position: number): string {
   return clip
@@ -252,7 +249,7 @@ function SortableClip({
         <span
           aria-hidden="true"
           title={`${t("clipInspector.crossDissolve")} ${formatSeconds(clip.transitionDurationSeconds)}`}
-          className="pointer-events-none absolute top-1/2 -left-2.5 z-20 grid size-[18px] -translate-y-1/2 place-items-center rounded bg-selection text-xs leading-none font-bold text-slate-950 shadow"
+          className="pointer-events-none absolute top-1/2 -left-2.5 z-20 grid size-[18px] -translate-y-1/2 place-items-center rounded bg-selection text-xs leading-none font-bold text-selection-foreground shadow"
         >
           ◆
         </span>

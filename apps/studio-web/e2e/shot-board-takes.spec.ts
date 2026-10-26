@@ -353,6 +353,46 @@ test("selects a take from the A/B compare and reports re-pointed downstream shot
   for (const request of requests) expect(request.pathname.startsWith("/api/")).toBe(true);
 });
 
+test("Escape in the A/B compare and the flag form keeps the shot workspace open", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto("/projects/test-project/shot-board");
+
+  await openTakes(page, "Shot 1 · Hero enters");
+  const workspace = page.getByTestId("shot-workspace-shot-1");
+  await expect(workspace).toBeVisible();
+  const panel = page.getByTestId("shot-take-review-shot-1");
+
+  const compareToggle = panel.getByRole("button", { name: /^(?:Compare A\/B|So sánh A\/B)$/ });
+  await compareToggle.click();
+  await panel.getByRole("checkbox", { name: /^(?:Compare|So sánh) Take 1$/ }).check();
+  await panel.getByRole("checkbox", { name: /^(?:Compare|So sánh) Take 2$/ }).check();
+  await panel.getByRole("button", { name: /^(?:Open compare|Mở so sánh)$/ }).click();
+  const compareDialog = page.getByRole("dialog");
+  await expect(compareDialog.getByTestId("take-compare")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(compareDialog).toBeHidden();
+  await expect(workspace).toBeVisible();
+
+  // The inline flag form, with focus on a non-editable control so only the form owns Escape.
+  await panel.getByRole("button", { name: /^(?:Show|Xem) Take 2$/ }).click();
+  await panel
+    .getByRole("button", { name: /^(?:Flag continuity on|Gắn cờ continuity cho) Take 2$/ })
+    .click();
+  const form = panel.getByTestId("continuity-flag-form-take-2");
+  await expect(form).toBeVisible();
+  await form.getByRole("button", { name: /^(?:Cancel|Hủy)$/ }).focus();
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+  await expect(workspace).toBeVisible();
+  await expect(page).not.toHaveURL(/layout=board/);
+
+  // Control: with nothing open, the same key does close the workspace to the storyboard.
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/layout=board/);
+});
+
 test("flags continuity with regenerate after confirmation and links to the Generation Queue", async ({
   page,
 }) => {
@@ -387,7 +427,7 @@ test("flags continuity with regenerate after confirmation and links to the Gener
     .check();
   await form.getByRole("button", { name: /^(?:Flag and regenerate|Gắn cờ và sinh lại)$/ }).click();
 
-  const confirm = form.getByRole("alertdialog");
+  const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText(
     /Mock provider \(no provider cost\)|Provider mock \(không tốn chi phí provider\)/,
   );

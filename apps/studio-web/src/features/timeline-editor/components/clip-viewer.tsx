@@ -1,12 +1,12 @@
 import { ImageIcon, Play } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AspectStage } from "@/components/shared/aspect-stage";
 import { TakeMedia } from "@/components/shared/take-media";
 import { Button } from "@/components/ui/button";
 import type { DraftClip } from "@/features/timeline-editor/clip-draft";
 import { formatTimecode } from "@/features/timeline-editor/timecode";
 import { useMediaAspect } from "@/lib/media/aspect";
-import { cn } from "@/lib/utils";
 
 const FRAME_MAX_BYTES = 20 * 1024 * 1024;
 const VIDEO_MAX_BYTES = 200 * 1024 * 1024;
@@ -37,18 +37,11 @@ export function ClipViewer({ clip, index, startSeconds, fps, frameAssetId }: Cli
       className="flex min-h-0 flex-col items-center justify-center gap-3"
       data-testid="clip-viewer"
     >
-      <div
-        className={cn(
-          "relative flex max-w-full items-center justify-center",
-          aspect.portrait ? "h-[min(52vh,520px)] lg:h-full lg:max-h-[calc(100%-3rem)]" : "w-full",
-        )}
-        style={aspect.portrait ? undefined : { aspectRatio: aspect.ratio }}
-      >
+      {/* The stage fits the largest frame of the project's ratio into this box (1:1, 9:16, 21:9
+          included); below lg the box has its own height because the section is content-sized. */}
+      <AspectStage ratio={aspect.ratio} className="h-[min(52dvh,26rem)] w-full lg:h-auto lg:flex-1">
         {!clip ? (
-          <div
-            className="flex h-full items-center justify-center rounded-xl border border-white/10 bg-media-well p-6 text-center text-xs text-white/60"
-            style={{ aspectRatio: aspect.ratio }}
-          >
+          <div className="flex size-full items-center justify-center rounded-xl border border-white/10 bg-media-well p-6 text-center text-xs text-white/60">
             {t("viewer.noClip")}
           </div>
         ) : playing && clip.assetId ? (
@@ -57,6 +50,7 @@ export function ClipViewer({ clip, index, startSeconds, fps, frameAssetId }: Cli
             label={t("trackClip.sourceVideo", { n: index + 1 })}
             maxBytes={VIDEO_MAX_BYTES}
             variant="hero"
+            fill
             still={false}
           />
         ) : (
@@ -65,6 +59,7 @@ export function ClipViewer({ clip, index, startSeconds, fps, frameAssetId }: Cli
             label={t("trackClip.frame", { n: index + 1 })}
             maxBytes={FRAME_MAX_BYTES}
             variant="hero"
+            fill
             still
             emptyText={t("viewer.noFrame")}
           />
@@ -74,7 +69,7 @@ export function ClipViewer({ clip, index, startSeconds, fps, frameAssetId }: Cli
             {t("viewer.clip", { n: index + 1, start: formatTimecode(startSeconds, fps) })}
           </span>
         )}
-      </div>
+      </AspectStage>
       {clip?.assetId && (
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Button

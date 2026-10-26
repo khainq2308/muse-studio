@@ -97,7 +97,9 @@
     "title": "Đã xảy ra sự cố khi tải trang",
     "description": "Đã xảy ra lỗi bất ngờ trong quá trình hiển thị giao diện.",
     "retry": "Thử lại",
-    "returnHome": "Về trang Tổng quan"
+    "returnHome": "Về trang Tổng quan",
+    "chunkDescription": "Không tải được một phần của ứng dụng, thường do vừa có phiên bản mới. Hãy tải lại trang để tiếp tục.",
+    "reload": "Tải lại trang"
   },
   "theme": {
     "label": "Giao diện",
@@ -133,7 +135,7 @@
       "failed": "{{count}} lỗi",
       "pillLabel": "Mở hàng đợi sinh media: {{status}}",
       "title": "Hàng đợi",
-      "description": "Tác vụ mới nhất của từng shot. Trả lời câu hỏi và tạm dừng, huỷ tác vụ trên trang hàng đợi.",
+      "description": "Tác vụ mới nhất của từng shot. Trả lời câu hỏi và tạm dừng, hủy tác vụ trên trang hàng đợi.",
       "openPage": "Mở trang hàng đợi",
       "groups": {
         "needsInput": "Cần bạn",
@@ -157,7 +159,7 @@
         "succeeded": "Thành công",
         "failed": "Thất bại",
         "poll_timeout": "Hết thời gian",
-        "canceled": "Đã huỷ"
+        "canceled": "Đã hủy"
       }
     },
     "session": {
@@ -176,7 +178,7 @@
     "succeeded": "Thành công",
     "failed": "Thất bại",
     "poll_timeout": "Hết thời gian",
-    "canceled": "Đã huỷ",
+    "canceled": "Đã hủy",
     "unknown": "Trạng thái không xác định ({{state}})",
     "empty": "trống"
   },
@@ -194,5 +196,29 @@
     "loadingPreview": "Đang tải bản xem trước...",
     "unsupportedType": "Không xem trước được loại media này ({{type}}).",
     "unknownType": "không rõ"
+  },
+  "leaveGuard": {
+    "title": "Bỏ các thay đổi chưa lưu?",
+    "body": "Bạn có thay đổi chưa lưu. Nếu rời đi bây giờ, các thay đổi sẽ bị bỏ.",
+    "confirm": "Bỏ thay đổi và rời đi",
+    "shotEditTitle": "Bỏ các chỉnh sửa shot?",
+    "shotEditBody": "Trình chỉnh sửa shot có thay đổi chưa lưu. Nếu tiếp tục, các thay đổi sẽ bị bỏ.",
+    "shotEditConfirm": "Bỏ thay đổi và tiếp tục"
+  },
+  "projectRoute": {
+    "loading": "Đang tải dự án…",
+    "notFoundTitle": "Không tìm thấy dự án",
+    "notFoundMessage": "Không có dự án nào có ID \"{{projectId}}\", hoặc dự án đã bị xoá."
+  },
+  "shortcuts": {
+    "title": "Phím tắt",
+    "languageFailed": "Không đổi được ngôn ngữ. Hãy thử lại.",
+    "items": {
+      "palette": "Mở bảng lệnh",
+      "generate": "Sinh take cho shot đang mở",
+      "save": "Lưu thay đổi ở stage Dựng",
+      "escape": "Đóng hộp thoại hoặc thoát khỏi ô nhập",
+      "rail": "Duyệt danh sách shot bên trái"
+    }
   }
 }

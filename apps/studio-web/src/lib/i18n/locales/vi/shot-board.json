@@ -31,7 +31,8 @@
     "flag": "lưu cờ continuity",
     "load": "tải danh sách take",
     "compare": "so sánh các take",
-    "preview": "tải bản xem trước"
+    "preview": "tải bản xem trước",
+    "retryFailed": "thử lại các shot lỗi"
   },
   "layout": {
     "label": "Chế độ xem",
@@ -61,7 +62,9 @@
     "hiddenByFilter": "{{shot}} đang mở nhưng bị ẩn bởi bộ lọc \"{{filter}}\".",
     "noMatch": "Không có shot nào khớp bộ lọc \"{{filter}}\".",
     "selectedFrame": "Frame cuối của take đã chọn – {{label}}",
-    "sceneNumber": "Cảnh {{number}}"
+    "sceneNumber": "Cảnh {{number}}",
+    "skipToWorkspace": "Chuyển tới vùng làm việc",
+    "unsavedDraft": "Nháp chưa lưu"
   },
   "storyboard": {
     "noMatch": "Không có shot nào khớp bộ lọc này.",
@@ -456,7 +459,11 @@
     "refreshAndRetry": "{{reason}}. Hãy làm mới và thử lại.",
     "flagOutcomeUnknown": "Kết quả chưa xác định: cờ continuity và tác vụ sinh lại có thể đã được tạo. Hãy kiểm tra Hàng đợi sinh media và làm mới danh sách take trước khi thử lại, nếu không có thể bắt đầu thêm một lượt sinh nữa.",
     "flagRefusedRegen": "Yêu cầu sinh lại bị từ chối: {{message}}. Cờ continuity có thể đã được lưu; hãy làm mới danh sách take để kiểm tra trước khi thử lại.",
-    "shotNotFound": "Shot này không còn tồn tại trong dự án. Hãy làm mới danh sách shot."
+    "shotNotFound": "Shot này không còn tồn tại trong dự án. Hãy làm mới danh sách shot.",
+    "retryFailedFailed": "Không thể thử lại các shot lỗi: {{message}}",
+    "retryPreconditionFailed": "Chưa có tác vụ nào được tạo vì một số shot không thể đưa vào hàng đợi:",
+    "retryPartiallyApplied_one": "Đã tạo {{count}} tác vụ trước khi dừng ({{message}}). Đừng chạy lại cả đợt; hãy kiểm tra hàng đợi.",
+    "retryPartiallyApplied_other": "Đã tạo {{count}} tác vụ trước khi dừng ({{message}}). Đừng chạy lại cả đợt; hãy kiểm tra hàng đợi."
   },
   "composer": {
     "actionLabel": "Mô tả hành động của shot",
@@ -468,7 +475,12 @@
     "tooLong": "Mô tả hành động tối đa {{max}} ký tự.",
     "editorOpen": "Trình sửa shot đang mở: lưu hoặc đóng nó để sinh take từ đây.",
     "confirmOpen": "Đang chờ xác nhận sinh take với mô tả này.",
-    "willSave": "Mô tả này sẽ được lưu vào shot (và prompt được biên dịch lại) trước khi sinh."
+    "willSave": "Mô tả này sẽ được lưu vào shot (và prompt được biên dịch lại) trước khi sinh.",
+    "chips": {
+      "duration": "Thời lượng shot. Đổi trong trình chỉnh sửa shot (thẻ Chi tiết).",
+      "aspect": "Định dạng đầu ra, đặt trong cài đặt dự án.",
+      "firstFrame": "Nguồn của khung hình đầu tiên của shot này."
+    }
   },
   "studio": {
     "scene": "Cảnh {{number}}",
@@ -490,5 +502,72 @@
     "eyebrow": "Storyboard · {{count}} shot · {{seconds}}",
     "title": "Shot",
     "dock": "{{count}} shot chưa có take · {{blocked}} bị chặn sẽ được bỏ qua"
+  },
+  "labels": {
+    "shotSize": {
+      "wide": "Toàn cảnh",
+      "wide_shot": "Toàn cảnh",
+      "extreme_wide": "Toàn cảnh rộng",
+      "extreme_wide_shot": "Toàn cảnh rộng",
+      "long_shot": "Viễn cảnh",
+      "full": "Toàn thân",
+      "full_shot": "Toàn thân",
+      "medium": "Trung cảnh",
+      "medium_shot": "Trung cảnh",
+      "medium_wide": "Trung cảnh rộng",
+      "medium_wide_shot": "Trung cảnh rộng",
+      "medium_close_up": "Cận trung",
+      "close_up": "Cận cảnh",
+      "extreme_close_up": "Đặc tả",
+      "over_the_shoulder": "Qua vai",
+      "pov": "Góc nhìn nhân vật",
+      "establishing": "Thiết lập",
+      "establishing_shot": "Cảnh thiết lập",
+      "two_shot": "Hai nhân vật"
+    },
+    "cameraMotion": {
+      "static": "Cố định",
+      "pan": "Lia ngang",
+      "pan_left": "Lia trái",
+      "pan_right": "Lia phải",
+      "tilt": "Lia dọc",
+      "tilt_up": "Lia lên",
+      "tilt_down": "Lia xuống",
+      "dolly": "Dolly",
+      "dolly_in": "Dolly tiến",
+      "dolly_out": "Dolly lùi",
+      "tracking": "Bám theo",
+      "tracking_shot": "Bám theo",
+      "handheld": "Cầm tay",
+      "zoom": "Zoom",
+      "zoom_in": "Zoom vào",
+      "zoom_out": "Zoom ra",
+      "crane": "Cần cẩu",
+      "orbit": "Xoay quanh",
+      "push_in": "Đẩy vào",
+      "pull_out": "Kéo ra"
+    }
+  },
+  "retryFailed": {
+    "open": "Thử lại shot lỗi ({{count}})",
+    "title_one": "Thử lại {{count}} shot lỗi?",
+    "title_other": "Thử lại {{count}} shot lỗi?",
+    "model": "Mô hình:",
+    "modelNote": "áp dụng cho mọi shot thử lại, thay cho mô hình của lần sinh trước.",
+    "notVideo": "Thử lại shot lỗi chỉ xuất video. Hãy chuyển đầu ra sang Video trong Cài đặt sinh media.",
+    "noModel": "Nhập model ID trong Cài đặt sinh media trước khi thử lại.",
+    "quota": "Mỗi shot thử lại tạo một tác vụ mới và có thể tốn quota của provider. Các shot đã sinh thành công không bị ảnh hưởng.",
+    "noConnection": "Hãy chọn một kết nối trong Cài đặt sinh media trước khi thử lại.",
+    "confirm": "Xác nhận và thử lại",
+    "cancel": "Hủy",
+    "retrying": "Đang thử lại…",
+    "close": "Đóng",
+    "summary_one": "Đã đưa {{count}} tác vụ thử lại vào hàng đợi.",
+    "summary_other": "Đã đưa {{count}} tác vụ thử lại vào hàng đợi.",
+    "none": "Không có tác vụ nào được tạo: backend không tìm thấy shot lỗi nào để thử lại.",
+    "notRetried_one": "{{count}} shot lỗi không được thử lại.",
+    "notRetried_other": "{{count}} shot lỗi không được thử lại.",
+    "refusedShots": "Shot bị từ chối",
+    "resultTitle": "Kết quả thử lại"
   }
 }

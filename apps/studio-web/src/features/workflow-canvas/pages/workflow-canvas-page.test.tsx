@@ -222,6 +222,23 @@ describe("WorkflowCanvasPage", () => {
     await waitFor(() => expect(requestsTo(fetchMock, "POST", BASE)).toHaveLength(2));
   });
 
+  it("shows a failed replace inside the confirmation instead of behind its overlay", async () => {
+    mockApi([{ method: "POST", path: BASE, status: 201, body: createdWorkflow }]);
+    renderPage();
+    await createWorkflow();
+
+    // The replacement is now rejected by the server.
+    mockApi([{ method: "POST", path: BASE, status: 422, body: { detail: "Name is too long." } }]);
+    fireEvent.click(screen.getByRole("button", { name: "Tạo một workflow mới" }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Tạo và thay thế" }),
+    );
+
+    const alert = await within(screen.getByRole("alertdialog")).findByRole("alert");
+    expect(alert).toHaveTextContent("Không thể tạo workflow: Name is too long.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
   it("runs from the selected node with run_mode from_here and its start_node_id", async () => {
     const fetchMock = mockApi([
       { method: "POST", path: BASE, status: 201, body: createdWorkflow },

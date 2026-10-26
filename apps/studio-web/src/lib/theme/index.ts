@@ -2,8 +2,18 @@ import type { ResolvedTheme, ThemePreference } from "@/lib/theme/storage";
 
 const LIGHT_QUERY = "(prefers-color-scheme: light)";
 
-/** Browser chrome colour per theme; mirrors `--background` in styles/globals.css. */
-const THEME_COLOR: Record<ResolvedTheme, string> = { dark: "#07080a", light: "#e9ebee" };
+/**
+ * Fallback browser chrome colour per theme. The live value is read from the `--background` token
+ * in styles/globals.css (the single source); these constants only apply where computed styles are
+ * unavailable. The CSP forbids inline scripts, so the static `<meta name="theme-color">` in
+ * index.html cannot read the token before the bundle runs.
+ */
+const THEME_COLOR_FALLBACK: Record<ResolvedTheme, string> = { dark: "#07080a", light: "#e9ebee" };
+
+function themeColor(theme: ResolvedTheme): string {
+  const live = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
+  return live || THEME_COLOR_FALLBACK[theme];
+}
 
 export function systemTheme(): ResolvedTheme {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "dark";
@@ -20,7 +30,7 @@ export function applyTheme(theme: ResolvedTheme): void {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor(theme));
 }
 
 /** Notify when the OS appearance changes; returns an unsubscribe function. */

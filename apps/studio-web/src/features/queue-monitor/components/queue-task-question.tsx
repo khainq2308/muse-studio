@@ -11,6 +11,7 @@ import {
   type QueueTaskReply,
 } from "@/features/queue-monitor/state";
 import { useTranslation } from "react-i18next";
+import { formatDateTime } from "@/lib/i18n/formatters";
 import { cn } from "@/lib/utils";
 
 interface QueueTaskQuestionProps {
@@ -72,7 +73,7 @@ export function QueueTaskQuestion({
           {askedAt ? (
             <>
               {t("question.askedAt")}{" "}
-              <time dateTime={askedAt.toISOString()}>{askedAt.toLocaleString()}</time>
+              <time dateTime={askedAt.toISOString()}>{formatDateTime(askedAt)}</time>
             </>
           ) : (
             t("question.askedUnknown")

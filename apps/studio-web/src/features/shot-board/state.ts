@@ -15,6 +15,7 @@ export type EnqueuedTask = components["schemas"]["EnqueuedQueueTaskOut"];
 export type GenerationTaskType = EnqueueTaskRequest["task_type"];
 export type BatchLaunchRequest = components["schemas"]["BatchLaunchIn"];
 export type BatchLaunchResult = components["schemas"]["BatchLaunchOut"];
+export type RetryFailedResult = components["schemas"]["RetryFailedTasksOut"];
 export type BatchWarning = components["schemas"]["BatchWarningOut"];
 export type Connection = components["schemas"]["ConnectionOut"];
 
@@ -429,4 +430,89 @@ export function generationErrorMessage(error: unknown, action: "enqueue" | "batc
     return i18n.t("shot-board:errors.batchDispatchUnavailable", { batch, message: error.message });
   }
   return i18n.t(errorKey, { message: error.message });
+}
+
+/** Why "Retry failed shots" cannot be confirmed yet (the same gates as the batch launch). */
+export type RetryFailedBlockedReason = "noConnection" | "notVideo" | "noModel";
+
+/**
+ * Retry-failed always sends the generation settings' connection AND model, so the retry is
+ * never run with a model that belongs to another gateway. It only produces video.
+ */
+export function retryFailedBlockedReason(input: {
+  connection: Connection | undefined;
+  modelId: string;
+  taskType: GenerationTaskType;
+}): RetryFailedBlockedReason | null {
+  if (!input.connection) return "noConnection";
+  if (input.taskType !== "video") return "notVideo";
+  if (!input.modelId.trim()) return "noModel";
+  return null;
+}
+
+/** A shot the retry-failed endpoint refused (`detail.shots[]` of a 422). */
+export interface RetryShotError {
+  shotId: string;
+  message: string;
+}
+
+export interface RetryFailedFeedback {
+  message: string;
+  /** Per-shot refusals; empty unless the backend listed them. */
+  shotErrors: RetryShotError[];
+}
+
+/**
+ * Operator-facing feedback for a failed `POST .../batch/retry-failed`. A 422
+ * `retry_precondition_failed` lists the refused shots (nothing was enqueued); a 422
+ * `retry_partially_applied` means some tasks were already created and published.
+ */
+export function retryFailedFeedback(error: unknown): RetryFailedFeedback {
+  if (!(error instanceof ApiError)) {
+    const message = error instanceof Error ? error.message : "";
+    return {
+      message: i18n.t("shot-board:errors.retryFailedFailed", {
+        message: message || i18n.t("shot-board:errors.unknownError"),
+      }),
+      shotErrors: [],
+    };
+  }
+  const action = i18n.t("shot-board:actions.retryFailed");
+  if (error.status === 401) {
+    return {
+      message: i18n.t("common:errors.actionTokenRejected", { action }),
+      shotErrors: [],
+    };
+  }
+  if (error.status === 403) {
+    return {
+      message: i18n.t("common:errors.actionPermissionDenied", { action }),
+      shotErrors: [],
+    };
+  }
+  const detail = isRecord(error.detail) ? error.detail : null;
+  if (error.status === 422 && detail?.code === "retry_precondition_failed") {
+    const shotErrors = Array.isArray(detail.shots)
+      ? detail.shots.flatMap((item): RetryShotError[] =>
+          isRecord(item) && typeof item.shot_id === "string" && typeof item.message === "string"
+            ? [{ shotId: item.shot_id, message: item.message }]
+            : [],
+        )
+      : [];
+    return { message: i18n.t("shot-board:errors.retryPreconditionFailed"), shotErrors };
+  }
+  if (error.status === 422 && detail?.code === "retry_partially_applied") {
+    const created = Array.isArray(detail.new_task_ids) ? detail.new_task_ids.length : 0;
+    return {
+      message: i18n.t("shot-board:errors.retryPartiallyApplied", {
+        count: created,
+        message: error.message,
+      }),
+      shotErrors: [],
+    };
+  }
+  return {
+    message: i18n.t("shot-board:errors.retryFailedFailed", { message: error.message }),
+    shotErrors: [],
+  };
 }

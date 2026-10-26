@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from sqlalchemy import delete, func, select
+from datetime import datetime, timezone
+
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from muse_orchestrator.models.domain import (
@@ -38,6 +40,15 @@ from muse_orchestrator.models.domain import (
     TimelineSequenceRecord,
     TimelineTrackRecord,
 )
+
+
+class ExportJobStateConflict(Exception):
+    """An export job's stored state no longer matches what the writer expected."""
+
+    def __init__(self, export_id: str, current_state: ExportJobState | None) -> None:
+        super().__init__(f"Export {export_id} is no longer in the expected state.")
+        self.export_id = export_id
+        self.current_state = current_state
 
 
 class StudioRepository:
@@ -110,6 +121,12 @@ class StudioRepository:
     async def create_export_result(
         self, asset: Asset, job: ExportJobRecord
     ) -> ExportJobRecord:
+        """Store the verified output asset and the SUCCEEDED job in one transaction.
+
+        Raises ``ExportJobStateConflict`` (nothing written) when the job is no longer
+        RUNNING, e.g. it was canceled while the render finished.
+        """
+        await self._guard_export_state(job.id, (ExportJobState.RUNNING,))
         self.session.add_all([asset, job])
         await self.session.commit()
         await self.session.refresh(job)
@@ -117,6 +134,54 @@ class StudioRepository:
 
     async def get_export_job(self, export_id: str) -> ExportJobRecord | None:
         return await self.session.get(ExportJobRecord, export_id)
+
+    async def get_export_job_state(self, export_id: str) -> ExportJobState | None:
+        """Current stored state read straight from the database (never the identity map)."""
+        result = await self.session.execute(
+            select(ExportJobRecord.state)
+            .where(ExportJobRecord.id == export_id)
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
+
+    async def _guard_export_state(
+        self, export_id: str, expected_states: tuple[ExportJobState, ...]
+    ) -> None:
+        """Take the row's write lock only if its state is still one of ``expected_states``.
+
+        The no-op ``SET state = state`` runs inside the caller's transaction, so a concurrent
+        cancel either committed first (this raises) or waits and then fails its own guarded
+        UPDATE; exactly one of the two terminal writes wins.
+        """
+        with self.session.no_autoflush:
+            result = await self.session.execute(
+                update(ExportJobRecord)
+                .where(ExportJobRecord.id == export_id, ExportJobRecord.state.in_(expected_states))
+                .values(state=ExportJobRecord.state)
+                .execution_options(synchronize_session=False)
+            )
+        if result.rowcount == 0:
+            await self.session.rollback()
+            raise ExportJobStateConflict(export_id, await self.get_export_job_state(export_id))
+
+    async def cancel_export_job(self, export_id: str, *, message: str) -> bool:
+        """Atomically move a QUEUED/RUNNING export to CANCELED; False when it is not active."""
+        result = await self.session.execute(
+            update(ExportJobRecord)
+            .where(
+                ExportJobRecord.id == export_id,
+                ExportJobRecord.state.in_((ExportJobState.QUEUED, ExportJobState.RUNNING)),
+            )
+            .values(
+                state=ExportJobState.CANCELED,
+                error_message_redacted=message,
+                finished_at=datetime.now(timezone.utc),
+            )
+            .execution_options(synchronize_session=False)
+        )
+        await self.session.commit()
+        self.session.expire_all()
+        return result.rowcount > 0
 
     async def list_project_export_jobs(
         self, project_id: str, *, limit: int = 20
@@ -219,7 +284,19 @@ class StudioRepository:
         )
         return clips, tracks, exports
 
-    async def update_export_job(self, job: ExportJobRecord) -> ExportJobRecord:
+    async def update_export_job(
+        self,
+        job: ExportJobRecord,
+        *,
+        expected_states: tuple[ExportJobState, ...] | None = None,
+    ) -> ExportJobRecord:
+        """Persist ``job``; with ``expected_states`` only if the stored state still matches.
+
+        A mismatch raises ``ExportJobStateConflict`` and discards the pending changes, so a
+        worker can never overwrite a state (for example CANCELED) set by another process.
+        """
+        if expected_states is not None:
+            await self._guard_export_state(job.id, expected_states)
         self.session.add(job)
         await self.session.commit()
         await self.session.refresh(job)

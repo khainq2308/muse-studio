@@ -27,12 +27,12 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-40 px-3 pt-3">
-        <div className="glass mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 rounded-2xl p-2 md:h-14 md:flex-nowrap md:py-0">
+      <header className="sticky top-0 z-40 px-3 pt-(--app-header-pt)">
+        <div className="glass mx-auto flex max-w-(--app-max-w) flex-wrap items-center gap-2 rounded-2xl p-2 md:h-(--app-header-h) md:flex-nowrap md:py-0">
           <Link
             to="/"
             aria-label={t("shell.home")}
-            className="flex shrink-0 items-center gap-2.5 rounded-xl px-1.5 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="flex shrink-0 items-center gap-2.5 rounded-xl px-1.5 py-1 focus-ring"
           >
             <span
               aria-hidden="true"
@@ -65,7 +65,7 @@ export function AppShell() {
               aria-label={t("shell.command.open")}
               aria-keyshortcuts="Meta+K Control+K"
               data-testid="command-palette-trigger"
-              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring"
             >
               <Search className="size-4" aria-hidden="true" />
               <kbd className="hidden rounded-md border border-border px-1.5 py-0.5 font-mono text-xs xl:inline">
@@ -81,7 +81,7 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-12 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-(--app-max-w) px-4 pt-(--app-main-pt) pb-(--app-main-pb) sm:px-6 lg:px-8">
         <Outlet />
       </main>
 

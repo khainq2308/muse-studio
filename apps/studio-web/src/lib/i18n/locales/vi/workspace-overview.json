@@ -32,11 +32,37 @@
       "detail": "Các tác vụ đang trong hàng đợi hoặc đang chạy. Theo dõi tiến trình trong hàng đợi.",
       "action": "Mở Hàng đợi sinh media"
     },
+    "fixConnection": {
+      "title": "Sửa kết nối trước khi sinh media",
+      "detail": "Hiện không có kết nối dùng được nên việc sinh media sẽ thất bại. Hãy kiểm tra tình trạng và thông tin xác thực của kết nối.",
+      "action": "Mở Kết nối"
+    },
     "assemble": {
       "title": "Dựng và xuất video",
       "detail": "Mọi shot đều đã chọn take. Dựng timeline và xuất file video MP4.",
       "action": "Mở Timeline & Xuất video"
-    }
+    },
+    "answerQuestion": {
+      "title": "Trả lời {{count}} câu hỏi của provider",
+      "detail": "Provider đang chờ câu trả lời của bạn trước khi tiếp tục.",
+      "action": "Mở Hàng đợi sinh media"
+    },
+    "waitExport": {
+      "title": "{{count}} lượt xuất đang render",
+      "detail": "File MP4 đang được render và kiểm tra. Theo dõi trong stage Xuất.",
+      "action": "Mở stage Xuất"
+    },
+    "deliver": {
+      "title": "Tải MP4 của bạn",
+      "detail": "Đã có bản xuất được kiểm tra. Xem trước và tải về, hoặc xuất lại.",
+      "action": "Mở stage Xuất"
+    },
+    "exportFailed": {
+      "title": "Lượt xuất chưa hoàn tất",
+      "detail": "Chưa có lượt xuất nào của dự án này thành công. Mở stage Xuất để xem lý do và thử lại.",
+      "action": "Mở stage Xuất"
+    },
+    "connectionHint": "Có kết nối cần xử lý nên việc sinh media có thể thất bại. Hãy kiểm tra Kết nối trước."
   },
   "checkingProgress": "Đang kiểm tra tiến độ...",
   "retryProgress": "Thử tải lại tiến độ của {{name}}",

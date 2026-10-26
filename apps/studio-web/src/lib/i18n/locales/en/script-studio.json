@@ -91,8 +91,7 @@
       "outlineSceneCount_other": "{{count}} Scenes",
       "outlineDisclaimer": "Local outline preview — not analyzer output. The server analyzer reports detected scenes after import.",
       "noHeadingsTitle": "No scene headings found yet",
-      "noHeadingsBefore": "Paste your screenplay or click ",
-      "noHeadingsAfter": " to preview its scene headings here.",
+      "noHeadings": "Paste your screenplay or click <sample>{{sample}}</sample> to preview its scene headings here.",
       "beforeFirstScene": "Before first scene",
       "keyElements": {
         "title": "Key Elements Tracked",

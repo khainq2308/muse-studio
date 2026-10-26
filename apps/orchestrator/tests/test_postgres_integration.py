@@ -65,18 +65,21 @@ from starlette.requests import Request  # noqa: E402
 
 from muse_orchestrator.core.config import settings  # noqa: E402
 from muse_orchestrator.core.database import _run_alembic_upgrade, get_db  # noqa: E402
-from muse_orchestrator.infrastructure.repositories import StudioRepository  # noqa: E402
+from muse_orchestrator.infrastructure.repositories import ExportJobStateConflict, StudioRepository  # noqa: E402
 from muse_orchestrator.main import app, is_unique_violation  # noqa: E402
 from muse_orchestrator.models import schema_baseline_v1 as baseline  # noqa: E402
 from muse_orchestrator.models.domain import (  # noqa: E402
     Base,
     GenerationDispatchLeaseRecord,
     GenerationTaskRecord,
+    ExportJobRecord,
+    ExportJobState,
     Project,
     ProviderConnection,
     QueueTaskState,
     ShotRecord,
     StoryBibleEntry,
+    TimelineSequenceRecord,
     WorkflowDefinition,
     WorkflowVersion,
 )
@@ -885,3 +888,93 @@ async def test_pg_batch_launch_overlong_model_id_is_rejected_with_422(
             select(func.count(GenerationTaskRecord.id)).where(GenerationTaskRecord.project_id == project_id)
         )).scalar_one()
     assert tasks == 0
+
+
+# --- export job terminal-state race (cancel vs. success) --------------------------------
+
+
+async def _seed_running_export(maker: async_sessionmaker[AsyncSession]) -> str:
+    suffix = uuid.uuid4().hex[:8]
+    async with maker() as db:
+        db.add(Project(id=f"prj_{suffix}", name="Export race"))
+        await db.flush()
+        db.add(TimelineSequenceRecord(id=f"seq_{suffix}", project_id=f"prj_{suffix}"))
+        await db.flush()
+        db.add(ExportJobRecord(
+            id=f"exp_{suffix}", project_id=f"prj_{suffix}", sequence_id=f"seq_{suffix}",
+            state=ExportJobState.RUNNING,
+        ))
+        await db.commit()
+    return f"exp_{suffix}"
+
+
+async def _stored_export_state(maker: async_sessionmaker[AsyncSession], export_id: str) -> ExportJobState:
+    async with maker() as db:
+        return (
+            await db.execute(select(ExportJobRecord.state).where(ExportJobRecord.id == export_id))
+        ).scalar_one()
+
+
+async def _wait_for_blocked_export_update(maker: async_sessionmaker[AsyncSession]) -> None:
+    """Return once a backend is waiting on a row lock inside an UPDATE of export_jobs."""
+    async def poll() -> None:
+        while True:
+            async with maker() as observer:
+                waiting = (
+                    await observer.execute(text(
+                        "SELECT count(*) FROM pg_stat_activity "
+                        "WHERE wait_event_type = 'Lock' AND query ILIKE 'UPDATE export_jobs%'"
+                    ))
+                ).scalar_one()
+            if waiting:
+                return
+            await asyncio.sleep(0.05)
+
+    await asyncio.wait_for(poll(), RACE_TIMEOUT_SECONDS)
+
+
+async def test_pg_cancel_blocked_behind_the_success_guard_loses_to_the_success_write(
+    maker: async_sessionmaker[AsyncSession],
+) -> None:
+    """READ COMMITTED: the worker's guarded no-op UPDATE holds the row lock; a concurrent
+    cancel waits, then re-evaluates ``state IN (QUEUED, RUNNING)`` against the committed
+    SUCCEEDED row and affects nothing. Exactly one terminal write wins."""
+    export_id = await _seed_running_export(maker)
+
+    async with maker() as worker_session:
+        worker = StudioRepository(worker_session)
+        await worker._guard_export_state(export_id, (ExportJobState.RUNNING,))  # lock held
+
+        async def cancel() -> bool:
+            async with maker() as cancel_session:
+                return await StudioRepository(cancel_session).cancel_export_job(export_id, message="canceled")
+
+        cancel_task = asyncio.create_task(cancel())
+        await _wait_for_blocked_export_update(maker)  # the cancel is really waiting on the lock
+        assert not cancel_task.done()
+
+        job = await worker_session.get(ExportJobRecord, export_id)
+        assert job is not None
+        job.state = ExportJobState.SUCCEEDED
+        await worker_session.commit()
+
+        assert await asyncio.wait_for(cancel_task, RACE_TIMEOUT_SECONDS) is False
+    assert await _stored_export_state(maker, export_id) == ExportJobState.SUCCEEDED
+
+
+async def test_pg_success_after_a_committed_cancel_is_refused(
+    maker: async_sessionmaker[AsyncSession],
+) -> None:
+    export_id = await _seed_running_export(maker)
+    async with maker() as cancel_session:
+        assert await StudioRepository(cancel_session).cancel_export_job(export_id, message="canceled") is True
+
+    async with maker() as worker_session:
+        job = await worker_session.get(ExportJobRecord, export_id)
+        assert job is not None
+        job.state = ExportJobState.SUCCEEDED
+        with pytest.raises(ExportJobStateConflict):
+            await StudioRepository(worker_session).update_export_job(
+                job, expected_states=(ExportJobState.RUNNING,)
+            )
+    assert await _stored_export_state(maker, export_id) == ExportJobState.CANCELED

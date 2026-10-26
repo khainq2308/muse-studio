@@ -21,6 +21,14 @@ export function parseMediaAspect(value: string | null | undefined): MediaAspect 
   return { ratio: `${width} / ${height}`, portrait: height > width };
 }
 
+/** `"9 / 16"` (as produced by {@link parseMediaAspect}) as width divided by height. */
+export function aspectRatioValue(ratio: string): number {
+  const match = /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/.exec(ratio);
+  const width = Number(match?.[1]);
+  const height = Number(match?.[2]);
+  return width > 0 && height > 0 ? width / height : 16 / 9;
+}
+
 /** Provided by pages that show project media (Shot, Edit, Deliver); outside them 16:9 applies. */
 export const MediaAspectContext = createContext<MediaAspect>(DEFAULT_MEDIA_ASPECT);
 

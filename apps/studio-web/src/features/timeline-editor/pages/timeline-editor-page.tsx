@@ -107,6 +107,10 @@ function clipEditRequest(
   };
 }
 
+function sameAssemblySettings(a: AssemblySettings, b: AssemblySettings): boolean {
+  return (Object.keys(a) as Array<keyof AssemblySettings>).every((key) => a[key] === b[key]);
+}
+
 /** Request that builds the sequence from the shots' selected takes with the Sequence settings. */
 function assembleRequest(settings: AssemblySettings): TimelineAssembleRequest {
   return {
@@ -166,6 +170,10 @@ export function TimelineEditorPage({
   const saveClipsMutation = useAssembleTimeline(projectId);
 
   const [settings, setSettings] = useState<AssemblySettings>(DEFAULT_ASSEMBLY_SETTINGS);
+  // What the sequence settings looked like when they were last used (assembled) or, for the
+  // subtitle fields, saved with the clips. Typed-but-unused settings count as unsaved work.
+  const [settingsBaseline, setSettingsBaseline] =
+    useState<AssemblySettings>(DEFAULT_ASSEMBLY_SETTINGS);
   const [tabChoice, setTabChoice] = useState<InspectorTab | null>(null);
   // Selection and draft are scoped to the sequence they were made in, so a re-assembled or saved
   // sequence with a new id starts again from its own clips instead of a stale draft.
@@ -180,6 +188,8 @@ export function TimelineEditorPage({
   const [confirmingSubtitleLoss, setConfirmingSubtitleLoss] = useState(false);
 
   const timeline = timelineQuery.data;
+  const timelineAspectRatio = timeline?.aspect_ratio;
+  const mediaAspect = useMemo(() => parseMediaAspect(timelineAspectRatio), [timelineAspectRatio]);
   const isNoTimelineYet =
     timelineQuery.isError &&
     timelineQuery.error instanceof ApiError &&
@@ -211,9 +221,13 @@ export function TimelineEditorPage({
     !saveClipsMutation.isPending;
   const isBusy = assembleMutation.isPending || saveClipsMutation.isPending;
 
+  // Subtitle text and assembly settings are page state too: leaving or reloading with them
+  // unused asks first. They do not lock Assemble or enable Save, which stay tied to the clips.
+  const settingsDirty = !sameAssemblySettings(settings, settingsBaseline);
+  const hasUnsavedWork = isDirty || settingsDirty;
   useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
+    onDirtyChange?.(hasUnsavedWork);
+  }, [hasUnsavedWork, onDirtyChange]);
 
   const selectedKey =
     clipSelection.sequenceId === sequenceId &&
@@ -270,9 +284,20 @@ export function TimelineEditorPage({
   const submitClipEdits = () => {
     if (!timeline) return;
     setConfirmingSubtitleLoss(false);
+    const submitted = settings;
     saveClipsMutation.mutate(
       clipEditRequest(timeline, draftClips, settings.subtitleFormat, settings.subtitleContent),
-      { onSuccess: () => setClipDraft({ sequenceId: null, clips: null }) },
+      {
+        onSuccess: () => {
+          setClipDraft({ sequenceId: null, clips: null });
+          // The subtitles travelled with the clip edits.
+          setSettingsBaseline((current) => ({
+            ...current,
+            subtitleFormat: submitted.subtitleFormat,
+            subtitleContent: submitted.subtitleContent,
+          }));
+        },
+      },
     );
   };
   const requestSaveClipEdits = () => {
@@ -288,7 +313,12 @@ export function TimelineEditorPage({
     }
     submitClipEdits();
   };
-  const assemble = () => assembleMutation.mutate(assembleRequest(settings));
+  const assemble = () => {
+    const submitted = settings;
+    assembleMutation.mutate(assembleRequest(submitted), {
+      onSuccess: () => setSettingsBaseline(submitted),
+    });
+  };
 
   // Cmd/Ctrl+S saves the clip draft through the same path as the Save button.
   useEffect(() => {
@@ -329,12 +359,12 @@ export function TimelineEditorPage({
     : null;
 
   return (
-    <MediaAspectContext.Provider value={parseMediaAspect(timeline?.aspect_ratio)}>
+    <MediaAspectContext.Provider value={mediaAspect}>
       <div data-testid="timeline-editor-page" data-project-id={projectId}>
         <h1 className="sr-only">{t("editTitle")}</h1>
         {/* The stage fills the screen; when the timeline panel grows (warnings, confirmations) the
             page grows with it instead of squeezing the bin, viewer and inspector. */}
-        <div className="grid gap-3 lg:min-h-[calc(100dvh-7.5rem)] lg:grid-rows-[minmax(26rem,1fr)_auto]">
+        <div className="grid gap-3 lg:min-h-[calc(100dvh-var(--app-chrome-h))] lg:grid-rows-[minmax(26rem,1fr)_auto]">
           <div className="grid min-h-0 gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_21rem]">
             <TakeBin
               shots={orderedShots}
@@ -654,7 +684,7 @@ export function TimelineEditorPage({
                         <li
                           key={tick}
                           data-testid="timeline-ruler-tick"
-                          className="absolute bottom-1 border-l border-border pl-1 leading-none whitespace-nowrap"
+                          className="absolute bottom-1 border-l border-border pl-1 leading-snug whitespace-nowrap"
                           style={{ left: tick * pixelsPerSecond }}
                         >
                           {formatTimecode(tick)}

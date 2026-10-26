@@ -56,6 +56,29 @@ describe("ShotEditPanel", () => {
     });
   });
 
+  it("reports unsaved edits through onDirtyChange and clears the flag when it closes", async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    const view = render(
+      <ShotEditPanel
+        shot={shot}
+        shots={siblings}
+        isSaving={false}
+        fieldErrors={{}}
+        formError={null}
+        review={null}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        onDirtyChange={onDirtyChange}
+      />,
+    );
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    await user.type(screen.getByLabelText("Hành động"), " more");
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    view.unmount();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
   it("blocks invalid values on the client before calling the API", async () => {
     const user = userEvent.setup();
     const { onSave } = renderPanel();

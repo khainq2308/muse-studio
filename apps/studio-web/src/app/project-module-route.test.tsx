@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
       }
     | undefined,
   onScriptDirtyChange: undefined as ((dirty: boolean) => void) | undefined,
+  onEditDirtyChange: undefined as ((dirty: boolean) => void) | undefined,
+  onShotUnsavedWorkChange: undefined as ((unsaved: boolean) => void) | undefined,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -67,7 +69,14 @@ vi.mock("@/features/queue-monitor", async () => {
 });
 
 vi.mock("@/features/shot-board", () => ({
-  default: function ShotBoardStub({ projectId }: { projectId: string }) {
+  default: function ShotBoardStub({
+    projectId,
+    onUnsavedWorkChange,
+  }: {
+    projectId: string;
+    onUnsavedWorkChange?: (unsaved: boolean) => void;
+  }) {
+    mocks.onShotUnsavedWorkChange = onUnsavedWorkChange;
     return <div data-testid="shot-board-stub">{projectId}</div>;
   },
 }));
@@ -92,7 +101,14 @@ vi.mock("@/features/workflow-canvas", () => ({
 }));
 
 vi.mock("@/features/timeline-editor", () => ({
-  default: function TimelineEditorStub({ projectId }: { projectId: string }) {
+  default: function TimelineEditorStub({
+    projectId,
+    onDirtyChange,
+  }: {
+    projectId: string;
+    onDirtyChange?: (dirty: boolean) => void;
+  }) {
+    mocks.onEditDirtyChange = onDirtyChange;
     return <div data-testid="timeline-editor-stub">{projectId}</div>;
   },
   DeliverPage: function DeliverStub({ projectId }: { projectId: string }) {
@@ -179,8 +195,12 @@ describe("ProjectModuleRoute", () => {
 
   it("asks before leaving the Edit stage with unsaved clip edits", async () => {
     mocks.params = { projectId: "project-a", module: "timeline-editor" };
+    const { rerender } = render(<ProjectModuleRoute />);
+    await screen.findByTestId("timeline-editor-stub");
+    // A navigation is only ever blocked while the stage is dirty.
+    act(() => mocks.onEditDirtyChange?.(true));
     mocks.blocker = { status: "blocked", proceed: vi.fn(), reset: vi.fn() };
-    render(<ProjectModuleRoute />);
+    rerender(<ProjectModuleRoute />);
 
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent(/Rời stage Dựng và bỏ thay đổi\?/);
@@ -191,8 +211,12 @@ describe("ProjectModuleRoute", () => {
 
   it("asks before leaving Script Studio with unsaved script or bible edits", async () => {
     mocks.params = { projectId: "project-a", module: "script-studio" };
+    const { rerender } = render(<ProjectModuleRoute />);
+    await screen.findByTestId("script-studio-stub");
+    // A navigation is only ever blocked while the stage is dirty.
+    act(() => mocks.onScriptDirtyChange?.(true));
     mocks.blocker = { status: "blocked", proceed: vi.fn(), reset: vi.fn() };
-    render(<ProjectModuleRoute />);
+    rerender(<ProjectModuleRoute />);
 
     const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveTextContent(/Rời Kịch bản & Story Bible và bỏ thay đổi\?/);
@@ -252,11 +276,37 @@ describe("ProjectModuleRoute", () => {
     expect(enableBeforeUnload?.()).toBe(true);
   });
 
+  it("arms only the reload prompt for a Shot Board composer draft, never in-app navigation", async () => {
+    mocks.params = { projectId: "project-a", module: "shot-board" };
+    render(<ProjectModuleRoute />);
+    await screen.findByTestId("shot-board-stub");
+    expect(mocks.lastBlockerOpts?.enableBeforeUnload?.()).toBe(false);
+
+    act(() => {
+      mocks.onShotUnsavedWorkChange?.(true);
+    });
+
+    // Reload / tab close would lose the draft, so the browser prompt is on...
+    expect(mocks.lastBlockerOpts?.enableBeforeUnload?.()).toBe(true);
+    // ...but switching module or project keeps the draft in memory and is not blocked.
+    expect(
+      mocks.lastBlockerOpts?.shouldBlockFn?.({
+        current: { pathname: "/projects/project-a/shot-board" },
+        next: { pathname: "/projects/project-a/timeline-editor" },
+      }),
+    ).toBe(false);
+
+    act(() => {
+      mocks.onShotUnsavedWorkChange?.(false);
+    });
+    expect(mocks.lastBlockerOpts?.enableBeforeUnload?.()).toBe(false);
+  });
+
   it("shows a not-found page instead of an empty module for an unknown project", () => {
     mocks.params = { projectId: "missing-project", module: "queue-monitor" };
     render(<ProjectModuleRoute />);
 
-    expect(screen.getByRole("heading", { name: "Project not found" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Không tìm thấy dự án" })).toBeTruthy();
     expect(screen.getByText(/missing-project/)).toBeTruthy();
     expect(screen.queryByTestId("queue-stub")).toBeNull();
   });
@@ -265,7 +315,7 @@ describe("ProjectModuleRoute", () => {
     mocks.projects = { isPending: true, isSuccess: false, data: undefined };
     render(<ProjectModuleRoute />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("Loading project...");
+    expect(screen.getByRole("status")).toHaveTextContent("Đang tải dự án…");
     expect(screen.queryByTestId("queue-stub")).toBeNull();
   });
 
@@ -273,7 +323,7 @@ describe("ProjectModuleRoute", () => {
     mocks.projects = { isPending: false, isSuccess: false, data: undefined };
     render(<ProjectModuleRoute />);
 
-    expect(screen.queryByRole("heading", { name: "Project not found" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Không tìm thấy dự án" })).toBeNull();
     expect(await screen.findByTestId("queue-stub")).toBeTruthy();
   });
 });

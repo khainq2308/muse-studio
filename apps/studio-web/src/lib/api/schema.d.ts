@@ -376,6 +376,11 @@ export interface paths {
          *     never leaves a partially committed retry behind (400 disabled/missing connection,
          *     422 for shots that cannot be enqueued). Shots whose previous connection is now
          *     disabled/missing are skipped when no explicit ``connection_id`` is given.
+         *
+         *     Model rule: an explicit ``model_id`` applies to every retried shot. Otherwise a shot
+         *     reuses its previous task's model only when it is retried on that same connection; on a
+         *     different connection (explicit ``connection_id``) a non-mock connection requires
+         *     ``model_id`` (422 ``retry_precondition_failed`` naming the shots).
          */
         post: operations["retry_failed_project_tasks_api_v1_projects__project_id__batch_retry_failed_post"];
         delete?: never;
@@ -686,6 +691,29 @@ export interface paths {
         get: operations["get_export_job_status_api_v1_projects__project_id__timeline_exports__export_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/timeline/exports/{export_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Export Job
+         * @description Cancel a queued or running export. 404 for an unknown export or one of another project;
+         *     409 (category export_already_finished) once it succeeded or failed; idempotent (200) for
+         *     an already canceled export. A running render is stopped by the worker within about a
+         *     second; no output asset is ever registered for a canceled export.
+         */
+        post: operations["cancel_export_job_api_v1_projects__project_id__timeline_exports__export_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1273,11 +1301,8 @@ export interface components {
         BatchLaunchIn: {
             /** Connection Id */
             connection_id: string;
-            /**
-             * Model Id
-             * @default muse-video-mock-v1
-             */
-            model_id: string;
+            /** Model Id */
+            model_id?: string | null;
             /**
              * Only Changed
              * @default true
@@ -1556,11 +1581,8 @@ export interface components {
              * @default Continuity mismatch detected during review.
              */
             director_notes: string;
-            /**
-             * Model Id
-             * @default muse-video-mock-v1
-             */
-            model_id: string;
+            /** Model Id */
+            model_id?: string | null;
             /**
              * Regenerate Now
              * @default false
@@ -1654,11 +1676,8 @@ export interface components {
              * @default 60
              */
             max_polls: number;
-            /**
-             * Model Id
-             * @default muse-video-mock-v1
-             */
-            model_id: string;
+            /** Model Id */
+            model_id?: string | null;
             /**
              * Priority
              * @default 10
@@ -6027,6 +6046,7 @@ export interface operations {
         parameters: {
             query?: {
                 connection_id?: string | null;
+                model_id?: string | null;
             };
             header?: {
                 "x-studio-admin-token"?: string | null;
@@ -8444,6 +8464,139 @@ export interface operations {
         };
     };
     get_export_job_status_api_v1_projects__project_id__timeline_exports__export_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJobStatusOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_export_job_api_v1_projects__project_id__timeline_exports__export_id__cancel_post: {
         parameters: {
             query?: never;
             header?: {

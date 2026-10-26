@@ -26,10 +26,7 @@ function SheetContent({
   const { t } = useTranslation();
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay
-        data-slot="sheet-overlay"
-        className="fixed inset-0 z-50 bg-black/40"
-      />
+      <SheetPrimitive.Overlay data-slot="sheet-overlay" className="fixed inset-0 z-50 bg-scrim" />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
@@ -41,7 +38,7 @@ function SheetContent({
         {children}
         <SheetPrimitive.Close
           aria-label={closeLabel ?? t("actions.close")}
-          className="absolute top-4 right-4 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="focus-ring absolute top-4 right-4 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
         >
           <XIcon className="size-4" aria-hidden="true" />
         </SheetPrimitive.Close>

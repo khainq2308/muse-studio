@@ -7,6 +7,8 @@ from muse_orchestrator.api.dependencies import get_queue_task_service, get_studi
 from muse_orchestrator.application.queue_service import InputNotPendingError, QueueTaskService
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.api.arq_dispatch import schedule_generation_task
+from muse_orchestrator.application.services import ApplicationError
+from muse_orchestrator.core.config import MOCK_PROVIDER_DISABLED_CATEGORY
 from muse_orchestrator.core.security import verify_single_admin
 from muse_orchestrator.models.domain import (
     GenerationTaskRecord,
@@ -17,6 +19,7 @@ from muse_orchestrator.providers.base import (
     ANSWER_TEXT_MAX_CHARS,
     QUESTION_KINDS,
 )
+from muse_orchestrator.services.generation_guards import GenerationGuardError
 from muse_orchestrator.services.generation_queue import GenerationQueueService, IdempotencyKeyConflictError
 
 router = APIRouter(prefix="/api/v1/queue", tags=["M4 Generation Queue & Takes"])
@@ -26,7 +29,8 @@ class EnqueueTaskIn(BaseModel):
     shot_id: str
     connection_id: str
     task_type: Literal["image", "video"] = "video"
-    model_id: str = Field(default="muse-video-mock-v1", min_length=1, max_length=128)
+    # Omit only for a mock connection (its default mock model); real providers need a model.
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
     priority: int = Field(default=10, ge=1, le=100)
     idempotency_key: str | None = Field(default=None, max_length=128)
     force_retry: bool = False
@@ -203,6 +207,12 @@ async def enqueue_generation_task(
         )
     except IdempotencyKeyConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except GenerationGuardError as exc:
+        if exc.code == MOCK_PROVIDER_DISABLED_CATEGORY:
+            raise ApplicationError(
+                422, str(exc), category=MOCK_PROVIDER_DISABLED_CATEGORY, retryable=False
+            ) from exc
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

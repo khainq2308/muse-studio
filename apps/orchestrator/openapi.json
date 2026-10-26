@@ -611,11 +611,17 @@
             "type": "string"
           },
           "model_id": {
-            "default": "muse-video-mock-v1",
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Model Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
           },
           "only_changed": {
             "default": true,
@@ -1327,11 +1333,17 @@
             "type": "string"
           },
           "model_id": {
-            "default": "muse-video-mock-v1",
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Model Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
           },
           "regenerate_now": {
             "default": false,
@@ -1595,11 +1607,17 @@
             "type": "integer"
           },
           "model_id": {
-            "default": "muse-video-mock-v1",
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Model Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
           },
           "priority": {
             "default": 10,
@@ -9176,7 +9194,7 @@
     },
     "/api/v1/projects/{project_id}/batch/retry-failed": {
       "post": {
-        "description": "Chỉ retry các Shot bị lỗi (failed / poll_timeout), giữ nguyên thành quả các Shot đã succeeded.\n\nEverything is validated before the first task is created so a bad shot or connection\nnever leaves a partially committed retry behind (400 disabled/missing connection,\n422 for shots that cannot be enqueued). Shots whose previous connection is now\ndisabled/missing are skipped when no explicit ``connection_id`` is given.",
+        "description": "Chỉ retry các Shot bị lỗi (failed / poll_timeout), giữ nguyên thành quả các Shot đã succeeded.\n\nEverything is validated before the first task is created so a bad shot or connection\nnever leaves a partially committed retry behind (400 disabled/missing connection,\n422 for shots that cannot be enqueued). Shots whose previous connection is now\ndisabled/missing are skipped when no explicit ``connection_id`` is given.\n\nModel rule: an explicit ``model_id`` applies to every retried shot. Otherwise a shot\nreuses its previous task's model only when it is retried on that same connection; on a\ndifferent connection (explicit ``connection_id``) a non-mock connection requires\n``model_id`` (422 ``retry_precondition_failed`` naming the shots).",
         "operationId": "retry_failed_project_tasks_api_v1_projects__project_id__batch_retry_failed_post",
         "parameters": [
           {
@@ -9202,6 +9220,24 @@
                 }
               ],
               "title": "Connection Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model Id"
             }
           },
           {
@@ -12591,6 +12627,184 @@
           }
         },
         "summary": "Get Export Job Status",
+        "tags": [
+          "M6 Timeline Editor & FFmpeg Export"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/timeline/exports/{export_id}/cancel": {
+      "post": {
+        "description": "Cancel a queued or running export. 404 for an unknown export or one of another project;\n409 (category export_already_finished) once it succeeded or failed; idempotent (200) for\nan already canceled export. A running render is stopped by the worker within about a\nsecond; no output asset is ever registered for a canceled export.",
+        "operationId": "cancel_export_job_api_v1_projects__project_id__timeline_exports__export_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "title": "Export Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJobStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Cancel Export Job",
         "tags": [
           "M6 Timeline Editor & FFmpeg Export"
         ]

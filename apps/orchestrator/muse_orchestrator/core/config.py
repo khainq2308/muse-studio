@@ -10,6 +10,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _DEVELOPMENT_ENCRYPTION_KEY = "dev-only-32-byte-secret-key-change-me!!"
 _DEV_ENVIRONMENTS = {"development", "dev", "local", "test", "testing"}
 MIN_PRODUCTION_ADMIN_TOKEN_LENGTH = 32
+MOCK_PROVIDER_DISABLED_MESSAGE = (
+    "The mock provider is disabled outside development/test: it fabricates results and skips "
+    "media validation. Use a real provider connection, or set ALLOW_MOCK_PROVIDER=true to opt in "
+    "explicitly (offline demos only)."
+)
+MOCK_PROVIDER_DISABLED_CATEGORY = "mock_provider_disabled"
 
 
 class Settings(BaseSettings):
@@ -68,6 +74,11 @@ class Settings(BaseSettings):
     # (e.g. a gateway on a private network segment).
     allow_insecure_provider_http: bool = False
 
+    # The built-in "mock" provider fabricates results (placeholder frames, no media
+    # validation). It is always available in development/test and refused elsewhere
+    # unless explicitly enabled, e.g. for an offline demo or the ARQ end-to-end CI job.
+    allow_mock_provider: bool = False
+
     # Process logging (stdout). Format "keyvalue" or "json"; messages are redacted.
     log_level: str = "INFO"
     log_format: Literal["keyvalue", "json"] = "keyvalue"
@@ -75,6 +86,11 @@ class Settings(BaseSettings):
     @property
     def is_development(self) -> bool:
         return self.environment.strip().lower() in _DEV_ENVIRONMENTS
+
+    @property
+    def mock_provider_allowed(self) -> bool:
+        """True when connections of ``provider_type == "mock"`` may be created and used."""
+        return self.is_development or self.allow_mock_provider
 
     @property
     def dev_allowed_origin_set(self) -> frozenset[str]:

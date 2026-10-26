@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Focus, LayoutGrid, Rocket } from "lucide-react";
+import { Focus, LayoutGrid, RotateCcw, Rocket } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LeaveGuardDialog } from "@/components/shared/leave-guard-dialog";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,15 +15,18 @@ import {
 import { useConnections } from "@/entities/connection/api";
 import { useProjects } from "@/entities/project/api";
 import { useRecentProjectTasks } from "@/entities/task/api";
+import { isShotFailed } from "@/entities/shot/status";
 import { isQueueTaskActive } from "@/entities/task/state";
 import {
   useEnqueueShotTask,
   useLaunchBatch,
+  useRetryFailedShots,
   useProjectShots,
   useShotTakes,
   useUpdateShot,
 } from "@/features/shot-board/api";
 import { BatchLaunchPanel } from "@/features/shot-board/components/batch-launch-panel";
+import { RetryFailedDialog } from "@/features/shot-board/components/retry-failed-dialog";
 import {
   GenerationSettings,
   type GenerationSettingsValue,
@@ -33,6 +37,12 @@ import {
   useGenerationSettingsStore,
   withDefaultConnection,
 } from "@/features/shot-board/generation-settings-store";
+import {
+  composerDraftKey,
+  isComposerDraftDirty,
+  useComposerDraftStore,
+} from "@/features/shot-board/composer-draft-store";
+import { useEscapeToCloseWorkspace } from "@/features/shot-board/use-escape-to-close-workspace";
 import { latestTaskByShot, summarizeGenerationActivity } from "@/features/shot-board/queue-status";
 import { ShotEditPanel } from "@/features/shot-board/components/shot-edit-panel";
 import {
@@ -84,6 +94,14 @@ interface ShotBoardPageProps {
   search: ShotBoardSearch;
   /** Writes navigation state back to the URL. */
   onSearchChange: (search: ShotBoardSearch, options?: ShotBoardNavigateOptions) => void;
+  /** Reports unsaved shot-editor changes, so the route can guard leaving the stage. */
+  onDirtyChange?: (dirty: boolean) => void;
+  /**
+   * Reports work a reload or tab close would lose: the shot editor's unsaved changes or any
+   * composer draft. Composer drafts survive in-app navigation, so this must only arm the
+   * browser's beforeunload prompt, never an in-app leave prompt.
+   */
+  onUnsavedWorkChange?: (unsaved: boolean) => void;
 }
 
 const NO_FIELD_ERRORS: Partial<Record<ShotEditField, string>> = {};
@@ -91,7 +109,13 @@ const NO_FIELD_ERRORS: Partial<Record<ShotEditField, string>> = {};
 /** Shot list refresh while tasks run; task progress itself polls with the queue's backoff. */
 const ACTIVE_SHOTS_POLL_MS = 5_000;
 
-export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPageProps) {
+export function ShotBoardPage({
+  projectId,
+  search,
+  onSearchChange,
+  onDirtyChange,
+  onUnsavedWorkChange,
+}: ShotBoardPageProps) {
   const { t } = useTranslation("shot-board");
   const activeAdminToken = useSessionStore((state) => state.adminToken);
   const sessionVersion = useSessionStore((state) => state.sessionVersion);
@@ -114,6 +138,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
   const updateMutation = useUpdateShot(projectId);
   const enqueueMutation = useEnqueueShotTask(projectId);
   const batchMutation = useLaunchBatch(projectId);
+  const retryFailedMutation = useRetryFailedShots(projectId);
 
   const storedSettings = useGenerationSettingsStore(
     (state) => state.byProject[projectId] ?? EMPTY_GENERATION_SETTINGS,
@@ -129,8 +154,13 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
     forceRetry: boolean;
   } | null>(null);
   const generateShotId = generateRequest?.shotId ?? null;
+  /** The open shot editor has unsaved edits. */
+  const [editDirty, setEditDirty] = useState(false);
+  /** A shot or layout switch waiting for the user to confirm discarding the editor's edits. */
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [filter, setFilter] = useState<ShotFilter>("all");
   const [batchOpen, setBatchOpen] = useState(false);
+  const [retryFailedOpen, setRetryFailedOpen] = useState(false);
 
   const shots = useMemo(() => shotsQuery.data ?? [], [shotsQuery.data]);
   const sceneIds = useMemo(() => groupShotsByScene(shots).map((group) => group.sceneId), [shots]);
@@ -189,6 +219,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
   const { reset: resetUpdate } = updateMutation;
   const { reset: resetEnqueue } = enqueueMutation;
   const { reset: resetBatch } = batchMutation;
+  const { reset: resetRetryFailed } = retryFailedMutation;
   // A new admin session must not show results or errors from the previous one.
   const startedSession = useRef(sessionVersion);
   useEffect(() => {
@@ -197,8 +228,9 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
     resetUpdate();
     resetEnqueue();
     resetBatch();
+    resetRetryFailed();
     setGenerateRequest(null);
-  }, [resetBatch, resetEnqueue, resetUpdate, sessionVersion]);
+  }, [resetBatch, resetEnqueue, resetRetryFailed, resetUpdate, sessionVersion]);
 
   const generateDisabledReason = !connection
     ? t("workspace.noConnectionReason")
@@ -212,51 +244,81 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
     [updateMutation.error],
   );
 
-  const selectShot = (shotId: string) => {
+  useEffect(() => {
+    onDirtyChange?.(editDirty);
+  }, [editDirty, onDirtyChange]);
+
+  // Switching shot or layout unmounts the shot editor; with unsaved edits, ask first.
+  const guardEditDirty = (proceed: () => void) => {
+    if (editDirty) setPendingLeave(() => proceed);
+    else proceed();
+  };
+  const selectShotNow = (shotId: string) => {
     if (shotId !== selectedShot?.id) setGenerateRequest(null);
     // A new shot opens on its default tab, in the focus layout.
     onSearchChange({ shot: shotId });
   };
-  const changeLayout = useCallback(
-    (next: "focus" | "board") =>
+  const selectShot = (shotId: string) => {
+    if (shotId === selectedShot?.id) return selectShotNow(shotId);
+    guardEditDirty(() => selectShotNow(shotId));
+  };
+  const changeLayout = (next: "focus" | "board") =>
+    guardEditDirty(() =>
       onSearchChange(
         { shot: selectedShot?.id, tab: search.tab, layout: next === "board" ? "board" : undefined },
         { replace: true },
       ),
-    [onSearchChange, search.tab, selectedShot?.id],
+    );
+
+  // Unsaved composer text is kept in the draft store, but Escape still never acts on it.
+  const composerDraft = useComposerDraftStore((state) =>
+    selectedShot ? state.drafts[composerDraftKey(projectId, selectedShot.id)] : undefined,
   );
-
-  // Pressing Escape in the focus layout closes the shot workspace and returns to the storyboard.
+  const composerDirty = selectedShot
+    ? isComposerDraftDirty(composerDraft, selectedShot.action)
+    : false;
+  const drafts = useComposerDraftStore((state) => state.drafts);
+  // Once the project's shots have loaded, drop drafts of shots that no longer exist.
+  const pruneProjectDrafts = useComposerDraftStore((state) => state.pruneProjectDrafts);
+  const loadedShots = shotsQuery.data;
   useEffect(() => {
-    if (layout === "board") return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (setupOpen || batchOpen || generateRequest !== null || editingShotId !== null) {
-        return;
-      }
-      event.preventDefault();
-      changeLayout("board");
-    };
+    if (loadedShots) {
+      pruneProjectDrafts(
+        projectId,
+        loadedShots.map((shot) => shot.id),
+      );
+    }
+  }, [loadedShots, projectId, pruneProjectDrafts]);
+  const anyComposerDraftDirty = shots.some((shot) =>
+    isComposerDraftDirty(drafts[composerDraftKey(projectId, shot.id)], shot.action),
+  );
+  const unsavedWork = editDirty || anyComposerDraftDirty;
+  useEffect(() => {
+    onUnsavedWorkChange?.(unsavedWork);
+  }, [unsavedWork, onUnsavedWorkChange]);
+  useEscapeToCloseWorkspace({
+    enabled: layout !== "board",
+    blocked:
+      setupOpen ||
+      batchOpen ||
+      generateRequest !== null ||
+      editingShotId !== null ||
+      editDirty ||
+      composerDirty ||
+      pendingLeave !== null,
+    onClose: () => changeLayout("board"),
+  });
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [batchOpen, changeLayout, editingShotId, generateRequest, layout, setupOpen]);
   // Opening a shot from inside the studio (Prev/Next, chain links) or from the storyboard
   // replaces the element that had focus, so the new shot's heading takes it.
   const focusWorkspaceNext = useRef(false);
   const openShotAndFocus = (shotId: string) => {
-    focusWorkspaceNext.current = true;
-    selectShot(shotId);
+    const open = () => {
+      focusWorkspaceNext.current = true;
+      selectShotNow(shotId);
+    };
+    if (shotId === selectedShot?.id) open();
+    else guardEditDirty(open);
   };
   useEffect(() => {
     focusWorkspaceNext.current = false;
@@ -275,6 +337,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
   const closeEditor = () => {
     resetUpdate();
     setEditingShotId(null);
+    setEditDirty(false);
   };
   const saveShot = (shotId: string, update: ShotUpdate) => {
     updateMutation.mutate({ shotId, update });
@@ -325,6 +388,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
   });
   const withoutTake = shots.filter((shot) => !shot.selected_take_id).length;
   const blockedCount = shots.filter(isShotBlocked).length;
+  const failedShots = useMemo(() => shots.filter(isShotFailed), [shots]);
   const totalSeconds = shots.reduce(
     (sum, shot) => sum + (Number.isFinite(shot.duration_seconds) ? shot.duration_seconds : 0),
     0,
@@ -406,6 +470,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
         review={updateShotId === shot.id ? (updateMutation.data ?? null) : null}
         onSave={(update) => saveShot(shot.id, update)}
         onClose={closeEditor}
+        onDirtyChange={setEditDirty}
       />
     ) : null;
 
@@ -482,6 +547,20 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
           </h1>
         )}
 
+        <LeaveGuardDialog
+          open={pendingLeave !== null}
+          title={t("leaveGuard.shotEditTitle", { ns: "common" })}
+          description={t("leaveGuard.shotEditBody", { ns: "common" })}
+          confirmLabel={t("leaveGuard.shotEditConfirm", { ns: "common" })}
+          onStay={() => setPendingLeave(null)}
+          onLeave={() => {
+            const proceed = pendingLeave;
+            setPendingLeave(null);
+            closeEditor();
+            proceed?.();
+          }}
+        />
+
         <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
           <DialogContent
             className="sm:max-w-xl"
@@ -537,6 +616,25 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
             />
           </DialogContent>
         </Dialog>
+
+        <RetryFailedDialog
+          open={retryFailedOpen}
+          onOpenChange={setRetryFailedOpen}
+          projectId={projectId}
+          shots={shots}
+          failedShots={failedShots}
+          connection={connection}
+          modelId={settings.modelId}
+          taskType={settings.taskType}
+          isRetrying={retryFailedMutation.isPending}
+          result={retryFailedMutation.data ?? null}
+          error={retryFailedMutation.error}
+          onConfirm={() => {
+            if (!connection) return;
+            resetPollingWindow();
+            retryFailedMutation.mutate({ connectionId: connection.id, modelId: settings.modelId });
+          }}
+        />
 
         {activity && activity.active > 0 && !tasksQuery.isPolling && !tasksQuery.isError && (
           <p
@@ -614,6 +712,22 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
                   <span className="text-sm text-muted-foreground">
                     {t("board.dock", { count: withoutTake, blocked: blockedCount })}
                   </span>
+                  {failedShots.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="rounded-full"
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        // A previous outcome must not look like the answer to a new confirmation.
+                        if (!retryFailedMutation.isPending) resetRetryFailed();
+                        setRetryFailedOpen(true);
+                      }}
+                    >
+                      <RotateCcw aria-hidden="true" />
+                      {t("retryFailed.open", { count: failedShots.length })}
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     className="rounded-full"
@@ -629,8 +743,9 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
                 </div>
               </div>
             ) : (
-              <div className="grid gap-4 lg:h-[calc(100dvh-7.5rem)] lg:min-h-[34rem] lg:grid-cols-[7.5rem_minmax(0,1fr)]">
+              <div className="grid gap-4 lg:h-[calc(100dvh-var(--app-chrome-h))] lg:min-h-[34rem] lg:grid-cols-[7.5rem_minmax(0,1fr)]">
                 <ShotRail
+                  projectId={projectId}
                   shots={shots}
                   selectedShotId={selectedShot?.id}
                   filter="all"
@@ -645,6 +760,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
                   {selectedShot && (
                     <ShotWorkspace
                       key={selectedShot.id}
+                      projectId={projectId}
                       shot={selectedShot}
                       shots={shots}
                       position={shotPosition(selectedShot)}
@@ -678,7 +794,7 @@ export function ShotBoardPage({ projectId, search, onSearchChange }: ShotBoardPa
                       latestTask={renderLatestTask(selectedShot)}
                       stage={(composer) => (
                         <ShotTakeReview
-                          key={`${selectedShot.id}:${sessionVersion}`}
+                          key={selectedShot.id}
                           projectId={projectId}
                           shot={selectedShot}
                           shots={shots}

@@ -1,6 +1,7 @@
 import { Columns2, LoaderCircle, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { AspectStage } from "@/components/shared/aspect-stage";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -112,7 +113,8 @@ export function ShotTakeReview({
     startedSession.current = sessionVersion;
     resetSelect();
     resetFlag();
-    setFlagTakeId(null);
+    // The open flag form (director notes) and the A/B pick are the user's draft, not session
+    // data: they stay. Their queries re-fetch under the new session's cache key.
   }, [resetFlag, resetSelect, sessionVersion]);
 
   // Drop compare choices for takes that disappeared after a refresh.
@@ -236,9 +238,6 @@ export function ShotTakeReview({
 
   const refresh = () => void takesQuery.refetch({ cancelRefetch: true });
 
-  const viewerSize = aspect.portrait
-    ? "h-[min(52vh,520px)] lg:h-full"
-    : "w-full max-w-3xl lg:h-full lg:w-auto lg:max-w-full";
   const hasViewerFrame = Boolean(
     focusedTake || (shot.selected_take_id && shot.last_frame_asset_id),
   );
@@ -258,16 +257,15 @@ export function ShotTakeReview({
         {t("takes.heading", { label: shotLabel(shot) })}
       </h4>
 
-      <div className="flex min-h-0 justify-center lg:flex-1">
+      {/* The stage fits the largest frame of the project's ratio (16:9, 9:16, 1:1, 21:9) into this
+          box; below lg the box has its own height because the section is content-sized. */}
+      <AspectStage ratio={aspect.ratio} className="h-[min(52dvh,26rem)] w-full lg:h-auto lg:flex-1">
         <div
           data-testid="shot-viewer"
           className={cn(
-            "relative flex max-h-full items-center justify-center overflow-hidden rounded-2xl bg-media-well shadow-[0_40px_100px_rgba(0,0,0,0.55)]",
-            !hasViewerFrame &&
-              "bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.025)_0_12px,transparent_12px_24px)]",
-            viewerSize,
+            "relative flex size-full items-center justify-center overflow-hidden rounded-2xl bg-media-well shadow-viewer",
+            !hasViewerFrame && "hatch",
           )}
-          style={{ aspectRatio: aspect.ratio }}
         >
           {playing && focusedTake ? (
             <TakeMedia
@@ -275,6 +273,7 @@ export function ShotTakeReview({
               label={t("frames.mediaOf", { label: takeLabel(focusedTake) })}
               maxBytes={TAKE_PREVIEW_MAX_BYTES}
               variant="hero"
+              fill
               still={false}
             />
           ) : focusedTake ? (
@@ -283,6 +282,7 @@ export function ShotTakeReview({
               label={t("frames.viewerLastOf", { label: takeLabel(focusedTake) })}
               maxBytes={FRAME_PREVIEW_MAX_BYTES}
               variant="hero"
+              fill
               still
               emptyText={t("frames.noLast")}
             />
@@ -292,12 +292,13 @@ export function ShotTakeReview({
               label={t("frames.viewerLastOf", { label: shotLabel(shot) })}
               maxBytes={FRAME_PREVIEW_MAX_BYTES}
               variant="hero"
+              fill
               still
               emptyText={t("frames.noTakeYet")}
             />
           )}
           {!hasViewerFrame && shot.generation_state === "blocked_upstream_frame" && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-media-well/90 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.025)_0_12px,transparent_12px_24px)] p-6 text-center">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-media-well/90 hatch p-6 text-center">
               <p className="text-sm font-semibold text-destructive">
                 {t("frames.viewerBlockedUpstream", {
                   shot: shotLabel(shot),
@@ -351,7 +352,7 @@ export function ShotTakeReview({
             </span>
           )}
         </div>
-      </div>
+      </AspectStage>
 
       {focusedTake && (
         <TakeDetail
@@ -421,7 +422,7 @@ export function ShotTakeReview({
                   <div
                     aria-label={t("frames.generatingTake", { number: takes.length + 1 })}
                     className={cn(
-                      "relative overflow-hidden rounded-lg border-2 border-primary/50 bg-[linear-gradient(110deg,rgba(255,255,255,0.04)_25%,rgba(245,165,36,0.18)_50%,rgba(255,255,255,0.04)_75%)] bg-[length:200%_100%] animate-pulse",
+                      "relative overflow-hidden rounded-lg border-2 border-primary/50 bg-muted shimmer [--shimmer-color:color-mix(in_srgb,var(--warning)_30%,transparent)]",
                       aspect.portrait ? "w-12" : "w-24",
                     )}
                     style={{ aspectRatio: aspect.ratio }}

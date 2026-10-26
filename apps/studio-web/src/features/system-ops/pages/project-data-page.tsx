@@ -53,6 +53,14 @@ export function ProjectDataPage({ projectId }: ProjectDataPageProps) {
   const [isLockedReference, setIsLockedReference] = useState(false);
   const [recentUploadedAssets, setRecentUploadedAssets] = useState<UploadedAssetItem[]>([]);
 
+  const deleteBackupError = deleteBackup.isError
+    ? actionErrorMessage(
+        deleteBackup.error,
+        activeAdminToken,
+        t("projectData.backups.deleteAction"),
+      )
+    : null;
+
   const backups = backupsQuery.data ?? [];
   const logs = logsQuery.data ?? [];
 
@@ -174,7 +182,11 @@ export function ProjectDataPage({ projectId }: ProjectDataPageProps) {
                       aria-label={t("projectData.backups.deleteAria", {
                         filename: backup.filename,
                       })}
-                      onClick={() => setPendingDeleteBackup(backup)}
+                      onClick={() => {
+                        // A failure from an earlier attempt must not greet the new confirmation.
+                        deleteBackup.reset();
+                        setPendingDeleteBackup(backup);
+                      }}
                     >
                       <Trash2 className="size-3.5 text-destructive" aria-hidden="true" />
                       {t("projectData.backups.delete")}
@@ -195,6 +207,7 @@ export function ProjectDataPage({ projectId }: ProjectDataPageProps) {
               }
               destructive
               isSubmitting={deleteBackup.isPending}
+              error={deleteBackupError}
               onConfirm={() =>
                 deleteBackup.mutate(pendingDeleteBackup.id, {
                   onSuccess: () => setPendingDeleteBackup(null),
@@ -221,15 +234,8 @@ export function ProjectDataPage({ projectId }: ProjectDataPageProps) {
               )}
             />
           )}
-          {deleteBackup.isError && (
-            <ActionError
-              message={actionErrorMessage(
-                deleteBackup.error,
-                activeAdminToken,
-                t("projectData.backups.deleteAction"),
-              )}
-            />
-          )}
+          {/* While the confirmation is open the modal shows the error itself. */}
+          {deleteBackupError && !pendingDeleteBackup && <ActionError message={deleteBackupError} />}
         </section>
 
         <section

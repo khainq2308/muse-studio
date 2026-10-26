@@ -243,3 +243,42 @@ export function useLaunchBatch(projectId: string) {
   );
   return { ...mutation, mutate };
 }
+
+/**
+ * Retry every failed shot of the project
+ * (`POST /api/v1/projects/{project_id}/batch/retry-failed`). The endpoint takes no body: the
+ * `connection_id` and `model_id` queries (always both, from the generation settings, like batch
+ * launch) apply to every retried shot, so a model id is never replayed on another gateway. It
+ * creates new tasks (`force_retry`), so callers must confirm first.
+ */
+export function useRetryFailedShots(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationKey: queryKeys.shotBoardGeneration(sessionVersion, projectId),
+    mutationFn: ({
+      connectionId,
+      modelId,
+      projectId: scopeProjectId,
+    }: RetryFailedVariables & MutationScope) =>
+      apiPost("/api/v1/projects/{project_id}/batch/retry-failed", undefined, {
+        pathParams: { project_id: scopeProjectId },
+        query: { connection_id: connectionId, model_id: modelId.trim() },
+      }),
+    // Also on error: a 422 `retry_partially_applied` has already created tasks.
+    onSettled: (_data, _error, variables) => invalidateGenerationViews(queryClient, variables),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (variables: RetryFailedVariables) => rawMutate({ ...variables, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
+}
+
+export interface RetryFailedVariables {
+  /** The connection every failed shot is retried on. */
+  connectionId: string;
+  /** The model requested for every retried shot (the generation settings' model). */
+  modelId: string;
+}

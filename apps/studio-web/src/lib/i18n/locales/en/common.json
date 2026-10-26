@@ -101,7 +101,9 @@
     "title": "Something went wrong loading this page",
     "description": "An unexpected error occurred while rendering the view.",
     "retry": "Try again",
-    "returnHome": "Back to Overview"
+    "returnHome": "Back to Overview",
+    "chunkDescription": "A part of the app could not be loaded, usually because a new version was published. Reload the page to continue.",
+    "reload": "Reload page"
   },
   "theme": {
     "label": "Appearance",
@@ -201,5 +203,29 @@
     "loadingPreview": "Loading preview...",
     "unsupportedType": "Preview not available for this media type ({{type}}).",
     "unknownType": "unknown"
+  },
+  "leaveGuard": {
+    "title": "Discard unsaved changes?",
+    "body": "You have unsaved changes. If you leave now they will be discarded.",
+    "confirm": "Discard and leave",
+    "shotEditTitle": "Discard shot edits?",
+    "shotEditBody": "The shot editor has unsaved changes. If you continue they will be discarded.",
+    "shotEditConfirm": "Discard and continue"
+  },
+  "projectRoute": {
+    "loading": "Loading project…",
+    "notFoundTitle": "Project not found",
+    "notFoundMessage": "No project with ID \"{{projectId}}\" exists, or it has been deleted."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "languageFailed": "Could not change the language. Try again.",
+    "items": {
+      "palette": "Open the command palette",
+      "generate": "Generate a take for the open shot",
+      "save": "Save changes in the Edit stage",
+      "escape": "Close a dialog or leave a text field",
+      "rail": "Browse the shot list on the left"
+    }
   }
 }
