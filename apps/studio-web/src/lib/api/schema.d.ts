@@ -2621,6 +2621,8 @@ export interface components {
             fade_in_seconds: number;
             /** Fade Out Seconds */
             fade_out_seconds: number;
+            /** First Frame Asset Id */
+            first_frame_asset_id?: string | null;
             /** Last Frame Asset Id */
             last_frame_asset_id?: string | null;
             /** Order Index */
