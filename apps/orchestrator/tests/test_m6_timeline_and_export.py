@@ -219,7 +219,8 @@ async def test_m6_timeline_assemble_trim_subtitles_and_mp4_export(
     assert launched["aspect_ratio"] == "9:16"
     assert launched["fps"] == 30
     assert launched["resolution"] == "1080x1920"
-    assert launched["unsupported_features"] == ["clip_audio", "audio_tracks"]
+    # Clip audio is mixed now; the "Suspense OST" track has no asset, so it cannot be rendered.
+    assert launched["unsupported_features"] == ["audio_track_without_asset"]
     export_id = launched["export_id"]
 
     worker_result = await _drive_export(export_id)
@@ -252,8 +253,8 @@ async def test_m6_timeline_assemble_trim_subtitles_and_mp4_export(
     assert render_calls[0]["subtitle_content"] == srt_text
     assert render_calls[0]["subtitle_format"] == "srt"
 
-    # Title card and subtitles are rendered; audio tracks are not rendered yet.
-    assert exp["unsupported_features"] == ["clip_audio", "audio_tracks"]
+    # Title card, subtitles and clip audio are rendered; an audio track without an asset is not.
+    assert exp["unsupported_features"] == ["audio_track_without_asset"]
 
     # download_url points at a route that really serves the exported file.
     download = await client.get(exp["download_url"])

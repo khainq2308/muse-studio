@@ -1,4 +1,4 @@
-import { Box, Lock, MapPin, Palette, Plus, UserRound } from "lucide-react";
+import { Box, ImageOff, Lock, MapPin, Palette, Plus, UserRound } from "lucide-react";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
@@ -36,6 +36,11 @@ interface StoryBiblePanelProps {
   onNew: () => void;
   onEdit: (entry: StoryBibleEntry) => void;
   onAddReference: (entry: StoryBibleEntry) => void;
+  /**
+   * Enabled connections whose video requests carry no reference images under the current
+   * server configuration (`ConnectionOut.video_references_supported === false`).
+   */
+  referencesNotSentBy?: readonly string[];
 }
 
 const TYPE_ICONS = { character: UserRound, location: MapPin, style: Palette, prop: Box } as const;
@@ -54,8 +59,12 @@ export function StoryBiblePanel({
   onNew,
   onEdit,
   onAddReference,
+  referencesNotSentBy = [],
 }: StoryBiblePanelProps) {
   const { t } = useTranslation("script-studio");
+  const usesReferences = entries.some(
+    (entry) => entry.requires_reference_lock || entry.reference_asset_ids.length > 0,
+  );
   const [filter, setFilter] = useState<StoryBibleFilterType>("all");
   const usage = useMemo(() => entryUsage(entries, shots), [entries, shots]);
   const visible = useMemo(() => filterStoryBibleEntries(entries, filter), [entries, filter]);
@@ -96,6 +105,19 @@ export function StoryBiblePanel({
           {t("storyBible.newEntry")}
         </Button>
       </div>
+
+      {usesReferences && referencesNotSentBy.length > 0 && (
+        <p
+          role="note"
+          data-testid="story-bible-references-not-sent"
+          className="flex gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-foreground"
+        >
+          <ImageOff className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
+          <span>
+            {t("storyBible.referencesNotSent", { connections: referencesNotSentBy.join(", ") })}
+          </span>
+        </p>
+      )}
 
       {editor ?? (
         <>

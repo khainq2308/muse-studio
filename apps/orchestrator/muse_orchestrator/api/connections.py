@@ -8,6 +8,7 @@ from muse_orchestrator.api.dependencies import get_connection_service
 from muse_orchestrator.api.response_types import JsonValue
 from muse_orchestrator.application.services import ConnectionService
 from muse_orchestrator.models.domain import ConnectionHealthState, ProviderConnection
+from muse_orchestrator.services.account_pool import connection_supports_video_references
 
 router = APIRouter(prefix="/api/v1/connections", tags=["Connections"])
 
@@ -38,6 +39,13 @@ class ConnectionOut(BaseModel):
     capabilities_snapshot: dict[str, JsonValue]
     last_error_redacted: str | None
     last_checked_at: datetime | None
+    video_references_supported: bool = Field(
+        description=(
+            "Whether video tasks on this connection send Story Bible / shot reference images to "
+            "the provider. False for muse2api under MUSE2API_VIDEO_PAYLOAD_PROFILE=www222fff, "
+            "whose video schema has no reference field; the shot is still rendered, without them."
+        )
+    )
 
     model_config = {"from_attributes": True}
 
@@ -58,6 +66,7 @@ def _to_connection_out(connection: ProviderConnection) -> ConnectionOut:
         capabilities_snapshot=connection.capabilities_snapshot,
         last_error_redacted=connection.last_error_redacted,
         last_checked_at=connection.last_checked_at,
+        video_references_supported=connection_supports_video_references(connection.provider_type),
     )
 
 

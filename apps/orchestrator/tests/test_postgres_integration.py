@@ -81,11 +81,13 @@ from muse_orchestrator.models.domain import (  # noqa: E402
     StoryBibleEntry,
     TimelineSequenceRecord,
     WorkflowDefinition,
+    WorkflowRun,
     WorkflowVersion,
 )
 from muse_orchestrator.providers.mock_provider import MockVideoProvider  # noqa: E402
 from muse_orchestrator.services.generation_queue import GenerationQueueService  # noqa: E402
 from muse_orchestrator.workers import queue_worker  # noqa: E402
+from tests.workflow_support import confirmed_run  # noqa: E402
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 ACTIVE_STATES = (QueueTaskState.QUEUED, QueueTaskState.RUNNING, QueueTaskState.PAUSED)
@@ -322,7 +324,7 @@ async def test_pg_alembic_upgrade_head_matches_orm_metadata(pg_engine: AsyncEngi
             return compare_metadata(context, Base.metadata)
 
         diffs = await conn.run_sync(_diff)
-    assert version == ["0004_lease_owner_token"]
+    assert version == ["0005_workflow_run_history"]
     assert diffs == []
 
 
@@ -342,7 +344,7 @@ async def test_pg_alembic_upgrade_head_is_idempotent(migrated_url: str) -> None:
             ).scalar_one()
     finally:
         await engine.dispose()
-    assert version == ["0004_lease_owner_token"]
+    assert version == ["0005_workflow_run_history"]
     assert "UNIQUE" in index_def and "WHERE" in index_def
 
 
@@ -399,7 +401,7 @@ async def test_pg_migration_0002_repairs_duplicates_before_adding_constraints(pg
     finally:
         await engine.dispose()
 
-    assert head == "0004_lease_owner_token"
+    assert head == "0005_workflow_run_history"
     assert versions == [1, 2]
     assert current == 2
     assert code_names == ["hero", "hero__dup1"]
@@ -978,3 +980,135 @@ async def test_pg_success_after_a_committed_cancel_is_refused(
                 job, expected_states=(ExportJobState.RUNNING,)
             )
     assert await _stored_export_state(maker, export_id) == ExportJobState.CANCELED
+
+
+# --- workflow run races (approve / advance / cancel) ----------------------------------
+
+
+async def test_pg_concurrent_approvals_resume_the_run_exactly_once(
+    client: AsyncClient, maker: async_sessionmaker[AsyncSession]
+) -> None:
+    project_id, _, _ = await _project_with_shots(client)
+    graph = {
+        "use_default_m3_template": False,
+        "nodes": [
+            {"node_id": "gate", "node_type": "ManualApproval", "config": {}},
+            {"node_id": "after", "node_type": "Condition/Filter", "config": {}},
+        ],
+        "edges": [
+            {"edge_id": "e1", "source_node_id": "gate", "source_port": "out", "target_node_id": "after", "target_port": "in"},
+        ],
+    }
+    created = await client.post(f"/api/v1/projects/{project_id}/workflows", json=graph)
+    assert created.status_code == 201, created.text
+    runs = f"/api/v1/projects/{project_id}/workflows/{created.json()['id']}/runs"
+    run = (await confirmed_run(client, runs)).json()
+    assert run["status"] == "waiting_approval"
+
+    responses = await asyncio.gather(*(
+        client.post(f"{runs}/{run['run_id']}/nodes/gate/approve") for _ in range(4)
+    ))
+
+    assert sorted(r.status_code for r in responses) == [200, 409, 409, 409], [r.text for r in responses]
+    detail = (await client.get(f"{runs}/{run['run_id']}")).json()
+    assert detail["status"] == "succeeded"
+    states = {n["node_id"]: n["state"] for n in detail["node_executions"]}
+    assert states == {"gate": "succeeded", "after": "succeeded"}
+
+
+async def _seed_running_workflow_run(maker: async_sessionmaker[AsyncSession], token: str | None) -> str:
+    from datetime import datetime, timedelta, timezone
+
+    suffix = uuid.uuid4().hex[:8]
+    async with maker() as db:
+        db.add(Project(id=f"prj_{suffix}", name="Workflow race"))
+        await db.flush()
+        db.add(WorkflowDefinition(id=f"wf_{suffix}", project_id=f"prj_{suffix}", name="W"))
+        await db.flush()
+        db.add(WorkflowRun(
+            id=f"run_{suffix}", project_id=f"prj_{suffix}", workflow_id=f"wf_{suffix}",
+            workflow_version=1, run_mode="full", status="running", execution_plan_order=[],
+            lease_token=token,
+            lease_expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)) if token else None,
+        ))
+        await db.commit()
+    return f"run_{suffix}"
+
+
+async def _stored_run_status(maker: async_sessionmaker[AsyncSession], run_id: str) -> str:
+    async with maker() as db:
+        return (await db.execute(select(WorkflowRun.status).where(WorkflowRun.id == run_id))).scalar_one()
+
+
+async def test_pg_cancel_blocked_behind_the_advance_guard_loses_to_the_advancer_write(
+    maker: async_sessionmaker[AsyncSession],
+) -> None:
+    """The advancer's guarded no-op UPDATE holds the run row lock; a cancel waits, then
+    re-evaluates ``status IN (running, waiting_approval)`` against the committed row."""
+    from datetime import datetime, timezone
+
+    run_id = await _seed_running_workflow_run(maker, "tok-advancer")
+    async with maker() as advancer_session:
+        advancer = StudioRepository(advancer_session)
+        assert await advancer.guard_workflow_run(run_id, "tok-advancer") is True  # lock held
+
+        async def cancel() -> bool:
+            async with maker() as cancel_session:
+                return await StudioRepository(cancel_session).cancel_workflow_run(
+                    run_id, cancel_tasks=True, message="canceled", now=datetime.now(timezone.utc)
+                )
+
+        cancel_task = asyncio.create_task(cancel())
+
+        async def wait_blocked() -> None:
+            while True:
+                async with maker() as observer:
+                    waiting = (await observer.execute(text(
+                        "SELECT count(*) FROM pg_stat_activity "
+                        "WHERE wait_event_type = 'Lock' AND query ILIKE 'UPDATE workflow_runs%'"
+                    ))).scalar_one()
+                if waiting:
+                    return
+                await asyncio.sleep(0.05)
+
+        await asyncio.wait_for(wait_blocked(), RACE_TIMEOUT_SECONDS)
+        assert not cancel_task.done()
+        assert await advancer.update_workflow_run_guarded(run_id, "tok-advancer", status="succeeded") is True
+        await advancer_session.commit()
+        assert await asyncio.wait_for(cancel_task, RACE_TIMEOUT_SECONDS) is False
+    assert await _stored_run_status(maker, run_id) == "succeeded"
+
+
+async def test_pg_advance_after_a_committed_cancel_writes_nothing(
+    maker: async_sessionmaker[AsyncSession],
+) -> None:
+    from datetime import datetime, timezone
+
+    run_id = await _seed_running_workflow_run(maker, "tok-advancer")
+    async with maker() as cancel_session:
+        assert await StudioRepository(cancel_session).cancel_workflow_run(
+            run_id, cancel_tasks=False, message="canceled", now=datetime.now(timezone.utc)
+        ) is True
+    async with maker() as advancer_session:
+        advancer = StudioRepository(advancer_session)
+        assert await advancer.guard_workflow_run(run_id, "tok-advancer") is False
+        assert await advancer.update_workflow_run_guarded(run_id, "tok-advancer", status="succeeded") is False
+    assert await _stored_run_status(maker, run_id) == "canceled"
+
+
+async def test_pg_concurrent_lease_acquisition_has_one_winner(
+    maker: async_sessionmaker[AsyncSession],
+) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    run_id = await _seed_running_workflow_run(maker, None)
+
+    async def acquire(token: str) -> bool:
+        now = datetime.now(timezone.utc)
+        async with maker() as session:
+            return await StudioRepository(session).acquire_workflow_run_lease(
+                run_id, token, now=now, expires_at=now + timedelta(minutes=5)
+            )
+
+    results = await asyncio.gather(*(acquire(f"tok-{index}") for index in range(6)))
+    assert sorted(results) == [False] * 5 + [True]

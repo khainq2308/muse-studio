@@ -91,6 +91,8 @@ interface ShotWorkspaceProps {
   aspectRatio?: string;
   isEditing: boolean;
   onEdit: () => void;
+  /** Opens the editor on the action boundaries (lint shortcut for an unspecified handoff). */
+  onEditActionBoundaries?: () => void;
   /** The shot editor, shown in the Details tab while editing. */
   editPanel?: ReactNode;
   /** Generate confirmation, queueing status and enqueue result, above the composer. */
@@ -130,6 +132,7 @@ export function ShotWorkspace({
   aspectRatio,
   isEditing,
   onEdit,
+  onEditActionBoundaries,
   editPanel,
   actions,
   stage,
@@ -512,7 +515,7 @@ export function ShotWorkspace({
         >
           {tab === "prompt" ? (
             <div className="space-y-5">
-              <ShotPromptLint shot={shot} />
+              <ShotPromptLint shot={shot} onEditActionBoundaries={onEditActionBoundaries} />
               <section>
                 <InspectorHeading>{t("studio.frameChain")}</InspectorHeading>
                 <FrameChain shot={shot} predecessor={predecessor} successors={successors} />

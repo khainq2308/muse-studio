@@ -5,7 +5,11 @@ export interface QueueDigest {
   active: QueueTask[];
   failed: QueueTask[];
   done: QueueTask[];
+  /** All listed successes; `done` holds only the newest QUEUE_DIGEST_DONE_LIMIT of them. */
+  doneTotal: number;
 }
+
+export type QueueDigestGroup = "needsInput" | "active" | "failed" | "done";
 
 /** How many recent successes the drawer lists; the queue page has the full history. */
 export const QUEUE_DIGEST_DONE_LIMIT = 5;
@@ -25,7 +29,7 @@ const ACTIVE_STATES: ReadonlySet<QueueTask["state"]> = new Set([
  */
 export function digestQueueTasks(tasks: readonly QueueTask[]): QueueDigest {
   const seenShots = new Set<string>();
-  const digest: QueueDigest = { needsInput: [], active: [], failed: [], done: [] };
+  const digest: QueueDigest = { needsInput: [], active: [], failed: [], done: [], doneTotal: 0 };
   for (const task of tasks) {
     const supersededFinish =
       !ACTIVE_STATES.has(task.state) && task.shot_id !== null && seenShots.has(task.shot_id);
@@ -45,6 +49,7 @@ export function digestQueueTasks(tasks: readonly QueueTask[]): QueueDigest {
         digest.failed.push(task);
         break;
       case "succeeded":
+        digest.doneTotal += 1;
         if (digest.done.length < QUEUE_DIGEST_DONE_LIMIT) digest.done.push(task);
         break;
       default:

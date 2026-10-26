@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from muse_orchestrator.models.domain import (
@@ -30,6 +30,7 @@ from muse_orchestrator.models.domain import (
     WorkflowVersion,
     WorkflowRun,
     NodeExecution,
+    NodeExecutionState,
     WorkflowCacheEntry,
 )
 from muse_orchestrator.models.domain import (
@@ -349,6 +350,287 @@ class StudioRepository:
     ) -> WorkflowCacheEntry | None:
         return await self.session.get(WorkflowCacheEntry, cache_key)
 
+    async def has_approved_workflow_gate(
+        self, workflow_id: str, version_number: int, node_id: str
+    ) -> bool:
+        result = await self.session.execute(
+            select(NodeExecution.id)
+            .join(WorkflowRun, NodeExecution.run_id == WorkflowRun.id)
+            .where(
+                WorkflowRun.workflow_id == workflow_id,
+                WorkflowRun.workflow_version == version_number,
+                NodeExecution.node_id == node_id,
+                NodeExecution.node_type == "ManualApproval",
+                NodeExecution.state == NodeExecutionState.SUCCEEDED,
+            )
+            .limit(1)
+        )
+        return result.first() is not None
+
+    async def increment_workflow_version(self, workflow_id: str) -> int:
+        """Atomically allocate the next version number (no read-modify-write race)."""
+        return (
+            await self.session.execute(
+                update(WorkflowDefinition)
+                .where(WorkflowDefinition.id == workflow_id)
+                .values(
+                    current_version=WorkflowDefinition.current_version + 1,
+                    updated_at=datetime.now(timezone.utc),
+                )
+                .returning(WorkflowDefinition.current_version)
+                .execution_options(synchronize_session=False)
+            )
+        ).scalar_one()
+
+    async def rollback(self) -> None:
+        await self.session.rollback()
+
+    async def refresh_workflow_run(self, run_id: str) -> WorkflowRun | None:
+        """Re-read a run straight from the database (never the identity map)."""
+        result = await self.session.execute(
+            select(WorkflowRun)
+            .where(WorkflowRun.id == run_id)
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
+
+    async def refresh_node_executions(self, run_id: str) -> list[NodeExecution]:
+        """Node executions of a run re-read from the database (fresh after other commits)."""
+        result = await self.session.execute(
+            select(NodeExecution)
+            .where(NodeExecution.run_id == run_id)
+            .execution_options(populate_existing=True)
+        )
+        return list(result.scalars().all())
+
+    async def get_node_execution(self, node_execution_id: str) -> NodeExecution | None:
+        return await self.session.get(NodeExecution, node_execution_id)
+
+    async def list_workflow_runs(self, workflow_id: str, *, limit: int) -> list[WorkflowRun]:
+        result = await self.session.execute(
+            select(WorkflowRun)
+            .where(WorkflowRun.workflow_id == workflow_id)
+            .order_by(WorkflowRun.created_at.desc(), WorkflowRun.id.desc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def list_node_executions_for_runs(
+        self, run_ids: list[str]
+    ) -> list[NodeExecution]:
+        if not run_ids:
+            return []
+        result = await self.session.execute(
+            select(NodeExecution).where(NodeExecution.run_id.in_(run_ids))
+        )
+        return list(result.scalars().all())
+
+    async def get_latest_completed_node_output(
+        self, workflow_id: str, version_number: int, node_id: str
+    ) -> dict | None:
+        """Output of the newest succeeded/cached execution of a node on one workflow version."""
+        result = await self.session.execute(
+            select(NodeExecution.output_refs)
+            .join(WorkflowRun, NodeExecution.run_id == WorkflowRun.id)
+            .where(
+                WorkflowRun.workflow_id == workflow_id,
+                WorkflowRun.workflow_version == version_number,
+                NodeExecution.node_id == node_id,
+                NodeExecution.state.in_(
+                    (NodeExecutionState.SUCCEEDED, NodeExecutionState.SKIPPED)
+                ),
+            )
+            .order_by(NodeExecution.ended_at.desc().nulls_last(), WorkflowRun.created_at.desc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
+
+    async def list_running_workflow_runs_for_recovery(
+        self, limit: int, now: datetime
+    ) -> list[WorkflowRun]:
+        """RUNNING runs nobody is advancing (no lease or an expired one), oldest first."""
+        result = await self.session.execute(
+            select(WorkflowRun)
+            .where(
+                WorkflowRun.status == "running",
+                or_(WorkflowRun.lease_expires_at.is_(None), WorkflowRun.lease_expires_at < now),
+            )
+            .order_by(WorkflowRun.created_at.asc(), WorkflowRun.id.asc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def acquire_workflow_run_lease(
+        self, run_id: str, token: str, *, now: datetime, expires_at: datetime
+    ) -> bool:
+        """Take the advance lease of a RUNNING run unless a live lease exists; commits."""
+        result = await self.session.execute(
+            update(WorkflowRun)
+            .where(
+                WorkflowRun.id == run_id,
+                WorkflowRun.status == "running",
+                or_(WorkflowRun.lease_token.is_(None), WorkflowRun.lease_expires_at < now),
+            )
+            .values(lease_token=token, lease_expires_at=expires_at)
+            .execution_options(synchronize_session=False)
+        )
+        await self.session.commit()
+        return result.rowcount > 0
+
+    async def release_workflow_run_lease(self, run_id: str, token: str) -> None:
+        """Drop the lease only while ``token`` still owns it; commits."""
+        await self.session.execute(
+            update(WorkflowRun)
+            .where(WorkflowRun.id == run_id, WorkflowRun.lease_token == token)
+            .values(lease_token=None, lease_expires_at=None)
+            .execution_options(synchronize_session=False)
+        )
+        await self.session.commit()
+
+    async def guard_workflow_run(self, run_id: str, token: str) -> bool:
+        """Lock the run row inside the current transaction iff it is RUNNING under ``token``.
+
+        Like ``_guard_export_state``: the no-op UPDATE takes the row write lock, so a
+        concurrent cancel either committed first (False, pending changes rolled back) or
+        waits for this transaction and then finds a state it no longer matches.
+        """
+        with self.session.no_autoflush:
+            result = await self.session.execute(
+                update(WorkflowRun)
+                .where(
+                    WorkflowRun.id == run_id,
+                    WorkflowRun.status == "running",
+                    WorkflowRun.lease_token == token,
+                )
+                .values(lease_token=WorkflowRun.lease_token)
+                .execution_options(synchronize_session=False)
+            )
+        if result.rowcount == 0:
+            await self.session.rollback()
+            return False
+        return True
+
+    async def update_workflow_run_guarded(
+        self, run_id: str, token: str, **values: object
+    ) -> bool:
+        """Conditional run update (RUNNING under ``token``) inside the current transaction."""
+        with self.session.no_autoflush:
+            result = await self.session.execute(
+                update(WorkflowRun)
+                .where(
+                    WorkflowRun.id == run_id,
+                    WorkflowRun.status == "running",
+                    WorkflowRun.lease_token == token,
+                )
+                .values(**values)
+                .execution_options(synchronize_session=False)
+            )
+        if result.rowcount == 0:
+            await self.session.rollback()
+            return False
+        return True
+
+    async def approve_workflow_gate(
+        self,
+        run_id: str,
+        node_execution_id: str,
+        *,
+        output_refs: dict,
+        logs: list[str],
+        now: datetime,
+    ) -> bool:
+        """WAITING_APPROVAL gate -> SUCCEEDED and run waiting_approval -> running, atomically.
+
+        Both conditional UPDATEs must match or nothing is written, so a double approve, an
+        approve racing a cancel or an advancer can never resume a run twice.
+        """
+        gate = await self.session.execute(
+            update(NodeExecution)
+            .where(
+                NodeExecution.id == node_execution_id,
+                NodeExecution.run_id == run_id,
+                NodeExecution.state == NodeExecutionState.WAITING_APPROVAL,
+            )
+            .values(
+                state=NodeExecutionState.SUCCEEDED,
+                ended_at=now,
+                output_refs=output_refs,
+                logs=logs,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        run = await self.session.execute(
+            update(WorkflowRun)
+            .where(WorkflowRun.id == run_id, WorkflowRun.status == "waiting_approval")
+            .values(status="running")
+            .execution_options(synchronize_session=False)
+        )
+        if gate.rowcount == 0 or run.rowcount == 0:
+            await self.session.rollback()
+            return False
+        await self.session.commit()
+        self.session.expire_all()
+        return True
+
+    async def cancel_workflow_run(
+        self, run_id: str, *, cancel_tasks: bool, message: str, now: datetime
+    ) -> bool:
+        """running|waiting_approval -> canceled in one conditional UPDATE; open nodes canceled."""
+        result = await self.session.execute(
+            update(WorkflowRun)
+            .where(
+                WorkflowRun.id == run_id,
+                WorkflowRun.status.in_(("running", "waiting_approval")),
+            )
+            .values(
+                status="canceled",
+                finished_at=now,
+                error_message=message,
+                cancel_tasks_requested=cancel_tasks,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount == 0:
+            await self.session.rollback()
+            return False
+        await self.session.execute(
+            update(NodeExecution)
+            .where(
+                NodeExecution.run_id == run_id,
+                NodeExecution.state.in_(
+                    (
+                        NodeExecutionState.RUNNING,
+                        NodeExecutionState.BLOCKED,
+                        NodeExecutionState.QUEUED,
+                        NodeExecutionState.WAITING_APPROVAL,
+                    )
+                ),
+            )
+            .values(state=NodeExecutionState.CANCELED, ended_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        await self.session.commit()
+        self.session.expire_all()
+        return True
+
+    async def upsert_workflow_cache_entry(
+        self, cache_key: str, project_id: str, node_type: str, output_refs: dict
+    ) -> None:
+        """Stage a cache row; replaces an entry of another execution kind (e.g. simulation)."""
+        existing = await self.session.get(WorkflowCacheEntry, cache_key)
+        if existing is None:
+            self.session.add(
+                WorkflowCacheEntry(
+                    cache_key=cache_key,
+                    project_id=project_id,
+                    node_type=node_type,
+                    output_refs=output_refs,
+                )
+            )
+        elif existing.project_id == project_id:
+            existing.node_type = node_type
+            existing.output_refs = output_refs
+
     async def flush_changes(self) -> None:
         """Flush staged rows without committing.
 
@@ -374,6 +656,53 @@ class StudioRepository:
         self.session.add(project)
         await self.session.flush()
         self.session.add(revision)
+        if audit_event is not None:
+            self.session.add(audit_event)
+        await self.session.commit()
+        await self.session.refresh(project)
+        return project
+
+    async def list_project_duplicable_content(
+        self, project_id: str
+    ) -> tuple[list[StoryBibleEntry], list[ScriptRevision], list[SceneRecord], list[ShotRecord]]:
+        """Story Bible, script revisions, scenes and shots of one project, in a stable order."""
+
+        async def rows(model: type, *order: object) -> list:
+            stmt = select(model).where(model.project_id == project_id).order_by(*order)
+            return list((await self.session.execute(stmt)).scalars().all())
+
+        return (
+            await rows(StoryBibleEntry, StoryBibleEntry.code_name),
+            await rows(ScriptRevision, ScriptRevision.version_number),
+            await rows(SceneRecord, SceneRecord.scene_index, SceneRecord.id),
+            await rows(ShotRecord, ShotRecord.sequence_index, ShotRecord.id),
+        )
+
+    async def list_project_assets_by_ids(self, project_id: str, asset_ids: list[str]) -> list[Asset]:
+        """Assets with these ids that belong to ``project_id`` (others are silently absent)."""
+        if not asset_ids:
+            return []
+        stmt = select(Asset).where(Asset.project_id == project_id, Asset.id.in_(asset_ids))
+        return list((await self.session.execute(stmt)).scalars().all())
+
+    async def create_project_with_content(
+        self,
+        project: Project,
+        revision: ProjectRevision,
+        groups: list[list[object]],
+        audit_event: AuditEvent | None = None,
+    ) -> Project:
+        """Insert a project, its first revision and content rows in one transaction.
+
+        ``groups`` must be in FK dependency order (parents first); each group is flushed
+        before the next because the models declare ForeignKeys without relationship().
+        """
+        self.session.add(project)
+        await self.session.flush()
+        self.session.add(revision)
+        for group in groups:
+            self.session.add_all(group)
+            await self.session.flush()
         if audit_event is not None:
             self.session.add(audit_event)
         await self.session.commit()
@@ -685,6 +1014,14 @@ class StudioRepository:
     async def get_scene(self, scene_id: str) -> SceneRecord | None:
         return await self.session.get(SceneRecord, scene_id)
 
+    async def list_project_scenes(self, project_id: str) -> list[SceneRecord]:
+        result = await self.session.execute(
+            select(SceneRecord)
+            .where(SceneRecord.project_id == project_id)
+            .order_by(SceneRecord.scene_index.asc(), SceneRecord.id.asc())
+        )
+        return list(result.scalars().all())
+
     async def get_shot(self, shot_id: str) -> ShotRecord | None:
         return await self.session.get(ShotRecord, shot_id)
 
@@ -754,6 +1091,17 @@ class StudioRepository:
 
     async def get_asset(self, asset_id: str) -> Asset | None:
         return await self.session.get(Asset, asset_id)
+
+    async def list_project_assets(
+        self, project_id: str, asset_type: str | None, limit: int, offset: int
+    ) -> list[Asset]:
+        query = select(Asset).where(Asset.project_id == project_id)
+        if asset_type is not None:
+            query = query.where(Asset.asset_type == asset_type)
+        result = await self.session.execute(
+            query.order_by(Asset.created_at.desc(), Asset.id.desc()).limit(limit).offset(offset)
+        )
+        return list(result.scalars().all())
 
     async def create_asset(self, asset: Asset) -> Asset:
         self.session.add(asset)

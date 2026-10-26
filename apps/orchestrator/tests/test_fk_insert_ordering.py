@@ -23,6 +23,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
 
 from muse_orchestrator.core.database import get_db  # noqa: E402 -- environment must be configured first
 from muse_orchestrator.main import app  # noqa: E402 -- environment must be configured first
+from tests.workflow_support import confirmed_run  # noqa: E402
 from muse_orchestrator.models.domain import (  # noqa: E402 -- environment must be configured first
     Base,
     GenerationTaskRecord,
@@ -208,8 +209,8 @@ async def test_backup_restore_roundtrip_with_timeline_tasks_takes_and_workflows(
     )
     assert updated.status_code == 200, updated.text
     for run_mode in ("dry_run", "full"):
-        run = await client.post(
-            f"/api/v1/projects/{project_id}/workflows/{workflow_body['id']}/runs", json={"run_mode": run_mode}
+        run = await confirmed_run(
+            client, f"/api/v1/projects/{project_id}/workflows/{workflow_body['id']}/runs", {"run_mode": run_mode}
         )
         assert run.status_code == 201, run.text
 

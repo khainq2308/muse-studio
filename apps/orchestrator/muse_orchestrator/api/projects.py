@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Body, Depends, Query, status
 from pydantic import BaseModel, Field
 
-from muse_orchestrator.api.dependencies import get_project_service
+from muse_orchestrator.api.assets import AssetOut, to_asset_out
+from muse_orchestrator.api.dependencies import get_asset_service, get_project_service
 from muse_orchestrator.api.response_types import JsonValue
-from muse_orchestrator.application.services import ProjectService
+from muse_orchestrator.application.services import AssetService, ProjectService
 from muse_orchestrator.core.security import verify_single_admin
 from muse_orchestrator.models.domain import Project, ProjectRevision
 
@@ -40,6 +41,38 @@ class ProjectOut(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class ProjectDuplicateIn(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    include_content: bool = Field(
+        default=False,
+        description=(
+            "Also copy the Story Bible, script revisions, scenes and shots (new ids, remapped "
+            "links, reference images stored again). Takes, generated media, tasks, exports, "
+            "timelines and workflows are never copied."
+        ),
+    )
+
+
+class ProjectDuplicateCopiedOut(BaseModel):
+    story_bible_entries: int
+    script_revisions: int
+    scenes: int
+    shots: int
+    reference_assets: int
+    references_dropped: int = Field(
+        description=(
+            "Distinct referenced asset ids not copied (outside the project, missing on disk, "
+            "not an image or too large); the copy no longer references them."
+        )
+    )
+
+
+class ProjectDuplicateOut(ProjectOut):
+    include_content: bool
+    copied: ProjectDuplicateCopiedOut
 
 
 class RevisionOut(BaseModel):
@@ -87,12 +120,49 @@ async def list_projects(
     return [_project_out(project, asset_count) for project, asset_count in await service.list_projects()]
 
 
-@router.post("/{project_id}/duplicate", response_model=ProjectOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{project_id}/duplicate",
+    response_model=ProjectDuplicateOut,
+    status_code=status.HTTP_201_CREATED,
+)
 async def duplicate_project(
     project_id: str,
+    payload: ProjectDuplicateIn | None = Body(default=None),
     service: ProjectService = Depends(get_project_service),
-) -> ProjectOut:
-    return _project_out(await service.duplicate_project(project_id))
+    actor: str = Depends(verify_single_admin),
+) -> ProjectDuplicateOut:
+    """Duplicate a project. Without a body (or ``include_content: false``) only settings are copied."""
+    include_content = bool(payload and payload.include_content)
+    project, counts = await service.duplicate_project(
+        project_id, include_content=include_content, actor=actor
+    )
+    base = _project_out(project)
+    return ProjectDuplicateOut(
+        **base.model_dump(),
+        include_content=include_content,
+        copied=ProjectDuplicateCopiedOut(
+            story_bible_entries=counts.story_bible_entries,
+            script_revisions=counts.script_revisions,
+            scenes=counts.scenes,
+            shots=counts.shots,
+            reference_assets=counts.reference_assets,
+            references_dropped=counts.references_dropped,
+        ),
+    )
+
+
+@router.get("/{project_id}/assets", response_model=list[AssetOut])
+async def list_project_assets(
+    project_id: str,
+    asset_type: str | None = Query(default=None, min_length=1, max_length=32, pattern=r"^[a-z][a-z0-9_]*$"),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=100_000),
+    service: AssetService = Depends(get_asset_service),
+    actor: str = Depends(verify_single_admin),
+) -> list[AssetOut]:
+    """Assets of one project, newest first, optionally filtered by ``asset_type`` (e.g. ``audio``)."""
+    assets = await service.list_project_assets(project_id, asset_type, limit, offset)
+    return [to_asset_out(asset) for asset in assets]
 
 
 @router.get("/{project_id}/revisions", response_model=list[RevisionOut])

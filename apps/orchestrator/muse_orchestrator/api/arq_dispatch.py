@@ -9,7 +9,12 @@ from muse_orchestrator.models.domain import (
     GenerationTaskRecord,
     QueueTaskState,
 )
-from muse_orchestrator.services.arq_dispatch import enqueue_export_job, enqueue_generation_step
+from muse_orchestrator.services.arq_dispatch import (
+    enqueue_export_job,
+    enqueue_generation_step,
+    enqueue_normalization_job,
+)
+from muse_orchestrator.services.workflow_dispatch import WorkflowDispatcher
 
 logger = logging.getLogger(__name__)
 
@@ -109,5 +114,29 @@ async def schedule_export_job(request: Request, export_id: str) -> None:
                 "code": "queue_dispatch_unavailable",
                 "export_id": export_id,
                 "message": "Export is saved as QUEUED, but Redis scheduling failed. Background recovery will retry after Redis is reachable; do not create a new export just to reschedule.",
+            },
+        ) from exc
+
+
+def get_workflow_dispatcher(request: Request) -> WorkflowDispatcher:
+    """Best-effort scheduler for workflow runs (persisted work is recovered by the worker crons)."""
+    return WorkflowDispatcher(getattr(request.app.state, "arq_pool", None))
+
+
+async def schedule_normalization_job(request: Request, job_id: str) -> None:
+    """Publish a persisted QUEUED normalization job; a safe 503 if Redis cannot schedule it."""
+    redis = getattr(request.app.state, "arq_pool", None)
+    try:
+        if redis is None:
+            raise RuntimeError("ARQ pool not initialized")
+        await enqueue_normalization_job(redis, job_id)
+    except Exception as exc:
+        logger.error("Could not schedule script normalization %s (error type %s)", job_id, type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "queue_dispatch_unavailable",
+                "job_id": job_id,
+                "message": "The normalization is saved but could not be scheduled; start it again once the queue is reachable.",
             },
         ) from exc

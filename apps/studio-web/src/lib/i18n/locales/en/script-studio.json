@@ -19,7 +19,7 @@
   },
   "import": {
     "title": "Import script",
-    "description": "Paste a MuseFlow, Markdown, or plaintext screenplay. The parser breaks it into scenes, shots, and proposed Story Bible entries.",
+    "description": "Paste a MuseFlow screenplay (SCENE / SHOT blocks; Markdown # headings and ** bold markers are accepted). The parser breaks it into scenes, shots, and proposed Story Bible entries.",
     "sourceFormat": "Source format",
     "snippets": {
       "label": "Quick insert snippet:",
@@ -76,7 +76,7 @@
     },
     "desk": {
       "title": "Script Import & Screenplay Desk",
-      "subtitle": "3-pane screenplay breakdown · MuseFlow, Markdown & plaintext analyzer",
+      "subtitle": "3-pane screenplay breakdown · MuseFlow analyzer (Markdown supported)",
       "localSceneCountHint": "Counted locally from scene headings in the text box; the server analyzer may detect a different number.",
       "localSceneCount_one": "Local preview: {{count}} scene",
       "localSceneCount_other": "Local preview: {{count}} scenes",
@@ -208,7 +208,6 @@
     "assetIdEmpty": "Asset ID must not be empty.",
     "styleMaxItems": "{{label}} may contain at most {{max}} items.",
     "styleItemMaxChars": "Each item in {{label}} must be at most {{max}} characters.",
-    "sourceFormatMaxChars": "Source format must be at most {{max}} characters.",
     "fieldMaxChars": "{{label}} must be at most {{max}} characters.",
     "assetIdMaxChars": "Asset ID must be at most {{max}} characters.",
     "maxReferenceAssets": "At most {{max}} reference assets may be attached.",
@@ -266,7 +265,8 @@
     "missingReference": "Required reference image missing",
     "missingReferenceUsed_one": "No reference image · {{count}} shot uses this entity",
     "missingReferenceUsed_other": "No reference image · {{count}} shots use this entity",
-    "noReference": "No reference image"
+    "noReference": "No reference image",
+    "referencesNotSent": "Reference images will not be sent to the provider with the current configuration (connections: {{connections}}). Shots still render, without the reference images; the reference lock only checks that the project has an image, not that the provider uses it."
   },
   "entryTypes": {
     "character": "Character",
@@ -286,9 +286,8 @@
     "unknownType": "unknown"
   },
   "sourceFormats": {
-    "museflow": "MuseFlow (SCENE / SHOT blocks)",
-    "markdown": "Markdown screenplay",
-    "plaintext": "Plaintext prose"
+    "museflow": "MuseFlow (Markdown supported)",
+    "legacy": "{{format}} (legacy) · parsed as MuseFlow"
   },
   "attributes": {
     "current_outfit": "Current outfit",
@@ -301,5 +300,56 @@
   "resources": {
     "shots": "shots",
     "storyBible": "Story Bible"
+  },
+  "v2": {
+    "insertTemplate": "MuseFlow v2 template",
+    "templateFailed": "Could not load the v2 template: {{message}}",
+    "validate": "Check",
+    "validating": "Checking…",
+    "validateFailed": "Could not check the script: {{message}}",
+    "validV2": "Valid MuseFlow v2 script: {{scenes}} scenes, {{shots}} shots, {{characters}} characters, {{locations}} locations.",
+    "invalidV2_one": "The MuseFlow v2 script has {{count}} error to fix before importing.",
+    "invalidV2_other": "The MuseFlow v2 script has {{count}} errors to fix before importing.",
+    "legacy": "The script does not start with a MUSEFLOW 2 line, so it is read leniently (no strict checks): {{scenes}} scenes, {{shots}} shots.",
+    "invalidOnImport_one": "The MuseFlow v2 script has {{count}} error and was not imported. See the list below.",
+    "invalidOnImport_other": "The MuseFlow v2 script has {{count}} errors and was not imported. See the list below.",
+    "issues": {
+      "listLabel": "Script errors and warnings",
+      "error": "Error",
+      "warning": "Warning",
+      "line": "Line {{line}}",
+      "shot": "SHOT {{shot}}",
+      "jump": "Go to line {{line}}: {{message}}"
+    },
+    "normalize": {
+      "open": "Convert to v2",
+      "title": "Convert the script to MuseFlow v2",
+      "intro": "The connection's chat model drafts a MuseFlow v2 version of the script in the editor. Nothing is applied: you review and edit the draft before importing it.",
+      "cost": "Uses the chat model only, no video generation. Chat shares the gateway account with video generation, so it may wait while a video is being generated.",
+      "connection": "Connection",
+      "noConnection": "No enabled muse2api connection. Add one on the Connections screen.",
+      "model": "Chat model",
+      "start": "Start conversion",
+      "starting": "Sending…",
+      "startFailed": "Could not start: {{message}}",
+      "emptyScript": "Type or paste a script into the editor before converting it.",
+      "queued": "Waiting for a worker…",
+      "running": "Drafting: {{done}}/{{total}} requests",
+      "runningUnknown": "Drafting…",
+      "requests_one": "{{count}} model request",
+      "requests_other": "{{count}} model requests",
+      "stale": "The conversion stopped making progress (the worker may have stopped). Run it again.",
+      "failed": "Conversion failed: {{message}}",
+      "pollFailed": "Could not read the progress: {{message}}",
+      "reviewValid": "The draft is valid and ready to import.",
+      "reviewInvalid_one": "The draft still has {{count}} error. Fix it on the right and check again, or move the draft to the editor.",
+      "reviewInvalid_other": "The draft still has {{count}} errors. Fix them on the right and check again, or move the draft to the editor.",
+      "original": "Original script",
+      "draft": "MuseFlow v2 draft (editable)",
+      "recheck": "Check the draft again",
+      "use": "Use the v2 draft",
+      "useHint": "The draft replaces the editor content. Import it afterwards to save or apply it like any script.",
+      "restart": "Convert again"
+    }
   }
 }

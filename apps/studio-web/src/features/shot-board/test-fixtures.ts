@@ -28,6 +28,8 @@ export function makeShot(overrides: Partial<ProjectShot> = {}): ProjectShot {
     camera_motion: "static",
     composition: "Hero framed in the doorway",
     action: "The hero walks into the hall.",
+    action_start: "",
+    action_end: "",
     dialogue: "",
     duration_seconds: 4,
     requires_reference_lock: false,
@@ -44,6 +46,13 @@ export function makeShot(overrides: Partial<ProjectShot> = {}): ProjectShot {
     selected_take_id: null,
     approval_state: "draft",
     generation_state: "not_started",
+    camera_angle: "eye_level",
+    prop_codes: [],
+    shot_negative_prompt: "",
+    audio_notes: "",
+    first_frame_prompt: "",
+    dialogue_lines: [],
+    outfit_overrides: {},
     ...overrides,
   };
 }
@@ -69,6 +78,7 @@ export function makeConnection(overrides: Partial<Connection> = {}): Connection 
     },
     last_error_redacted: null,
     last_checked_at: null,
+    video_references_supported: true,
     ...overrides,
   };
 }

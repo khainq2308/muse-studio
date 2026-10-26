@@ -170,7 +170,11 @@
     "promptHash": "Mã băm prompt",
     "negativePrompt": "Prompt phủ định",
     "promptLinter": "Prompt Linter",
-    "linterFor": "Prompt Linter cho {{label}}"
+    "linterFor": "Prompt Linter cho {{label}}",
+    "actionStart": "Bắt đầu hành động",
+    "actionEnd": "Kết thúc hành động",
+    "editActionBoundaries": "Sửa ranh giới hành động",
+    "editActionBoundariesFor": "Sửa ranh giới hành động của {{label}}"
   },
   "takes": {
     "takeLabel": "Take {{number}}",
@@ -288,7 +292,9 @@
     "endedTask": "Tác vụ {{type}}",
     "seeLatest": "Xem lý do ở thẻ \"Lần sinh gần nhất\".",
     "noNewGeneration": "Không có lượt sinh mới nào được bắt đầu.",
-    "startNew": "Bắt đầu tác vụ mới"
+    "startNew": "Bắt đầu tác vụ mới",
+    "referencesNotSent_one": "Ảnh tham chiếu sẽ không được gửi tới provider với cấu hình hiện tại: video được sinh mà không dùng {{count}} ảnh tham chiếu của shot này.",
+    "referencesNotSent_other": "Ảnh tham chiếu sẽ không được gửi tới provider với cấu hình hiện tại: video được sinh mà không dùng {{count}} ảnh tham chiếu của shot này."
   },
   "latestTask": {
     "title": "Lần sinh gần nhất",
@@ -401,7 +407,11 @@
     "reviewRegion": "Kết quả lưu shot",
     "saved": "Đã lưu shot. Duyệt: {{approval}} · Sinh: {{generation}}",
     "emptyPrompt": "Trình tổng hợp trả về prompt rỗng.",
-    "linterAfterSave": "Prompt Linter sau khi lưu"
+    "linterAfterSave": "Prompt Linter sau khi lưu",
+    "actionStart": "Bắt đầu hành động",
+    "actionEnd": "Kết thúc hành động",
+    "previousActionEnd": "{{label}} kết thúc ở: {{value}}",
+    "boundaryHint": "Mô tả khung hình lúc shot bắt đầu và lúc kết thúc để các shot nối tiếp nhau mạch lạc. Nội dung cụ thể được đưa vào prompt; để trống thì bỏ qua."
   },
   "states": {
     "approval": {
@@ -440,7 +450,9 @@
     "cameraMotionNotBlank": "Chuyển động máy quay không được để trống.",
     "cameraMotionMaxChars": "Chuyển động máy quay tối đa {{max}} ký tự.",
     "compositionNotBlank": "Bố cục không được để trống.",
-    "compositionMaxChars": "Bố cục tối đa {{max}} ký tự."
+    "compositionMaxChars": "Bố cục tối đa {{max}} ký tự.",
+    "actionStartMaxChars": "Bắt đầu hành động tối đa {{max}} ký tự.",
+    "actionEndMaxChars": "Kết thúc hành động tối đa {{max}} ký tự."
   },
   "errors": {
     "unknownError": "lỗi không xác định",

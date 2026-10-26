@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Calendar, Copy, History, LoaderCircle } from "lucide-react";
+import { Calendar, Copy, CopyPlus, History, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
-import { useDuplicateProject, useProjects } from "@/entities/project/api";
+import { useDuplicateProject, useProjects, type ProjectDuplicate } from "@/entities/project/api";
 import { useProjectRevisions } from "@/features/projects/api";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
 import { formatDateTime } from "@/lib/i18n/formatters";
@@ -22,7 +22,8 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
   const projectsQuery = useProjects();
   const revisionsQuery = useProjectRevisions(projectId);
   const duplicateMutation = useDuplicateProject();
-  const [duplicated, setDuplicated] = useState<{ projectId: string; name: string } | null>(null);
+  const [duplicated, setDuplicated] = useState<ProjectDuplicate | null>(null);
+  const [pendingMode, setPendingMode] = useState<"settings" | "content" | null>(null);
 
   const currentProject = projectsQuery.data?.find((item) => item.id === projectId);
   const revisions = revisionsQuery.data ?? [];
@@ -34,31 +35,39 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
         description={t("settings.description")}
         actions={
           <>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={duplicateMutation.isPending}
-              onClick={() => {
-                setDuplicated(null);
-                duplicateMutation.mutate(projectId, {
-                  onSuccess: (created) =>
-                    setDuplicated({ projectId: created.id, name: created.name }),
-                });
-              }}
-            >
-              {duplicateMutation.isPending ? (
-                <>
-                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                  {t("settings.duplicating")}
-                </>
-              ) : (
-                <>
-                  <Copy className="size-4" aria-hidden="true" />
-                  {t("settings.duplicate")}
-                </>
-              )}
-            </Button>
+            {(["settings", "content"] as const).map((mode) => {
+              const busy = duplicateMutation.isPending && pendingMode === mode;
+              const Icon = mode === "content" ? CopyPlus : Copy;
+              return (
+                <Button
+                  key={mode}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={duplicateMutation.isPending}
+                  onClick={() => {
+                    setDuplicated(null);
+                    setPendingMode(mode);
+                    duplicateMutation.mutate(
+                      projectId,
+                      { onSuccess: (created) => setDuplicated(created) },
+                      { includeContent: mode === "content" },
+                    );
+                  }}
+                >
+                  {busy ? (
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Icon className="size-4" aria-hidden="true" />
+                  )}
+                  {busy
+                    ? t("settings.duplicating")
+                    : mode === "content"
+                      ? t("settings.duplicateWithContent")
+                      : t("settings.duplicate")}
+                </Button>
+              );
+            })}
           </>
         }
       />
@@ -68,16 +77,42 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-xs text-foreground"
         >
-          <span>
-            {t("settings.duplicatedNotice", {
-              name: duplicated.name,
-              projectId: duplicated.projectId,
-              scopeNote: t("settings.scopeNote"),
-            })}
+          <span className="space-y-1">
+            {duplicated.include_content ? (
+              <>
+                <span className="block">
+                  {t("settings.duplicatedWithContentNotice", {
+                    name: duplicated.name,
+                    projectId: duplicated.id,
+                    entries: duplicated.copied.story_bible_entries,
+                    revisions: duplicated.copied.script_revisions,
+                    scenes: duplicated.copied.scenes,
+                    shots: duplicated.copied.shots,
+                    references: duplicated.copied.reference_assets,
+                  })}
+                </span>
+                <span className="block text-muted-foreground">
+                  {t("settings.contentScopeNote")}
+                </span>
+                {duplicated.copied.references_dropped > 0 && (
+                  <span className="block font-medium text-warning">
+                    {t("settings.referencesDropped", {
+                      count: duplicated.copied.references_dropped,
+                    })}
+                  </span>
+                )}
+              </>
+            ) : (
+              t("settings.duplicatedNotice", {
+                name: duplicated.name,
+                projectId: duplicated.id,
+                scopeNote: t("settings.scopeNote"),
+              })
+            )}
           </span>
           <Link
             to="/projects/$projectId/$module"
-            params={{ projectId: duplicated.projectId, module: "script-studio" }}
+            params={{ projectId: duplicated.id, module: "script-studio" }}
             className="font-semibold text-primary underline underline-offset-4"
           >
             {t("settings.openCopyInScript")}

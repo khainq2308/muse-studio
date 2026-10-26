@@ -15,6 +15,30 @@ from muse_orchestrator.core.config import settings
 MAX_UPLOAD_SIZE_BYTES = int(settings.max_upload_size_bytes)
 _SAFE_FILENAME_RE = re.compile(r"[^a-zA-Z0-9._-]")
 
+# Audio MIME types accepted for upload, each with the decoded codecs FFprobe must report
+# (checked after the magic bytes by AssetService.upload_asset).
+AUDIO_ALLOWED_CODECS: dict[str, frozenset[str]] = {
+    "audio/mpeg": frozenset({"mp3"}),
+    "audio/wav": frozenset({"pcm_u8", "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le", "pcm_f64le"}),
+    "audio/x-wav": frozenset({"pcm_u8", "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le", "pcm_f64le"}),
+    "audio/mp4": frozenset({"aac", "alac"}),
+    "audio/aac": frozenset({"aac"}),
+}
+AUDIO_MIME_TYPES = frozenset(AUDIO_ALLOWED_CODECS)
+_M4A_BRANDS = frozenset({b"M4A ", b"M4B "})
+# Bytes kept from the start of a streamed upload for the signature check; enough for an
+# ftyp box with several compatible brands.
+_SIGNATURE_PREFIX_BYTES = 64
+
+
+def _ftyp_brands(content: bytes) -> set[bytes]:
+    """Major + compatible brands of a leading ISO-BMFF ftyp box (only bytes present)."""
+    box_size = int.from_bytes(content[0:4], "big")
+    end = min(len(content), box_size if box_size >= 16 else 16)
+    brands = {content[8:12]}
+    brands.update(content[offset:offset + 4] for offset in range(16, end - 3, 4))
+    return brands
+
 
 @dataclass
 class SavedAssetFile:
@@ -98,6 +122,16 @@ class LocalAssetStorage:
             valid = content.startswith(b"RIFF") and content[8:12] == b"WEBP"
         elif declared_mime == "video/mp4":
             valid = content[4:8] == b"ftyp"
+        elif declared_mime == "audio/mpeg":
+            # ID3v2 tag, or a bare MPEG audio frame (11-bit frame sync 0xFFE).
+            valid = content.startswith(b"ID3") or (content[0] == 0xFF and content[1] & 0xE0 == 0xE0)
+        elif declared_mime in ("audio/wav", "audio/x-wav"):
+            valid = content.startswith(b"RIFF") and content[8:12] == b"WAVE"
+        elif declared_mime == "audio/mp4":
+            valid = content[4:8] == b"ftyp" and bool(_ftyp_brands(content) & _M4A_BRANDS)
+        elif declared_mime == "audio/aac":
+            # ADTS header: 12-bit sync 0xFFF and layer bits 00.
+            valid = content[0] == 0xFF and content[1] & 0xF6 == 0xF0
         else:
             raise AssetStorageError(f"MIME '{declared_mime}' không nằm trong danh sách cho phép.")
 
@@ -155,8 +189,8 @@ class LocalAssetStorage:
         """Store a binary stream without buffering the full asset in memory.
 
         Bytes are streamed to a temporary file while the size and SHA-256 are
-        computed. The first 12 bytes are enough to validate every supported media
-        signature; the file is atomically moved to its final unique path only after
+        computed. The first bytes (``_SIGNATURE_PREFIX_BYTES``) are enough to validate
+        every supported media signature; the file is atomically moved to its final unique path only after
         the stream passes size and MIME checks.
         """
         safe_name = self.sanitize_filename(filename)
@@ -176,8 +210,8 @@ class LocalAssetStorage:
                     total += len(chunk)
                     if total > MAX_UPLOAD_SIZE_BYTES:
                         raise AssetStorageError("File vượt quá dung lượng cho phép.")
-                    if len(prefix) < 12:
-                        prefix.extend(chunk[: 12 - len(prefix)])
+                    if len(prefix) < _SIGNATURE_PREFIX_BYTES:
+                        prefix.extend(chunk[: _SIGNATURE_PREFIX_BYTES - len(prefix)])
                     digest.update(chunk)
                     output.write(chunk)
 

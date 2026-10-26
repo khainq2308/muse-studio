@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 from dataclasses import dataclass
 from fractions import Fraction
@@ -25,6 +26,99 @@ class VideoProbe:
     @property
     def fps(self) -> float:
         return self.fps_numerator / self.fps_denominator if self.fps_denominator else 0.0
+
+
+@dataclass(frozen=True)
+class AudioProbe:
+    path: str
+    codec_name: str
+    duration_seconds: float
+    channels: int
+    sample_rate: int
+    audio_stream_count: int
+
+
+def _positive_finite(value: Any) -> float | None:
+    if value in (None, "", "N/A"):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) and number > 0 else None
+
+
+def probe_audio(
+    path: str | Path,
+    *,
+    ffprobe_bin: str = "ffprobe",
+    timeout_seconds: float = 20.0,
+) -> AudioProbe:
+    """Probe a local audio file (argv, never a shell) and require a decodable audio stream.
+
+    Error messages are fixed strings: FFprobe stderr is never surfaced because it can echo
+    file contents or paths. The caller applies its own codec/duration policy.
+    """
+    source = Path(path).expanduser().resolve()
+    if not source.is_file():
+        raise MediaProcessingError("Source audio does not exist or is not a regular file.")
+
+    command = [
+        ffprobe_bin,
+        "-v", "error",
+        "-show_entries", "stream=codec_type,codec_name,channels,sample_rate,duration",
+        "-show_entries", "format=duration",
+        "-of", "json",
+        str(source),
+    ]
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout_seconds,
+        )
+    except FileNotFoundError as exc:
+        raise MediaProcessingError("ffprobe executable was not found.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise MediaProcessingError("ffprobe timed out while inspecting the audio.") from exc
+
+    if result.returncode != 0:
+        raise MediaProcessingError("ffprobe could not inspect the audio (unreadable or truncated file).")
+    try:
+        payload: dict[str, Any] = json.loads(result.stdout)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise MediaProcessingError("ffprobe returned invalid JSON.") from exc
+
+    streams = payload.get("streams")
+    audio_streams = [
+        stream
+        for stream in (streams if isinstance(streams, list) else [])
+        if isinstance(stream, dict) and stream.get("codec_type") == "audio"
+    ]
+    if not audio_streams:
+        raise MediaProcessingError("The file has no audio stream.")
+    stream = audio_streams[0]
+    duration = _positive_finite((payload.get("format") or {}).get("duration"))
+    if duration is None:
+        duration = _positive_finite(stream.get("duration"))
+    if duration is None:
+        raise MediaProcessingError("ffprobe could not determine a positive audio duration.")
+    try:
+        channels = int(stream.get("channels") or 0)
+        sample_rate = int(stream.get("sample_rate") or 0)
+    except (TypeError, ValueError) as exc:
+        raise MediaProcessingError("ffprobe returned incomplete audio metadata.") from exc
+
+    return AudioProbe(
+        path=str(source),
+        codec_name=str(stream.get("codec_name") or ""),
+        duration_seconds=duration,
+        channels=channels,
+        sample_rate=sample_rate,
+        audio_stream_count=len(audio_streams),
+    )
 
 
 def _parse_rate(value: str | None) -> tuple[int, int]:

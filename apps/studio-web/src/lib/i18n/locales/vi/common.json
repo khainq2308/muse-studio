@@ -143,6 +143,7 @@
         "failed": "Lỗi",
         "done": "Xong gần đây"
       },
+      "moreHidden": "và {{count}} tác vụ khác: xem trên trang hàng đợi",
       "empty": "Chưa có tác vụ nào trong dự án này.",
       "loading": "Đang tải hàng đợi…",
       "error": "Không tải được hàng đợi.",
@@ -166,7 +167,9 @@
       "connected": "Phiên quản trị: đã kết nối",
       "disconnected": "Phiên quản trị: chưa có token",
       "title": "Phiên quản trị",
-      "description": "Token chỉ được giữ trong bộ nhớ của tab này, không lưu vào trình duyệt."
+      "description": "Token chỉ được giữ trong bộ nhớ của tab này, không lưu vào trình duyệt.",
+      "serverTitle": "Máy chủ studio",
+      "serverDescription": "Trạng thái kết nối tới máy chủ API của studio."
     },
     "close": "Đóng"
   },

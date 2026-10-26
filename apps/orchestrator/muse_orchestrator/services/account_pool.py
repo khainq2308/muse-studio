@@ -12,7 +12,10 @@ from muse_orchestrator.models.domain import (
     ConnectionHealthState,
     ProviderConnection,
 )
-from muse_orchestrator.providers.muse2api_adapter import Muse2ApiAdapter
+from muse_orchestrator.providers.muse2api_adapter import (
+    Muse2ApiAdapter,
+    muse2api_video_references_supported,
+)
 
 # Accounts that may receive new generation work. AUTH_ERROR / DEGRADED /
 # UNAVAILABLE accounts are skipped until they pass a manual probe again.
@@ -79,6 +82,19 @@ def decrypt_account_api_key(account: ConnectionAccount) -> str | None:
 
 def decrypt_account_proxy_url(account: ConnectionAccount) -> str | None:
     return vault.decrypt(account.encrypted_proxy_url)
+
+
+def connection_supports_video_references(provider_type: str) -> bool:
+    """Whether a video task on a connection of this type sends reference images.
+
+    Mirrors the dispatch decision (``getattr(provider, "supports_video_references", True)``
+    in ``GenerationQueueService.step_task``) without building a provider or decrypting keys:
+    the mock provider has no such attribute (references are "sent"), and muse2api depends on
+    the active video payload profile.
+    """
+    if provider_type == "muse2api":
+        return muse2api_video_references_supported()
+    return True
 
 
 def build_provider_for_account(

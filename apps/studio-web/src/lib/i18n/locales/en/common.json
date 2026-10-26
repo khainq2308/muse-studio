@@ -150,6 +150,8 @@
         "failed": "Failed",
         "done": "Recently done"
       },
+      "moreHidden_one": "and {{count}} more task: see the queue page",
+      "moreHidden_other": "and {{count}} more tasks: see the queue page",
       "empty": "No tasks in this project yet.",
       "loading": "Loading queue…",
       "error": "Could not load the queue.",
@@ -173,7 +175,9 @@
       "connected": "Admin session: connected",
       "disconnected": "Admin session: no token",
       "title": "Admin session",
-      "description": "The token stays in this tab's memory only and is never stored in the browser."
+      "description": "The token stays in this tab's memory only and is never stored in the browser.",
+      "serverTitle": "Studio server",
+      "serverDescription": "Connection status of the studio API server."
     },
     "close": "Close"
   },

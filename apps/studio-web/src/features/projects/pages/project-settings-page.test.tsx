@@ -47,7 +47,9 @@ interface Recorded {
   body: unknown;
 }
 
-function stubApi(options: { createStatus?: number; duplicateStatus?: number } = {}) {
+function stubApi(
+  options: { createStatus?: number; duplicateStatus?: number; referencesDropped?: number } = {},
+) {
   const calls: Recorded[] = [];
   vi.stubGlobal(
     "fetch",
@@ -60,7 +62,31 @@ function stubApi(options: { createStatus?: number; duplicateStatus?: number } = 
         if (options.duplicateStatus && options.duplicateStatus >= 400) {
           return json({ detail: "Original project not found." }, options.duplicateStatus);
         }
-        return json(project({ id: "proj_copy", name: "Neon Horizon (Copy)" }), 201);
+        const includeContent = Boolean((body as { include_content?: boolean })?.include_content);
+        return json(
+          {
+            ...project({ id: "proj_copy", name: "Neon Horizon (Copy)" }),
+            include_content: includeContent,
+            copied: includeContent
+              ? {
+                  story_bible_entries: 3,
+                  script_revisions: 2,
+                  scenes: 1,
+                  shots: 4,
+                  reference_assets: 2,
+                  references_dropped: options.referencesDropped ?? 0,
+                }
+              : {
+                  story_bible_entries: 0,
+                  script_revisions: 0,
+                  scenes: 0,
+                  shots: 0,
+                  reference_assets: 0,
+                  references_dropped: 0,
+                },
+          },
+          201,
+        );
       }
       if (method === "POST" && url.endsWith("/api/v1/projects")) {
         if (options.createStatus && options.createStatus >= 400) {
@@ -118,6 +144,44 @@ describe("ProjectSettingsPage", () => {
       "Chỉ sao chép cấu hình cài đặt; Story Bible, các shot và asset không được sao chép.",
     );
     expect(status).not.toHaveTextContent(/cloned Story Bible/i);
+  });
+
+  it("keeps the settings-only duplicate request body-less", async () => {
+    const calls = stubApi();
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Nhân bản cài đặt" }));
+    await screen.findByRole("status");
+    expect(calls.filter((call) => call.url.endsWith("/duplicate")).map((c) => c.body)).toEqual([
+      undefined,
+    ]);
+  });
+
+  it("duplicates with content and reports what was copied and what was not", async () => {
+    const calls = stubApi();
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Nhân bản kèm nội dung" }));
+
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("Đã nhân bản dự án kèm nội dung thành Neon Horizon (Copy)");
+    expect(status).toHaveTextContent(
+      "3 mục Story Bible, 2 revision kịch bản, 1 scene, 4 shot, 2 ảnh tham chiếu",
+    );
+    expect(status).toHaveTextContent(
+      "Take, media đã sinh, tác vụ, bản xuất, timeline và workflow không được sao chép.",
+    );
+    expect(status).not.toHaveTextContent("Chỉ sao chép cấu hình cài đặt");
+    expect(calls.filter((call) => call.url.endsWith("/duplicate")).map((c) => c.body)).toEqual([
+      { include_content: true },
+    ]);
+  });
+
+  it("warns when referenced images could not be copied", async () => {
+    stubApi({ referencesDropped: 2 });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Nhân bản kèm nội dung" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "2 ảnh tham chiếu không sao chép được (không thuộc dự án, thiếu file hoặc không phải ảnh); bản sao không còn tham chiếu tới chúng.",
+    );
   });
 
   it("shows a duplicate mutation error", async () => {

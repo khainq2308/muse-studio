@@ -5,6 +5,9 @@ import {
   Controls,
   ReactFlow,
   type AriaLabelConfig,
+  type Connection,
+  type Edge,
+  type IsValidConnection,
   type NodeTypes,
   type OnNodeDrag,
   type OnNodesChange,
@@ -41,6 +44,10 @@ interface WorkflowFlowCanvasProps {
   onNodesChange: OnNodesChange<WorkflowFlowNode>;
   onNodeSelect: (nodeId: string) => void;
   onNodeDragStop: OnNodeDrag<WorkflowFlowNode>;
+  /** A port of one node was dragged onto a port of another (already passed `isValidConnection`). */
+  onConnect: (connection: Connection) => void;
+  isValidConnection: (connection: Connection | Edge) => boolean;
+  onEdgeSelect: (edgeId: string) => void;
   /** Reports the canvas size so the page can choose a grid that fits it. */
   onSizeChange?: (size: CanvasSize) => void;
   /** Changing this key re-frames the viewport (new workflow or re-gridded layout). */
@@ -48,20 +55,27 @@ interface WorkflowFlowCanvasProps {
   viewportMode: AutoLayoutPlan["mode"];
 }
 
-/** Read-only topology (no connect/delete): nodes can only be moved, and moves persist as layout. */
+/**
+ * Editable topology: nodes move, ports connect by dragging from an output handle to an input
+ * handle, and clicking an edge selects it. Nothing is deleted from the keyboard here: deleting a
+ * node or an edge goes through a confirmation in the inspector.
+ */
 export function WorkflowFlowCanvas({
   nodes,
   edges,
   onNodesChange,
   onNodeSelect,
   onNodeDragStop,
+  onConnect,
+  isValidConnection,
+  onEdgeSelect,
   onSizeChange,
   viewportKey,
   viewportMode,
 }: WorkflowFlowCanvasProps) {
   const { t } = useTranslation("workflow-canvas");
   const theme = useThemeStore((state) => state.resolved);
-  // React Flow's own control and keyboard labels, localized; nodes are movable but not deletable.
+  // React Flow's own control and keyboard labels, localized; nodes are movable, never key-deleted.
   const ariaLabelConfig = useMemo<Partial<AriaLabelConfig>>(
     () => ({
       "node.a11yDescription.default": t("canvas.nodeDescription"),
@@ -138,8 +152,11 @@ export function WorkflowFlowCanvas({
         onNodesChange={onNodesChange}
         onNodeClick={(_event, node) => onNodeSelect(node.id)}
         onNodeDragStop={onNodeDragStop}
+        onConnect={onConnect}
+        isValidConnection={isValidConnection as IsValidConnection<WorkflowFlowEdge>}
+        onEdgeClick={(_event, edge) => onEdgeSelect(edge.id)}
         onInit={setInstance}
-        nodesConnectable={false}
+        nodesConnectable
         edgesFocusable={false}
         deleteKeyCode={null}
         fitView

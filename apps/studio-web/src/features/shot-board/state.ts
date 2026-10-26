@@ -22,6 +22,8 @@ export type Connection = components["schemas"]["ConnectionOut"];
 /** Editable `ShotUpdateIn` fields offered by the shot board edit panel. */
 export type ShotEditField =
   | "action"
+  | "action_start"
+  | "action_end"
   | "duration_seconds"
   | "shot_size"
   | "camera_motion"
@@ -139,11 +141,27 @@ export const SHOT_LIMITS = {
   cameraMotionMaxChars: 64,
   compositionMaxChars: 2_000,
   actionMaxChars: 4_000,
+  /** `action_start`/`action_end`: the longest value the script parser stores (one line). */
+  actionBoundaryMaxChars: 10_000,
 } as const;
+
+/** Lint codes about the action handoff between adjacent shots (ADR-010 boundaries). */
+const ACTION_HANDOFF_LINT_CODES: ReadonlySet<string> = new Set([
+  "ACTION_HANDOFF_UNSPECIFIED",
+  "ACTION_HANDOFF_CONFLICT",
+]);
+
+/** Whether a lint issue is fixed by editing the shot's action start/end. */
+export function isActionHandoffIssue(issue: Pick<ShotLintIssue, "code">): boolean {
+  return ACTION_HANDOFF_LINT_CODES.has(issue.code);
+}
 
 /** Values held by the edit form; mapped to a `ShotUpdateIn` patch containing changes only. */
 export interface ShotEditValues {
   action: string;
+  /** May be empty: an empty or generic boundary stays out of the prompt (ADR-010). */
+  action_start: string;
+  action_end: string;
   duration_seconds: number;
   shot_size: string;
   camera_motion: string;
@@ -157,6 +175,8 @@ export interface ShotEditValues {
 export function shotEditDefaults(shot: ProjectShot): ShotEditValues {
   return {
     action: shot.action,
+    action_start: shot.action_start,
+    action_end: shot.action_end,
     duration_seconds: shot.duration_seconds,
     shot_size: shot.shot_size,
     camera_motion: shot.camera_motion,
@@ -177,6 +197,10 @@ export function buildShotUpdate(shot: ProjectShot, values: ShotEditValues): Shot
   const update: ShotUpdate = {};
   const action = values.action.trim();
   if (action !== shot.action.trim()) update.action = action;
+  const actionStart = values.action_start.trim();
+  if (actionStart !== shot.action_start.trim()) update.action_start = actionStart;
+  const actionEnd = values.action_end.trim();
+  if (actionEnd !== shot.action_end.trim()) update.action_end = actionEnd;
   if (values.duration_seconds !== shot.duration_seconds) {
     update.duration_seconds = values.duration_seconds;
   }
@@ -211,6 +235,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const SHOT_EDIT_FIELDS: readonly ShotEditField[] = [
   "action",
+  "action_start",
+  "action_end",
   "duration_seconds",
   "shot_size",
   "camera_motion",

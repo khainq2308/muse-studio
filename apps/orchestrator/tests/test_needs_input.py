@@ -517,6 +517,40 @@ async def test_cancel_paused_task_stays_local(client: AsyncClient) -> None:
     assert STATE["gateway"].cancels == []
 
 
+async def _fail_with_no_account(task_id: str, attempt_count: int) -> GenerationTaskRecord:
+    async with STATE["maker"]() as db:
+        task = await db.get(GenerationTaskRecord, task_id)
+        task.attempt_count = attempt_count
+        task.poll_count = 4
+        await db.commit()
+    STATE["gateway"].status = ProviderTaskStatus(
+        external_task_id="ext_1", status="failed",
+        error_message="all accounts are busy, try again later", error_code="no_account_available",
+    )
+    return await _step(task_id)
+
+
+async def test_upstream_no_free_account_requeues_for_a_new_dispatch(client: AsyncClient) -> None:
+    task_id, _cid, shot_id = await _running_task(client)
+    task = await _fail_with_no_account(task_id, attempt_count=1)
+    assert task.state == QueueTaskState.QUEUED
+    assert task.external_task_id is None
+    assert task.poll_count == 0
+    assert task.error_category is None
+    assert "re-dispatching after attempt 1" in task.history_log[-1]
+    assert await _shot_state(shot_id) == ShotGenerationState.QUEUED
+
+
+async def test_upstream_no_free_account_fails_after_max_attempts(client: AsyncClient) -> None:
+    task_id, _cid, shot_id = await _running_task(client)
+    before = await _load(task_id)
+    task = await _fail_with_no_account(task_id, attempt_count=before.max_attempts)
+    assert task.state == QueueTaskState.FAILED
+    assert task.error_category == "upstream_generation_failed"
+    assert task.retryable is False
+    assert await _shot_state(shot_id) == ShotGenerationState.FAILED
+
+
 async def test_polled_upstream_cancel_is_terminal_and_not_a_generation_failure(client: AsyncClient) -> None:
     task_id, _cid, shot_id = await _awaiting_task(client)
     STATE["gateway"].status = ProviderTaskStatus(

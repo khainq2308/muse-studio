@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.util import identity_key
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -95,6 +95,9 @@ _UPSTREAM_FAILURE_CATEGORIES = {
     _GATEWAY_INPUT_TIMEOUT_CODE: ErrorCategory.INPUT_TIMEOUT.value,
     _GATEWAY_CANCELLED_CODE: ErrorCategory.UPSTREAM_CANCELLED.value,
 }
+# The gateway accepted the task but no pool account became free before it gave up
+# (progress 0, nothing generated): re-dispatching is safe and costs no extra generation.
+_GATEWAY_NO_ACCOUNT_CODE = "no_account_available"
 
 # Operator cancel is propagated to the provider best effort, after the local cancel is
 # committed, and only for tasks that own a live provider job.
@@ -177,6 +180,30 @@ def conditioning_first_frame_of(task: GenerationTaskRecord) -> str | None:
             value = entry.split(_LEGACY_ENQUEUE_FRAME_PREFIX, 1)[1].rstrip(").").strip()
             return None if value in ("None", "") else value
     return None
+
+
+DISPATCH_ORDER_STALE_SECONDS = 300
+
+
+def _dispatches_before(task: GenerationTaskRecord, shot: ShotRecord) -> Any:
+    """SQL condition: a queued task that gets a free connection slot before ``task``."""
+    task_cols = GenerationTaskRecord
+    return or_(
+        task_cols.priority > task.priority,
+        and_(
+            task_cols.priority == task.priority,
+            or_(
+                ShotRecord.sequence_index < shot.sequence_index,
+                and_(
+                    ShotRecord.sequence_index == shot.sequence_index,
+                    or_(
+                        task_cols.created_at < task.created_at,
+                        and_(task_cols.created_at == task.created_at, task_cols.id < task.id),
+                    ),
+                ),
+            ),
+        ),
+    )
 
 
 def compute_backoff_seconds(step_count: int, base: float = 5.0, max_delay: float = 60.0) -> float:
@@ -1526,6 +1553,15 @@ class GenerationQueueService:
         lease_state: dict[str, Any],
     ) -> GenerationTaskRecord:
         # Reserve the slot in a short transaction, then release DB locks before network I/O.
+        # The no-op write takes the connection row lock before counting: SELECT ... FOR UPDATE
+        # is a no-op on SQLite, whose driver also reads outside a transaction, so concurrent
+        # workers could otherwise all count a free slot and exceed max_concurrency.
+        await db.execute(
+            update(ProviderConnection)
+            .where(ProviderConnection.id == conn.id)
+            .values(id=ProviderConnection.id)
+            .execution_options(synchronize_session=False)
+        )
         now = datetime.now(timezone.utc)
         running_count = (
             await db.execute(
@@ -1538,14 +1574,38 @@ class GenerationQueueService:
                 )
             )
         ).scalar_one()
+        # Free slots go to waiting tasks in a total order (priority, then shot order, then age),
+        # so a project renders from its first shot instead of whichever retry timer fires first.
+        ahead_count = (
+            await db.execute(
+                select(func.count(GenerationTaskRecord.id))
+                .join(ShotRecord, ShotRecord.id == GenerationTaskRecord.shot_id)
+                .where(
+                    GenerationTaskRecord.connection_id == conn.id,
+                    GenerationTaskRecord.state == QueueTaskState.QUEUED,
+                    GenerationTaskRecord.external_task_id.is_(None),
+                    GenerationTaskRecord.id != task.id,
+                    # A waiting task re-checks every few seconds; one that stopped (lost job)
+                    # must not hold the slot for everyone behind it.
+                    GenerationTaskRecord.updated_at >= now - timedelta(seconds=DISPATCH_ORDER_STALE_SECONDS),
+                    _dispatches_before(task, shot),
+                )
+            )
+        ).scalar_one()
 
-        if running_count >= conn.max_concurrency:
+        if running_count + ahead_count >= conn.max_concurrency:
             task.state = QueueTaskState.QUEUED
             shot.generation_state = ShotGenerationState.QUEUED
             task.next_poll_delay_seconds = compute_backoff_seconds(1)
-            task.history_log = list(task.history_log or []) + [
+            task.updated_at = now
+            message = (
                 f"Waiting for connection concurrency slot ({running_count}/{conn.max_concurrency} busy)."
-            ]
+                if running_count >= conn.max_concurrency
+                else f"Waiting for {ahead_count} earlier queued task(s) on this connection."
+            )
+            # Waiting re-checks every few seconds; record a state change once, not every check.
+            if not task.history_log or task.history_log[-1] != message:
+                task.history_log = list(task.history_log or []) + [message]
             await db.commit()
             await db.refresh(task)
             return task
@@ -1817,6 +1877,23 @@ class GenerationQueueService:
 
         if p_status.status == "failed":
             await release_owned_lease(db, task.id, lease_token)
+            if (
+                p_status.error_code == _GATEWAY_NO_ACCOUNT_CODE
+                and task.attempt_count < task.max_attempts
+            ):
+                delay = compute_backoff_seconds(task.attempt_count + 1)
+                task.history_log = list(task.history_log or []) + [
+                    f"Upstream had no free account (task {task.external_task_id}, nothing generated); "
+                    f"re-dispatching after attempt {task.attempt_count} in {delay}s."
+                ]
+                task.external_task_id = None
+                task.poll_count = 0
+                task.state = QueueTaskState.QUEUED
+                shot.generation_state = ShotGenerationState.QUEUED
+                task.next_poll_delay_seconds = delay
+                await db.commit()
+                await db.refresh(task)
+                return task
             task.state = QueueTaskState.FAILED
             task.error_category = _UPSTREAM_FAILURE_CATEGORIES.get(
                 p_status.error_code or "", "upstream_generation_failed"

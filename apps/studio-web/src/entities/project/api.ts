@@ -7,6 +7,7 @@ import { useSessionStore } from "@/lib/stores/session-store";
 
 export type Project = components["schemas"]["ProjectOut"];
 export type ProjectCreateRequest = components["schemas"]["ProjectCreateIn"];
+export type ProjectDuplicate = components["schemas"]["ProjectDuplicateOut"];
 
 export function useProjects() {
   const sessionVersion = useSessionStore((state) => state.sessionVersion);
@@ -62,10 +63,20 @@ export function useDuplicateProject() {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationKey: queryKeys.projectActions(sessionVersion),
-    mutationFn: ({ projectId }: { projectId: string; sessionVersion: number }) =>
-      apiPost("/api/v1/projects/{project_id}/duplicate", undefined, {
-        pathParams: { project_id: projectId },
-      }),
+    mutationFn: ({
+      projectId,
+      includeContent,
+    }: {
+      projectId: string;
+      includeContent: boolean;
+      sessionVersion: number;
+    }) =>
+      apiPost(
+        "/api/v1/projects/{project_id}/duplicate",
+        // Settings only stays body-less (the backend default); content is opted into explicitly.
+        includeContent ? { include_content: true } : undefined,
+        { pathParams: { project_id: projectId } },
+      ),
     onSettled: (_data, _error, variables) =>
       Promise.all([
         queryClient.invalidateQueries({
@@ -84,12 +95,13 @@ export function useDuplicateProject() {
     (
       projectId: string,
       callbacks?: {
-        onSuccess?: (project: Project) => void;
+        onSuccess?: (project: ProjectDuplicate) => void;
         onError?: (error: unknown) => void;
       },
+      options?: { includeContent?: boolean },
     ) =>
       rawMutate(
-        { projectId, sessionVersion },
+        { projectId, includeContent: options?.includeContent ?? false, sessionVersion },
         {
           onSuccess: (data) => callbacks?.onSuccess?.(data),
           onError: (error) => callbacks?.onError?.(error),

@@ -44,7 +44,10 @@ import {
 } from "@/features/shot-board/composer-draft-store";
 import { useEscapeToCloseWorkspace } from "@/features/shot-board/use-escape-to-close-workspace";
 import { latestTaskByShot, summarizeGenerationActivity } from "@/features/shot-board/queue-status";
-import { ShotEditPanel } from "@/features/shot-board/components/shot-edit-panel";
+import {
+  ShotEditPanel,
+  type ShotEditFocusField,
+} from "@/features/shot-board/components/shot-edit-panel";
 import {
   ShotEnqueueResult,
   ShotGenerateConfirm,
@@ -148,6 +151,10 @@ export function ShotBoardPage({
   const setSettings = (value: GenerationSettingsValue) => setStoredSettings(projectId, value);
   const [setupOpen, setSetupOpen] = useState(false);
   const [editingShotId, setEditingShotId] = useState<string | null>(null);
+  const [editFocus, setEditFocus] = useState<{ field: ShotEditFocusField; request: number }>({
+    field: "action",
+    request: 0,
+  });
   /** The shot whose generate confirmation is open; `forceRetry` for a new attempt. */
   const [generateRequest, setGenerateRequest] = useState<{
     shotId: string;
@@ -328,11 +335,13 @@ export function ShotBoardPage({
     onSearchChange({ shot: selectedShot.id, tab: next }, { replace: true });
   };
 
-  const openEditor = (shotId: string) => {
+  const openEditor = (shotId: string, focusField: ShotEditFocusField = "action") => {
     resetUpdate();
     setComposerShotId(null);
     setGenerateRequest(null);
     setEditingShotId(shotId);
+    // A new request re-focuses the field even when the editor is already open.
+    setEditFocus((current) => ({ field: focusField, request: current.request + 1 }));
   };
   const closeEditor = () => {
     resetUpdate();
@@ -471,6 +480,8 @@ export function ShotBoardPage({
         onSave={(update) => saveShot(shot.id, update)}
         onClose={closeEditor}
         onDirtyChange={setEditDirty}
+        focusField={editFocus.field}
+        focusRequest={editFocus.request}
       />
     ) : null;
 
@@ -790,6 +801,7 @@ export function ShotBoardPage({
                         openEditor(selectedShot.id);
                         if (tab !== "details") changeTab("details");
                       }}
+                      onEditActionBoundaries={() => openEditor(selectedShot.id, "action_start")}
                       editPanel={renderEditPanel(selectedShot)}
                       actions={renderShotActions(selectedShot)}
                       latestTask={renderLatestTask(selectedShot)}

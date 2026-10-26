@@ -37,16 +37,30 @@ from muse_orchestrator.services.prompt_compiler import (
     StyleBibleLock,
 )
 from muse_orchestrator.services.generation_guards import prompt_version_of
+from muse_orchestrator.services.script_v2 import analyze_v2, is_v2
 from muse_orchestrator.services.script_parser import (
     ParsedScriptProposal,
     ScriptAnalyzerService,
     ScriptParseError,
+    ScriptValidationError,
 )
 
 # Tasks in these states still own the shot: recompiles must not rewrite its state and
 # destructive re-imports must not delete it.
 ACTIVE_TASK_STATES = frozenset(ACTIVE_GENERATION_TASK_STATES)
 _DEFAULT_NEGATIVE_CONSTRAINTS = ["3d cgi"]
+
+
+def script_error(exc: ScriptParseError) -> ApplicationError:
+    """422 for an unusable script; a v2 validation failure carries every issue with its line."""
+    if isinstance(exc, ScriptValidationError):
+        return ApplicationError(
+            422, {"message": str(exc), "issues": exc.issues}, category="script_validation", retryable=False
+        )
+    return ApplicationError(422, str(exc))
+
+# Project language code -> the language named in an audio prompt ("says in Vietnamese").
+_SPOKEN_LANGUAGES = {"vi": "Vietnamese", "en": "English", "ja": "Japanese"}
 
 
 def _string_list(value: Any, default: list[str]) -> list[str]:
@@ -188,11 +202,14 @@ class PipelineService:
 
         characters: dict[str, CharacterLock] = {}
         locations: dict[str, LocationLock] = {}
+        props: dict[str, str] = {}
+        spoken_language = _SPOKEN_LANGUAGES.get(proj.language, proj.language)
         style_lock = StyleBibleLock(
             medium=proj.style_preset,
             art_direction="Cinematic Anime",
             color_palette="Balanced contrast",
             negative_constraints=["3d cgi", "deformed hands"],
+            spoken_language=spoken_language,
         )
         for b in sorted(bible_rows, key=lambda row: (row.entry_type, row.code_name)):
             attrs = (
@@ -214,6 +231,7 @@ class PipelineService:
                     immutable_traits=b.immutable_traits,
                     current_outfit=str(attrs.get("current_outfit", "default outfit")),
                     required_ref_asset_id=req_asset,
+                    voice=_string_value(attrs.get("voice"), ""),
                 )
             elif b.entry_type == "location":
                 locations[b.code_name] = LocationLock(
@@ -237,7 +255,12 @@ class PipelineService:
                         _DEFAULT_NEGATIVE_CONSTRAINTS,
                     ),
                     forbidden_terms=_string_list(attrs.get("forbidden_terms", []), []),
+                    audio_in_video=attrs.get("audio_in_video") is True,
+                    narrator_voice=_string_value(attrs.get("narrator_voice"), ""),
+                    spoken_language=spoken_language,
                 )
+            elif b.entry_type == "prop":
+                props[b.code_name] = b.immutable_traits or b.display_name
 
         shots = await self.repository.list_project_shots(project_id)
         if shots is None:
@@ -267,6 +290,11 @@ class PipelineService:
                 "aspect_ratio": s.aspect_ratio,
                 "requires_reference_lock": s.requires_reference_lock,
                 "reference_asset_ids": s.reference_asset_ids,
+                "outfit_overrides": s.outfit_overrides,
+                "prop_codes": s.prop_codes,
+                "dialogue_lines": s.dialogue_lines,
+                "audio_notes": s.audio_notes,
+                "shot_negative_prompt": s.shot_negative_prompt,
             }
             if dry_run_overrides is not None and s.id == dry_run_shot_id:
                 values.update(
@@ -290,6 +318,11 @@ class PipelineService:
                 aspect_ratio=values["aspect_ratio"],
                 requires_reference_lock=values["requires_reference_lock"],
                 reference_asset_ids=list(values["reference_asset_ids"] or []),
+                outfit_overrides=dict(values["outfit_overrides"] or {}),
+                prop_ids=list(values["prop_codes"] or []),
+                dialogue_lines=list(values["dialogue_lines"] or []),
+                audio_notes=values["audio_notes"] or "",
+                negative_extra=values["shot_negative_prompt"] or "",
             )
             compiled = PromptCompiler.compile_and_lint(
                 shot=spec,
@@ -298,6 +331,7 @@ class PipelineService:
                 locations=locations,
                 available_assets=available_assets,
                 previous_shot=previous_spec,
+                props=props,
             )
             previous_spec = spec
             lint = [
@@ -370,9 +404,10 @@ class PipelineService:
                 ScriptAnalyzerService.analyze_script,
                 raw_content,
                 default_style=proj.style_preset,
+                frame=(proj.aspect_ratio, proj.fps),
             )
         except ScriptParseError as exc:
-            raise ApplicationError(422, str(exc)) from exc
+            raise script_error(exc) from exc
 
         if auto_apply_proposal:
             await self._guard_destructive_reimport(project_id, replace_existing)
@@ -458,9 +493,10 @@ class PipelineService:
                 ScriptAnalyzerService.analyze_script,
                 revision.raw_content,
                 default_style=proj.style_preset,
+                frame=(proj.aspect_ratio, proj.fps),
             )
         except ScriptParseError as exc:
-            raise ApplicationError(422, str(exc)) from exc
+            raise script_error(exc) from exc
 
         await self._guard_destructive_reimport(project_id, replace_existing)
         await self._lock_project(project_id)
@@ -552,8 +588,12 @@ class PipelineService:
         for entry_type, rows in (
             ("character", proposal.characters),
             ("location", proposal.locations),
+            ("prop", proposal.props),
         ):
             for row in rows:
+                references = list(row.get("reference_asset_ids") or [])
+                if references:
+                    await self.validate_project_asset_references(project_id, references)
                 stage(
                     StoryBibleEntry(
                         id=f"bib_{uuid.uuid4().hex[:8]}",
@@ -563,6 +603,8 @@ class PipelineService:
                         display_name=row["display_name"],
                         immutable_traits=row["immutable_traits"],
                         mutable_attributes=row["mutable_attributes"],
+                        reference_asset_ids=references,
+                        requires_reference_lock=bool(row.get("requires_reference_lock")),
                     )
                 )
 
@@ -589,7 +631,12 @@ class PipelineService:
         created: list[ShotRecord] = []
         for sh in proposal.shots:
             sc_id = scene_id_by_idx[sh["scene_index"]]
-            prev = created[-1] if created and created[-1].scene_id == sc_id else None
+            continuity_mode = sh.get("continuity_mode", "standard")
+            # A v2 "nối tiếp" shot chains to the previous shot even across a scene cut.
+            if created and (created[-1].scene_id == sc_id or continuity_mode == "frame_chain"):
+                prev = created[-1]
+            else:
+                prev = None
             new_shot = ShotRecord(
                 id=f"sht_{uuid.uuid4().hex[:8]}",
                 project_id=project_id,
@@ -609,14 +656,55 @@ class PipelineService:
                 action_end=sh["action_end"],
                 dialogue=sh["dialogue"],
                 continuity_notes=sh["continuity_notes"],
+                continuity_mode=continuity_mode,
                 duration_seconds=sh["duration_seconds"],
                 aspect_ratio=proj.aspect_ratio,
+                prop_codes=list(sh.get("prop_codes") or []),
+                shot_negative_prompt=sh.get("shot_negative_prompt", ""),
+                audio_notes=sh.get("audio_notes", ""),
+                first_frame_prompt=sh.get("first_frame_prompt", ""),
+                dialogue_lines=list(sh.get("dialogue_lines") or []),
+                outfit_overrides=dict(sh.get("outfit_overrides") or {}),
             )
             if prev is not None:
                 prev.next_shot_id = new_shot.id
             created.append(new_shot)
             stage(new_shot)
         return len(created)
+
+    async def validate_script(self, project_id: str, raw_content: str) -> dict[str, Any]:
+        """Analyze a script without saving anything: v2 issues by line, or the lenient warnings."""
+        proj = await self.require_project(project_id)
+        frame = (proj.aspect_ratio, proj.fps)
+        if is_v2(raw_content):
+            result = await asyncio.to_thread(analyze_v2, raw_content, frame)
+            return {
+                "format": "museflow_v2",
+                "valid": not result.errors,
+                "issues": [issue.as_dict() for issue in result.issues],
+                "detected_characters": len(result.characters),
+                "detected_locations": len(result.locations),
+                "detected_scenes": len(result.scenes),
+                "detected_shots": len(result.shots),
+            }
+        try:
+            proposal = await asyncio.to_thread(
+                ScriptAnalyzerService.analyze_script, raw_content, default_style=proj.style_preset, frame=frame
+            )
+        except ScriptParseError as exc:
+            raise script_error(exc) from exc
+        return {
+            "format": "museflow_v1",
+            "valid": True,
+            "issues": [
+                {"code": "ANALYZER_WARNING", "level": "warning", "line": None, "shot": None, "message": warning}
+                for warning in proposal.warnings
+            ],
+            "detected_characters": len(proposal.characters),
+            "detected_locations": len(proposal.locations),
+            "detected_scenes": len(proposal.scenes),
+            "detected_shots": len(proposal.shots),
+        }
 
     # --- story bible ----------------------------------------------------------------
 

@@ -173,7 +173,11 @@
     "promptHash": "Prompt hash",
     "negativePrompt": "Negative prompt",
     "promptLinter": "Prompt Linter",
-    "linterFor": "Prompt Linter for {{label}}"
+    "linterFor": "Prompt Linter for {{label}}",
+    "actionStart": "Action start",
+    "actionEnd": "Action end",
+    "editActionBoundaries": "Edit action boundaries",
+    "editActionBoundariesFor": "Edit action boundaries of {{label}}"
   },
   "takes": {
     "takeLabel": "Take {{number}}",
@@ -291,7 +295,9 @@
     "endedTask": "{{type}} task",
     "seeLatest": "See \"Latest generation\" for the reason.",
     "noNewGeneration": "No new generation was started.",
-    "startNew": "Start a new task"
+    "startNew": "Start a new task",
+    "referencesNotSent_one": "Reference images will not be sent to the provider with the current configuration: the video is generated without this shot's {{count}} reference image.",
+    "referencesNotSent_other": "Reference images will not be sent to the provider with the current configuration: the video is generated without this shot's {{count}} reference images."
   },
   "latestTask": {
     "title": "Latest generation",
@@ -409,7 +415,11 @@
     "reviewRegion": "Saved shot review",
     "saved": "Shot saved. Approval: {{approval}} · Generation: {{generation}}",
     "emptyPrompt": "The compiler returned an empty prompt.",
-    "linterAfterSave": "Prompt Linter after save"
+    "linterAfterSave": "Prompt Linter after save",
+    "actionStart": "Action start",
+    "actionEnd": "Action end",
+    "previousActionEnd": "{{label}} ends with: {{value}}",
+    "boundaryHint": "Describe the frame at the start and at the end of the shot so consecutive shots hand over cleanly. Specific text goes into the prompt; leave empty to skip."
   },
   "states": {
     "approval": {
@@ -448,7 +458,9 @@
     "cameraMotionNotBlank": "Camera motion must not be blank.",
     "cameraMotionMaxChars": "Camera motion must be at most {{max}} characters.",
     "compositionNotBlank": "Composition must not be blank.",
-    "compositionMaxChars": "Composition must be at most {{max}} characters."
+    "compositionMaxChars": "Composition must be at most {{max}} characters.",
+    "actionStartMaxChars": "Action start must be at most {{max}} characters.",
+    "actionEndMaxChars": "Action end must be at most {{max}} characters."
   },
   "errors": {
     "unknownError": "unknown error",

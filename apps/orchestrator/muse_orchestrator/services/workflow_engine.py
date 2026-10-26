@@ -54,9 +54,14 @@ NODE_IDENTITY_KEYED_TYPES = frozenset(
         "ManualApproval",
     }
 )
-# Node types that read project data (script / story bible) outside the graph. The caller
-# supplies a content hash of that data so edits invalidate their cache entries.
-EXTERNAL_INPUT_NODE_TYPES = frozenset({"ScriptInput", "StoryBibleBuild"})
+# Node types that read project data (script / story bible / applied scenes and shots)
+# outside the graph. The caller supplies a content hash of that data so edits invalidate
+# their cache entries (their real executors verify that applied state).
+EXTERNAL_INPUT_NODE_TYPES = frozenset(
+    {"ScriptInput", "StoryBibleBuild", "SceneBreakdown", "ShotBreakdown", "PromptTemplate"}
+)
+
+WORKFLOW_TEMPLATES = ("m3_default", "production_v1")
 
 MAX_WORKFLOW_NODES = 200
 MAX_WORKFLOW_EDGES = 1_000
@@ -165,6 +170,56 @@ class WorkflowEngine:
             nid["node_id"]: {"x": idx * 240, "y": 120}
             for idx, nid in enumerate(nodes)
         }
+        return nodes, edges, ui_layout
+
+    @classmethod
+    def build_production_v1_template(
+        cls,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+        """M3 default chain, then after the gate:
+        VideoGenerate -> WaitForTask -> TimelineAssemble -> VideoExport.
+
+        ``n_video.config.connection_id`` (and ``model_id`` for a real provider) must be set
+        before a run: the preflight refuses the spending node otherwise.
+        """
+        nodes, edges, _layout = cls.build_m3_default_template()
+        nodes = nodes + [
+            {
+                "node_id": "n_video",
+                "node_type": "VideoGenerate",
+                "config": {"connection_id": None, "model_id": None, "only_changed": True, "scene_id": None},
+                "inputs": {"prompt": "Prompt"},
+                "outputs": {"task": "TaskRef"},
+            },
+            {
+                "node_id": "n_wait",
+                "node_type": "WaitForTask",
+                "config": {},
+                "inputs": {"task": "TaskRef"},
+                "outputs": {"video": "VideoAsset"},
+            },
+            {
+                "node_id": "n_timeline",
+                "node_type": "TimelineAssemble",
+                "config": {"allow_missing_shots": False, "default_transition": "hard_cut"},
+                "inputs": {"video": "VideoAsset"},
+                "outputs": {"timeline": "TimelineManifest"},
+            },
+            {
+                "node_id": "n_export",
+                "node_type": "VideoExport",
+                "config": {},
+                "inputs": {"timeline": "TimelineManifest"},
+                "outputs": {"video": "VideoAsset"},
+            },
+        ]
+        edges = edges + [
+            {"edge_id": "e7", "source_node_id": "n_approval", "source_port": "out", "target_node_id": "n_video", "target_port": "prompt"},
+            {"edge_id": "e8", "source_node_id": "n_video", "source_port": "task", "target_node_id": "n_wait", "target_port": "task"},
+            {"edge_id": "e9", "source_node_id": "n_wait", "source_port": "video", "target_node_id": "n_timeline", "target_port": "video"},
+            {"edge_id": "e10", "source_node_id": "n_timeline", "source_port": "timeline", "target_node_id": "n_export", "target_port": "timeline"},
+        ]
+        ui_layout = {node["node_id"]: {"x": idx * 240, "y": 120} for idx, node in enumerate(nodes)}
         return nodes, edges, ui_layout
 
     @classmethod

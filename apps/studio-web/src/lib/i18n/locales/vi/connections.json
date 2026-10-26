@@ -21,7 +21,7 @@
   "list": {
     "loading": "Đang tải danh sách kết nối...",
     "emptyTitle": "Chưa cấu hình kết nối nào",
-    "emptyDescription": "Tạo kết nối muse2api hoặc mock ở trên để bắt đầu đưa các lượt sinh shot vào hàng đợi.",
+    "emptyDescription": "Tạo kết nối muse2api ở trên để bắt đầu đưa các lượt sinh shot vào hàng đợi.",
     "selectAria": "Chọn kết nối {{name}}",
     "specs": "tối đa {{max}} đồng thời · timeout {{timeout}}s · key {{key}}",
     "checked": "Đã kiểm tra {{time}}",

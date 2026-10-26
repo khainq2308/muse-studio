@@ -1288,6 +1288,11 @@
           "timeout_seconds": {
             "title": "Timeout Seconds",
             "type": "number"
+          },
+          "video_references_supported": {
+            "description": "Whether video tasks on this connection send Story Bible / shot reference images to the provider. False for muse2api under MUSE2API_VIDEO_PAYLOAD_PROFILE=www222fff, whose video schema has no reference field; the shot is still rendered, without them.",
+            "title": "Video References Supported",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1304,7 +1309,8 @@
           "latency_ms",
           "capabilities_snapshot",
           "last_error_redacted",
-          "last_checked_at"
+          "last_checked_at",
+          "video_references_supported"
         ],
         "title": "ConnectionOut",
         "type": "object"
@@ -1574,6 +1580,39 @@
           "created_at"
         ],
         "title": "DiagnosticRecentLogOut",
+        "type": "object"
+      },
+      "DialogueLineOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "number"
+          },
+          "delivery": {
+            "title": "Delivery",
+            "type": "string"
+          },
+          "off_screen": {
+            "title": "Off Screen",
+            "type": "boolean"
+          },
+          "speaker": {
+            "title": "Speaker",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speaker",
+          "at",
+          "off_screen",
+          "delivery",
+          "text"
+        ],
+        "title": "DialogueLineOut",
         "type": "object"
       },
       "EnqueueTaskIn": {
@@ -2112,6 +2151,35 @@
         "title": "ExportMetricsOut",
         "type": "object"
       },
+      "HealthOut": {
+        "properties": {
+          "admin_token_required": {
+            "description": "Whether product API routes require the X-Studio-Admin-Token header. False only in a development environment without a configured admin token.",
+            "title": "Admin Token Required",
+            "type": "boolean"
+          },
+          "milestone": {
+            "title": "Milestone",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "service",
+          "milestone",
+          "admin_token_required"
+        ],
+        "title": "HealthOut",
+        "type": "object"
+      },
       "LogCreateIn": {
         "properties": {
           "correlation_id": {
@@ -2504,6 +2572,137 @@
         "title": "ProjectCreateIn",
         "type": "object"
       },
+      "ProjectDuplicateCopiedOut": {
+        "properties": {
+          "reference_assets": {
+            "title": "Reference Assets",
+            "type": "integer"
+          },
+          "references_dropped": {
+            "description": "Distinct referenced asset ids not copied (outside the project, missing on disk, not an image or too large); the copy no longer references them.",
+            "title": "References Dropped",
+            "type": "integer"
+          },
+          "scenes": {
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "script_revisions": {
+            "title": "Script Revisions",
+            "type": "integer"
+          },
+          "shots": {
+            "title": "Shots",
+            "type": "integer"
+          },
+          "story_bible_entries": {
+            "title": "Story Bible Entries",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "story_bible_entries",
+          "script_revisions",
+          "scenes",
+          "shots",
+          "reference_assets",
+          "references_dropped"
+        ],
+        "title": "ProjectDuplicateCopiedOut",
+        "type": "object"
+      },
+      "ProjectDuplicateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "include_content": {
+            "default": false,
+            "description": "Also copy the Story Bible, script revisions, scenes and shots (new ids, remapped links, reference images stored again). Takes, generated media, tasks, exports, timelines and workflows are never copied.",
+            "title": "Include Content",
+            "type": "boolean"
+          }
+        },
+        "title": "ProjectDuplicateIn",
+        "type": "object"
+      },
+      "ProjectDuplicateOut": {
+        "properties": {
+          "aspect_ratio": {
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "asset_count": {
+            "default": 0,
+            "title": "Asset Count",
+            "type": "integer"
+          },
+          "copied": {
+            "$ref": "#/components/schemas/ProjectDuplicateCopiedOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_revision_num": {
+            "title": "Current Revision Num",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "include_content": {
+            "title": "Include Content",
+            "type": "boolean"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "output_profile": {
+            "title": "Output Profile",
+            "type": "string"
+          },
+          "style_preset": {
+            "title": "Style Preset",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "aspect_ratio",
+          "fps",
+          "style_preset",
+          "language",
+          "output_profile",
+          "current_revision_num",
+          "created_at",
+          "updated_at",
+          "include_content",
+          "copied"
+        ],
+        "title": "ProjectDuplicateOut",
+        "type": "object"
+      },
       "ProjectOut": {
         "properties": {
           "aspect_ratio": {
@@ -2580,8 +2779,24 @@
             "title": "Action",
             "type": "string"
           },
+          "action_end": {
+            "title": "Action End",
+            "type": "string"
+          },
+          "action_start": {
+            "title": "Action Start",
+            "type": "string"
+          },
           "approval_state": {
             "$ref": "#/components/schemas/ShotApprovalState"
+          },
+          "audio_notes": {
+            "title": "Audio Notes",
+            "type": "string"
+          },
+          "camera_angle": {
+            "title": "Camera Angle",
+            "type": "string"
           },
           "camera_motion": {
             "title": "Camera Motion",
@@ -2599,6 +2814,13 @@
             "title": "Dialogue",
             "type": "string"
           },
+          "dialogue_lines": {
+            "items": {
+              "$ref": "#/components/schemas/DialogueLineOut"
+            },
+            "title": "Dialogue Lines",
+            "type": "array"
+          },
           "duration_seconds": {
             "title": "Duration Seconds",
             "type": "number"
@@ -2613,6 +2835,10 @@
               }
             ],
             "title": "First Frame Asset Id"
+          },
+          "first_frame_prompt": {
+            "title": "First Frame Prompt",
+            "type": "string"
           },
           "generation_state": {
             "$ref": "#/components/schemas/ShotGenerationState"
@@ -2658,6 +2884,13 @@
             ],
             "title": "Next Shot Id"
           },
+          "outfit_overrides": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Outfit Overrides",
+            "type": "object"
+          },
           "previous_shot_id": {
             "anyOf": [
               {
@@ -2676,6 +2909,13 @@
           "prompt_hash": {
             "title": "Prompt Hash",
             "type": "string"
+          },
+          "prop_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Prop Codes",
+            "type": "array"
           },
           "reference_asset_ids": {
             "items": {
@@ -2707,6 +2947,10 @@
             "title": "Sequence Index",
             "type": "integer"
           },
+          "shot_negative_prompt": {
+            "title": "Shot Negative Prompt",
+            "type": "string"
+          },
           "shot_size": {
             "title": "Shot Size",
             "type": "string"
@@ -2734,6 +2978,8 @@
           "camera_motion",
           "composition",
           "action",
+          "action_start",
+          "action_end",
           "dialogue",
           "duration_seconds",
           "requires_reference_lock",
@@ -2749,7 +2995,14 @@
           "last_frame_asset_id",
           "selected_take_id",
           "approval_state",
-          "generation_state"
+          "generation_state",
+          "camera_angle",
+          "prop_codes",
+          "shot_negative_prompt",
+          "audio_notes",
+          "first_frame_prompt",
+          "dialogue_lines",
+          "outfit_overrides"
         ],
         "title": "ProjectShotOut",
         "type": "object"
@@ -3176,11 +3429,9 @@
             "type": "boolean"
           },
           "source_format": {
+            "$ref": "#/components/schemas/ScriptSourceFormat",
             "default": "museflow",
-            "maxLength": 32,
-            "minLength": 1,
-            "title": "Source Format",
-            "type": "string"
+            "description": "Grammar of raw_content. Only MuseFlow is parsed (Markdown heading/bold markers are accepted inside it); other values are rejected with 422."
           }
         },
         "required": [
@@ -3242,6 +3493,194 @@
           "generated_shots"
         ],
         "title": "ScriptImportOut",
+        "type": "object"
+      },
+      "ScriptIssueOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "shot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot"
+          }
+        },
+        "required": [
+          "code",
+          "level",
+          "line",
+          "shot",
+          "message"
+        ],
+        "title": "ScriptIssueOut",
+        "type": "object"
+      },
+      "ScriptNormalizationOut": {
+        "properties": {
+          "connection_id": {
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptIssueOut"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "progress_done": {
+            "title": "Progress Done",
+            "type": "integer"
+          },
+          "progress_total": {
+            "title": "Progress Total",
+            "type": "integer"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "result_content": {
+            "title": "Result Content",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "connection_id",
+          "model_id",
+          "progress_done",
+          "progress_total",
+          "requests",
+          "valid",
+          "result_content",
+          "issues",
+          "error_message",
+          "stale",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "ScriptNormalizationOut",
+        "type": "object"
+      },
+      "ScriptNormalizeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "raw_content": {
+            "maxLength": 1000000,
+            "minLength": 5,
+            "title": "Raw Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw_content",
+          "connection_id"
+        ],
+        "title": "ScriptNormalizeIn",
         "type": "object"
       },
       "ScriptRevisionApplyIn": {
@@ -3328,6 +3767,97 @@
           "created_at"
         ],
         "title": "ScriptRevisionOut",
+        "type": "object"
+      },
+      "ScriptSourceFormat": {
+        "enum": [
+          "museflow"
+        ],
+        "title": "ScriptSourceFormat",
+        "type": "string"
+      },
+      "ScriptTemplateOut": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "content"
+        ],
+        "title": "ScriptTemplateOut",
+        "type": "object"
+      },
+      "ScriptValidateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "raw_content": {
+            "maxLength": 1000000,
+            "minLength": 5,
+            "title": "Raw Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw_content"
+        ],
+        "title": "ScriptValidateIn",
+        "type": "object"
+      },
+      "ScriptValidationOut": {
+        "properties": {
+          "detected_characters": {
+            "title": "Detected Characters",
+            "type": "integer"
+          },
+          "detected_locations": {
+            "title": "Detected Locations",
+            "type": "integer"
+          },
+          "detected_scenes": {
+            "title": "Detected Scenes",
+            "type": "integer"
+          },
+          "detected_shots": {
+            "title": "Detected Shots",
+            "type": "integer"
+          },
+          "format": {
+            "enum": [
+              "museflow_v2",
+              "museflow_v1"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptIssueOut"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "format",
+          "valid",
+          "issues",
+          "detected_characters",
+          "detected_locations",
+          "detected_scenes",
+          "detected_shots"
+        ],
+        "title": "ScriptValidationOut",
         "type": "object"
       },
       "ServiceMetricsOut": {
@@ -3565,6 +4095,7 @@
         "type": "object"
       },
       "ShotUpdateIn": {
+        "additionalProperties": false,
         "properties": {
           "action": {
             "anyOf": [
@@ -3579,6 +4110,30 @@
             ],
             "title": "Action"
           },
+          "action_end": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action End"
+          },
+          "action_start": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Start"
+          },
           "approval_state": {
             "anyOf": [
               {
@@ -3588,6 +4143,18 @@
                 "type": "null"
               }
             ]
+          },
+          "audio_notes": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Notes"
           },
           "camera_motion": {
             "anyOf": [
@@ -3695,6 +4262,18 @@
             ],
             "title": "Requires Reference Lock"
           },
+          "shot_negative_prompt": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot Negative Prompt"
+          },
           "shot_size": {
             "anyOf": [
               {
@@ -3707,6 +4286,23 @@
               }
             ],
             "title": "Shot Size"
+          },
+          "subject_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 32,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Codes"
           }
         },
         "title": "ShotUpdateIn",
@@ -4326,6 +4922,17 @@
             "title": "Source Duration Seconds",
             "type": "number"
           },
+          "source_has_audio": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Has Audio"
+          },
           "start_time_seconds": {
             "title": "Start Time Seconds",
             "type": "number"
@@ -4622,8 +5229,23 @@
       },
       "WorkflowApprovalOut": {
         "properties": {
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
           "execution_mode": {
-            "const": "simulation",
+            "enum": [
+              "simulation",
+              "real",
+              "mixed"
+            ],
             "title": "Execution Mode",
             "type": "string"
           },
@@ -4640,8 +5262,11 @@
           },
           "status": {
             "enum": [
+              "running",
               "succeeded",
-              "waiting_approval"
+              "waiting_approval",
+              "failed",
+              "canceled"
             ],
             "title": "Status",
             "type": "string"
@@ -4688,6 +5313,21 @@
             "maxItems": 200,
             "title": "Nodes",
             "type": "array"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "enum": [
+                  "m3_default",
+                  "production_v1"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
           },
           "ui_layout": {
             "additionalProperties": true,
@@ -4854,8 +5494,35 @@
       },
       "WorkflowExecutionOut": {
         "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
           "execution_mode": {
-            "const": "simulation",
+            "enum": [
+              "simulation",
+              "real",
+              "mixed"
+            ],
             "title": "Execution Mode",
             "type": "string"
           },
@@ -4865,6 +5532,18 @@
             },
             "title": "Execution Plan Order",
             "type": "array"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
           },
           "node_executions": {
             "items": {
@@ -4877,15 +5556,61 @@
             "title": "Run Id",
             "type": "string"
           },
+          "run_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "full",
+                  "from_here",
+                  "downstream"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Mode"
+          },
+          "spending_nodes": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowSpendingNodeOut"
+            },
+            "title": "Spending Nodes",
+            "type": "array"
+          },
           "status": {
             "enum": [
               "running",
               "succeeded",
               "waiting_approval",
-              "failed"
+              "failed",
+              "canceled"
             ],
             "title": "Status",
             "type": "string"
+          },
+          "workflow_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workflow Id"
+          },
+          "workflow_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workflow Version"
           }
         },
         "required": [
@@ -5013,6 +5738,29 @@
             "title": "Cache Key",
             "type": "string"
           },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "error_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Category"
+          },
           "logs": {
             "items": {
               "type": "string"
@@ -5034,6 +5782,18 @@
             },
             "title": "Output Refs",
             "type": "object"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
           },
           "state": {
             "$ref": "#/components/schemas/NodeExecutionState"
@@ -5091,7 +5851,64 @@
         "title": "WorkflowNodeOut",
         "type": "object"
       },
-      "WorkflowRunRequestIn": {
+      "WorkflowNodeTypeOut": {
+        "properties": {
+          "cacheable": {
+            "title": "Cacheable",
+            "type": "boolean"
+          },
+          "config_schema": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/muse_orchestrator__api__workflows__JsonValue"
+            },
+            "title": "Config Schema",
+            "type": "object"
+          },
+          "executor": {
+            "enum": [
+              "real",
+              "gate",
+              "simulated"
+            ],
+            "title": "Executor",
+            "type": "string"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Inputs",
+            "type": "object"
+          },
+          "node_type": {
+            "title": "Node Type",
+            "type": "string"
+          },
+          "outputs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Outputs",
+            "type": "object"
+          },
+          "spends_quota": {
+            "title": "Spends Quota",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "node_type",
+          "inputs",
+          "outputs",
+          "executor",
+          "spends_quota",
+          "cacheable",
+          "config_schema"
+        ],
+        "title": "WorkflowNodeTypeOut",
+        "type": "object"
+      },
+      "WorkflowPreflightIn": {
         "properties": {
           "force_rerun": {
             "default": false,
@@ -5112,6 +5929,364 @@
           "start_node_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Node Id"
+          }
+        },
+        "title": "WorkflowPreflightIn",
+        "type": "object"
+      },
+      "WorkflowPreflightOut": {
+        "properties": {
+          "execution_mode": {
+            "enum": [
+              "simulation",
+              "real",
+              "mixed"
+            ],
+            "title": "Execution Mode",
+            "type": "string"
+          },
+          "execution_plan_order": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Execution Plan Order",
+            "type": "array"
+          },
+          "quota_confirmation": {
+            "description": "Echo this value as quota_confirmation in the run request after the operator confirmed.",
+            "title": "Quota Confirmation",
+            "type": "string"
+          },
+          "run_mode": {
+            "enum": [
+              "full",
+              "dry_run",
+              "from_here",
+              "downstream"
+            ],
+            "title": "Run Mode",
+            "type": "string"
+          },
+          "spending_nodes": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowSpendingNodeOut"
+            },
+            "title": "Spending Nodes",
+            "type": "array"
+          },
+          "spends_quota": {
+            "description": "True when a spending node uses a live (non-mock) provider.",
+            "title": "Spends Quota",
+            "type": "boolean"
+          },
+          "start_node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Node Id"
+          },
+          "workflow_id": {
+            "title": "Workflow Id",
+            "type": "string"
+          },
+          "workflow_version": {
+            "title": "Workflow Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workflow_id",
+          "workflow_version",
+          "run_mode",
+          "execution_plan_order",
+          "execution_mode",
+          "spends_quota",
+          "spending_nodes",
+          "quota_confirmation"
+        ],
+        "title": "WorkflowPreflightOut",
+        "type": "object"
+      },
+      "WorkflowRunCancelOut": {
+        "properties": {
+          "already_finished_work_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Already Finished Work Ids",
+            "type": "array"
+          },
+          "canceled_work_ids": {
+            "description": "Generation tasks / exports canceled by cancel_tasks=true.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Canceled Work Ids",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "execution_mode": {
+            "enum": [
+              "simulation",
+              "real",
+              "mixed",
+              "planning_only"
+            ],
+            "title": "Execution Mode",
+            "type": "string"
+          },
+          "execution_plan_order": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Execution Plan Order",
+            "type": "array"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "node_executions": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowNodeExecutionOut"
+            },
+            "title": "Node Executions",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "run_mode": {
+            "enum": [
+              "full",
+              "dry_run",
+              "from_here",
+              "downstream"
+            ],
+            "title": "Run Mode",
+            "type": "string"
+          },
+          "spending_nodes": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowSpendingNodeOut"
+            },
+            "title": "Spending Nodes",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "succeeded",
+              "waiting_approval",
+              "failed",
+              "canceled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "workflow_id": {
+            "title": "Workflow Id",
+            "type": "string"
+          },
+          "workflow_version": {
+            "title": "Workflow Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "workflow_id",
+          "workflow_version",
+          "run_mode",
+          "status",
+          "execution_mode",
+          "execution_plan_order",
+          "created_at",
+          "node_executions"
+        ],
+        "title": "WorkflowRunCancelOut",
+        "type": "object"
+      },
+      "WorkflowRunDetailOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "execution_mode": {
+            "enum": [
+              "simulation",
+              "real",
+              "mixed",
+              "planning_only"
+            ],
+            "title": "Execution Mode",
+            "type": "string"
+          },
+          "execution_plan_order": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Execution Plan Order",
+            "type": "array"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "node_executions": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowNodeExecutionOut"
+            },
+            "title": "Node Executions",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "run_mode": {
+            "enum": [
+              "full",
+              "dry_run",
+              "from_here",
+              "downstream"
+            ],
+            "title": "Run Mode",
+            "type": "string"
+          },
+          "spending_nodes": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowSpendingNodeOut"
+            },
+            "title": "Spending Nodes",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "succeeded",
+              "waiting_approval",
+              "failed",
+              "canceled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "workflow_id": {
+            "title": "Workflow Id",
+            "type": "string"
+          },
+          "workflow_version": {
+            "title": "Workflow Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "workflow_id",
+          "workflow_version",
+          "run_mode",
+          "status",
+          "execution_mode",
+          "execution_plan_order",
+          "created_at",
+          "node_executions"
+        ],
+        "title": "WorkflowRunDetailOut",
+        "type": "object"
+      },
+      "WorkflowRunRequestIn": {
+        "properties": {
+          "force_rerun": {
+            "default": false,
+            "title": "Force Rerun",
+            "type": "boolean"
+          },
+          "quota_confirmation": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quota Confirmation"
+          },
+          "run_mode": {
+            "default": "full",
+            "enum": [
+              "full",
+              "dry_run",
+              "from_here",
+              "downstream"
+            ],
+            "title": "Run Mode",
+            "type": "string"
+          },
+          "start_node_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
                 "type": "string"
               },
               {
@@ -5122,6 +6297,166 @@
           }
         },
         "title": "WorkflowRunRequestIn",
+        "type": "object"
+      },
+      "WorkflowRunSummaryOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "execution_mode": {
+            "enum": [
+              "simulation",
+              "real",
+              "mixed",
+              "planning_only"
+            ],
+            "title": "Execution Mode",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "node_state_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Node State Counts",
+            "type": "object"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "run_mode": {
+            "enum": [
+              "full",
+              "dry_run",
+              "from_here",
+              "downstream"
+            ],
+            "title": "Run Mode",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "succeeded",
+              "waiting_approval",
+              "failed",
+              "canceled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "workflow_version": {
+            "title": "Workflow Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "workflow_version",
+          "run_mode",
+          "status",
+          "execution_mode",
+          "created_at",
+          "node_state_counts"
+        ],
+        "title": "WorkflowRunSummaryOut",
+        "type": "object"
+      },
+      "WorkflowSpendingNodeOut": {
+        "properties": {
+          "connection_id": {
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "connection_name": {
+            "title": "Connection Name",
+            "type": "string"
+          },
+          "live": {
+            "description": "False for the mock provider (no quota is spent).",
+            "title": "Live",
+            "type": "boolean"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "node_type": {
+            "title": "Node Type",
+            "type": "string"
+          },
+          "only_changed": {
+            "title": "Only Changed",
+            "type": "boolean"
+          },
+          "provider_type": {
+            "title": "Provider Type",
+            "type": "string"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          },
+          "shot_cap": {
+            "title": "Shot Cap",
+            "type": "integer"
+          },
+          "shot_count": {
+            "description": "Shots targeted (upper bound; unchanged shots are skipped when only_changed).",
+            "title": "Shot Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id",
+          "node_type",
+          "connection_id",
+          "connection_name",
+          "provider_type",
+          "live",
+          "model_id",
+          "only_changed",
+          "shot_count",
+          "shot_cap"
+        ],
+        "title": "WorkflowSpendingNodeOut",
         "type": "object"
       },
       "muse_orchestrator__api__pipeline__JsonValue-Input": {
@@ -8683,6 +10018,222 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/assets": {
+      "get": {
+        "description": "Assets of one project, newest first, optionally filtered by ``asset_type`` (e.g. ``audio``).",
+        "operationId": "list_project_assets_api_v1_projects__project_id__assets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asset_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssetOut"
+                  },
+                  "title": "Response List Project Assets Api V1 Projects  Project Id  Assets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "List Project Assets",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/backup": {
       "post": {
         "description": "M7: snapshot a project (DB rows + media) into a ZIP archive.",
@@ -9605,6 +11156,7 @@
     },
     "/api/v1/projects/{project_id}/duplicate": {
       "post": {
+        "description": "Duplicate a project. Without a body (or ``include_content: false``) only settings are copied.",
         "operationId": "duplicate_project_api_v1_projects__project_id__duplicate_post",
         "parameters": [
           {
@@ -9633,12 +11185,29 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectDuplicateIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectOut"
+                  "$ref": "#/components/schemas/ProjectDuplicateOut"
                 }
               }
             },
@@ -10475,6 +12044,710 @@
           }
         },
         "summary": "Import And Analyze Script",
+        "tags": [
+          "M2 Script-to-Shot Pipeline"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/scripts/normalize": {
+      "post": {
+        "description": "Draft a MuseFlow v2 version of any script with the connection's chat model.\n\nNothing is applied: the operator reviews the draft and imports it like any script.",
+        "operationId": "start_script_normalization_api_v1_projects__project_id__scripts_normalize_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptNormalizeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptNormalizationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Start Script Normalization",
+        "tags": [
+          "M2 Script-to-Shot Pipeline"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/scripts/normalize/{job_id}": {
+      "get": {
+        "operationId": "get_script_normalization_api_v1_projects__project_id__scripts_normalize__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptNormalizationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Get Script Normalization",
+        "tags": [
+          "M2 Script-to-Shot Pipeline"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/scripts/v2-template": {
+      "get": {
+        "description": "The documented MuseFlow v2 example, as a starting point in the script editor.",
+        "operationId": "get_script_v2_template_api_v1_projects__project_id__scripts_v2_template_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptTemplateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Get Script V2 Template",
+        "tags": [
+          "M2 Script-to-Shot Pipeline"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/scripts/validate": {
+      "post": {
+        "description": "Check a script without saving a revision or touching the project.",
+        "operationId": "validate_script_api_v1_projects__project_id__scripts_validate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptValidateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptValidationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Validate Script",
         "tags": [
           "M2 Script-to-Shot Pipeline"
         ]
@@ -13718,6 +15991,198 @@
       }
     },
     "/api/v1/projects/{project_id}/workflows/{workflow_id}/runs": {
+      "get": {
+        "description": "Run history of one workflow, newest first.",
+        "operationId": "list_workflow_runs_api_v1_projects__project_id__workflows__workflow_id__runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowRunSummaryOut"
+                  },
+                  "title": "Response List Workflow Runs Api V1 Projects  Project Id  Workflows  Workflow Id  Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "List Workflow Runs",
+        "tags": [
+          "M3 Workflow Canvas"
+        ]
+      },
       "post": {
         "operationId": "execute_workflow_api_v1_projects__project_id__workflows__workflow_id__runs_post",
         "parameters": [
@@ -13907,6 +16372,577 @@
           }
         },
         "summary": "Execute Workflow",
+        "tags": [
+          "M3 Workflow Canvas"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflows/{workflow_id}/runs/preflight": {
+      "post": {
+        "description": "What a run would spend (provider, mock/live, connection, model, shot count) plus the\nquota_confirmation token a non-dry run must echo. Never executes or spends anything.",
+        "operationId": "preflight_workflow_run_api_v1_projects__project_id__workflows__workflow_id__runs_preflight_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowPreflightIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowPreflightOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Preflight Workflow Run",
+        "tags": [
+          "M3 Workflow Canvas"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflows/{workflow_id}/runs/{run_id}": {
+      "get": {
+        "operationId": "get_workflow_run_api_v1_projects__project_id__workflows__workflow_id__runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowRunDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Get Workflow Run",
+        "tags": [
+          "M3 Workflow Canvas"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/workflows/{workflow_id}/runs/{run_id}/cancel": {
+      "post": {
+        "description": "Stop a running or waiting run (409 workflow_run_already_finished once it ended;\nidempotent for a canceled run). cancel_tasks=true also cancels the generation tasks and\nexport the run started, through the existing queue/export cancel use cases.",
+        "operationId": "cancel_workflow_run_api_v1_projects__project_id__workflows__workflow_id__runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cancel_tasks",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Cancel Tasks",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowRunCancelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Cancel Workflow Run",
         "tags": [
           "M3 Workflow Canvas"
         ]
@@ -16310,20 +19346,180 @@
         ]
       }
     },
+    "/api/v1/workflow-node-types": {
+      "get": {
+        "description": "Every node type: typed ports, executor (real | gate | simulated), quota use, config schema.",
+        "operationId": "list_workflow_node_types_api_v1_workflow_node_types_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowNodeTypeOut"
+                  },
+                  "title": "Response List Workflow Node Types Api V1 Workflow Node Types Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "List Workflow Node Types",
+        "tags": [
+          "M3 Workflow Canvas"
+        ]
+      }
+    },
     "/healthz": {
       "get": {
-        "description": "Liveness: the process is serving requests (no dependency checks).",
+        "description": "Liveness: the process is serving requests (no dependency checks).\n\nAlso publishes the non-secret ``admin_token_required`` capability so the studio only asks\nfor an admin token when the backend actually enforces one.",
         "operationId": "healthz_healthz_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Healthz Healthz Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HealthOut"
                 }
               }
             },

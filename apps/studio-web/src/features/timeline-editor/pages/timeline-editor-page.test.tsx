@@ -15,6 +15,8 @@ const ANY_ASSEMBLE =
 const TIMELINE_PATH = "/api/v1/projects/proj-1/timeline";
 const ASSEMBLE_PATH = "/api/v1/projects/proj-1/timeline/assemble";
 const EXPORTS_PATH = "/api/v1/projects/proj-1/timeline/exports";
+const ASSETS_PATH = "/api/v1/projects/proj-1/assets";
+const UPLOAD_PATH = "/api/v1/assets/upload";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -104,8 +106,12 @@ function stubApi(routes: Record<string, Handler>) {
     const url = new URL(String(input));
     const key = `${init?.method ?? "GET"} ${url.pathname}`;
     // The take bin reads the project's shots; tests that do not care get an empty list.
+    // The take bin reads shots and the music editor the project's audio files.
     const handler =
-      routes[key] ?? (key === "GET /api/v1/projects/proj-1/shots" ? () => json([]) : undefined);
+      routes[key] ??
+      (key === "GET /api/v1/projects/proj-1/shots" || key === "GET /api/v1/projects/proj-1/assets"
+        ? () => json([])
+        : undefined);
     if (!handler) throw new Error(`Unexpected request: ${key}`);
     return handler(init);
   });
@@ -237,15 +243,17 @@ describe("TimelineEditorPage clip poster frame", () => {
 });
 
 describe("TimelineEditorPage honest sequence view", () => {
-  it("states the export carries a silent AAC track and does not claim shot audio", async () => {
-    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()) });
+  it("says the export audio is silent only when no track and no clip source has sound", async () => {
+    const timeline = makeTimeline();
+    timeline.manifest.video_clips[0]!.source_has_audio = false;
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(timeline) });
     mount();
     await advance(0);
 
     const audio = screen.getByTestId("timeline-audio-summary");
-    expect(audio).toHaveTextContent(/track AAC câm/);
-    expect(audio).toHaveTextContent(/Âm thanh của shot không có trong MP4/);
-    expect(screen.queryByText(/Default shot audio stream active/i)).toBeNull();
+    expect(audio).toHaveTextContent(/một track âm thanh câm/);
+    expect(screen.queryByText(/không render vào MP4|không trộn vào MP4/)).toBeNull();
+    expect(screen.getByTestId("timeline-music-lane")).toHaveTextContent("Chưa có track nhạc");
   });
 
   it("renders no subtitle lane or fake cue when the timeline has no subtitles", async () => {
@@ -269,6 +277,59 @@ describe("TimelineEditorPage honest sequence view", () => {
     expect(lanes).toHaveLength(1);
     expect(lanes[0]).toHaveTextContent("Phụ đề SRT đã lưu · được nhúng vào MP4");
     expect(screen.queryByText(/Cue #/)).toBeNull();
+  });
+
+  it("draws each saved cue at its real time, shifted by the title card like the export", async () => {
+    const timeline = makeThreeClipTimeline();
+    timeline.manifest.has_subtitles = true;
+    timeline.manifest.subtitle_format = "srt";
+    timeline.manifest.subtitle_content =
+      "1\n00:00:01,000 --> 00:00:03,000\nHello harbor\n\n2\n00:00:05,000 --> 00:00:06,500\nBoat leaves\nslowly";
+    timeline.manifest.title_card = { text: "Intro", duration_seconds: 2 };
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(timeline) });
+    mount();
+    await advance(0);
+
+    const lane = screen.getByTestId("timeline-subtitle-lane");
+    const cues = within(lane).getAllByTestId("timeline-subtitle-cue");
+    expect(cues.map((cue) => cue.getAttribute("data-start"))).toEqual(["3", "7"]);
+    expect(cues.map((cue) => cue.getAttribute("data-end"))).toEqual(["5", "8.5"]);
+    expect(cues[1]).toHaveAccessibleName(/Boat leaves slowly/);
+    expect(lane).not.toHaveTextContent(/metadata/i);
+
+    const readout = screen.getByTestId("timeline-subtitle-readout");
+    fireEvent.mouseEnter(cues[0]!);
+    expect(readout).toHaveTextContent("Hello harbor");
+    fireEvent.mouseLeave(cues[0]!);
+    act(() => cues[1]!.focus());
+    expect(readout).toHaveTextContent("Boat leaves");
+    expect(readout).toHaveTextContent("00:00:07");
+  });
+
+  it("says how many subtitle blocks could not be read", async () => {
+    const timeline = makeThreeClipTimeline();
+    timeline.manifest.has_subtitles = true;
+    timeline.manifest.subtitle_format = "vtt";
+    timeline.manifest.subtitle_content =
+      "WEBVTT\n\n00:01.000 --> 00:02.000\nOk\n\nbroken --> line\nNope\n\n00:20.000 --> 00:21.000\nAfter the end";
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(timeline) });
+    mount();
+    await advance(0);
+
+    expect(screen.getAllByTestId("timeline-subtitle-cue")).toHaveLength(1);
+    const notes = screen.getByTestId("timeline-subtitle-notes");
+    expect(notes).toHaveTextContent("1 khối phụ đề không đọc được");
+    expect(notes).toHaveTextContent("1 phụ đề bắt đầu sau khi sequence kết thúc");
+  });
+
+  it("no longer calls subtitles metadata only", async () => {
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeThreeClipTimeline()) });
+    mount();
+    await advance(0);
+
+    const empty = screen.getByTestId("timeline-no-subtitles-lane");
+    expect(empty).not.toHaveTextContent(/metadata|burn-in/i);
+    expect(empty).toHaveTextContent("Chưa có phụ đề");
   });
 
   it("derives ruler ticks from the sequence duration", async () => {
@@ -454,7 +515,7 @@ describe("TimelineEditorPage assemble", () => {
 });
 
 describe("TimelineEditorPage audio and subtitle limits", () => {
-  it("does not reserve a BGM track by default and edits subtitles in a multi-line field", async () => {
+  it("starts without music tracks and edits subtitles in a multi-line field", async () => {
     const fetchMock = stubApi({
       [`GET ${TIMELINE_PATH}`]: () => json({ detail: "Timeline not found" }, 404),
       [`POST ${ASSEMBLE_PATH}`]: () => json({ detail: "not under test" }, 500),
@@ -472,9 +533,9 @@ describe("TimelineEditorPage audio and subtitle limits", () => {
     const body = JSON.parse(String(call![1]!.body)) as Record<string, unknown>;
     expect(body.audio_tracks).toEqual([]);
     expect(body.subtitle_content).toBe("1\n00:00:00,000 --> 00:00:02,000\nHi");
-
-    fireEvent.click(screen.getByLabelText(/Dành chỗ cho track nhạc nền/i));
-    expect(screen.getByText(/không trộn các track âm thanh/i)).toBeInTheDocument();
+    // The music section replaced the old "metadata only" BGM reservation.
+    expect(screen.queryByText(/chỉ metadata/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "Thêm track nhạc" })).toBeEnabled();
   });
 });
 
@@ -521,10 +582,14 @@ async function mountEditor(
   options: {
     timeline?: TimelineSequence;
     assembleResponse?: () => Response;
+    assets?: unknown[];
+    upload?: Handler;
   } = {},
 ) {
   let current = options.timeline ?? makeThreeClipTimeline();
   const fetchMock = stubApi({
+    [`GET ${ASSETS_PATH}`]: () => json(options.assets ?? []),
+    [`POST ${UPLOAD_PATH}`]: options.upload ?? (() => json({ detail: "not under test" }, 500)),
     [`GET ${TIMELINE_PATH}`]: () => json(current),
     [`POST ${ASSEMBLE_PATH}`]:
       options.assembleResponse ??
@@ -568,7 +633,8 @@ describe("TimelineEditorPage clip editing", () => {
     setNumber("Trim cuối (s)", "1");
     expect(screen.getByTestId("clip-effective-duration")).toHaveTextContent("2,5 s trên 4 s nguồn");
     expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Thay đổi chưa lưu");
-    expect(screen.getByText(/Nháp · tổng 00:00:11/)).toBeInTheDocument();
+    // 11 s of clips after the saved 2 s title card, which opens the sequence.
+    expect(screen.getByText(/Nháp · tổng 00:00:13/)).toBeInTheDocument();
 
     fireEvent.click(saveButton());
     await advance(0);
@@ -875,5 +941,300 @@ describe("TimelineEditorPage clip editing", () => {
     expect(handles).toHaveLength(3);
     expect(handles[0]).toHaveAttribute("aria-roledescription", "sortable");
     expect(handles[0]).toHaveAttribute("tabindex", "0");
+  });
+});
+
+describe("TimelineEditorPage title card", () => {
+  const withTitle = (card: Record<string, unknown>) => {
+    const timeline = makeThreeClipTimeline();
+    timeline.manifest.title_card = card as TimelineSequence["manifest"]["title_card"];
+    timeline.total_duration_seconds = 15;
+    timeline.manifest.total_duration_seconds = 15;
+    return timeline;
+  };
+
+  it("keeps the saved title card when re-assembling from shots", async () => {
+    const { fetchMock } = await mountEditor({
+      timeline: withTitle({ text: "Opening", duration_seconds: 2 }),
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    expect(screen.getByLabelText("Chữ title card")).toHaveValue("Opening");
+    expect(screen.getByLabelText("Thời lượng title card (s)")).toHaveValue(2);
+    fireEvent.click(screen.getByRole("button", { name: REASSEMBLE }));
+    await advance(0);
+
+    const [body] = assembleBodies(fetchMock);
+    expect(body!.title_card).toEqual({ text: "Opening", duration_seconds: 2 });
+  });
+
+  it("sends an edited title card, replacing a saved `title` key, and tracks it as unsaved work", async () => {
+    const onDirtyChange = vi.fn();
+    let current = withTitle({ title: "Old", duration_seconds: 2, style: "plain" });
+    const fetchMock = stubApi({
+      [`GET ${TIMELINE_PATH}`]: () => json(current),
+      [`POST ${ASSEMBLE_PATH}`]: (init) => {
+        const sent = JSON.parse(String(init!.body)) as AssembleBody;
+        current = withTitle(sent.title_card);
+        current.sequence_id = "seq-2";
+        return json(assembleOut(current), 201);
+      },
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TimelineEditorPage projectId="proj-1" onDirtyChange={onDirtyChange} />
+      </QueryClientProvider>,
+    );
+    await advance(0);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    expect(screen.getByLabelText("Chữ title card")).toHaveValue("Old");
+    fireEvent.change(screen.getByLabelText("Chữ title card"), { target: { value: "Episode 1" } });
+    fireEvent.change(screen.getByLabelText("Thời lượng title card (s)"), {
+      target: { value: "3.5" },
+    });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    // The draft sequence now starts with the 3.5 s card: 13 s of clips + 3.5 s.
+    expect(screen.getByText(/Nháp · tổng 00:00:16 \(3 clip\)/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: REASSEMBLE }));
+    await advance(0);
+
+    expect(assembleBodies(fetchMock)[0]!.title_card).toEqual({
+      text: "Episode 1",
+      duration_seconds: 3.5,
+      style: "plain",
+    });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("validates the title card like the backend and blocks assembling until it is fixed", async () => {
+    const { fetchMock } = await mountEditor();
+    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    const duration = screen.getByLabelText("Thời lượng title card (s)");
+    expect(duration).toHaveAttribute("min", "0");
+    expect(duration).toHaveAttribute("max", "60");
+
+    fireEvent.change(duration, { target: { value: "3" } });
+    expect(screen.getByText(/Nhập chữ cho title card/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: REASSEMBLE })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Chữ title card"), { target: { value: "Hello" } });
+    fireEvent.change(duration, { target: { value: "61" } });
+    expect(screen.getByText(/từ 0 đến 60 s/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: REASSEMBLE })).toBeDisabled();
+
+    fireEvent.change(duration, { target: { value: "0" } });
+    expect(screen.getByRole("button", { name: REASSEMBLE })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: REASSEMBLE }));
+    await advance(0);
+    // Text with a zero duration is kept but inactive, like the backend treats it.
+    expect(assembleBodies(fetchMock)[0]!.title_card).toEqual({
+      text: "Hello",
+      duration_seconds: 0,
+    });
+  });
+
+  it("carries an edited title card with saved clip edits", async () => {
+    const { fetchMock } = await mountEditor({
+      timeline: withTitle({ text: "Opening", duration_seconds: 2 }),
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    fireEvent.change(screen.getByLabelText("Chữ title card"), { target: { value: "Cold open" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Clip" }));
+    setNumber("Trim đầu (s)", "1");
+    fireEvent.click(saveButton());
+    await advance(0);
+
+    expect(assembleBodies(fetchMock)[0]!.title_card).toEqual({
+      text: "Cold open",
+      duration_seconds: 2,
+    });
+  });
+});
+
+describe("TimelineEditorPage playhead", () => {
+  it("moves the shared playhead when a clip is picked or the ruler is scrubbed, without loading video", async () => {
+    const { fetchMock } = await mountEditor();
+    const timecode = () => screen.getByTestId("player-timecode").textContent;
+    expect(timecode()).toBe("00:00:00:00 / 00:00:13:00");
+
+    fireEvent.click(screen.getByRole("button", { name: /Shot: shot-2/ }));
+    expect(timecode()).toBe("00:00:04:00 / 00:00:13:00");
+    const scrubber = screen.getByRole("slider", { name: "Đầu phát" });
+    expect(scrubber).toHaveAttribute("aria-valuetext", "00:00:04:00");
+
+    fireEvent.keyDown(scrubber, { key: "ArrowRight" });
+    expect(timecode()).toBe("00:00:04:01 / 00:00:13:00");
+    fireEvent.keyDown(scrubber, { key: "End" });
+    expect(timecode()).toBe("00:00:12:23 / 00:00:13:00");
+    fireEvent.keyDown(scrubber, { key: "Home" });
+    expect(timecode()).toBe("00:00:00:00 / 00:00:13:00");
+    // Pointer seeking (jsdom has no PointerEvent) is covered by e2e/timeline-player.spec.ts.
+
+    await advance(0);
+    const videoDownloads = fetchMock.mock.calls.filter(([input]) =>
+      /\/assets\/asset-\d+\/download$/.test(new URL(String(input)).pathname),
+    );
+    expect(videoDownloads).toHaveLength(0);
+  });
+});
+
+function audioAsset(id: string, filename: string) {
+  return {
+    id,
+    project_id: "proj-1",
+    asset_type: "audio",
+    filename,
+    mime_type: "audio/wav",
+    size_bytes: 2 * 1024 * 1024,
+    sha256: "0".repeat(64),
+    is_locked_reference: false,
+    created_at: "2026-10-26T00:00:00Z",
+  };
+}
+
+const sequenceTab = () => screen.getByRole("tab", { name: "Sequence" });
+
+describe("TimelineEditorPage music and clip audio", () => {
+  it("picks a project audio file for a new music track and saves it without re-assembling (⌘S)", async () => {
+    const { fetchMock } = await mountEditor({ assets: [audioAsset("ast_theme", "theme.wav")] });
+    fireEvent.click(sequenceTab());
+
+    fireEvent.click(screen.getByRole("button", { name: "Thêm track nhạc" }));
+    // A new track without a file is silent in the export, exactly what the backend reports.
+    expect(screen.getByTestId("music-track-without-asset")).toHaveTextContent(
+      "audio_track_without_asset",
+    );
+    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Thay đổi chưa lưu");
+
+    fireEvent.change(screen.getByLabelText("File âm thanh"), { target: { value: "ast_theme" } });
+    expect(screen.queryByTestId("music-track-without-asset")).toBeNull();
+    const track = within(screen.getByTestId("music-track"));
+    fireEvent.change(track.getByLabelText("Âm lượng"), { target: { value: "1.5" } });
+    fireEvent.change(track.getByLabelText("Fade in (s)"), { target: { value: "2" } });
+
+    const lane = screen.getByTestId("timeline-music-track");
+    expect(lane).toHaveTextContent("theme.wav");
+    expect(lane).toHaveAttribute("data-muted", "false");
+
+    expect(fireEvent.keyDown(window, { key: "s", metaKey: true })).toBe(false);
+    await advance(0);
+    const [body] = assembleBodies(fetchMock);
+    expect(body!.audio_tracks).toEqual([
+      {
+        track_type: "music",
+        name: "theme.wav",
+        asset_id: "ast_theme",
+        volume: 1.5,
+        fade_in_seconds: 2,
+        fade_out_seconds: 1,
+        muted: false,
+      },
+    ]);
+    // Saved through the clip-edit path: the current clips travel as custom_clips.
+    expect(body!.custom_clips).toHaveLength(3);
+  });
+
+  it("shows a muted track as muted in the lane and discards music changes with the clip draft", async () => {
+    const timeline = makeThreeClipTimeline();
+    timeline.manifest.audio_tracks = [
+      {
+        name: "Theme",
+        track_type: "music",
+        volume: 0.8,
+        fade_in_seconds: 0.5,
+        fade_out_seconds: 1,
+        muted: false,
+        asset_id: "ast_theme",
+      },
+    ];
+    await mountEditor({ timeline, assets: [audioAsset("ast_theme", "theme.wav")] });
+    fireEvent.click(sequenceTab());
+
+    fireEvent.click(screen.getByRole("button", { name: "Tắt tiếng track" }));
+    expect(screen.getByTestId("timeline-music-track")).toHaveAttribute("data-muted", "true");
+    expect(screen.getByTestId("timeline-music-track")).toHaveTextContent("tắt tiếng");
+    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Thay đổi chưa lưu");
+
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ thay đổi" }));
+    expect(screen.getByTestId("timeline-music-track")).toHaveAttribute("data-muted", "false");
+    expect(screen.getByTestId("clip-edit-status")).toHaveTextContent("Khớp bản đã lưu");
+  });
+
+  it("uploads an audio file with the server's MIME type and attaches it to the track", async () => {
+    const uploads: FormData[] = [];
+    const { fetchMock } = await mountEditor({
+      upload: (init) => {
+        uploads.push(init!.body as FormData);
+        return json(audioAsset("ast_up", "score.m4a"), 201);
+      },
+    });
+    fireEvent.click(sequenceTab());
+    fireEvent.click(screen.getByRole("button", { name: "Thêm track nhạc" }));
+    expect(screen.getByText(/tối đa 150 MB/)).toBeInTheDocument();
+    expect(screen.getByText(/bản quyền/)).toBeInTheDocument();
+
+    const input = screen.getByTestId("music-upload-input") as HTMLInputElement;
+    const tooBig = new File([new Uint8Array(4)], "huge.wav", { type: "audio/wav" });
+    Object.defineProperty(tooBig, "size", { value: 151 * 1024 * 1024 });
+    fireEvent.change(input, { target: { files: [tooBig] } });
+    expect(screen.getByRole("alert")).toHaveTextContent("File lớn hơn 150 MB.");
+    expect(callsTo(fetchMock, "POST", UPLOAD_PATH)).toHaveLength(0);
+
+    const m4a = new File([new Uint8Array(16)], "score.m4a", { type: "audio/x-m4a" });
+    fireEvent.change(input, { target: { files: [m4a] } });
+    await advance(0);
+
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0]!.get("asset_type")).toBe("audio");
+    expect((uploads[0]!.get("file") as File).type).toBe("audio/mp4");
+    expect(screen.getByTestId("timeline-music-track")).toHaveTextContent("score.m4a");
+    expect(screen.queryByTestId("music-track-without-asset")).toBeNull();
+  });
+
+  it("edits clip volume and fades, bounded by the trimmed clip, and sends them on save", async () => {
+    const timeline = makeThreeClipTimeline();
+    timeline.manifest.video_clips.forEach((clip) => (clip.source_has_audio = true));
+    const { fetchMock } = await mountEditor({ timeline });
+
+    expect(screen.queryByTestId("clip-no-source-audio")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Âm lượng"), { target: { value: "0.5" } });
+    setNumber("Fade out (s)", "9");
+    expect(screen.getByText(/Tối đa 4 s/)).toBeInTheDocument();
+    fireEvent.click(saveButton());
+    await advance(0);
+
+    const [body] = assembleBodies(fetchMock);
+    // A 9 s fade on a 4 s clip is shortened to the clip, as the exporter would.
+    expect(body!.custom_clips[0]).toMatchObject({ volume: 0.5, fade_out_seconds: 4 });
+  });
+
+  it("says the source has no audio and disables the clip audio controls; unknown shows nothing", async () => {
+    const timeline = makeThreeClipTimeline();
+    timeline.manifest.video_clips[0]!.source_has_audio = false;
+    await mountEditor({ timeline });
+
+    expect(screen.getByTestId("clip-no-source-audio")).toHaveTextContent("Nguồn không có âm thanh");
+    expect(screen.getByLabelText("Âm lượng")).toBeDisabled();
+    expect(screen.getByLabelText("Fade in (s)")).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Shot: shot-2/ }));
+    expect(screen.queryByTestId("clip-no-source-audio")).toBeNull();
+    expect(screen.getByLabelText("Âm lượng")).toBeEnabled();
+  });
+
+  it("shows 'Starts at' on the ruler's time, title card included", async () => {
+    const timeline = makeThreeClipTimeline();
+    timeline.manifest.title_card = { text: "Opening", duration_seconds: 2 };
+    await mountEditor({ timeline });
+
+    expect(screen.getByTestId("clip-starts-at")).toHaveTextContent("00:00:02:00");
+    fireEvent.click(screen.getByRole("button", { name: /Shot: shot-2/ }));
+    expect(screen.getByTestId("clip-starts-at")).toHaveTextContent("00:00:06:00");
   });
 });

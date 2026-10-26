@@ -1,3 +1,4 @@
+import type { Connection } from "@/entities/connection/api";
 import type { ProjectShot } from "@/entities/shot/api";
 import type { StoryBibleEntry } from "@/features/script-studio/state";
 
@@ -56,4 +57,18 @@ export function entriesNeedingReference(
       };
     })
     .sort((a, b) => b.blockedShots - a.blockedShots);
+}
+
+/**
+ * Names of enabled connections whose video requests do not carry reference images
+ * (`video_references_supported: false`, e.g. muse2api with the www222fff payload profile). The
+ * shot is still rendered, without the references; nothing in generation changes.
+ */
+export function connectionsNotSendingVideoReferences(
+  connections:
+    readonly Pick<Connection, "name" | "enabled" | "video_references_supported">[] | undefined,
+): string[] {
+  return (connections ?? [])
+    .filter((connection) => connection.enabled && connection.video_references_supported === false)
+    .map((connection) => connection.name);
 }

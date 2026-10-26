@@ -147,6 +147,9 @@ async def _read_limited_error_body(resp: httpx.Response, limit: int = 4096) -> s
 
 
 _MAX_JSON_RESPONSE_BYTES = 2 * 1024 * 1024
+# A chat turn on the browser driver may take minutes (the gateway allows 300 s).
+CHAT_TIMEOUT_SECONDS = 360.0
+CHAT_MAX_RESPONSE_CHARS = 200_000
 
 
 async def _read_limited_success_body(resp: httpx.Response, limit: int = _MAX_JSON_RESPONSE_BYTES) -> bytes:
@@ -389,6 +392,15 @@ def _dispatch_outcome_unknown(detail: str) -> ProviderFailure:
     )
 
 
+def muse2api_video_references_supported() -> bool:
+    """Whether the active video payload profile has a field for reference images.
+
+    www222fff's video schema has none (the gateway ignores unknown fields), so references are
+    not sent there; compat and czg86389-hub send ``reference_images``.
+    """
+    return settings.video_payload_profile != "www222fff"
+
+
 class Muse2ApiAdapter(VideoProvider):
     def __init__(
         self,
@@ -432,6 +444,7 @@ class Muse2ApiAdapter(VideoProvider):
         headers: dict[str, str],
         json_body: dict[str, object] | None = None,
         dispatch: bool = False,
+        timeout: float | None = None,
     ) -> dict:
         """Send one provider API request with streamed, size-bounded body handling.
 
@@ -444,7 +457,7 @@ class Muse2ApiAdapter(VideoProvider):
         accepted the job, so it becomes non-retryable ``dispatch_outcome_unknown``.
         """
         secrets = [self.api_key or ""]
-        async with self._client(self.timeout) as client:
+        async with self._client(timeout or self.timeout) as client:
             try:
                 async with client.stream(method, url, headers=headers, json=json_body) as resp:
                     status_code = resp.status_code
@@ -465,6 +478,28 @@ class Muse2ApiAdapter(VideoProvider):
             except ProviderFailure as exc:
                 raise _dispatch_outcome_unknown(f"unreadable HTTP {status_code} response") from exc
         return _json_bytes_or_fail(body, status_code)
+
+    async def chat_completion(
+        self, messages: list[dict[str, str]], model: str, *, timeout: float = CHAT_TIMEOUT_SECONDS
+    ) -> str:
+        """One non-streaming ``/v1/chat/completions`` call; returns the assistant text.
+
+        Chat costs no media generation, so transient failures (including the gateway's
+        "no account available" while a video holds the account) are retryable.
+        """
+        data = await self._request_json(
+            "POST",
+            f"{self.base_url}/v1/chat/completions",
+            headers=self._headers(),
+            json_body={"model": model, "messages": messages, "stream": False},
+            timeout=timeout,
+        )
+        choices = data.get("choices")
+        message = choices[0].get("message") if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str) or not content.strip():
+            raise ProviderFailure(ErrorCategory.INVALID_REQUEST, "Chat response has no message content.", retryable=False)
+        return content[:CHAT_MAX_RESPONSE_CHARS]
 
     async def health(self) -> ProviderHealth:
         start = time.perf_counter()
@@ -591,7 +626,7 @@ class Muse2ApiAdapter(VideoProvider):
     @property
     def supports_video_references(self) -> bool:
         """www222fff's video schema has no reference field (unknown fields are ignored)."""
-        return settings.video_payload_profile != "www222fff"
+        return muse2api_video_references_supported()
 
     async def generate_video(self, request: VideoGenerationRequest) -> ProviderTask:
         body = self._build_video_payload(request)

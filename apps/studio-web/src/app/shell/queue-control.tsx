@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ListChecks, LoaderCircle, MessageCircleQuestion } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { digestQueueTasks, queuePillStatus, type QueueDigest } from "@/entities/task/digest";
+import { digestQueueTasks, queuePillStatus, type QueueDigestGroup } from "@/entities/task/digest";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -134,11 +134,11 @@ function QueueDigestList({
     [shotsQuery.data],
   );
 
-  const groups: Array<{ key: keyof QueueDigest; tasks: QueueTask[] }> = [
-    { key: "needsInput", tasks: digest.needsInput },
-    { key: "active", tasks: digest.active },
-    { key: "failed", tasks: digest.failed },
-    { key: "done", tasks: digest.done },
+  const groups: Array<{ key: QueueDigestGroup; tasks: QueueTask[]; total: number }> = [
+    { key: "needsInput", tasks: digest.needsInput, total: digest.needsInput.length },
+    { key: "active", tasks: digest.active, total: digest.active.length },
+    { key: "failed", tasks: digest.failed, total: digest.failed.length },
+    { key: "done", tasks: digest.done, total: digest.doneTotal },
   ];
 
   if (groups.every((group) => group.tasks.length === 0)) {
@@ -156,7 +156,7 @@ function QueueDigestList({
               className="flex justify-between px-2 pb-1 font-mono text-xs tracking-wider text-muted-foreground uppercase"
             >
               <span>{t(`shell.queue.groups.${group.key}`)}</span>
-              <span>{group.tasks.length}</span>
+              <span>{group.total}</span>
             </h3>
             <ul className="space-y-0.5">
               {group.tasks.map((task) => (
@@ -170,6 +170,11 @@ function QueueDigestList({
                 </li>
               ))}
             </ul>
+            {group.total > group.tasks.length && (
+              <p className="px-2 pt-1 text-xs text-muted-foreground">
+                {t("shell.queue.moreHidden", { count: group.total - group.tasks.length })}
+              </p>
+            )}
           </section>
         ))}
     </div>

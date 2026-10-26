@@ -132,7 +132,7 @@ describe("Script Studio hooks", () => {
 
     const request = {
       raw_content: "SCENE 1: Alley\nSHOT 1: Arrival",
-      source_format: "museflow",
+      source_format: "museflow" as const,
       auto_apply_proposal: true,
       replace_existing: false,
     };
@@ -182,7 +182,7 @@ describe("Script Studio hooks", () => {
 
     const request = {
       raw_content: "SCENE 1: Alley\nSHOT 1: Arrival",
-      source_format: "museflow",
+      source_format: "museflow" as const,
       auto_apply_proposal: false,
       replace_existing: false,
     };

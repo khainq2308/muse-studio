@@ -110,6 +110,21 @@ describe("QueueControl", () => {
     expect(screen.getByTestId("queue-pill")).toHaveAccessibleName(/Hàng đợi/);
   });
 
+  it("counts every success in the done heading and says how many are not listed", async () => {
+    mocks.tasks.mockReturnValue(
+      tasksResult({
+        data: page(Array.from({ length: 6 }, (_, i) => task(`t${i}`, "succeeded", `shot-${i}`))),
+      }),
+    );
+    render(<QueueControl projectId="p1" current={false} />);
+    const { drawer } = await openDrawer();
+    expect(within(drawer).getByRole("heading", { name: "Xong gần đây 6" })).toBeInTheDocument();
+    expect(within(drawer).getAllByRole("listitem")).toHaveLength(5);
+    expect(
+      within(drawer).getByText("và 1 tác vụ khác: xem trên trang hàng đợi"),
+    ).toBeInTheDocument();
+  });
+
   it("lists active tasks by group, links rows and summarises the pill", async () => {
     mocks.tasks.mockReturnValue(
       tasksResult({

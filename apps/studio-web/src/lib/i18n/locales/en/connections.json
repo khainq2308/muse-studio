@@ -21,7 +21,7 @@
   "list": {
     "loading": "Loading provider connections...",
     "emptyTitle": "No provider connections configured",
-    "emptyDescription": "Create a muse2api or mock provider connection above to begin queuing shot generations.",
+    "emptyDescription": "Create a muse2api connection above to begin queuing shot generations.",
     "selectAria": "Select connection {{name}}",
     "specs": "max {{max}} concurrent · timeout {{timeout}}s · key {{key}}",
     "checked": "Checked {{time}}",

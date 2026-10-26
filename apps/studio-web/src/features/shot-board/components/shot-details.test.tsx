@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShotDetails, ShotPromptLint } from "@/features/shot-board/components/shot-details";
 import { makeShot } from "@/features/shot-board/test-fixtures";
 
@@ -80,6 +81,14 @@ describe("ShotDetails", () => {
     expect(field(details, "Take đã chọn")).toHaveTextContent("take-7");
     expect(field(details, "Chế độ continuity")).toHaveTextContent("Nối frame");
   });
+
+  it("shows the action boundaries, and a dash when a boundary is empty", () => {
+    const shot = makeShot({ action_start: "Hero crouches at the ledge", action_end: "" });
+    render(<ShotDetails shot={shot} shots={[shot]} />);
+    const details = screen.getByTestId("shot-details");
+    expect(field(details, "Bắt đầu hành động")).toHaveTextContent(/^Hero crouches at the ledge$/);
+    expect(field(details, "Kết thúc hành động")).toHaveTextContent(/^—$/);
+  });
 });
 
 describe("ShotPromptLint", () => {
@@ -111,5 +120,32 @@ describe("ShotPromptLint", () => {
     expect(screen.getByTestId("shot-prompt-lint-state")).toHaveTextContent(/Không có lỗi lint$/);
     // Without issues there is no linter list.
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it("offers a shortcut to the action boundaries on an unspecified handoff warning", async () => {
+    const user = userEvent.setup();
+    const onEditActionBoundaries = vi.fn();
+    const shot = makeShot({
+      lint_report: [
+        {
+          code: "ACTION_HANDOFF_UNSPECIFIED",
+          severity: "warning",
+          message: "The adjacent shots use a generic or empty action handoff.",
+          field: "action_start",
+        },
+        { code: "MISSING_REFERENCE", severity: "blocker", message: "Need ref.", field: null },
+      ],
+    });
+    render(<ShotPromptLint shot={shot} onEditActionBoundaries={onEditActionBoundaries} />);
+
+    const buttons = screen.getAllByRole("button", { name: /ranh giới hành động/ });
+    expect(buttons).toHaveLength(1);
+    await user.click(buttons[0]!);
+    expect(onEditActionBoundaries).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    // Without a handler (read-only views) there is no shortcut.
+    render(<ShotPromptLint shot={shot} />);
+    expect(screen.queryByRole("button", { name: /ranh giới hành động/ })).not.toBeInTheDocument();
   });
 });

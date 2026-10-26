@@ -28,7 +28,7 @@ class AssetOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
-def _to_asset_out(asset: Asset) -> AssetOut:
+def to_asset_out(asset: Asset) -> AssetOut:
     return AssetOut(
         id=asset.id,
         project_id=asset.project_id,
@@ -60,7 +60,7 @@ async def upload_asset(
         asset_type=asset_type,
         is_locked_reference=is_locked_reference,
     )
-    return _to_asset_out(asset)
+    return to_asset_out(asset)
 
 
 @router.get(

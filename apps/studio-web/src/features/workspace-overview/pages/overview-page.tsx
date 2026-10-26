@@ -36,6 +36,7 @@ import {
 } from "@/features/workspace-overview/progress";
 import { authErrorMessage } from "@/lib/api/errors";
 import { useSessionStore } from "@/lib/stores/session-store";
+import { compareNewestFirst } from "@/lib/time";
 
 /**
  * Projects whose shot lists are loaded for progress. The API has no project summary endpoint,
@@ -51,7 +52,7 @@ export function OverviewPage() {
 
   const allProjects = projectQuery.data ?? [];
   const recentProjects = [...allProjects]
-    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .sort((a, b) => compareNewestFirst(a.updated_at, b.updated_at))
     .slice(0, RECENT_PROJECT_LIMIT);
 
   const shotQueries = useQueries({

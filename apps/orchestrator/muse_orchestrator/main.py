@@ -18,7 +18,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.exc import DataError, DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -27,7 +27,7 @@ from muse_orchestrator.application.services import ApplicationError
 from muse_orchestrator.application.system_service import check_readiness
 from muse_orchestrator.core.config import SecretRedactor, settings
 from muse_orchestrator.core.database import get_db, init_db
-from muse_orchestrator.core.security import verify_single_admin
+from muse_orchestrator.core.security import admin_token_required, verify_single_admin
 from muse_orchestrator.providers.base import ErrorCategory, ProviderFailure
 from muse_orchestrator.services.asset_storage import AssetStorageError
 from muse_orchestrator.services.workflow_engine import WorkflowValidationError
@@ -37,6 +37,7 @@ from muse_orchestrator.api.connections import router as connections_router
 from muse_orchestrator.api.assets import router as assets_router
 from muse_orchestrator.api.pipeline import router as pipeline_router
 from muse_orchestrator.api.workflows import router as workflows_router
+from muse_orchestrator.api.workflows import catalog_router as workflow_catalog_router
 from muse_orchestrator.api.queue import router as queue_router
 from muse_orchestrator.api.batch import router as batch_router
 from muse_orchestrator.api.timeline import router as timeline_router
@@ -499,6 +500,7 @@ app.include_router(connections_router, dependencies=_protected_dependencies, res
 app.include_router(assets_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
 app.include_router(pipeline_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
 app.include_router(workflows_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
+app.include_router(workflow_catalog_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
 app.include_router(queue_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
 app.include_router(batch_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
 app.include_router(timeline_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
@@ -524,10 +526,31 @@ def _custom_openapi() -> dict[str, Any]:
 app.openapi = _custom_openapi
 
 
-@app.get("/healthz", responses=_COMMON_ERROR_RESPONSES)
-async def healthz() -> dict[str, str]:
-    """Liveness: the process is serving requests (no dependency checks)."""
-    return {"status": "ok", "service": "muse-orchestrator", "milestone": "M7"}
+class HealthOut(BaseModel):
+    status: str
+    service: str
+    milestone: str
+    admin_token_required: bool = Field(
+        description=(
+            "Whether product API routes require the X-Studio-Admin-Token header. False only in "
+            "a development environment without a configured admin token."
+        )
+    )
+
+
+@app.get("/healthz", response_model=HealthOut, responses=_COMMON_ERROR_RESPONSES)
+async def healthz() -> HealthOut:
+    """Liveness: the process is serving requests (no dependency checks).
+
+    Also publishes the non-secret ``admin_token_required`` capability so the studio only asks
+    for an admin token when the backend actually enforces one.
+    """
+    return HealthOut(
+        status="ok",
+        service="muse-orchestrator",
+        milestone="M7",
+        admin_token_required=admin_token_required(),
+    )
 
 
 class ReadinessOut(BaseModel):

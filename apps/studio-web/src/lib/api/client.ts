@@ -64,13 +64,21 @@ type ApiPostQueryParams<Path extends ApiPostPath> = Path extends keyof paths
     : never
   : never;
 
-type JsonRequestBody<Operation> = Operation extends { requestBody: infer RequestBody }
-  ? RequestBody extends { content: infer Content }
-    ? Content extends { "application/json": infer Body }
-      ? Body
-      : never
+type JsonBodyOf<RequestBody> = RequestBody extends { content: infer Content }
+  ? Content extends { "application/json": infer Body }
+    ? Body
     : never
   : never;
+
+// A required body is the JSON body; an optional one (`requestBody?:`) may also be omitted.
+// openapi-typescript writes `requestBody?: never` for operations without a body: still none.
+type JsonRequestBody<Operation> = Operation extends { requestBody: infer RequestBody }
+  ? JsonBodyOf<RequestBody>
+  : Operation extends { requestBody?: infer RequestBody }
+    ? [NonNullable<RequestBody>] extends [never]
+      ? never
+      : JsonBodyOf<NonNullable<RequestBody>> | undefined
+    : never;
 
 type ApiPostOptions<Path extends ApiPostPath> = Omit<
   ApiRequestOptions,

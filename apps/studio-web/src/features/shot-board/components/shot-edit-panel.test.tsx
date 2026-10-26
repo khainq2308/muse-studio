@@ -108,6 +108,55 @@ describe("ShotEditPanel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("reference_asset_ids: Too many items");
   });
 
+  it("prefills the action boundaries from the shot and saves only the changed ones", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderPanel({
+      shot: { ...shot, action_start: "in position", action_end: "Hero vaults the fence" },
+    });
+
+    const start = screen.getByLabelText("Bắt đầu hành động");
+    const end = screen.getByLabelText("Kết thúc hành động");
+    expect(start).toHaveValue("in position");
+    expect(end).toHaveValue("Hero vaults the fence");
+    await user.clear(start);
+    await user.type(start, "  Hero crouches behind the fence ");
+    await user.click(screen.getByRole("button", { name: "Lưu shot" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith({ action_start: "Hero crouches behind the fence" });
+  });
+
+  it("lets an action boundary be cleared", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderPanel({ shot: { ...shot, action_end: "Hero sits down" } });
+
+    await user.clear(screen.getByLabelText("Kết thúc hành động"));
+    await user.click(screen.getByRole("button", { name: "Lưu shot" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ action_end: "" }));
+  });
+
+  it("shows a 422 on an action boundary inline on that field", async () => {
+    renderPanel({
+      fieldErrors: { action_start: "String should have at most 10000 characters" },
+    });
+
+    expect(
+      await screen.findByText("String should have at most 10000 characters"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Bắt đầu hành động")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Kết thúc hành động")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("focuses the requested field when it opens", async () => {
+    renderPanel({ focusField: "action_start" });
+    await waitFor(() => expect(screen.getByLabelText("Bắt đầu hành động")).toHaveFocus());
+    cleanup();
+
+    renderPanel();
+    await waitFor(() => expect(screen.getByLabelText("Hành động")).toHaveFocus());
+  });
+
   it("shows the recompiled prompt as read-only text with the new lint report", () => {
     renderPanel({
       review: makeReview({

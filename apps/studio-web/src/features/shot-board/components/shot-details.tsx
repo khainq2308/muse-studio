@@ -1,6 +1,7 @@
-import { Link2 } from "lucide-react";
+import { Link2, PencilLine } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
 import { ShotLintReport } from "@/features/shot-board/components/shot-lint-report";
 import {
   shotApprovalLabel,
@@ -90,6 +91,12 @@ export function ShotDetails({
         )}
         {textOrMissing(shot.action)}
       </Field>
+      <Field label={t("details.actionStart")} wide>
+        {textOrMissing(shot.action_start)}
+      </Field>
+      <Field label={t("details.actionEnd")} wide>
+        {textOrMissing(shot.action_end)}
+      </Field>
       <Field label={t("details.location")}>{textOrMissing(shot.location_code)}</Field>
       <Field label={t("details.shotSize")}>{textOrMissing(shot.shot_size)}</Field>
       <Field label={t("details.cameraMotion")}>{textOrMissing(shot.camera_motion)}</Field>
@@ -169,10 +176,20 @@ function renderPromptWithEntityPills(text: string, codes: readonly string[]): Re
  * The compiled prompt the next take is generated from, with its lint state; the negative prompt
  * and hash fold away, and lint issues are listed when there are any.
  */
-export function ShotPromptLint({ shot }: { shot: ProjectShot }) {
+export function ShotPromptLint({
+  shot,
+  onEditActionBoundaries,
+}: {
+  shot: ProjectShot;
+  /** Opens the shot editor on the action boundaries; read-only views omit it (no shortcut). */
+  onEditActionBoundaries?: () => void;
+}) {
   const { t } = useTranslation("shot-board");
   const label = shotLabel(shot);
   const lint = shotLintSummary(shot);
+  const handoffUnspecified = shot.lint_report.some(
+    (issue) => issue.code === "ACTION_HANDOFF_UNSPECIFIED",
+  );
   const subjectCodes = shot.subject_codes.map((code) => code.trim()).filter(Boolean);
   const locationCode = shot.location_code.trim();
   const entityCodes = [...subjectCodes, ...(locationCode ? [locationCode] : [])];
@@ -229,6 +246,19 @@ export function ShotPromptLint({ shot }: { shot: ProjectShot }) {
         <section>
           <InspectorHeading>{t("details.promptLinter")}</InspectorHeading>
           <ShotLintReport issues={shot.lint_report} label={t("details.linterFor", { label })} />
+          {handoffUnspecified && onEditActionBoundaries && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              aria-label={t("details.editActionBoundariesFor", { label })}
+              onClick={onEditActionBoundaries}
+            >
+              <PencilLine aria-hidden="true" />
+              {t("details.editActionBoundaries")}
+            </Button>
+          )}
         </section>
       )}
       <details className="group rounded-xl border border-border px-3 py-2 text-sm">

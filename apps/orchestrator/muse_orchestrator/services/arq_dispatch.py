@@ -83,3 +83,14 @@ async def enqueue_export_job(redis: Any, export_id: str) -> bool:
         _job_id=export_job_id(export_id),
     )
     return job is not None
+
+
+def normalization_job_id(job_id: str) -> str:
+    """Stable ARQ job ID for one script normalization; re-enqueueing dedupes."""
+    return f"script-normalize:{job_id}"
+
+
+async def enqueue_normalization_job(redis: Any, job_id: str) -> bool:
+    """Schedule the chat-model normalizer for a persisted QUEUED normalization job."""
+    job = await redis.enqueue_job("normalize_script_job", job_id, _job_id=normalization_job_id(job_id))
+    return job is not None

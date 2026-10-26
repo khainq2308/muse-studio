@@ -47,6 +47,10 @@ export function ShotGenerateConfirm({
 }: ShotGenerateConfirmProps) {
   const { t } = useTranslation("shot-board");
   const keepButton = useRef<HTMLButtonElement | null>(null);
+  // Mirrors dispatch: only a video task drops the shot's references on such a connection.
+  const referenceCount = shot.reference_asset_ids.length;
+  const referencesNotSent =
+    taskType === "video" && referenceCount > 0 && connection.video_references_supported === false;
 
   return (
     <Dialog
@@ -82,6 +86,14 @@ export function ShotGenerateConfirm({
                 {t("confirm.model")} <span className="break-all font-medium">{modelId.trim()}</span>{" "}
                 · {t("confirm.oneShot")}
               </p>
+              {referencesNotSent && (
+                <p
+                  data-testid="generate-references-not-sent"
+                  className="text-xs font-medium text-warning"
+                >
+                  {t("generate.referencesNotSent", { count: referenceCount })}
+                </p>
+              )}
               {forceRetry ? (
                 <p className="text-xs font-medium text-warning">{t("generate.forceWarning")}</p>
               ) : (

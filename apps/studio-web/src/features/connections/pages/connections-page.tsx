@@ -420,6 +420,9 @@ function AccountPoolPanel({ connection }: { connection: Connection }) {
   );
 }
 
+/** The only provider type the studio creates connections for. */
+const CREATABLE_PROVIDER_TYPE = "muse2api";
+
 /** Workspace-level provider connections; every project generates through these. */
 export function ConnectionsPage() {
   const { t } = useTranslation("connections");
@@ -431,7 +434,6 @@ export function ConnectionsPage() {
   const [selectedConnectionId, setSelectedConnectionId] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [name, setName] = useState("");
-  const [providerType, setProviderType] = useState("muse2api");
   const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [maxConcurrency, setMaxConcurrency] = useState(2);
@@ -495,7 +497,7 @@ export function ConnectionsPage() {
             createConnection.mutate(
               {
                 name: name.trim(),
-                provider_type: providerType,
+                provider_type: CREATABLE_PROVIDER_TYPE,
                 base_url: baseUrl.trim(),
                 api_key: apiKey.trim() || null,
                 max_concurrency: maxConcurrency,
@@ -524,17 +526,17 @@ export function ConnectionsPage() {
                 className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </label>
-            <label className="space-y-1 text-xs font-medium">
-              <span>{t("form.providerType")}</span>
-              <select
-                value={providerType}
-                onChange={(event) => setProviderType(event.target.value)}
-                className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            {/* Connections are created for muse2api only; the backend's mock provider is a
+                development/test seam and is deliberately not offered here. */}
+            <div className="space-y-1 text-xs font-medium">
+              <span id="create-connection-provider-type">{t("form.providerType")}</span>
+              <p
+                aria-labelledby="create-connection-provider-type"
+                className="flex h-9 w-full items-center rounded-lg border border-input bg-secondary/60 px-3 font-mono text-sm text-muted-foreground"
               >
-                <option value="muse2api">muse2api</option>
-                <option value="mock">mock</option>
-              </select>
-            </label>
+                {CREATABLE_PROVIDER_TYPE}
+              </p>
+            </div>
             <label className="space-y-1 text-xs font-medium">
               <span>{t("form.baseUrl")}</span>
               <input

@@ -27,6 +27,8 @@ function makeShot(overrides: Record<string, unknown>) {
     camera_motion: "static",
     composition: "Hero framed in the doorway",
     action: "The hero walks into the hall.",
+    action_start: "",
+    action_end: "",
     dialogue: "",
     duration_seconds: 4,
     requires_reference_lock: false,
@@ -100,6 +102,7 @@ const mockConnection = {
   },
   last_error_redacted: null,
   last_checked_at: null,
+  video_references_supported: true,
 };
 
 // 1x1 transparent PNG so frame thumbnails decode as real images.

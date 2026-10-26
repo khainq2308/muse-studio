@@ -14,6 +14,11 @@ import {
   useProjectTimelineExports,
   useTimelineExportStatus,
 } from "@/features/timeline-editor/api";
+import {
+  audioSummaryText,
+  draftAudioTracks,
+  exportAudioSummary,
+} from "@/features/timeline-editor/audio-tracks";
 import { clipPosterAssetId } from "@/features/timeline-editor/clip-draft";
 import {
   EXPORT_ASPECT_RATIOS,
@@ -21,12 +26,13 @@ import {
   EXPORT_PREVIEW_MAX_BYTES,
   RESOLUTIONS_BY_ASPECT,
   defaultResolutionFor,
+  isExportAspectRatio,
   skippedExportFeatures,
   titleCardSeconds,
 } from "@/features/timeline-editor/export-options";
 import {
-  EXPORT_FPS_OPTIONS,
   defaultExportSession,
+  exportFpsOptions,
   useExportSessionStore,
   type ExportSession,
 } from "@/features/timeline-editor/export-session-store";
@@ -54,6 +60,10 @@ function stateBadgeClass(state: string): string {
       : state === "canceled"
         ? "bg-muted text-muted-foreground"
         : "bg-info/15 text-info";
+}
+
+function isCancelable(state: string | undefined): boolean {
+  return state === "queued" || state === "running";
 }
 
 function isAbortError(error: unknown): boolean {
@@ -106,26 +116,55 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
     timelineQuery.error.status === 404;
   const clips = timeline?.manifest.video_clips ?? EMPTY_CLIPS;
   const skippedFeatures = timeline ? skippedExportFeatures(timeline) : [];
+  // What the export mixes: unmuted tracks with a file, plus clip sources that have audio.
+  const audioSummary = timeline
+    ? audioSummaryText(
+        exportAudioSummary(
+          draftAudioTracks(timeline.manifest.audio_tracks),
+          clips.map((clip) => clip.source_has_audio),
+        ),
+      )
+    : "";
   const exportStatus = exportStatusQuery.data;
-  const cancelableExport = exportStatus?.state === "queued" || exportStatus?.state === "running";
-  // The cancel outcome only matters for the export it was issued for.
-  const cancelForShownExport = cancelExportMutation.variables?.exportId === exportStatus?.export_id;
-  const cancelFinishedTooLate =
-    cancelForShownExport &&
+  const cancelableExport = isCancelable(exportStatus?.state);
+  // A cancel outcome only matters for the export it was issued for (the one launched here or a
+  // queued/running job in the history, which is how an export is cancelled after a reload).
+  const cancelTargetId = cancelExportMutation.variables?.exportId ?? null;
+  const cancelTooLateError =
     cancelExportMutation.error instanceof ApiError &&
     (cancelExportMutation.error.status === 409 ||
       cancelExportMutation.error.category === "export_already_finished");
-  const cancelFailed =
-    cancelForShownExport && cancelExportMutation.isError && !cancelFinishedTooLate;
-  const cancelActiveExport = () => {
-    if (!exportStatus) return;
+  const cancelFinishedTooLateFor = (exportId: string | undefined) =>
+    exportId !== undefined && cancelTargetId === exportId && cancelTooLateError;
+  const cancelFailedFor = (exportId: string | undefined) =>
+    exportId !== undefined &&
+    cancelTargetId === exportId &&
+    cancelExportMutation.isError &&
+    !cancelTooLateError;
+  const cancelPendingFor = (exportId: string) =>
+    cancelExportMutation.isPending && cancelTargetId === exportId;
+  const cancelFinishedTooLate = cancelFinishedTooLateFor(exportStatus?.export_id);
+  const cancelFailed = cancelFailedFor(exportStatus?.export_id);
+  const cancelExport = (exportId: string) => {
     setConfirmingCancelId(null);
-    cancelExportMutation.mutate(exportStatus.export_id);
+    cancelExportMutation.mutate(exportId);
+  };
+  const cancelActiveExport = () => {
+    if (exportStatus) cancelExport(exportStatus.export_id);
   };
   const historyItems = useMemo(
     () => (exportsQuery.data ?? []).filter((job) => job.export_id !== session.activeExportId),
     [exportsQuery.data, session.activeExportId],
   );
+  // The confirmation stays open only while its export can still be cancelled.
+  const confirmingCancel =
+    confirmingCancelId !== null &&
+    ((cancelableExport && exportStatus?.export_id === confirmingCancelId) ||
+      historyItems.some((job) => job.export_id === confirmingCancelId && isCancelable(job.state)));
+  const fpsOptions = exportFpsOptions(timeline);
+  const timelineAspect =
+    timeline && isExportAspectRatio(timeline.aspect_ratio) ? timeline.aspect_ratio : null;
+  const letterboxed = timelineAspect !== null && session.aspectRatio !== timelineAspect;
   const titleSeconds = timeline ? titleCardSeconds(timeline) : 0;
 
   // Poster: the first clip's frame, persisted on the clip manifest or falling back to its shot.
@@ -332,6 +371,18 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                     </label>
                   ))}
                 </div>
+                {letterboxed && timelineAspect && (
+                  <p
+                    role="status"
+                    data-testid="export-letterbox-notice"
+                    className="text-xs text-warning"
+                  >
+                    {t("deliver.letterboxNotice", {
+                      export: session.aspectRatio,
+                      timeline: timelineAspect,
+                    })}
+                  </p>
+                )}
               </fieldset>
 
               <fieldset className="space-y-2">
@@ -375,7 +426,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                   aria-labelledby={`${idPrefix}-fps`}
                   className="inline-flex gap-1 rounded-xl border border-border bg-secondary/50 p-1"
                 >
-                  {EXPORT_FPS_OPTIONS.map((fps) => (
+                  {fpsOptions.map((fps) => (
                     <label
                       key={fps}
                       className={cn(
@@ -413,7 +464,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                           fps: session.fps,
                         })}
                       </li>
-                      <li>{t("deliverMore.contentsAudio")}</li>
+                      <li data-testid="export-contents-audio">{audioSummary}</li>
                     </ul>
                   </dd>
                 </div>
@@ -633,13 +684,13 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
             </section>
           )}
 
-          {cancelableExport && confirmingCancelId === exportStatus?.export_id && (
+          {confirmingCancel && confirmingCancelId && (
             <ConfirmActionDialog
               destructive
               title={t("exportCancel.confirmTitle")}
               confirmLabel={t("exportCancel.confirmLabel")}
               isSubmitting={cancelExportMutation.isPending}
-              onConfirm={cancelActiveExport}
+              onConfirm={() => cancelExport(confirmingCancelId)}
               onCancel={() => setConfirmingCancelId(null)}
             >
               <p>{t("exportCancel.confirmBody")}</p>
@@ -781,7 +832,44 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                           {job.resolution} · {job.aspect_ratio} · {job.fps} fps
                         </p>
                         {job.message && <p className="text-muted-foreground">{job.message}</p>}
+                        {cancelFinishedTooLateFor(job.export_id) && (
+                          <p
+                            role="status"
+                            data-testid="export-cancel-too-late"
+                            className="text-muted-foreground"
+                          >
+                            {t("exportCancel.alreadyFinished")}
+                          </p>
+                        )}
+                        {cancelFailedFor(job.export_id) && (
+                          <p role="alert" className="text-destructive">
+                            {actionErrorMessage(
+                              cancelExportMutation.error,
+                              activeAdminToken,
+                              t("exportCancel.action"),
+                            )}
+                          </p>
+                        )}
                       </div>
+                      {isCancelable(job.state) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={t("exportCancel.historyButton", { id: job.export_id })}
+                          disabled={cancelExportMutation.isPending}
+                          onClick={() => setConfirmingCancelId(job.export_id)}
+                        >
+                          {cancelPendingFor(job.export_id) ? (
+                            <LoaderCircle className="animate-spin" aria-hidden="true" />
+                          ) : (
+                            <X aria-hidden="true" />
+                          )}
+                          {cancelPendingFor(job.export_id)
+                            ? t("exportCancel.canceling")
+                            : t("exportCancel.button")}
+                        </Button>
+                      )}
                       {job.state === "succeeded" && job.output_asset_id && (
                         <Button
                           type="button"

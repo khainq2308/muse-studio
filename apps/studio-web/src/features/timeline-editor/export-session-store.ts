@@ -8,6 +8,23 @@ import {
 
 export const EXPORT_FPS_OPTIONS = [24, 25, 30] as const;
 
+/** ExportLaunchIn.fps bounds. */
+function isExportFps(fps: number): boolean {
+  return Number.isInteger(fps) && fps >= 12 && fps <= 60;
+}
+
+/**
+ * Frame rates offered in Deliver: the presets plus the timeline's own rate (for example 60), so a
+ * sequence is never silently exported at a different rate than it was assembled at.
+ */
+export function exportFpsOptions(timeline: TimelineSequence | undefined): number[] {
+  const options: number[] = [...EXPORT_FPS_OPTIONS];
+  if (timeline && isExportFps(timeline.fps) && !options.includes(timeline.fps)) {
+    options.push(timeline.fps);
+  }
+  return options.sort((a, b) => a - b);
+}
+
 export interface ExportSession {
   aspectRatio: ExportAspectRatio;
   resolution: string;
@@ -22,10 +39,7 @@ export interface ExportSession {
 export function defaultExportSession(timeline: TimelineSequence | undefined): ExportSession {
   const aspectRatio: ExportAspectRatio =
     timeline && isExportAspectRatio(timeline.aspect_ratio) ? timeline.aspect_ratio : "16:9";
-  const fps =
-    timeline && (EXPORT_FPS_OPTIONS as readonly number[]).includes(timeline.fps)
-      ? timeline.fps
-      : 24;
+  const fps = timeline && isExportFps(timeline.fps) ? timeline.fps : 24;
   return {
     aspectRatio,
     resolution: defaultResolutionFor(aspectRatio),

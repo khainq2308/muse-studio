@@ -141,6 +141,8 @@ function shotFixture(overrides: Record<string, unknown>) {
     sequence_index: 1,
     title: "Shot",
     action: "",
+    action_start: "",
+    action_end: "",
     dialogue: "",
     location_code: "",
     subject_codes: [],

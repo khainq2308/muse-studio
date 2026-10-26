@@ -237,8 +237,9 @@ async def test_export_error_is_recorded_on_the_job(
     response = await client.post(f"/api/v1/projects/{project_id}/timeline/exports", json={})
     assert response.status_code == 202, response.text
     export_id = response.json()["export_id"]
-    # The "not rendered yet" contract also holds on the launch response.
-    assert "clip_audio" in response.json()["unsupported_features"]
+    # The unsupported_features contract is on the launch response; with clip audio mixed and
+    # no audio track this timeline has nothing left that the exporter cannot render.
+    assert response.json()["unsupported_features"] == []
 
     from muse_orchestrator.workers.queue_worker import process_export_job
 
@@ -250,7 +251,7 @@ async def test_export_error_is_recorded_on_the_job(
     body = status_response.json()
     assert body["state"] == "failed"
     assert body["message"] == "FFmpeg chưa được cài."
-    assert "clip_audio" in body["unsupported_features"]
+    assert body["unsupported_features"] == []
 
 @pytest.mark.asyncio
 async def test_p1_and_p3_short_source_video_rejected_and_early_422_includes_unsupported_features(client, tmp_path):

@@ -27,6 +27,8 @@ function makeShot(overrides: Record<string, unknown>) {
     camera_motion: "static",
     composition: "Hero framed in the doorway",
     action: "The hero walks into the hall.",
+    action_start: "",
+    action_end: "",
     dialogue: "",
     duration_seconds: 4,
     requires_reference_lock: false,
@@ -94,6 +96,7 @@ const liveConnection = {
   },
   last_error_redacted: null,
   last_checked_at: "2026-01-01T00:00:00Z",
+  video_references_supported: true,
 };
 
 interface Recorded {

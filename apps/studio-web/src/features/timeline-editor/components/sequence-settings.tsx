@@ -1,10 +1,17 @@
-import { LoaderCircle, Subtitles, Wand2 } from "lucide-react";
+import { LoaderCircle, Subtitles, Type, Wand2 } from "lucide-react";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   MAX_TRANSITION_DURATION_SECONDS,
   type AssemblySettings,
 } from "@/features/timeline-editor/assembly-settings";
+import {
+  MAX_TITLE_CARD_SECONDS,
+  MAX_TITLE_CARD_TEXT_CHARS,
+  type TitleCard,
+  type TitleCardErrors,
+} from "@/features/timeline-editor/title-card";
 
 const FIELD =
   "h-9 w-full rounded-lg border border-input bg-secondary/40 px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
@@ -12,28 +19,41 @@ const FIELD =
 interface SequenceSettingsProps {
   value: AssemblySettings;
   onChange: (patch: Partial<AssemblySettings>) => void;
+  /** The title card the fields show: typed values, else the saved sequence's card. */
+  title: TitleCard;
+  titleErrors: TitleCardErrors;
   hasTimeline: boolean;
   isAssembling: boolean;
   /** Re-assembling would replace unsaved clip edits, so it waits for save or discard. */
   assembleDisabled: boolean;
   onAssemble: () => void;
   errorMessage: string | null;
+  /** The music tracks editor, shown between the title card and the subtitles. */
+  musicSection?: ReactNode;
 }
 
 /**
  * How a timeline is assembled from the shots' selected takes: name, default transition, missing
- * shots, a background-music entry and subtitle cues. Assembling replaces the whole sequence.
+ * shots, a title card, the music tracks (`musicSection`) and subtitle cues. Assembling replaces the
+ * whole sequence.
  */
 export function SequenceSettings({
   value,
   onChange,
+  title,
+  titleErrors,
   hasTimeline,
   isAssembling,
   assembleDisabled,
   onAssemble,
   errorMessage,
+  musicSection,
 }: SequenceSettingsProps) {
   const { t } = useTranslation("timeline-editor");
+  const idPrefix = useId();
+  const titleTextErrorId = `${idPrefix}-title-text-error`;
+  const titleDurationErrorId = `${idPrefix}-title-duration-error`;
+  const titleHintId = `${idPrefix}-title-hint`;
 
   return (
     <div className="space-y-4 text-sm">
@@ -81,6 +101,58 @@ export function SequenceSettings({
       </div>
       <p className="text-xs text-muted-foreground">{t("settings.transitionHint")}</p>
 
+      <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+        <label className="space-y-1.5">
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Type className="size-3" aria-hidden="true" />
+            {t("settings.titleText")}
+          </span>
+          <textarea
+            rows={2}
+            value={title.text}
+            maxLength={MAX_TITLE_CARD_TEXT_CHARS + 1}
+            aria-invalid={titleErrors.text ? true : undefined}
+            aria-describedby={titleErrors.text ? `${titleTextErrorId} ${titleHintId}` : titleHintId}
+            onChange={(event) => onChange({ titleText: event.target.value })}
+            className="w-full rounded-lg border border-input bg-secondary/40 px-2.5 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive"
+          />
+        </label>
+        <label className="space-y-1.5">
+          <span className="text-xs text-muted-foreground">{t("settings.titleDuration")}</span>
+          <input
+            type="number"
+            step="0.5"
+            min={0}
+            max={MAX_TITLE_CARD_SECONDS}
+            value={Number.isFinite(title.durationSeconds) ? title.durationSeconds : ""}
+            aria-invalid={titleErrors.duration ? true : undefined}
+            aria-describedby={
+              titleErrors.duration ? `${titleDurationErrorId} ${titleHintId}` : titleHintId
+            }
+            onChange={(event) =>
+              onChange({
+                titleDurationSeconds:
+                  event.target.value.trim() === "" ? Number.NaN : Number(event.target.value),
+              })
+            }
+            className={`${FIELD} aria-invalid:border-destructive`}
+          />
+        </label>
+      </div>
+      {titleErrors.text && (
+        <p id={titleTextErrorId} className="text-xs text-destructive">
+          {t(`titleValidation.${titleErrors.text}`, { max: MAX_TITLE_CARD_TEXT_CHARS })}
+        </p>
+      )}
+      {titleErrors.duration && (
+        <p id={titleDurationErrorId} className="text-xs text-destructive">
+          {t(`titleValidation.${titleErrors.duration}`, { max: MAX_TITLE_CARD_SECONDS })}
+        </p>
+      )}
+      <p id={titleHintId} className="text-xs text-muted-foreground">
+        {t("settings.titleHint", { max: MAX_TITLE_CARD_SECONDS })}
+      </p>
+
       <div className="space-y-2 rounded-xl border border-border bg-secondary/30 p-3 text-xs">
         <label className="flex items-start gap-2">
           <input
@@ -91,44 +163,9 @@ export function SequenceSettings({
           />
           <span>{t("settings.allowMissing")}</span>
         </label>
-        <label className="flex items-start gap-2">
-          <input
-            type="checkbox"
-            checked={value.includeBgm}
-            onChange={(event) => onChange({ includeBgm: event.target.checked })}
-            className="mt-0.5"
-          />
-          <span>{t("settings.reserveBgm")}</span>
-        </label>
       </div>
 
-      {value.includeBgm && (
-        <>
-          <p className="text-xs text-warning">{t("settings.bgmWarning")}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1.5">
-              <span className="text-xs text-muted-foreground">{t("settings.bgmName")}</span>
-              <input
-                value={value.bgmName}
-                onChange={(event) => onChange({ bgmName: event.target.value })}
-                className={FIELD}
-              />
-            </label>
-            <label className="space-y-1.5">
-              <span className="text-xs text-muted-foreground">{t("settings.bgmVolume")}</span>
-              <input
-                type="number"
-                step="0.1"
-                min={0}
-                max={1}
-                value={value.bgmVolume}
-                onChange={(event) => onChange({ bgmVolume: Number(event.target.value) })}
-                className={FIELD}
-              />
-            </label>
-          </div>
-        </>
-      )}
+      {musicSection}
 
       <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-2">
         <label className="space-y-1.5">

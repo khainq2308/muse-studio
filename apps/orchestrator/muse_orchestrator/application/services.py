@@ -37,11 +37,23 @@ from muse_orchestrator.providers.base import ErrorCategory, ProviderFailure
 from muse_orchestrator.providers.mock_provider import MockVideoProvider
 from muse_orchestrator.providers.muse2api_adapter import Muse2ApiAdapter
 from muse_orchestrator.services.asset_storage import (
+    AUDIO_ALLOWED_CODECS,
+    AUDIO_MIME_TYPES,
     MAX_UPLOAD_SIZE_BYTES,
     AssetStorageError,
     LocalAssetStorage,
 )
 from muse_orchestrator.infrastructure.repositories import StudioRepository
+from muse_orchestrator.application.project_duplication import (
+    DuplicatedContentCounts,
+    ProjectContentDuplicator,
+)
+from muse_media.probe import MediaProcessingError, probe_audio
+
+AUDIO_ASSET_TYPE = "audio"
+# Shorter audio cannot carry a fade and is almost always a truncated/empty file
+# (a WAV cut after its header probes as a few milliseconds).
+MIN_AUDIO_DURATION_SECONDS = 0.1
 
 
 class ApplicationError(Exception):
@@ -100,8 +112,20 @@ def validate_provider_base_url(raw_url: str) -> str:
 
 
 class ProjectService:
-    def __init__(self, repository: StudioRepository) -> None:
+    def __init__(
+        self,
+        repository: StudioRepository,
+        storage: LocalAssetStorage | None = None,
+    ) -> None:
         self.repository = repository
+        self._storage = storage
+
+    @property
+    def storage(self) -> LocalAssetStorage:
+        # Created lazily: only a content duplicate touches media.
+        if self._storage is None:
+            self._storage = LocalAssetStorage(settings.media_root)
+        return self._storage
 
     async def create_project(self, values: dict[str, Any], actor: str) -> Project:
         name = str(values.get("name", "")).strip()
@@ -140,7 +164,19 @@ class ProjectService:
     async def list_projects(self) -> list[tuple[Project, int]]:
         return await self.repository.list_projects_with_asset_counts()
 
-    async def duplicate_project(self, project_id: str) -> Project:
+    async def duplicate_project(
+        self,
+        project_id: str,
+        *,
+        include_content: bool = False,
+        actor: str = "admin_operator",
+    ) -> tuple[Project, DuplicatedContentCounts]:
+        """Copy a project's settings; with ``include_content`` also its authored content.
+
+        Content means the Story Bible, script revisions, scenes and shots, with remapped ids
+        and copied reference images. Takes, generated media, tasks, exports, timelines and
+        workflows are never copied.
+        """
         original = await self.repository.get_project(project_id)
         if original is None:
             raise ApplicationError(404, "Original project not found.")
@@ -161,9 +197,13 @@ class ProjectService:
             project_id=project_id_new,
             revision_number=1,
             commit_message=f"Duplicated from {original.id}",
-            snapshot_json={"duplicated_from": original.id},
+            snapshot_json={"duplicated_from": original.id, "include_content": include_content},
         )
-        return await self.repository.create_project_bundle(cloned, revision)
+        if include_content:
+            return await ProjectContentDuplicator(self.repository, self.storage).duplicate(
+                original, cloned, revision, actor
+            )
+        return await self.repository.create_project_bundle(cloned, revision), DuplicatedContentCounts()
 
     async def list_revisions(self, project_id: str) -> list[ProjectRevision]:
         if await self.repository.get_project(project_id) is None:
@@ -328,6 +368,11 @@ class AssetService:
             raise ApplicationError(413, "File vượt quá dung lượng cho phép.")
         if await self.repository.get_project(project_id) is None:
             raise ApplicationError(404, "Project không tồn tại.")
+        is_audio = declared_mime in AUDIO_MIME_TYPES
+        if asset_type == AUDIO_ASSET_TYPE and not is_audio:
+            raise ApplicationError(
+                400, "asset_type 'audio' requires an audio file (MP3, WAV, M4A or AAC)."
+            )
         try:
             # Hashing and writing up to the upload limit must not block the event loop.
             saved = await asyncio.to_thread(
@@ -335,6 +380,13 @@ class AssetService:
             )
         except AssetStorageError as exc:
             raise ApplicationError(400, str(exc)) from exc
+        if is_audio:
+            try:
+                await self._verify_audio_file(saved.full_disk_path, saved.detected_mime)
+            except BaseException:
+                self._discard_saved_file(saved.storage_rel_path)
+                raise
+            asset_type = AUDIO_ASSET_TYPE
 
         asset = Asset(
             id=f"ast_{uuid.uuid4().hex[:10]}",
@@ -350,11 +402,56 @@ class AssetService:
         try:
             return await self.repository.create_asset(asset)
         except Exception:
-            try:
-                self.storage.resolve_safe_path(saved.storage_rel_path).unlink(missing_ok=True)
-            except (AssetStorageError, OSError):
-                pass
+            self._discard_saved_file(saved.storage_rel_path)
             raise
+
+    def _discard_saved_file(self, storage_rel_path: str) -> None:
+        try:
+            self.storage.resolve_safe_path(storage_rel_path).unlink(missing_ok=True)
+        except (AssetStorageError, OSError):
+            pass
+
+    async def _verify_audio_file(self, path: str, mime: str) -> None:
+        """Bounded FFprobe of an uploaded audio file; ApplicationError(400) when unusable.
+
+        Requires at least one audio stream, a codec allowed for the declared MIME type and a
+        duration that an export could actually render (export_max_duration_seconds).
+        """
+        try:
+            probe = await asyncio.to_thread(
+                probe_audio, path, timeout_seconds=float(settings.export_ffprobe_timeout_seconds)
+            )
+        except MediaProcessingError as exc:
+            raise ApplicationError(
+                400, "Audio file rejected: " + SecretRedactor.redact_text(str(exc))[:300]
+            ) from exc
+        allowed = AUDIO_ALLOWED_CODECS.get(mime, frozenset())
+        if probe.codec_name not in allowed:
+            raise ApplicationError(
+                400,
+                f"Audio file rejected: codec {SecretRedactor.redact_text(probe.codec_name)[:32]!r} "
+                f"is not allowed for {mime} (allowed: {', '.join(sorted(allowed))}).",
+            )
+        if probe.duration_seconds < MIN_AUDIO_DURATION_SECONDS:
+            raise ApplicationError(
+                400,
+                f"Audio file rejected: {probe.duration_seconds:.3f}s of audio is shorter than "
+                f"{MIN_AUDIO_DURATION_SECONDS}s (empty or truncated file).",
+            )
+        max_duration = float(settings.export_max_duration_seconds)
+        if probe.duration_seconds > max_duration:
+            raise ApplicationError(
+                400,
+                f"Audio file rejected: {probe.duration_seconds:.1f}s is longer than the export "
+                f"limit of {max_duration:g}s.",
+            )
+
+    async def list_project_assets(
+        self, project_id: str, asset_type: str | None, limit: int, offset: int
+    ) -> list[Asset]:
+        if await self.repository.get_project(project_id) is None:
+            raise ApplicationError(404, "Project không tồn tại.")
+        return await self.repository.list_project_assets(project_id, asset_type, limit, offset)
 
     async def get_asset_file(self, asset_id: str) -> tuple[Asset, Path]:
         """Return the asset row and its file, which is guaranteed to sit inside the media root."""
@@ -416,19 +513,24 @@ class AssetService:
     ) -> list[ExportJobRecord]:
         """QUEUED/RUNNING exports whose render plan reads this asset's file.
 
-        The worker renders only from ``manifest_snapshot_json["resolved_clips"]`` (absolute
-        paths resolved inside MEDIA_ROOT at launch), not from the live timeline rows, so
-        that snapshot is the authoritative list of inputs. Export inputs always belong to
-        the export's project (launch rejects other projects' assets).
+        The worker renders only from ``manifest_snapshot_json["resolved_clips"]`` and
+        ``["resolved_audio_tracks"]`` (absolute paths resolved inside MEDIA_ROOT at launch),
+        not from the live timeline rows, so that snapshot is the authoritative list of
+        inputs. Export inputs always belong to the export's project (launch rejects other
+        projects' assets).
         """
         active: list[ExportJobRecord] = []
         for job in await self.repository.list_active_project_export_jobs(asset.project_id):
-            clips = (job.manifest_snapshot_json or {}).get("resolved_clips") or []
+            snapshot = job.manifest_snapshot_json or {}
+            inputs = [
+                *(snapshot.get("resolved_clips") or []),
+                *(snapshot.get("resolved_audio_tracks") or []),
+            ]
             if any(
-                isinstance(clip, dict)
-                and isinstance(clip.get("path"), str)
-                and os.path.normpath(clip["path"]) in asset_paths
-                for clip in clips
+                isinstance(item, dict)
+                and isinstance(item.get("path"), str)
+                and os.path.normpath(item["path"]) in asset_paths
+                for item in inputs
             ):
                 active.append(job)
         return active

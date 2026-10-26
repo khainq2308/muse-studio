@@ -6,10 +6,13 @@ from muse_orchestrator.services.asset_storage import LocalAssetStorage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from muse_orchestrator.application.account_service import ConnectionAccountService
+from muse_orchestrator.application.batch_service import BatchLaunchService
 from muse_orchestrator.application.export_service import ExportJobService
+from muse_orchestrator.application.script_normalization_service import ScriptNormalizationService
 from muse_orchestrator.application.pipeline_service import PipelineService
 from muse_orchestrator.application.queue_service import QueueTaskService
 from muse_orchestrator.application.system_service import SystemService
+from muse_orchestrator.application.timeline_assembly_service import TimelineAssemblyService
 from muse_orchestrator.application.services import (
     AssetService,
     ConnectionService,
@@ -32,10 +35,16 @@ def get_pipeline_service(
     return PipelineService(repository)
 
 
+def get_script_normalization_service(
+    repository: StudioRepository = Depends(get_studio_repository),
+) -> ScriptNormalizationService:
+    return ScriptNormalizationService(repository)
+
+
 def get_project_service(
     repository: StudioRepository = Depends(get_studio_repository),
 ) -> ProjectService:
-    return ProjectService(repository)
+    return ProjectService(repository, LocalAssetStorage(settings.media_root))
 
 
 def get_connection_service(
@@ -78,3 +87,15 @@ def get_export_job_service(
     repository: StudioRepository = Depends(get_studio_repository),
 ) -> ExportJobService:
     return ExportJobService(repository)
+
+
+def get_batch_launch_service(
+    repository: StudioRepository = Depends(get_studio_repository),
+) -> BatchLaunchService:
+    return BatchLaunchService(repository)
+
+
+def get_timeline_assembly_service(
+    repository: StudioRepository = Depends(get_studio_repository),
+) -> TimelineAssemblyService:
+    return TimelineAssemblyService(repository)

@@ -38,6 +38,15 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection) -> None:
+    sqlite = connection.dialect.name == "sqlite"
+    if sqlite:
+        # The application enables foreign keys on every SQLite connection. A batch migration
+        # rebuilds a table by dropping it, which would then cascade-delete every child row
+        # (it deleted all tasks and takes of a development database once). The pragma only
+        # applies outside a transaction; the driver does not open one for a PRAGMA.
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        # End SQLAlchemy's autobegun transaction so Alembic owns (and commits) its own.
+        connection.commit()
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
@@ -45,6 +54,10 @@ def do_run_migrations(connection) -> None:
     )
     with context.begin_transaction():
         context.run_migrations()
+    if sqlite:
+        violations = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+        if violations:
+            raise RuntimeError(f"Migration left {len(violations)} foreign key violation(s): {violations[:5]}")
 
 
 async def run_async_migrations() -> None:

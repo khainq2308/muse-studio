@@ -297,6 +297,97 @@ describe("ShotBoardPage", () => {
     });
   });
 
+  it("opens the editor on the action boundaries from a handoff warning and shows the new prompt", async () => {
+    const user = userEvent.setup();
+    const handoffWarning = {
+      code: "ACTION_HANDOFF_UNSPECIFIED",
+      severity: "warning" as const,
+      message: "The adjacent shots use a generic or empty action handoff.",
+      field: "action_start",
+    };
+    let current = makeShot({
+      id: "shot-2",
+      sequence_index: 2,
+      title: "Chase",
+      action_start: "in position",
+      action_end: "completes motion",
+      prompt_final: "Action: Hero runs",
+      lint_report: [handoffWarning],
+    });
+    let patchCount = 0;
+    const requests = stubApi(({ method, pathname, body }) => {
+      if (pathname === "/api/v1/projects/project-1/shots") {
+        return { status: 200, body: [shots[0], current] };
+      }
+      if (pathname === "/api/v1/connections") return { status: 200, body: [] };
+      if (method === "PATCH" && pathname === "/api/v1/projects/project-1/shots/shot-2") {
+        patchCount += 1;
+        if (patchCount === 1) {
+          return {
+            status: 422,
+            body: {
+              detail: [
+                {
+                  type: "string_too_long",
+                  loc: ["body", "action_end"],
+                  msg: "String should have at most 10000 characters",
+                },
+              ],
+              category: "validation",
+              retryable: false,
+            },
+          };
+        }
+        const update = body as { action_start: string; action_end: string };
+        const prompt = `Action: Hero runs. Starts: ${update.action_start}. Ends: ${update.action_end}.`;
+        current = { ...current, ...update, prompt_final: prompt, lint_report: [] };
+        return {
+          status: 200,
+          body: makeReview({ id: "shot-2", prompt_final: prompt, lint_report: [] }),
+        };
+      }
+      return undefined;
+    });
+    mount({ shot: "shot-2", tab: "prompt" });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Sửa ranh giới hành động của Shot 2 · Chase" }),
+    );
+    const panel = await screen.findByTestId("shot-edit-panel-shot-2");
+    const start = within(panel).getByLabelText("Bắt đầu hành động");
+    await waitFor(() => expect(start).toHaveFocus());
+    expect(start).toHaveValue("in position");
+    await user.clear(start);
+    await user.type(start, "Hero bursts through the door");
+    const end = within(panel).getByLabelText("Kết thúc hành động");
+    await user.clear(end);
+    await user.type(end, "Hero skids to a stop");
+    await user.click(within(panel).getByRole("button", { name: "Lưu shot" }));
+
+    expect(
+      await within(panel).findByText("String should have at most 10000 characters"),
+    ).toBeInTheDocument();
+    expect(end).toHaveAttribute("aria-invalid", "true");
+
+    await user.click(within(panel).getByRole("button", { name: "Lưu shot" }));
+    const patchBodies = () =>
+      requests.filter((request) => request.method === "PATCH").map((request) => request.body);
+    await waitFor(() => expect(patchBodies()).toHaveLength(2));
+    expect(patchBodies()).toEqual([
+      { action_start: "Hero bursts through the door", action_end: "Hero skids to a stop" },
+      { action_start: "Hero bursts through the door", action_end: "Hero skids to a stop" },
+    ]);
+    // The Prompt tab reads the refetched shot, so it shows the recompiled prompt.
+    await waitFor(() =>
+      expect(screen.getByTestId("shot-prompt-final")).toHaveTextContent(
+        "Starts: Hero bursts through the door. Ends: Hero skids to a stop.",
+      ),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Sửa ranh giới hành động của Shot 2 · Chase" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("confirms and enqueues one shot, reporting a deduplicated request honestly", async () => {
     const user = userEvent.setup();
     const base = boardHandler();

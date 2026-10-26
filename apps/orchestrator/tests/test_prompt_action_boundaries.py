@@ -40,7 +40,7 @@ SHOT 1: Hero waits
 
 
 async def _set_boundaries(shot_id: str, start: str, end: str) -> None:
-    # The shot PATCH API does not expose the boundaries; edit the row like a script re-import would.
+    # Edit the row directly like a script re-import would (PATCH coverage: test_shot_action_boundaries_patch).
     async with STATE["maker"]() as db:
         shot = await db.get(ShotRecord, shot_id)
         shot.action_start = start
@@ -107,7 +107,7 @@ def _without_prompt_version(entry: str) -> str:
 
 
 async def _set_action_end(shot_id: str, value: str) -> None:
-    # The shot PATCH API does not expose action_end; edit the row like a script re-import would.
+    # Edit the row directly like a script re-import would (PATCH coverage: test_shot_action_boundaries_patch).
     async with STATE["maker"]() as db:
         shot = await db.get(ShotRecord, shot_id)
         shot.action_end = value

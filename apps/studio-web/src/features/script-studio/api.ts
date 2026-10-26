@@ -1,11 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import type {
-  BibleEntryCreateRequest,
-  ScriptImportRequest,
-  ScriptRevisionApplyRequest,
-  ShotExportFormat,
-  UploadedAsset,
+import {
+  NORMALIZATION_POLL_MS,
+  NORMALIZATION_POLL_WINDOW_MS,
+  isNormalizationFinished,
+  type BibleEntryCreateRequest,
+  type ScriptImportRequest,
+  type ScriptNormalizeRequest,
+  type ScriptRevisionApplyRequest,
+  type ShotExportFormat,
+  type UploadedAsset,
 } from "@/features/script-studio/state";
 import { apiGet, apiPost, apiRequest, downloadFile } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -279,4 +283,95 @@ export function useExportProjectShots(projectId: string) {
     [projectId, rawMutate, sessionVersion],
   );
   return { ...mutation, mutate };
+}
+
+/**
+ * The documented MuseFlow v2 example (`GET /api/v1/projects/{project_id}/scripts/v2-template`).
+ * Fetched on demand when the operator inserts it; the content never changes at runtime.
+ */
+export function useScriptV2Template(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  return useQuery({
+    queryKey: queryKeys.scriptV2Template(sessionVersion, projectId),
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/projects/{project_id}/scripts/v2-template", {
+        signal,
+        pathParams: { project_id: projectId },
+      }),
+    enabled: false,
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * Check a script without saving it (`POST /api/v1/projects/{project_id}/scripts/validate`):
+ * MuseFlow v2 issues by line, or the lenient analyzer's warnings for other scripts.
+ */
+export function useValidateScript(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const mutation = useMutation({
+    mutationKey: queryKeys.scriptStudioActions(sessionVersion, projectId),
+    mutationFn: ({
+      rawContent,
+      projectId: scopeProjectId,
+    }: { rawContent: string } & MutationScope) =>
+      apiPost(
+        "/api/v1/projects/{project_id}/scripts/validate",
+        { raw_content: rawContent },
+        { pathParams: { project_id: scopeProjectId } },
+      ),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (rawContent: string) => rawMutate({ rawContent, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
+}
+
+/**
+ * Start a chat-model conversion of a script into a MuseFlow v2 draft
+ * (`POST /api/v1/projects/{project_id}/scripts/normalize`, 202). Nothing is applied.
+ */
+export function useStartScriptNormalization(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const mutation = useMutation({
+    mutationKey: queryKeys.scriptStudioActions(sessionVersion, projectId),
+    mutationFn: ({
+      request,
+      projectId: scopeProjectId,
+    }: { request: ScriptNormalizeRequest } & MutationScope) =>
+      apiPost("/api/v1/projects/{project_id}/scripts/normalize", request, {
+        pathParams: { project_id: scopeProjectId },
+      }),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (request: ScriptNormalizeRequest) => rawMutate({ request, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
+}
+
+/**
+ * One normalization job (`GET /api/v1/projects/{project_id}/scripts/normalize/{job_id}`),
+ * polled until it succeeds, fails or is reported stale, within a bounded window.
+ */
+export function useScriptNormalization(projectId: string, jobId: string | null) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  return useQuery({
+    queryKey: queryKeys.scriptNormalization(sessionVersion, projectId, jobId ?? ""),
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/projects/{project_id}/scripts/normalize/{job_id}", {
+        signal,
+        pathParams: { project_id: projectId, job_id: jobId! },
+      }),
+    enabled: Boolean(jobId),
+    refetchInterval: (query) => {
+      if (isNormalizationFinished(query.state.data)) return false;
+      const startedAt =
+        query.state.dataUpdatedAt - query.state.dataUpdateCount * NORMALIZATION_POLL_MS;
+      return Date.now() - startedAt > NORMALIZATION_POLL_WINDOW_MS ? false : NORMALIZATION_POLL_MS;
+    },
+  });
 }

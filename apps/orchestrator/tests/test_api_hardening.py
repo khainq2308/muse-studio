@@ -29,6 +29,7 @@ from muse_orchestrator.main import app  # noqa: E402 -- environment must be conf
 from muse_orchestrator.models.domain import Base  # noqa: E402 -- environment must be configured before app/database import
 from muse_orchestrator.providers.base import ProviderFailure, VideoGenerationRequest  # noqa: E402 -- environment must be configured before app/database import
 from muse_orchestrator.providers.muse2api_adapter import Muse2ApiAdapter  # noqa: E402 -- environment must be configured before app/database import
+from tests.workflow_support import applied_project, confirmed_run  # noqa: E402
 
 SCRIPT = """
 SCENE 1: Cafe
@@ -250,17 +251,17 @@ async def test_integrity_error_race_on_connection_create_is_409(
 
 @pytest.mark.asyncio
 async def test_approval_is_not_cached_or_shared_across_projects(client: AsyncClient) -> None:
-    p1 = await _project(client, "P1")
-    p2 = await _project(client, "P2")
+    p1 = await applied_project(client, "P1")
+    p2 = await applied_project(client, "P2")
     w1 = (await client.post(f"/api/v1/projects/{p1}/workflows", json={})).json()["id"]
-    run1 = (await client.post(f"/api/v1/projects/{p1}/workflows/{w1}/runs", json={})).json()
+    run1 = (await confirmed_run(client, f"/api/v1/projects/{p1}/workflows/{w1}/runs")).json()
     approve = await client.post(
         f"/api/v1/projects/{p1}/workflows/{w1}/runs/{run1['run_id']}/nodes/n_approval/approve"
     )
     assert approve.status_code == 200
 
     w2 = (await client.post(f"/api/v1/projects/{p2}/workflows", json={})).json()["id"]
-    run2 = (await client.post(f"/api/v1/projects/{p2}/workflows/{w2}/runs", json={})).json()
+    run2 = (await confirmed_run(client, f"/api/v1/projects/{p2}/workflows/{w2}/runs")).json()
     assert run2["status"] == "waiting_approval"
     # Nothing from P1 is reused by the identical P2 graph.
     assert all(n["cache_hit"] is False for n in run2["node_executions"])
@@ -268,16 +269,16 @@ async def test_approval_is_not_cached_or_shared_across_projects(client: AsyncCli
     assert gate["state"] == "waiting_approval"
 
     # Re-running P1 must ask for approval again.
-    rerun = (await client.post(f"/api/v1/projects/{p1}/workflows/{w1}/runs", json={})).json()
+    rerun = (await confirmed_run(client, f"/api/v1/projects/{p1}/workflows/{w1}/runs")).json()
     assert rerun["status"] == "waiting_approval"
 
 
 @pytest.mark.asyncio
 async def test_approve_via_another_projects_url_is_404(client: AsyncClient) -> None:
-    p1 = await _project(client, "P1")
-    p2 = await _project(client, "P2")
+    p1 = await applied_project(client, "P1")
+    p2 = await applied_project(client, "P2")
     w1 = (await client.post(f"/api/v1/projects/{p1}/workflows", json={})).json()["id"]
-    run = (await client.post(f"/api/v1/projects/{p1}/workflows/{w1}/runs", json={})).json()
+    run = (await confirmed_run(client, f"/api/v1/projects/{p1}/workflows/{w1}/runs")).json()
 
     response = await client.post(
         f"/api/v1/projects/{p2}/workflows/{w1}/runs/{run['run_id']}/nodes/n_approval/approve"
@@ -303,7 +304,7 @@ async def test_resume_stops_at_next_manual_approval_gate(client: AsyncClient) ->
     wf = await client.post(f"/api/v1/projects/{pid}/workflows", json=graph)
     assert wf.status_code == 201, wf.text
     wid = wf.json()["id"]
-    run = (await client.post(f"/api/v1/projects/{pid}/workflows/{wid}/runs", json={})).json()
+    run = (await confirmed_run(client, f"/api/v1/projects/{pid}/workflows/{wid}/runs")).json()
     base = f"/api/v1/projects/{pid}/workflows/{wid}/runs/{run['run_id']}/nodes"
 
     first = (await client.post(f"{base}/g1/approve")).json()

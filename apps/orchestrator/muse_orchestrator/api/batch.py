@@ -1,46 +1,30 @@
 from __future__ import annotations
-import uuid
 from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from muse_orchestrator.infrastructure.repositories import StudioRepository
-from muse_orchestrator.api.dependencies import get_pipeline_service, get_studio_repository
-from muse_orchestrator.application.pipeline_service import PipelineService, ShotPromptHashes
-from muse_orchestrator.application.services import ApplicationError
-from muse_orchestrator.core.config import (
-    MOCK_PROVIDER_DISABLED_CATEGORY,
-    MOCK_PROVIDER_DISABLED_MESSAGE,
-    settings,
+from muse_orchestrator.api.dependencies import get_batch_launch_service, get_studio_repository
+from muse_orchestrator.application.batch_service import (
+    BatchLaunchService,
+    is_mock_disabled,
+    mock_provider_disabled_error,
 )
 from muse_orchestrator.core.security import verify_single_admin
-from muse_orchestrator.services.generation_guards import resolve_generation_model_id, resolve_retry_model_id
+from muse_orchestrator.services.generation_guards import resolve_retry_model_id
 from muse_orchestrator.models.domain import (
-    ShotGenerationState,
     GenerationTaskRecord,
     QueueTaskState,
     PROVIDER_SLOT_TASK_STATES,
-    SCHEDULABLE_GENERATION_TASK_STATES,
     ShotTakeRecord,
-    BatchRenderJobRecord,
 )
 from muse_orchestrator.api.arq_dispatch import schedule_generation_task, schedule_generation_tasks
-from muse_orchestrator.services.generation_queue import (
-    GenerationQueueService,
-    conditioning_first_frame_of,
-)
+from muse_orchestrator.services.generation_queue import GenerationQueueService
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["M5 Batch Render & Continuity QA"])
 
 
-def _mock_provider_disabled_error() -> ApplicationError:
-    """The shared 422 envelope (``category``/``retryable``) for a disabled mock provider."""
-    return ApplicationError(
-        422, MOCK_PROVIDER_DISABLED_MESSAGE, category=MOCK_PROVIDER_DISABLED_CATEGORY, retryable=False
-    )
-
-
-def _is_mock_disabled(conn: Any) -> bool:
-    return conn.provider_type == "mock" and not settings.mock_provider_allowed
+_mock_provider_disabled_error = mock_provider_disabled_error
+_is_mock_disabled = is_mock_disabled
 
 
 class BatchLaunchIn(BaseModel):
@@ -78,29 +62,6 @@ class BatchLaunchOut(BaseModel):
     skipped_shot_ids: list[str]
     blocked_shot_ids: list[str]
     warnings: list[BatchWarningOut] = Field(default_factory=list)
-
-
-def _frame_chain_warnings(conn: Any, shots: list[Any], skipped: list[str]) -> list[dict[str, Any]]:
-    """Warn when frame-chained shots will render on a connection that has not shown
-    real first-frame conditioning; such gateways may silently ignore the frame."""
-    status_value = (conn.capabilities_snapshot or {}).get("video_first_frame", "unknown")
-    if status_value == "supported":
-        return []
-    chained = [
-        s.id for s in shots
-        if s.continuity_mode == "frame_chain" and s.previous_shot_id and s.id not in skipped
-    ]
-    if not chained:
-        return []
-    return [{
-        "code": "frame_chain_continuity_not_guaranteed",
-        "message": (
-            f"Connection '{conn.name}' first-frame conditioning is '{status_value}': frame-chained "
-            "shots will render, but the video may not start from the previous shot's last frame. "
-            "Run a connection test against a gateway that advertises video_first_frame support."
-        ),
-        "shot_ids": chained,
-    }]
 
 
 class BatchTickStepOut(BaseModel):
@@ -160,8 +121,7 @@ async def launch_batch_render(
     project_id: str,
     payload: BatchLaunchIn,
     request: Request,
-    repository: StudioRepository = Depends(get_studio_repository),
-    pipeline: PipelineService = Depends(get_pipeline_service),
+    service: BatchLaunchService = Depends(get_batch_launch_service),
     actor: str = Depends(verify_single_admin),
 ) -> BatchLaunchOut:
     """
@@ -171,119 +131,22 @@ async def launch_batch_render(
     - Tạm khoá các shot có continuity_mode == 'frame_chain' nếu shot phía trước chưa hoàn tất.
     - Nếu only_changed=True: Không render lại những shot đã succeeded và không đổi prompt_hash.
     """
-    proj = await repository.get_project(project_id)
-    if not proj:
-        raise HTTPException(status_code=404, detail="Project không tồn tại.")
-
-    # Validate the scene before recompiling prompts or creating a batch job.
-    if payload.scene_id is not None:
-        scene = await repository.get_scene(payload.scene_id)
-        if scene is None:
-            raise HTTPException(status_code=404, detail="Scene không tồn tại.")
-        if scene.project_id != project_id:
-            raise HTTPException(status_code=422, detail="Scene không thuộc project đang thao tác.")
-
-    conn = await repository.get_connection(payload.connection_id)
-    if not conn or not conn.enabled:
-        raise HTTPException(status_code=400, detail="Connection không tồn tại hoặc đang bị tắt.")
-    # Resolve the model once, up front: enqueue refusals below are recorded as "blocked"
-    # shots, which would hide a client error (missing model / disabled mock provider).
-    try:
-        model_id = resolve_generation_model_id(conn, payload.model_id, "video")
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if _is_mock_disabled(conn):
-        raise _mock_provider_disabled_error()
-
-    # Biên dịch lại toàn bộ prompt_hash và lint_report_json mới nhất
-    all_shots, prompt_hashes = await pipeline.recompile_project_shots_with_prompt_hashes(project_id)
-
-    target_shots = [
-        s for s in all_shots
-        if (payload.scene_id is None or s.scene_id == payload.scene_id)
-        and (payload.shot_ids is None or s.id in payload.shot_ids)
-    ]
-
-    enqueued_task_ids: list[str] = []
-    tasks_to_schedule: list[GenerationTaskRecord] = []
-    skipped_shot_ids: list[str] = []
-    blocked_shot_ids: list[str] = []
-
-    for s in target_shots:
-        # 1. Smart cache: skip only when the selected take matches the current prompt_hash
-        #    (or, for a take enqueued before the prompt version marker, the computed legacy
-        #    hash), the requested model and the conditioning frame the resolver yields now.
-        if payload.only_changed and s.generation_state == ShotGenerationState.SUCCEEDED and s.selected_take_id:
-            sel_take = await repository.get_shot_take(s.selected_take_id)
-            sel_task = (
-                await repository.get_generation_task(sel_take.task_id) if sel_take is not None else None
-            )
-            hashes = prompt_hashes.get(s.id) or ShotPromptHashes(s.prompt_hash, s.prompt_hash)
-            if (
-                sel_take is not None
-                and hashes.take_is_current(sel_take.prompt_hash, sel_task)
-                and sel_take.model_id == model_id
-            ):
-                conditioning = await GenerationQueueService.resolve_conditioning_frame(
-                    repository.session, s
-                )
-                if (
-                    not conditioning.missing
-                    and sel_task is not None
-                    and sel_task.connection_id == conn.id
-                    and conditioning_first_frame_of(sel_task) == conditioning.asset_id
-                ):
-                    skipped_shot_ids.append(s.id)
-                    continue
-
-        # 2. Shared guard (lint blockers, BLOCKED_REFERENCE, upstream frame) + one active
-        #    task per shot are enforced inside enqueue_shot_generation.
-        prio = 50 if s.id in payload.priority_shot_ids else max(1, 30 - s.sequence_index)
-        try:
-            task, _created = await GenerationQueueService.enqueue_shot_generation(
-                db=repository.session,
-                shot=s,
-                conn=conn,
-                task_type="video",
-                model_id=model_id,
-                priority=prio,
-                force_retry=not payload.only_changed,
-            )
-        except ValueError:
-            blocked_shot_ids.append(s.id)
-            continue
-        if task.state not in SCHEDULABLE_GENERATION_TASK_STATES:
-            # An existing SUCCEEDED/FAILED/CANCELED/POLL_TIMEOUT/PAUSED task for the same
-            # inputs: nothing was enqueued (use retry-failed / only_changed=false / resume).
-            skipped_shot_ids.append(s.id)
-            continue
-        enqueued_task_ids.append(task.id)
-        tasks_to_schedule.append(task)
-
-    batch_id = f"bat_{uuid.uuid4().hex[:10]}"
-    batch_job = BatchRenderJobRecord(
-        id=batch_id,
-        project_id=project_id,
+    result = await service.launch(
+        project_id,
+        connection_id=payload.connection_id,
         scene_id=payload.scene_id,
-        connection_id=conn.id,
-        model_id=model_id,
-        status="running" if enqueued_task_ids else "completed",
-        total_shots=len(target_shots),
-        enqueued_count=len(enqueued_task_ids),
-        skipped_unchanged_count=len(skipped_shot_ids),
-        blocked_count=len(blocked_shot_ids),
-        task_ids_json=enqueued_task_ids,
-        skipped_shot_ids_json=skipped_shot_ids,
-        blocked_shot_ids_json=blocked_shot_ids,
+        shot_ids=payload.shot_ids,
+        model_id=payload.model_id,
+        only_changed=payload.only_changed,
+        priority_shot_ids=payload.priority_shot_ids,
     )
-    await repository.create_batch_render_job(batch_job)
 
     # Publish only after the database records are committed. The periodic worker
     # recovery job can re-enqueue persisted tasks if Redis is temporarily unavailable.
     # Try every task so one Redis failure does not hide the rest, and tell the client
     # which batch was persisted so it does not relaunch it.
     unscheduled_task_ids: list[str] = []
-    for task in tasks_to_schedule:
+    for task in result.tasks_to_schedule:
         try:
             await schedule_generation_task(request, task)
         except HTTPException as exc:
@@ -295,24 +158,14 @@ async def launch_batch_render(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={
                 "code": "queue_dispatch_unavailable",
-                "batch_id": batch_id,
+                "batch_id": result.batch_id,
                 "task_ids": unscheduled_task_ids,
                 "message": "Batch and tasks are saved, but some tasks could not be scheduled. "
                 "Background recovery will retry after Redis is reachable; do not relaunch the batch.",
             },
         )
 
-    return {
-        "batch_id": batch_id,
-        "total_shots": len(target_shots),
-        "enqueued_count": len(enqueued_task_ids),
-        "skipped_unchanged_count": len(skipped_shot_ids),
-        "blocked_count": len(blocked_shot_ids),
-        "enqueued_task_ids": enqueued_task_ids,
-        "skipped_shot_ids": skipped_shot_ids,
-        "blocked_shot_ids": blocked_shot_ids,
-        "warnings": _frame_chain_warnings(conn, target_shots, skipped_shot_ids),
-    }
+    return result.as_response()
 
 
 async def _resolve_frame_chain_generation_config(

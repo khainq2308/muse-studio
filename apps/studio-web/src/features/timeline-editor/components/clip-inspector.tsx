@@ -1,8 +1,9 @@
-import { ArrowLeft, ArrowRight, Info, Scissors, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Info, Scissors, Trash2, Volume2, VolumeX } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
+import { MAX_AUDIO_VOLUME, MAX_CLIP_FADE_SECONDS } from "@/features/timeline-editor/audio-tracks";
 import {
   MAX_CLIP_TRANSITION_SECONDS,
   MAX_TRIM_SECONDS,
@@ -32,6 +33,7 @@ interface NumberFieldProps {
   disabled?: boolean;
   error?: string;
   hint?: ReactNode;
+  step?: number;
   onChange: (value: number) => void;
 }
 
@@ -43,6 +45,7 @@ function NumberField({
   disabled,
   error,
   hint,
+  step = 0.1,
   onChange,
 }: NumberFieldProps) {
   const id = useId();
@@ -58,7 +61,7 @@ function NumberField({
         id={id}
         type="number"
         inputMode="decimal"
-        step="0.1"
+        step={step}
         min={min}
         max={max}
         disabled={disabled}
@@ -90,6 +93,8 @@ interface ClipInspectorProps {
   index: number;
   count: number;
   layout: ClipLayout | undefined;
+  /** Where the clip starts on the sequence ruler (title card included). */
+  startSeconds: number;
   errors: ClipFieldErrors;
   /** A 422 from the last save that the server attributed to this clip. */
   serverError: string | null;
@@ -106,6 +111,7 @@ export function ClipInspector({
   index,
   count,
   layout,
+  startSeconds,
   errors,
   serverError,
   fps,
@@ -120,6 +126,9 @@ export function ClipInspector({
   const isFirst = index === 0;
   const isConfirmingRemove = confirmingRemoveKey === clip.key;
   const effective = layout?.effectiveSeconds ?? 0;
+  const noSourceAudio = clip.sourceHasAudio === false;
+  const fadeMax = Math.min(MAX_CLIP_FADE_SECONDS, effective);
+  const audioHintId = useId();
 
   return (
     <div className="space-y-3">
@@ -145,7 +154,13 @@ export function ClipInspector({
         </div>
         <div className="flex items-center justify-between gap-2">
           <dt className="text-muted-foreground">{t("clipInspector.startsAt")}</dt>
-          <dd className="font-mono">{formatTimecode(layout?.startSeconds ?? 0, fps)}</dd>
+          <dd
+            className="font-mono"
+            data-testid="clip-starts-at"
+            title={t("clipInspector.startsAtHint")}
+          >
+            {formatTimecode(startSeconds, fps)}
+          </dd>
         </div>
         <div className="flex items-center justify-between gap-2">
           <dt className="text-muted-foreground">{t("clipInspector.effectiveDuration")}</dt>
@@ -236,6 +251,75 @@ export function ClipInspector({
           hint={isFirst ? t("clipInspector.gapHintFirst") : t("clipInspector.gapHint")}
           onChange={(value) => onPatch({ gapBeforeSeconds: value })}
         />
+      </fieldset>
+
+      <fieldset
+        className="space-y-2 border-t border-border pt-2.5"
+        disabled={disabled || noSourceAudio}
+        aria-describedby={noSourceAudio ? audioHintId : undefined}
+        data-testid="clip-audio"
+      >
+        <legend className="flex items-center gap-1.5 text-xs font-semibold">
+          {noSourceAudio ? (
+            <VolumeX className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          ) : (
+            <Volume2 className="size-3.5 text-primary" aria-hidden="true" />
+          )}
+          {t("clipInspector.audio")}
+        </legend>
+        {noSourceAudio && (
+          <p id={audioHintId} className="text-xs" data-testid="clip-no-source-audio">
+            <span className="font-semibold">{t("clipInspector.noSourceAudio")}</span>
+            <span className="block text-muted-foreground">
+              {t("clipInspector.noSourceAudioHint")}
+            </span>
+          </p>
+        )}
+        <div className="space-y-1 text-xs">
+          <div className="flex justify-between">
+            <label htmlFor={`${audioHintId}-volume`} className="font-medium">
+              {t("clipInspector.volume")}
+            </label>
+            <output htmlFor={`${audioHintId}-volume`} className="font-mono">
+              {t("clipInspector.volumeValue", {
+                percent: Number.isFinite(clip.volume) ? Math.round(clip.volume * 100) : "—",
+              })}
+            </output>
+          </div>
+          <input
+            id={`${audioHintId}-volume`}
+            type="range"
+            min={0}
+            max={MAX_AUDIO_VOLUME}
+            step={0.05}
+            value={Number.isFinite(clip.volume) ? clip.volume : 0}
+            aria-invalid={errors.volume ? true : undefined}
+            onChange={(event) => onPatch({ volume: Number(event.target.value) })}
+            className="w-full accent-primary disabled:opacity-50"
+          />
+          {errors.volume && <p className="text-destructive">{errors.volume}</p>}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <NumberField
+            label={t("clipInspector.fadeIn")}
+            value={clip.fadeInSeconds}
+            min={0}
+            max={fadeMax}
+            error={errors.fadeIn}
+            onChange={(value) => onPatch({ fadeInSeconds: value })}
+          />
+          <NumberField
+            label={t("clipInspector.fadeOut")}
+            value={clip.fadeOutSeconds}
+            min={0}
+            max={fadeMax}
+            error={errors.fadeOut}
+            onChange={(value) => onPatch({ fadeOutSeconds: value })}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("clipInspector.fadeHint", { max: formatSeconds(fadeMax) })}
+        </p>
       </fieldset>
 
       {serverError && (

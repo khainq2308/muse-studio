@@ -12,6 +12,40 @@ export type ScriptRevision = components["schemas"]["ScriptRevisionOut"];
 export type ScriptRevisionApplyRequest = components["schemas"]["ScriptRevisionApplyIn"];
 export type UploadedAsset = components["schemas"]["AssetOut"];
 export type ShotExportFormat = "json" | "csv";
+export type ScriptIssue = components["schemas"]["ScriptIssueOut"];
+export type ScriptValidation = components["schemas"]["ScriptValidationOut"];
+export type ScriptNormalization = components["schemas"]["ScriptNormalizationOut"];
+export type ScriptNormalizeRequest = components["schemas"]["ScriptNormalizeIn"];
+
+/** Chat model the normalizer uses unless the operator picks another one of the gateway. */
+export const DEFAULT_NORMALIZER_MODEL = "muse-chat";
+/** Poll a normalization every few seconds, for at most the worker's job timeout plus margin. */
+export const NORMALIZATION_POLL_MS = 4000;
+export const NORMALIZATION_POLL_WINDOW_MS = 70 * 60 * 1000;
+
+export function isNormalizationFinished(job: ScriptNormalization | undefined): boolean {
+  return Boolean(job && (job.state === "succeeded" || job.state === "failed" || job.stale));
+}
+
+/** Structured line-level issues of a failed MuseFlow v2 import (422 `script_validation`). */
+export function scriptValidationIssues(error: unknown): ScriptIssue[] | null {
+  if (!(error instanceof ApiError) || error.category !== "script_validation") return null;
+  const issues = isRecord(error.detail) ? error.detail.issues : undefined;
+  return Array.isArray(issues) ? (issues.filter(isRecord) as unknown as ScriptIssue[]) : null;
+}
+
+/** Character offsets of a 1-based line in a text, for selecting it in the editor. */
+export function lineRange(text: string, line: number): { start: number; end: number } | null {
+  if (!Number.isInteger(line) || line < 1) return null;
+  let start = 0;
+  for (let current = 1; current < line; current += 1) {
+    const next = text.indexOf("\n", start);
+    if (next < 0) return null;
+    start = next + 1;
+  }
+  const end = text.indexOf("\n", start);
+  return { start, end: end < 0 ? text.length : end };
+}
 
 export const STORY_BIBLE_ENTRY_TYPES = [
   "character",
@@ -51,15 +85,38 @@ export const BIBLE_ENTRY_LIMITS = {
 export const SCRIPT_IMPORT_LIMITS = {
   minScriptChars: 5,
   maxScriptChars: 1_000_000,
-  sourceFormatMaxChars: 32,
 } as const;
 
-export const SCRIPT_SOURCE_FORMATS = ["museflow", "markdown", "plaintext"] as const;
-export type ScriptSourceFormat = (typeof SCRIPT_SOURCE_FORMATS)[number];
+export type ScriptSourceFormat = components["schemas"]["ScriptSourceFormat"];
+
+/**
+ * Formats the backend parser really handles (`ScriptSourceFormat` enum, `script_parser.py`): one
+ * grammar, MuseFlow SCENE/SHOT blocks, which also accepts Markdown heading/bold markers.
+ */
+export const SCRIPT_SOURCE_FORMATS = ["museflow"] as const satisfies readonly ScriptSourceFormat[];
 
 /** Script source format label in the UI language. */
 export function scriptSourceFormatLabel(format: ScriptSourceFormat): string {
   return i18n.t(`script-studio:sourceFormats.${format}`);
+}
+
+function isScriptSourceFormat(value: string): value is ScriptSourceFormat {
+  return (SCRIPT_SOURCE_FORMATS as readonly string[]).includes(value);
+}
+
+/**
+ * A stored revision's format as a value the import form can send. Revisions saved before the
+ * enum may hold legacy strings ("markdown", "plaintext"); the backend parsed them as MuseFlow.
+ */
+export function normalizeScriptSourceFormat(value: string): ScriptSourceFormat {
+  return isScriptSourceFormat(value) ? value : "museflow";
+}
+
+/** Label of a stored revision's format, naming legacy values instead of hiding them. */
+export function scriptRevisionFormatLabel(value: string): string {
+  return isScriptSourceFormat(value)
+    ? scriptSourceFormatLabel(value)
+    : i18n.t("script-studio:sourceFormats.legacy", { format: value || "—" });
 }
 
 export function isKnownStoryBibleEntryType(value: string): value is StoryBibleEntryType {
@@ -265,7 +322,7 @@ export function summarizeMutableAttributes(entry: StoryBibleEntry): MutableAttri
 
 export interface ScriptImportFormValues {
   raw_content: string;
-  source_format: string;
+  source_format: ScriptSourceFormat;
   auto_apply_proposal: boolean;
   replace_existing: boolean;
 }
@@ -273,7 +330,7 @@ export interface ScriptImportFormValues {
 export function buildScriptImportRequest(values: ScriptImportFormValues): ScriptImportRequest {
   return {
     raw_content: values.raw_content,
-    source_format: values.source_format.trim() || "museflow",
+    source_format: values.source_format,
     auto_apply_proposal: values.auto_apply_proposal,
     replace_existing: values.auto_apply_proposal ? values.replace_existing : false,
   };
@@ -441,6 +498,8 @@ function isScriptImportField(value: unknown): value is ScriptImportField {
 export interface ScriptImportErrorMapping {
   fieldErrors: Partial<Record<ScriptImportField, string>>;
   formError: string | null;
+  /** Line-level issues when a MuseFlow v2 script failed validation. */
+  issues?: ScriptIssue[];
   /** True when the backend refused re-import with 409 until `replace_existing=true` is confirmed. */
   requiresReplaceConfirmation: boolean;
 }
@@ -474,6 +533,17 @@ export function mapScriptImportError(error: unknown): ScriptImportErrorMapping {
       fieldErrors: {},
       formError: i18n.t("script-studio:errors.projectNotFound"),
       requiresReplaceConfirmation: false,
+    };
+  }
+
+  const issues = scriptValidationIssues(error);
+  if (issues) {
+    const errors = issues.filter((issue) => issue.level === "error").length;
+    return {
+      fieldErrors: { raw_content: i18n.t("script-studio:v2.invalidOnImport", { count: errors }) },
+      formError: null,
+      requiresReplaceConfirmation: false,
+      issues,
     };
   }
 

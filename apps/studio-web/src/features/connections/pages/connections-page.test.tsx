@@ -29,6 +29,7 @@ const connection: ConnectionOut = {
   capabilities_snapshot: {},
   last_error_redacted: null,
   last_checked_at: null,
+  video_references_supported: true,
 };
 
 function makeAccount(overrides: Partial<AccountOut> = {}): AccountOut {
@@ -272,5 +273,50 @@ describe("ConnectionsPage", () => {
 
     const timeout = within(form).getByLabelText("Thời gian chờ (giây)");
     expect(timeout).toHaveAttribute("max", "120");
+  });
+
+  it("creates muse2api connections only and never offers the mock provider", async () => {
+    const user = userEvent.setup();
+    installFetch([], []);
+    renderPage();
+
+    expect(await screen.findByText(/Chưa cấu hình kết nối nào/)).toBeInTheDocument();
+    expect(screen.queryByText(/mock/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Kết nối mới/i }));
+    const form = screen.getByRole("form", { name: "Tạo kết nối nhà cung cấp" });
+    expect(within(form).queryByRole("option", { name: /mock/i })).not.toBeInTheDocument();
+    expect(within(form).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(form).not.toHaveTextContent(/mock/i);
+    expect(within(form).getByText("muse2api")).toBeInTheDocument();
+
+    await user.type(within(form).getByLabelText("Tên kết nối"), "Gateway");
+    await user.type(within(form).getByLabelText("Base URL"), "https://gateway.example.test");
+    await user.click(within(form).getByRole("button", { name: "Tạo kết nối" }));
+
+    await waitFor(() =>
+      expect(
+        mutations("POST").find((request) => request.url.endsWith("/api/v1/connections")),
+      ).toBeDefined(),
+    );
+    const created = mutations("POST").find((request) =>
+      request.url.endsWith("/api/v1/connections"),
+    );
+    expect(created?.body).toMatchObject({ provider_type: "muse2api", name: "Gateway" });
+  });
+
+  it("still lists an existing mock connection, labelled as mock", async () => {
+    const legacyMock: ConnectionOut = {
+      ...connection,
+      id: "conn-mock",
+      name: "Local mock",
+      provider_type: "mock",
+    };
+    installFetch([], [legacyMock]);
+    renderPage();
+
+    const card = await screen.findByTestId("connection-card-conn-mock");
+    expect(within(card).getByText("Local mock")).toBeInTheDocument();
+    expect(within(card).getByText("mock")).toBeInTheDocument();
   });
 });

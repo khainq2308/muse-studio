@@ -23,6 +23,7 @@ import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, formatRelativeTime } from "@/lib/i18n/formatters";
 import { parseMediaAspect } from "@/lib/media/aspect";
 import { useSessionStore } from "@/lib/stores/session-store";
+import { compareNewestFirst } from "@/lib/time";
 
 /** Workspace-level project list: find a project, open it, or create a new one. */
 export function ProjectsPage() {
@@ -46,7 +47,7 @@ export function ProjectsPage() {
 
   // Most recently changed first, so the project in progress is at the top.
   const projects = [...(projectsQuery.data ?? [])].sort((a, b) =>
-    b.updated_at.localeCompare(a.updated_at),
+    compareNewestFirst(a.updated_at, b.updated_at),
   );
 
   return (

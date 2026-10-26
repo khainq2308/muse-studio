@@ -388,3 +388,83 @@ async def test_cancel_stops_a_running_ffmpeg_render_and_removes_output(
     polled = await env.client.get(_status_url(project_id, export_id))
     assert polled.json()["state"] == "canceled"
     assert "output_asset_id" not in polled.json()
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("real_ffmpeg")
+async def test_cancel_stops_a_real_audio_mixing_render(
+    env: Env, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The real plan (clip audio + looped music + amix/alimiter) is still killed on cancel."""
+    clip_path, music_path = tmp_path / "long.mp4", tmp_path / "music.wav"
+    base = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
+    subprocess.run(
+        [*base, "-f", "lavfi", "-i", "testsrc=duration=30:size=160x120:rate=24",
+         "-f", "lavfi", "-i", "sine=frequency=440:duration=30", "-c:a", "aac", "-shortest",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip_path)],
+        check=True, timeout=120,
+    )
+    subprocess.run([*base, "-f", "lavfi", "-i", "sine=frequency=330:duration=2", str(music_path)],
+                   check=True, timeout=60)
+    project = await env.client.post("/api/v1/projects", json={"name": "Cancel audio"})
+    project_id = project.json()["id"]
+    video = await env.client.post(
+        "/api/v1/assets/upload", data={"project_id": project_id, "asset_type": "video"},
+        files={"file": ("long.mp4", clip_path.read_bytes(), "video/mp4")},
+    )
+    music = await env.client.post(
+        "/api/v1/assets/upload", data={"project_id": project_id},
+        files={"file": ("music.wav", music_path.read_bytes(), "audio/wav")},
+    )
+    assert video.status_code == 201 and music.status_code == 201, music.text
+    assemble = await env.client.post(
+        f"/api/v1/projects/{project_id}/timeline/assemble",
+        json={
+            "custom_clips": [{"asset_id": video.json()["id"], "order_index": 1, "source_duration_seconds": 30.0}],
+            "audio_tracks": [{"name": "Score", "asset_id": music.json()["id"]}],
+        },
+    )
+    assert assemble.status_code == 201, assemble.text
+    launch = await env.client.post(f"/api/v1/projects/{project_id}/timeline/exports", json={})
+    assert launch.status_code == 202, launch.text
+    export_id = launch.json()["export_id"]
+
+    real_plan = TimelineValidationService.build_export_plan.__func__
+    plans: list[ExportPlan] = []
+
+    def realtime_plan(cls: Any, *args: Any, **kwargs: Any) -> ExportPlan:
+        plan = real_plan(cls, *args, **kwargs)
+        # Read every input at native speed so the 30 s render is still running when cancelled.
+        slowed: list[str] = []
+        for arg in plan.args:
+            if arg in ("-protocol_whitelist", "-f") and (not slowed or slowed[-1] != "-re"):
+                slowed.append("-re")
+            slowed.append(arg)
+        plan.args = slowed
+        plans.append(plan)
+        return plan
+
+    monkeypatch.setattr(TimelineValidationService, "build_export_plan", classmethod(realtime_plan))
+    monkeypatch.setattr(queue_worker, "_EXPORT_CANCEL_POLL_SECONDS", 0.1)
+    out_path = Path(settings.media_root) / project_id / "exports" / f"{export_id}.mp4"
+
+    job = asyncio.ensure_future(queue_worker.process_export_job({}, export_id))
+    try:
+        for _ in range(200):
+            if _ffmpeg_processes_for(f"{export_id}.mp4"):
+                break
+            await asyncio.sleep(0.05)
+        assert _ffmpeg_processes_for(f"{export_id}.mp4"), "FFmpeg never started"
+        response = await env.client.post(_cancel_url(project_id, export_id))
+        assert response.status_code == 200, response.text
+        result = await asyncio.wait_for(job, timeout=20)
+    finally:
+        if not job.done():
+            job.cancel()
+
+    graph = plans[0].args[plans[0].args.index("-filter_complex") + 1]
+    assert "amix=" in graph and "[0:a:0]atrim" in graph and "-stream_loop" in plans[0].args
+    assert result["state"] == "canceled"
+    assert _ffmpeg_processes_for(f"{export_id}.mp4") == []
+    assert not out_path.exists()
+    assert await _asset_count(env, project_id) == 0  # no export asset registered
