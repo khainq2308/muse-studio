@@ -94,3 +94,27 @@ export function useReferenceImageJob(projectId: string, jobId: string | null) {
     },
   });
 }
+
+/** Image jobs are polled every 4 s while any is queued or running (the server marks dead ones stale). */
+export const REFERENCE_IMAGE_LIST_POLL_MS = 4000;
+
+/**
+ * The project's reference image jobs of every kind, newest first
+ * (`GET /api/v1/projects/{project_id}/reference-image-jobs`), for the queue and its pill.
+ */
+export function useReferenceImageJobList(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  return useQuery({
+    queryKey: queryKeys.referenceImageJobs(sessionVersion, projectId, "all"),
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/projects/{project_id}/reference-image-jobs", {
+        signal,
+        pathParams: { project_id: projectId },
+        query: { limit: 100 },
+      }),
+    refetchInterval: (query) =>
+      query.state.data?.items?.some((job) => !isReferenceImageJobFinished(job))
+        ? REFERENCE_IMAGE_LIST_POLL_MS
+        : false,
+  });
+}

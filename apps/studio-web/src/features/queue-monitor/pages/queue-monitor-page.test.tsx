@@ -8,6 +8,11 @@ const mocks = vi.hoisted(() => ({
   useQueueTaskReply: vi.fn(),
 }));
 
+vi.mock("@/entities/reference-image/api", () => ({
+  useReferenceImageJobList: () => ({ data: undefined }),
+}));
+vi.mock("@/entities/shot/api", () => ({ useProjectShots: () => ({ data: [] }) }));
+vi.mock("@/entities/story-bible/api", () => ({ useStoryBible: () => ({ data: [] }) }));
 vi.mock("@/features/queue-monitor/api", () => ({
   useQueueTasks: mocks.useQueueTasks,
   useQueueTaskAction: mocks.useQueueTaskAction,

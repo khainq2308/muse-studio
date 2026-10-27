@@ -58,7 +58,12 @@
     "confirmCancelLabel": "Confirm cancellation for task {{id}}",
     "confirmCancelText": "Cancel this task? This cannot be undone and may stop generation.",
     "confirmCancel": "Confirm cancel",
-    "keepTask": "Keep task"
+    "keepTask": "Keep task",
+    "technicalDetails": "Technical details",
+    "taskId": "Task id",
+    "attemptShort": "attempt {{attempt}}/{{max}}",
+    "shotTitle": "Shot {{number}} · {{title}}",
+    "shotUnknown": "Shot {{id}}"
   },
   "question": {
     "kinds": {
@@ -90,5 +95,18 @@
     "replyAuthRequired": "The admin token was rejected while sending the answer. Update the token and try again.",
     "replyFailed": "Could not send the answer: {{message}}",
     "replyFailedGeneric": "Could not send the answer."
+  },
+  "images": {
+    "heading": "Images",
+    "hint": "First frames and references share the gateway account with videos. Answer the image model's questions in the Storyboard or the Story Bible.",
+    "empty": "No image jobs yet.",
+    "running": "rendering",
+    "queued": "queued",
+    "succeeded": "done",
+    "failed": "failed",
+    "declined": "model asked back",
+    "stale": "worker not responding",
+    "firstFrame": "First frame",
+    "reference": "Reference"
   }
 }

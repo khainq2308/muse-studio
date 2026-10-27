@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueueTaskList } from "@/features/queue-monitor/components/queue-task-list";
+import type { ProjectShot } from "@/entities/shot/api";
 import type { QueuePendingInput, QueueTask, QueueTaskState } from "@/features/queue-monitor/state";
 
 function makeTask(state: QueueTaskState, overrides: Partial<QueueTask> = {}): QueueTask {
@@ -47,6 +48,27 @@ describe("QueueTaskList", () => {
     expect(screen.queryByRole("button", { name: `Tạm dừng tác vụ ${task.id}` })).toBeNull();
     expect(screen.queryByRole("button", { name: `Tiếp tục tác vụ ${task.id}` })).toBeNull();
     expect(screen.queryByRole("button", { name: `Huỷ tác vụ ${task.id}` })).toBeNull();
+  });
+
+  it("names the task by its shot and folds technical ids away", () => {
+    const task = makeTask("running", { external_task_id: "task_up_1" });
+    const shot = { id: "shot-1", sequence_index: 12, title: "Conan nhìn đồng hồ" } as ProjectShot;
+    render(
+      <QueueTaskList
+        tasks={[task]}
+        busyTaskIds={new Set()}
+        onAction={vi.fn()}
+        onReply={vi.fn()}
+        shots={new Map([["shot-1", shot]])}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Shot 12 · Conan nhìn đồng hồ" })).toBeTruthy();
+    expect(screen.getByText(/lần 1\/3/)).toBeTruthy();
+    const details = screen.getByText("Chi tiết kỹ thuật").closest("details")!;
+    expect(details.open).toBe(false);
+    expect(within(details).getByText(task.id)).toBeTruthy();
+    expect(within(details).getByText("task_up_1")).toBeTruthy();
+    expect(within(details).getByText("connection-1")).toBeTruthy();
   });
 
   it("offers pause and cancel for active tasks, but requires confirmation before cancel", () => {

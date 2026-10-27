@@ -35,6 +35,9 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/entities/task/api", () => ({ useRecentProjectTasks: mocks.tasks }));
 vi.mock("@/entities/shot/api", () => ({ useProjectShots: mocks.shots }));
+vi.mock("@/entities/reference-image/api", () => ({
+  useReferenceImageJobList: () => ({ data: undefined }),
+}));
 
 import { QueueControl } from "@/app/shell/queue-control";
 

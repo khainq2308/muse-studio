@@ -57,7 +57,12 @@
     "confirmCancelLabel": "Xác nhận hủy tác vụ {{id}}",
     "confirmCancelText": "Huỷ tác vụ này? Không thể hoàn tác và có thể dừng quá trình sinh.",
     "confirmCancel": "Xác nhận hủy",
-    "keepTask": "Giữ tác vụ"
+    "keepTask": "Giữ tác vụ",
+    "technicalDetails": "Chi tiết kỹ thuật",
+    "taskId": "Mã tác vụ",
+    "attemptShort": "lần {{attempt}}/{{max}}",
+    "shotTitle": "Shot {{number}} · {{title}}",
+    "shotUnknown": "Shot {{id}}"
   },
   "question": {
     "kinds": {
@@ -88,5 +93,18 @@
     "replyAuthRequired": "Token quản trị bị từ chối khi gửi câu trả lời. Hãy cập nhật token và thử lại.",
     "replyFailed": "Không thể gửi câu trả lời: {{message}}",
     "replyFailedGeneric": "Không thể gửi câu trả lời."
+  },
+  "images": {
+    "heading": "Tạo ảnh",
+    "hint": "Khung đầu và ảnh tham chiếu dùng chung tài khoản gateway với video. Trả lời câu hỏi của model ảnh ở Storyboard hoặc Story Bible.",
+    "empty": "Chưa có lượt tạo ảnh nào.",
+    "running": "đang vẽ",
+    "queued": "đang chờ",
+    "succeeded": "xong",
+    "failed": "lỗi",
+    "declined": "model hỏi lại",
+    "stale": "worker không phản hồi",
+    "firstFrame": "Khung đầu",
+    "reference": "Ảnh tham chiếu"
   }
 }

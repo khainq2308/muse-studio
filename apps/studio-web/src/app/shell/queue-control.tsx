@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ListChecks, LoaderCircle, MessageCircleQuestion } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useReferenceImageJobList } from "@/entities/reference-image/api";
+import { isReferenceImageJobFinished } from "@/entities/reference-image/state";
 import { digestQueueTasks, queuePillStatus, type QueueDigestGroup } from "@/entities/task/digest";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,7 +38,13 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const tasksQuery = useRecentProjectTasks(projectId);
-  const status = queuePillStatus(tasksQuery.data);
+  const imageJobs = useReferenceImageJobList(projectId);
+  // Image jobs (first frames, Story Bible references) render on the same gateway account, so
+  // they count as running work too.
+  const imagesRunning =
+    imageJobs.data?.items?.filter((job) => !isReferenceImageJobFinished(job)).length ?? 0;
+  const videoStatus = queuePillStatus(tasksQuery.data);
+  const status = { ...videoStatus, running: videoStatus.running + imagesRunning };
 
   const counts = [
     status.needsInput > 0 && t("shell.queue.needsInput", { count: status.needsInput }),

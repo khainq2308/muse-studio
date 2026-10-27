@@ -5,7 +5,11 @@ import { MessageCircleQuestionMark, RefreshCw } from "lucide-react";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import { useQueueTaskAction, useQueueTaskReply, useQueueTasks } from "@/features/queue-monitor/api";
+import { ImageJobList } from "@/features/queue-monitor/components/image-job-list";
 import { QueueTaskList } from "@/features/queue-monitor/components/queue-task-list";
+import { useReferenceImageJobList } from "@/entities/reference-image/api";
+import { useProjectShots } from "@/entities/shot/api";
+import { useStoryBible } from "@/entities/story-bible/api";
 import { AwaitingInputNotifications } from "@/features/queue-monitor/components/awaiting-input-notifications";
 import { useAwaitingInputAlert } from "@/features/queue-monitor/awaiting-input-alert";
 import {
@@ -32,6 +36,17 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
   const offset = pageState.scope === scope ? pageState.offset : 0;
   const activeAdminToken = useSessionStore((state) => state.adminToken);
   const tasksQuery = useQueueTasks(projectId, stateFilter, offset);
+  const shotsQuery = useProjectShots(projectId);
+  const storyBible = useStoryBible(projectId);
+  const imageJobs = useReferenceImageJobList(projectId);
+  const shotsById = useMemo(
+    () => new Map((shotsQuery.data ?? []).map((shot) => [shot.id, shot])),
+    [shotsQuery.data],
+  );
+  const entriesById = useMemo(
+    () => new Map((storyBible.data ?? []).map((entry) => [entry.id, entry])),
+    [storyBible.data],
+  );
   const actionMutation = useQueueTaskAction(projectId, tasksQuery.resetPollingWindow);
   const replyMutation = useQueueTaskReply(projectId, tasksQuery.resetPollingWindow);
   const [replyError, setReplyError] = useState<{
@@ -272,6 +287,16 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
         </div>
       )}
 
+      {Array.isArray(imageJobs.data?.items) && imageJobs.data.items.length > 0 && (
+        <section aria-label={t("images.heading")} className="glass space-y-3 rounded-3xl p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-3 px-1">
+            <h2 className="text-lg font-semibold tracking-tight">{t("images.heading")}</h2>
+            <span className="text-xs text-muted-foreground">{t("images.hint")}</span>
+          </div>
+          <ImageJobList jobs={imageJobs.data.items} shots={shotsById} entries={entriesById} />
+        </section>
+      )}
+
       <section aria-label={t("tasks.label")} className="glass space-y-3 rounded-3xl p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3 px-1">
           <h2 className="text-lg font-semibold tracking-tight">{t("tasks.heading")}</h2>
@@ -300,6 +325,7 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
             onAction={handleAction}
             replyError={replyErrorInline ? visibleReplyError : null}
             onReply={handleReply}
+            shots={shotsById}
           />
         </QueryState>
 
