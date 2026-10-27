@@ -114,6 +114,8 @@ class BrowserDriver(MuseDriver):
         self.settings = settings
         self._chromium: ChromiumProcess | None = None
         self._browser: CDPSession | None = None
+        self._browser_ws_url = ""
+        self._browser_lock = asyncio.Lock()
         # One browser context (cookie jar) per account, holding up to
         # account_max_concurrency tabs; each request checks one tab out.
         self._contexts: dict[str, str] = {}
@@ -131,7 +133,30 @@ class BrowserDriver(MuseDriver):
         )
         ws_url = await self._chromium.start()
         self._browser = await CDPSession.connect(ws_url)
+        self._browser_ws_url = ws_url
         log.info("browser driver ready")
+
+    async def _ensure_browser(self) -> CDPSession:
+        """Return the browser-level CDP session, reconnecting when it was dropped.
+
+        The socket can close while the gateway idles (sleep, a DevTools restart), and
+        nothing reopened it, so every request failed with "cdp connection closed" until
+        the gateway was restarted. Reattach to the running Chromium (or relaunch it);
+        a relaunched browser has a new ws URL and none of the old browser contexts.
+        """
+        async with self._browser_lock:
+            if self._browser is not None and not self._browser.closed:
+                return self._browser
+            assert self._chromium
+            log.warning("browser CDP connection lost; reconnecting")
+            ws_url = await self._chromium.start()
+            self._browser = await CDPSession.connect(ws_url)
+            if ws_url != self._browser_ws_url:
+                # Not under _ctx_lock: _context() calls this while holding it.
+                self._contexts.clear()
+            self._browser_ws_url = ws_url
+            log.info("browser CDP connection restored")
+            return self._browser
 
     async def shutdown(self) -> None:
         for tabs in list(self._tabs.values()):
@@ -143,7 +168,12 @@ class BrowserDriver(MuseDriver):
             await self._chromium.stop()
 
     async def health(self) -> dict[str, Any]:
-        ok = self._browser is not None and not self._browser.closed
+        ok = False
+        if self._chromium is not None:
+            try:
+                ok = not (await self._ensure_browser()).closed
+            except Exception as exc:  # noqa: BLE001 - reported as not ready
+                log.warning("browser reconnect failed: %s", exc)
         tabs = [t for ts in self._tabs.values() for t in ts]
         return {"driver": self.name, "ok": ok, "tabs": len(tabs),
                 "busy_tabs": sum(t.busy for t in tabs)}
@@ -208,21 +238,23 @@ class BrowserDriver(MuseDriver):
 
     async def _context(self, account: Account) -> str:
         async with self._ctx_lock:
+            # Reconnect first: a relaunched browser drops the cached contexts.
+            browser = await self._ensure_browser()
             if ctx := self._contexts.get(account.id):
                 return ctx
-            assert self._browser
-            res = await self._browser.send("Target.createBrowserContext", {"disposeOnDetach": False})
+            res = await browser.send("Target.createBrowserContext", {"disposeOnDetach": False})
             self._contexts[account.id] = res["browserContextId"]
             return res["browserContextId"]
 
     async def _open_tab(self, account: Account) -> _Tab:
         if missing := muse.missing_session_cookies(account.cookies):
             raise UpstreamAuthError(f"account is missing session cookies: {', '.join(missing)}")
-        assert self._browser and self._chromium
+        assert self._chromium
+        browser = await self._ensure_browser()
         context_id = await self._context(account)
         # A window per tab: Chromium throttles background tabs of a shared window,
         # which made parallel requests on one account run one after another.
-        target = await self._browser.send(
+        target = await browser.send(
             "Target.createTarget",
             {"url": "about:blank", "browserContextId": context_id, "newWindow": True},
         )
