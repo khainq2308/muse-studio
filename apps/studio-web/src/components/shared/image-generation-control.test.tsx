@@ -19,6 +19,7 @@ function job(overrides: Partial<ReferenceImageJob>): ReferenceImageJob {
     external_task_id: null,
     result_asset_id: null,
     error_message: null,
+    question: null,
     stale: false,
     created_at: "2026-10-27T00:00:00Z",
     finished_at: null,
@@ -110,7 +111,7 @@ describe("ImageGenerationControl", () => {
         job={job({ state: "succeeded", result_asset_id: "ast_9" })}
       />,
     );
-    expect(screen.getByRole("status")).toHaveTextContent("Đã tạo ảnh ast_9.");
+    expect(screen.getByRole("status")).toHaveTextContent("Đã tạo ảnh xong.");
     expect(screen.getByRole("button", { name: "Generate reference image" })).toBeEnabled();
 
     rerender(
@@ -145,5 +146,23 @@ describe("ImageGenerationControl", () => {
       />,
     );
     expect(screen.getByRole("alertdialog")).toHaveTextContent("connection disabled");
+  });
+
+  it("turns a question from the image model into choices instead of a bare error", async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    const failed = job({
+      state: "failed",
+      error_message: "asked",
+      question: { kind: "question", text: "Which pose?", options: ["Standing"] },
+    });
+    renderControl({ job: failed, onRetry });
+    await user.click(screen.getByRole("button", { name: "Standing" }));
+    expect(onRetry).toHaveBeenLastCalledWith(failed, "Standing");
+    await user.type(screen.getByLabelText("Chỉ dẫn cho lần thử lại"), "full body, arms down");
+    await user.click(screen.getByRole("button", { name: "Thử lại với chỉ dẫn" }));
+    expect(onRetry).toHaveBeenLastCalledWith(failed, "full body, arms down");
+    await user.click(screen.getByRole("button", { name: "Thử lại như cũ" }));
+    expect(onRetry).toHaveBeenLastCalledWith(failed, null);
   });
 });

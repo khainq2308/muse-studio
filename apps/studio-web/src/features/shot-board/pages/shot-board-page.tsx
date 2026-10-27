@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useConnections } from "@/entities/connection/api";
+import { useStoryBible } from "@/entities/story-bible/api";
 import { useProjects } from "@/entities/project/api";
 import { useRecentProjectTasks } from "@/entities/task/api";
 import { isShotFailed } from "@/entities/shot/status";
@@ -175,6 +176,20 @@ export function ShotBoardPage({
   const [retryFailedOpen, setRetryFailedOpen] = useState(false);
 
   const shots = useMemo(() => shotsQuery.data ?? [], [shotsQuery.data]);
+  const storyBible = useStoryBible(projectId);
+  const entities = useMemo(
+    () => new Map((storyBible.data ?? []).map((entry) => [entry.code_name, entry])),
+    [storyBible.data],
+  );
+  const locationNames = useMemo(
+    () =>
+      new Map(
+        (storyBible.data ?? [])
+          .filter((entry) => entry.entry_type === "location")
+          .map((entry) => [entry.code_name, entry.display_name]),
+      ),
+    [storyBible.data],
+  );
   const firstFrameJobs = useFirstFrameJobs(projectId);
   const frameActivity = useMemo(
     () => summarizeFirstFrameJobs(firstFrameJobs.data?.items ?? []),
@@ -199,9 +214,8 @@ export function ShotBoardPage({
   // Frame wells follow the project's output shape (the project list is already cached by the
   // app shell and the module route).
   const projectsQuery = useProjects();
-  const projectAspectRatio = projectsQuery.data?.find(
-    (project) => project.id === projectId,
-  )?.aspect_ratio;
+  const currentProject = projectsQuery.data?.find((project) => project.id === projectId);
+  const projectAspectRatio = currentProject?.aspect_ratio;
   const mediaAspect = useMemo(() => parseMediaAspect(projectAspectRatio), [projectAspectRatio]);
 
   // Loaded for the selected shot only; shares its cache entry with the take stage.
@@ -751,6 +765,7 @@ export function ShotBoardPage({
                   selectedShotId={selectedShot?.id}
                   onOpen={openShotAndFocus}
                   pendingFrames={frameActivity.pendingByShot}
+                  locationNames={locationNames}
                 />
                 <div className="glass fixed bottom-5 left-1/2 z-20 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl py-2.5 pr-2.5 pl-5">
                   <span className="text-sm text-muted-foreground">
@@ -894,12 +909,14 @@ export function ShotBoardPage({
                         />
                       }
                       firstFramePending={frameActivity.pendingByShot.get(selectedShot.id)}
+                      entities={entities}
                       stage={(composer) => (
                         <ShotTakeReview
                           key={selectedShot.id}
                           projectId={projectId}
                           shot={selectedShot}
                           shots={shots}
+                          fps={currentProject?.fps}
                           connection={connection}
                           modelId={settings.modelId}
                           regenerateDisabledReason={generateDisabledReason}

@@ -50,6 +50,14 @@ class SkippedShotOut(BaseModel):
     reason: Literal["chained", "has_first_frame", "job_running"]
 
 
+class ProviderQuestionOut(BaseModel):
+    """What the provider answered instead of an image; the operator can retry with an option."""
+
+    kind: Literal["question", "approval", "stalled"]
+    text: str
+    options: list[str]
+
+
 class ReferenceImageJobOut(BaseModel):
     id: str
     target_kind: Literal["bible_entry", "shot_first_frame"]
@@ -65,6 +73,8 @@ class ReferenceImageJobOut(BaseModel):
     external_task_id: str | None
     result_asset_id: str | None
     error_message: str | None
+    # Set when the job failed because the provider asked a question instead of rendering.
+    question: ProviderQuestionOut | None
     # Queued/running but silent for a while: the worker is gone; start a new job.
     stale: bool
     created_at: str
@@ -86,6 +96,7 @@ def _serialize(job: Any, stale: set[str] | frozenset[str] = frozenset()) -> Refe
         external_task_id=job.external_task_id,
         result_asset_id=job.result_asset_id,
         error_message=job.error_message_redacted,
+        question=ProviderQuestionOut(**job.question_json) if job.question_json else None,
         stale=job.id in stale,
         created_at=job.created_at.isoformat(),
         finished_at=job.finished_at.isoformat() if job.finished_at else None,

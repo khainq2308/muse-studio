@@ -231,8 +231,13 @@
     "cost": "Sẽ tạo 1 ảnh trên provider thật (muse2api) và tốn 1 lượt ảnh của tài khoản. Thường mất 1–2 phút.",
     "noConnection": "Cần một connection muse2api đang bật để tạo ảnh.",
     "running": "Đang tạo ảnh… thường mất 1–2 phút.",
-    "succeeded": "Đã tạo ảnh {{id}}.",
+    "succeeded": "Đã tạo ảnh xong.",
     "failed": "Không tạo được ảnh: {{message}}",
-    "stale": "Worker không còn báo tiến độ cho lượt tạo ảnh này. Kiểm tra worker rồi tạo lại."
+    "stale": "Worker không còn báo tiến độ cho lượt tạo ảnh này. Kiểm tra worker rồi tạo lại.",
+    "noteLabel": "Chỉ dẫn cho lần thử lại",
+    "notePlaceholder": "Ví dụ: dùng góc rộng ở hành lang thay vì cận cảnh",
+    "sendNote": "Thử lại với chỉ dẫn",
+    "retryAsIs": "Thử lại như cũ",
+    "declined": "Model ảnh không vẽ khung này mà hỏi lại:"
   }
 }

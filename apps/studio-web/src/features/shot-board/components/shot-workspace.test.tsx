@@ -350,7 +350,8 @@ describe("ShotWorkspace labels and chips", () => {
     renderWorkspace("prompt");
     const duration = within(screen.getByTestId("shot-composer")).getByTitle(/Thời lượng shot/);
     expect(duration.tagName).toBe("SPAN");
-    expect(duration.className).not.toContain("border");
+    expect(duration).not.toHaveAttribute("role");
+    expect(duration.className).toContain("cursor-default");
     expect(screen.getByTestId("shot-composer")).toHaveClass("focus-ring-within");
   });
 });

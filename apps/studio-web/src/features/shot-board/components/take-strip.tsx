@@ -11,6 +11,7 @@ import {
   takeLabel,
   type ShotTake,
 } from "@/features/shot-board/takes";
+import { formatTimecode } from "@/features/shot-board/workspace";
 import { formatDateTime } from "@/lib/i18n/formatters";
 import { useMediaAspect } from "@/lib/media/aspect";
 import { cn } from "@/lib/utils";
@@ -134,6 +135,9 @@ interface TakeDetailProps {
   onSelect: () => void;
   onFlag: () => void;
   onClearFlag: () => void;
+  /** Shot length and project frame rate for the transport timecode. */
+  durationSeconds?: number;
+  fps?: number;
   /** The continuity flag form, when open for this take. */
   children?: ReactNode;
 }
@@ -151,6 +155,8 @@ export function TakeDetail({
   onSelect,
   onFlag,
   onClearFlag,
+  durationSeconds,
+  fps,
   children,
 }: TakeDetailProps) {
   const { t } = useTranslation("shot-board");
@@ -158,12 +164,13 @@ export function TakeDetail({
   const createdAt = parseTakeCreatedAt(take.created_at);
   const pill = "h-8 rounded-full px-3";
   return (
-    <div data-testid={`take-detail-${take.id}`} className="space-y-3">
-      <div className="flex flex-wrap items-center justify-center gap-2">
+    <div data-testid={`take-detail-${take.id}`} className="space-y-2.5">
+      {/* Transport: the video loads only on Play (media rule), then its own controls take over. */}
+      <div className="mx-auto flex w-full max-w-xl items-center gap-3" data-testid="take-transport">
         <Button
           type="button"
           size="sm"
-          className={cn(pill, "w-8 px-0")}
+          className="size-9 shrink-0 rounded-full px-0"
           onClick={onTogglePreview}
           aria-expanded={previewOpen}
           aria-label={
@@ -173,6 +180,21 @@ export function TakeDetail({
         >
           {previewOpen ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
         </Button>
+        {previewOpen ? (
+          <span className="text-xs text-muted-foreground">{t("takes.playingHint")}</span>
+        ) : (
+          <>
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {formatTimecode(0, fps)}
+            </span>
+            <span aria-hidden="true" className="h-1 min-w-0 flex-1 rounded-full bg-white/15" />
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {formatTimecode(durationSeconds ?? 0, fps)}
+            </span>
+          </>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2">
         <span className="font-mono text-xs text-muted-foreground">{label}</span>
         {take.is_selected && (
           <StateBadge

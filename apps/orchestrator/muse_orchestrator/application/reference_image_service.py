@@ -99,9 +99,10 @@ def stale_job_ids(jobs: Iterable[ReferenceImageJob], now: datetime | None = None
 
 
 class _JobFailed(Exception):
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, question: dict[str, Any] | None = None) -> None:
         super().__init__(message)
         self.message = message
+        self.question = question
 
 
 class ReferenceImageService:
@@ -358,7 +359,17 @@ class ReferenceImageService:
                 _unlink_quietly(os.path.join(settings.media_root, asset.storage_rel_path))
                 raise
         except _JobFailed as exc:
-            return await self._fail(job, SecretRedactor.redact_text(exc.message, secrets))
+            question = None
+            if exc.question:
+                question = {
+                    "kind": exc.question.get("kind") or "question",
+                    "text": SecretRedactor.redact_text(str(exc.question.get("text") or ""), secrets),
+                    "options": [
+                        SecretRedactor.redact_text(str(option), secrets)
+                        for option in exc.question.get("options") or []
+                    ],
+                }
+            return await self._fail(job, SecretRedactor.redact_text(exc.message, secrets), question)
         except ProviderFailure as exc:
             return await self._fail(job, SecretRedactor.redact_text(f"[{exc.category.value}] {exc.message}", secrets))
         except Exception as exc:  # noqa: BLE001 - recorded on the job, never leaves it running
@@ -452,7 +463,10 @@ class ReferenceImageService:
                         await self._touch(job)
                         break
                     question = (status.question or {}).get("text") or "a question"
-                    raise _JobFailed(f"Provider asked for input instead of rendering ({question}); the task was cancelled.")
+                    raise _JobFailed(
+                        f"Provider asked for input instead of rendering ({question}); the task was cancelled.",
+                        question=status.question,
+                    )
                 if waited >= POLL_TIMEOUT_SECONDS:
                     await self._cancel_quietly(provider, task_id)
                     raise _JobFailed(f"No image after {int(POLL_TIMEOUT_SECONDS)} s; the task was cancelled.")
@@ -513,13 +527,16 @@ class ReferenceImageService:
             raise _JobFailed("The shot now takes its first frame from the previous shot; the image was not applied.")
         shot.first_frame_asset_id = asset.id
 
-    async def _fail(self, job: ReferenceImageJob, message: str) -> str:
+    async def _fail(
+        self, job: ReferenceImageJob, message: str, question: dict[str, Any] | None = None
+    ) -> str:
         # Drop a half-attached asset/target change; the job row itself was committed earlier.
         job_id = job.id
         await self.repository.session.rollback()
         job = await self.repository.session.get(ReferenceImageJob, job_id) or job
         job.state = "failed"
         job.error_message_redacted = message[:2000]
+        job.question_json = question
         job.finished_at = datetime.now(timezone.utc)
         await self.repository.session.commit()
         return job.state

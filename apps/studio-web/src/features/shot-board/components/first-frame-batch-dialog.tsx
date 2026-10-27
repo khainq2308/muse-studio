@@ -1,14 +1,22 @@
 import { CheckCircle2, ImagePlus, LoaderCircle, RotateCcw, TriangleAlert } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { ProviderQuestionReply } from "@/components/shared/provider-question-reply";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useConnections } from "@/entities/connection/api";
-import { DEFAULT_IMAGE_MODEL } from "@/entities/reference-image/state";
+import { useStartShotFirstFrameImage } from "@/entities/reference-image/api";
+import {
+  DEFAULT_IMAGE_MODEL,
+  withDirectorNote,
+  type ReferenceImageJob,
+} from "@/entities/reference-image/state";
 import { useStartFirstFrameBatch } from "@/features/shot-board/api";
 import type { FirstFrameBatchProgress } from "@/features/shot-board/first-frame-activity";
 import type { ProjectShot } from "@/features/shot-board/state";
 import { actionErrorMessage } from "@/lib/api/errors";
+import { queryKeys } from "@/lib/api/queryKeys";
 import { useSessionStore } from "@/lib/stores/session-store";
 
 interface FirstFrameBatchDialogProps {
@@ -50,6 +58,25 @@ export function FirstFrameBatchDialog({
   const { t } = useTranslation("shot-board");
   const idPrefix = useId();
   const adminToken = useSessionStore((state) => state.adminToken);
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  // Answers to a declined image start a single job for that shot.
+  const answer = useStartShotFirstFrameImage(projectId);
+  const [answeredJobIds, setAnsweredJobIds] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!answer.data) return;
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.referenceImageJobs(sessionVersion, projectId, "shot_first_frame"),
+    });
+  }, [answer.data, projectId, queryClient, sessionVersion]);
+  const reply = (job: ReferenceImageJob, note: string | null) => {
+    setAnsweredJobIds((current) => new Set(current).add(job.id));
+    answer.mutate(job.target_id, {
+      connection_id: job.connection_id,
+      model_id: job.model_id,
+      prompt: note ? withDirectorNote(job.prompt, note) : null,
+    });
+  };
   const connections = useConnections();
   const start = useStartFirstFrameBatch(projectId);
   const [connectionId, setConnectionId] = useState("");
@@ -239,9 +266,30 @@ export function FirstFrameBatchDialog({
             {shown.failed.length > 0 && (
               <ul className="space-y-1 text-xs" data-testid="first-frame-batch-failed">
                 {shown.failed.map((job) => (
-                  <li key={job.id} className="text-destructive">
-                    <span className="font-medium">{shotTitle(job.target_id)}</span>:{" "}
-                    {job.error_message}
+                  <li key={job.id} className="space-y-1.5">
+                    {job.question &&
+                    !answeredJobIds.has(job.id) &&
+                    !shots.find((shot) => shot.id === job.target_id)?.first_frame_asset_id ? (
+                      <>
+                        <p className="font-medium">
+                          {shotTitle(job.target_id)} · {t("firstFrameBatch.declined")}
+                        </p>
+                        <ProviderQuestionReply
+                          text={job.question.text}
+                          options={job.question.options}
+                          busy={answer.isPending}
+                          onAnswer={(note) => reply(job, note)}
+                          onRetry={() => reply(job, null)}
+                        />
+                      </>
+                    ) : (
+                      <p className="text-destructive">
+                        <span className="font-medium">{shotTitle(job.target_id)}</span>:{" "}
+                        {answeredJobIds.has(job.id)
+                          ? t("firstFrameBatch.answered")
+                          : job.error_message}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>

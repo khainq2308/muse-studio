@@ -2,6 +2,7 @@ import { CheckCircle2, ImagePlus, LoaderCircle, TriangleAlert } from "lucide-rea
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
+import { ProviderQuestionReply } from "@/components/shared/provider-question-reply";
 import { Button } from "@/components/ui/button";
 import {
   isReferenceImageJobFinished,
@@ -28,6 +29,11 @@ interface ImageGenerationControlProps {
   startError?: string | null;
   job: ReferenceImageJob | undefined;
   onStart: (connectionId: string, modelId: string) => void;
+  /**
+   * Retry a job that failed because the image model asked a question: with the operator's
+   * note (`null` = same prompt). Without it the question is shown as an error only.
+   */
+  onRetry?: (job: ReferenceImageJob, note: string | null) => void;
 }
 
 const fieldClass =
@@ -49,6 +55,7 @@ export function ImageGenerationControl({
   startError,
   job,
   onStart,
+  onRetry,
 }: ImageGenerationControlProps) {
   const { t } = useTranslation();
   const idPrefix = useId();
@@ -93,7 +100,7 @@ export function ImageGenerationControl({
         {buttonLabel}
       </Button>
       {blockedReason && <p className="text-xs text-muted-foreground">{blockedReason}</p>}
-      <JobStatus job={job} />
+      <JobStatus job={job} busy={isStarting} onRetry={onRetry} />
 
       {open && (
         <ConfirmActionDialog
@@ -153,9 +160,28 @@ export function ImageGenerationControl({
   );
 }
 
-function JobStatus({ job }: { job: ReferenceImageJob | undefined }) {
+function JobStatus({
+  job,
+  busy,
+  onRetry,
+}: {
+  job: ReferenceImageJob | undefined;
+  busy: boolean;
+  onRetry?: (job: ReferenceImageJob, note: string | null) => void;
+}) {
   const { t } = useTranslation();
   if (!job) return null;
+  if (job.state === "failed" && job.question && onRetry) {
+    return (
+      <ProviderQuestionReply
+        text={job.question.text}
+        options={job.question.options}
+        busy={busy}
+        onAnswer={(note) => onRetry(job, note)}
+        onRetry={() => onRetry(job, null)}
+      />
+    );
+  }
   if (job.state === "failed") {
     return (
       <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive">
@@ -168,7 +194,7 @@ function JobStatus({ job }: { job: ReferenceImageJob | undefined }) {
     return (
       <p role="status" className="flex items-center gap-1.5 text-xs text-success">
         <CheckCircle2 className="size-3.5" aria-hidden="true" />
-        {t("imageGeneration.succeeded", { id: job.result_asset_id ?? "" })}
+        {t("imageGeneration.succeeded")}
       </p>
     );
   }

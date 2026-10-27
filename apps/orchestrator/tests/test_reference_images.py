@@ -329,6 +329,7 @@ async def test_a_question_is_retried_once_then_the_job_fails(env) -> None:
     assert provider.cancelled == ["img:task_1", "img:task_2"]
     job = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}")).json()
     assert "Which pose?" in job["error_message"]
+    assert job["question"] == {"kind": "question", "text": "Which pose?", "options": []}
 
 
 async def test_a_declined_frame_renders_on_the_retry(env) -> None:
@@ -339,6 +340,8 @@ async def test_a_declined_frame_renders_on_the_retry(env) -> None:
     provider = FakeImageProvider([{"status": "needs_input", "question": question}, DONE])
     assert await _run(maker, job_id, provider) == "succeeded"
     assert provider.cancelled == ["img:task_1"] and len(provider.requests) == 2
+    done = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}")).json()
+    assert done["question"] is None
 
 
 async def test_deleted_target_fails_and_removes_the_downloaded_file(env) -> None:

@@ -21,6 +21,7 @@ function job(
     external_task_id: null,
     result_asset_id: null,
     error_message: null,
+    question: null,
     stale: false,
     created_at: "2026-10-27T00:00:00Z",
     finished_at: null,

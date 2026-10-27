@@ -53,6 +53,8 @@ interface ShotTakeReviewProps {
   hasActiveTask?: boolean;
   /** Navigates to another shot (e.g. predecessor when blocked by frame chain). */
   onSelectShot?: (shotId: string) => void;
+  /** Project frame rate, for the transport timecode. */
+  fps?: number;
 }
 
 /**
@@ -70,6 +72,7 @@ export function ShotTakeReview({
   onNewTake = null,
   hasActiveTask = false,
   onSelectShot,
+  fps,
 }: ShotTakeReviewProps) {
   const { t } = useTranslation("shot-board");
   const headingId = useId();
@@ -370,6 +373,8 @@ export function ShotTakeReview({
           onSelect={() => select(focusedTake.id)}
           onFlag={() => openFlag(focusedTake.id)}
           onClearFlag={() => clearFlag(focusedTake)}
+          durationSeconds={shot.duration_seconds}
+          fps={fps}
         >
           {flagTakeId === focusedTake.id && (
             <div className="glass mx-auto max-w-2xl rounded-2xl p-4">

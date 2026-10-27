@@ -3163,6 +3163,38 @@
         "title": "ProjectShotsExportOut",
         "type": "object"
       },
+      "ProviderQuestionOut": {
+        "description": "What the provider answered instead of an image; the operator can retry with an option.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "question",
+              "approval",
+              "stalled"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "options"
+        ],
+        "title": "ProviderQuestionOut",
+        "type": "object"
+      },
       "QueueMetricsOut": {
         "properties": {
           "depth": {
@@ -3610,6 +3642,16 @@
             "title": "Prompt",
             "type": "string"
           },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderQuestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reference_asset_ids": {
             "items": {
               "type": "string"
@@ -3669,6 +3711,7 @@
           "external_task_id",
           "result_asset_id",
           "error_message",
+          "question",
           "stale",
           "created_at",
           "finished_at"

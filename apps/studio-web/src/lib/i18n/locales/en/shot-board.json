@@ -81,7 +81,8 @@
     "emptyBlockedRef": "Missing reference",
     "emptyBlockedFrame": "Waiting for last frame · {{shot}}",
     "emptyBlockedFrameGeneric": "Waiting for last frame",
-    "firstFrame": "First frame of {{label}}"
+    "firstFrame": "First frame of {{label}}",
+    "hasFirstFrame": "First frame ready"
   },
   "frames": {
     "first": "First frame",
@@ -179,7 +180,8 @@
     "actionStart": "Action start",
     "actionEnd": "Action end",
     "editActionBoundaries": "Edit action boundaries",
-    "editActionBoundariesFor": "Edit action boundaries of {{label}}"
+    "editActionBoundariesFor": "Edit action boundaries of {{label}}",
+    "sentPrompt": "Prompt sent ({{count}} characters) · negative · hash"
   },
   "takes": {
     "takeLabel": "Take {{number}}",
@@ -226,7 +228,8 @@
     "info": "Take info",
     "infoNamed": "Info for {{label}}",
     "previewNamed": "Preview {{label}}",
-    "hideNamed": "Hide {{label}}"
+    "hideNamed": "Hide {{label}}",
+    "playingHint": "Playing · use the video controls to seek"
   },
   "selection": {
     "selected": "{{take}} selected.",
@@ -638,7 +641,9 @@
     "nothingToDo": "No shot needs a first frame ({{count}} skipped).",
     "dockProgress": "First frames {{done}}/{{total}}",
     "dockPending_one": "Rendering first frames · {{count}} left",
-    "dockPending_other": "Rendering first frames · {{count}} left"
+    "dockPending_other": "Rendering first frames · {{count}} left",
+    "declined": "the image model asked instead of rendering",
+    "answered": "sent again; follow it in the dock."
   },
   "framePending": {
     "running": "Rendering first frame…",

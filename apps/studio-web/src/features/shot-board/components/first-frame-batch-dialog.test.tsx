@@ -26,6 +26,7 @@ function job(id: string, shotId: string, overrides: Record<string, unknown> = {}
     external_task_id: null,
     result_asset_id: null,
     error_message: null,
+    question: null,
     stale: false,
     created_at: "2026-10-27T00:00:00Z",
     finished_at: null,
@@ -193,5 +194,43 @@ describe("FirstFrameBatchDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Tạo loạt mới" }));
     expect(screen.getByTestId("first-frame-batch-counts")).toBeInTheDocument();
+  });
+
+  it("offers the image model's question and retries that shot with the operator's answer", async () => {
+    const calls = stubApi(() => []);
+    const user = userEvent.setup();
+    renderDialog(
+      batchOf([
+        job("rij_b", "sht_b", {
+          batch_id: "rib_1",
+          state: "failed",
+          prompt: "Opening frame of the butler",
+          error_message: "Provider asked for input",
+          question: {
+            kind: "question",
+            text: "I can't do that close-up. Try a wider hallway shot?",
+            options: ["Yes, try the wider hallway version"],
+          },
+        }),
+      ]),
+    );
+    const question = screen.getByTestId("provider-question");
+    expect(question).toHaveTextContent("I can't do that close-up. Try a wider hallway shot?");
+    await user.click(
+      within(question).getByRole("button", { name: "Yes, try the wider hallway version" }),
+    );
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST").slice(-1)[0]).toEqual({
+        method: "POST",
+        path: "/api/v1/projects/proj_1/shots/sht_b/first-frame-image",
+        body: {
+          connection_id: "conn_gw",
+          model_id: "muse-image",
+          prompt:
+            "Opening frame of the butler\n\nDirector's direction for this image (answering the image model's earlier question): Yes, try the wider hallway version",
+        },
+      }),
+    );
+    expect(await screen.findByText(/đã gửi lại/)).toBeInTheDocument();
   });
 });

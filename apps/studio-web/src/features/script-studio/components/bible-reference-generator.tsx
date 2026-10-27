@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ImageGenerationControl } from "@/components/shared/image-generation-control";
 import { useConnections } from "@/entities/connection/api";
 import { useReferenceImageJob, useStartBibleReferenceImage } from "@/entities/reference-image/api";
-import { DEFAULT_IMAGE_MODEL } from "@/entities/reference-image/state";
+import { DEFAULT_IMAGE_MODEL, withDirectorNote } from "@/entities/reference-image/state";
 import { actionErrorMessage } from "@/lib/api/errors";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { useSessionStore } from "@/lib/stores/session-store";
@@ -76,6 +76,14 @@ export function BibleReferenceGenerator({
       job={job.data}
       onStart={(connectionId, modelId) =>
         start.mutate(codeName, { connection_id: connectionId, model_id: modelId })
+      }
+      onRetry={(failed, note) =>
+        start.mutate(codeName, {
+          connection_id: failed.connection_id,
+          model_id: failed.model_id,
+          prompt: note ? withDirectorNote(failed.prompt, note) : null,
+          reference_asset_ids: failed.reference_asset_ids,
+        })
       }
     />
   );

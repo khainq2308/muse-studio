@@ -29,6 +29,7 @@ const JOB = {
   external_task_id: null,
   result_asset_id: null,
   error_message: null,
+  question: null,
   stale: false,
   created_at: "2026-10-27T00:00:00Z",
   finished_at: null,
@@ -101,7 +102,7 @@ describe("Story Bible reference generation", () => {
     await user.click(button);
     await user.click(screen.getByRole("button", { name: "Tạo ảnh" }));
 
-    expect(await screen.findByText("Đã tạo ảnh ast_new.")).toBeInTheDocument();
+    expect(await screen.findByText("Đã tạo ảnh xong.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(calls).toContainEqual({
       method: "POST",

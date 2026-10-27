@@ -2,6 +2,8 @@ import { Link2, PencilLine } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import type { StoryBibleEntity } from "@/entities/story-bible/api";
+import { EntityChip } from "@/features/shot-board/components/entity-chip";
 import { ShotLintReport } from "@/features/shot-board/components/shot-lint-report";
 import {
   shotApprovalLabel,
@@ -173,14 +175,18 @@ function renderPromptWithEntityPills(text: string, codes: readonly string[]): Re
 }
 
 /**
- * The compiled prompt the next take is generated from, with its lint state; the negative prompt
- * and hash fold away, and lint issues are listed when there are any.
+ * What the next take is generated from, readable at a glance: the shot's cast, set and props as
+ * named chips with their reference image, and its action. The compiled prompt sent to the
+ * provider, the negative prompt and the hash fold away; lint issues are listed when there are any.
  */
 export function ShotPromptLint({
   shot,
+  entities,
   onEditActionBoundaries,
 }: {
   shot: ProjectShot;
+  /** Story Bible entries by code, for display names and reference avatars. */
+  entities?: ReadonlyMap<string, StoryBibleEntity>;
   /** Opens the shot editor on the action boundaries; read-only views omit it (no shortcut). */
   onEditActionBoundaries?: () => void;
 }) {
@@ -192,8 +198,10 @@ export function ShotPromptLint({
   );
   const subjectCodes = shot.subject_codes.map((code) => code.trim()).filter(Boolean);
   const locationCode = shot.location_code.trim();
-  const entityCodes = [...subjectCodes, ...(locationCode ? [locationCode] : [])];
+  const propCodes = (shot.prop_codes ?? []).map((code) => code.trim()).filter(Boolean);
+  const hasEntities = subjectCodes.length > 0 || Boolean(locationCode) || propCodes.length > 0;
   const promptText = shot.prompt_final.trim();
+  const action = shot.action.trim();
 
   return (
     <div className="space-y-4">
@@ -218,29 +226,55 @@ export function ShotPromptLint({
         >
           {t("studio.prompt")}
         </InspectorHeading>
-        {entityCodes.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-1.5" data-testid="shot-prompt-entities">
+        {hasEntities && (
+          <div className="mb-3 flex flex-wrap gap-1.5" data-testid="shot-prompt-entities">
             {subjectCodes.map((code) => (
-              <span
-                key={`subj-${code}`}
-                className="inline-flex items-center gap-1 rounded-md border border-border bg-[var(--glass-strong)] px-1.5 py-0.5 font-mono text-xs text-selection"
-              >
-                @{code}
-              </span>
+              <EntityChip
+                key={`s-${code}`}
+                code={code}
+                entity={entities?.get(code)}
+                kind="character"
+              />
             ))}
             {locationCode && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-border bg-[var(--glass-strong)] px-1.5 py-0.5 font-mono text-xs text-selection">
-                {locationCode}
-              </span>
+              <EntityChip
+                code={locationCode}
+                entity={entities?.get(locationCode)}
+                kind="location"
+              />
             )}
+            {propCodes.map((code) => (
+              <EntityChip key={`p-${code}`} code={code} entity={entities?.get(code)} kind="prop" />
+            ))}
           </div>
         )}
-        <p
-          data-testid="shot-prompt-final"
-          className="text-sm leading-relaxed break-words whitespace-pre-wrap"
-        >
-          {promptText ? renderPromptWithEntityPills(promptText, entityCodes) : MISSING}
+        <p data-testid="shot-action" className="text-sm leading-relaxed break-words">
+          {action || MISSING}
         </p>
+        <details className="group mt-3 rounded-xl border border-border px-3 py-2 text-sm">
+          <summary className="cursor-pointer text-xs text-muted-foreground select-none">
+            {t("details.sentPrompt", { count: promptText.length })}
+          </summary>
+          <p
+            data-testid="shot-prompt-final"
+            className="mt-2 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground"
+          >
+            {promptText
+              ? renderPromptWithEntityPills(promptText, [...subjectCodes, locationCode])
+              : MISSING}
+          </p>
+          <p className="mt-3 text-xs font-medium">{t("details.negativePrompt")}</p>
+          <p
+            data-testid="shot-negative-prompt"
+            className="mt-1 text-xs break-words whitespace-pre-wrap text-muted-foreground"
+          >
+            {textOrMissing(shot.negative_prompt)}
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t("details.promptHash")}:{" "}
+            <code className="break-all">{shot.prompt_hash ? shot.prompt_hash : MISSING}</code>
+          </p>
+        </details>
       </section>
       {shot.lint_report.length > 0 && (
         <section>
@@ -261,20 +295,6 @@ export function ShotPromptLint({
           )}
         </section>
       )}
-      <details className="group rounded-xl border border-border px-3 py-2 text-sm">
-        <summary className="cursor-pointer text-xs text-muted-foreground select-none">
-          {t("details.negativePrompt")} · {t("details.promptHash")}
-        </summary>
-        <p
-          data-testid="shot-negative-prompt"
-          className="mt-2 break-words whitespace-pre-wrap text-muted-foreground"
-        >
-          {textOrMissing(shot.negative_prompt)}
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          <code className="break-all">{shot.prompt_hash ? shot.prompt_hash : MISSING}</code>
-        </p>
-      </details>
     </div>
   );
 }

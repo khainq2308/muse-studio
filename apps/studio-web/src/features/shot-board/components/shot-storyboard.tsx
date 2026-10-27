@@ -28,6 +28,8 @@ interface ShotStoryboardProps {
   onOpen: (shotId: string) => void;
   /** Shots whose first frame is being rendered or waits in a batch. */
   pendingFrames?: ReadonlyMap<string, FramePending>;
+  /** Display names of Story Bible locations by code, for scene headings. */
+  locationNames?: ReadonlyMap<string, string>;
 }
 
 function statusDotClass(state: ProjectShot["generation_state"]): string {
@@ -64,7 +66,8 @@ function cardLayout(aspect: { ratio: string; portrait: boolean }): CardLayout {
   if (aspect.portrait) return { widthClass: "w-40", widthRem: 10, compactCaption: false, ratio };
   if (ratio < 1.3) return { widthClass: "w-56", widthRem: 14, compactCaption: false, ratio };
   if (ratio > 2) return { widthClass: "w-96", widthRem: 24, compactCaption: true, ratio };
-  return { widthClass: "w-72", widthRem: 18, compactCaption: false, ratio };
+  // 15rem: two-shot scenes sit side by side from a 1280 px window.
+  return { widthClass: "w-60", widthRem: 15, compactCaption: false, ratio };
 }
 
 /**
@@ -77,6 +80,7 @@ export function ShotStoryboard({
   filter,
   onOpen,
   pendingFrames,
+  locationNames,
 }: ShotStoryboardProps) {
   const { t } = useTranslation("shot-board");
   const aspect = useMediaAspect();
@@ -101,24 +105,34 @@ export function ShotStoryboard({
   }
 
   return (
-    <div className="space-y-8" data-testid="shot-storyboard">
+    // Scenes flow side by side and wrap, so short scenes (two shots each in a MuseFlow v2
+    // script) fill the row instead of leaving most of it empty.
+    <div className="flex flex-wrap items-start gap-x-10 gap-y-8" data-testid="shot-storyboard">
       {groups.map((group) => {
         const sceneNumber = sceneNumbers.get(group.sceneId) ?? 1;
         const sceneLocation = group.shots
           .find((shot) => shot.location_code.trim().length > 0)
           ?.location_code.trim();
+        const sceneName = sceneLocation
+          ? (locationNames?.get(sceneLocation) ?? sceneLocation)
+          : undefined;
         const seconds = group.shots.reduce(
           (sum, shot) => sum + (Number.isFinite(shot.duration_seconds) ? shot.duration_seconds : 0),
           0,
         );
         return (
-          <section key={group.sceneId} aria-label={t("rail.sceneNumber", { number: sceneNumber })}>
-            <h3 className="mb-3 flex flex-wrap items-baseline gap-3">
-              <span className="text-base font-semibold break-all">
+          <section
+            key={group.sceneId}
+            aria-label={t("rail.sceneNumber", { number: sceneNumber })}
+            className="max-w-full min-w-0"
+          >
+            {/* w-0 min-w-full: the heading takes the width of the cards, never widens them. */}
+            <h3 className="mb-3 flex w-0 min-w-full items-baseline gap-3">
+              <span className="min-w-0 truncate text-base font-semibold" title={sceneName}>
                 {t("rail.sceneNumber", { number: sceneNumber })}
-                {sceneLocation ? ` · ${sceneLocation}` : ""}
+                {sceneName ? ` · ${sceneName}` : ""}
               </span>
-              <span className="font-mono text-xs text-muted-foreground">
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">
                 {t("shotCount", { count: group.shots.length })} · {formatSeconds(seconds)}
               </span>
             </h3>
@@ -149,7 +163,10 @@ export function ShotStoryboard({
                           ? t("storyboard.emptyRunning")
                           : t("storyboard.emptyNotStarted");
 
-                const statusLabel = shotGenerationLabel(shot.generation_state);
+                const statusLabel =
+                  !takeFrame && shot.first_frame_asset_id && shot.generation_state === "not_started"
+                    ? t("storyboard.hasFirstFrame")
+                    : shotGenerationLabel(shot.generation_state);
 
                 return (
                   <li

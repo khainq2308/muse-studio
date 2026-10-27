@@ -2540,6 +2540,21 @@ export interface components {
             /** Shots */
             shots: components["schemas"]["ProjectShotOut"][];
         };
+        /**
+         * ProviderQuestionOut
+         * @description What the provider answered instead of an image; the operator can retry with an option.
+         */
+        ProviderQuestionOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "question" | "approval" | "stalled";
+            /** Options */
+            options: string[];
+            /** Text */
+            text: string;
+        };
         /** QueueMetricsOut */
         QueueMetricsOut: {
             /** Depth */
@@ -2684,6 +2699,7 @@ export interface components {
             model_id: string;
             /** Prompt */
             prompt: string;
+            question: components["schemas"]["ProviderQuestionOut"] | null;
             /** Reference Asset Ids */
             reference_asset_ids: string[];
             /** Result Asset Id */

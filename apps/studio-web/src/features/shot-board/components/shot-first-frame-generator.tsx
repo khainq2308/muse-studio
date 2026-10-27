@@ -4,7 +4,11 @@ import { useTranslation } from "react-i18next";
 import { ImageGenerationControl } from "@/components/shared/image-generation-control";
 import { useConnections } from "@/entities/connection/api";
 import { useReferenceImageJob, useStartShotFirstFrameImage } from "@/entities/reference-image/api";
-import { DEFAULT_IMAGE_MODEL, type ReferenceImageJob } from "@/entities/reference-image/state";
+import {
+  DEFAULT_IMAGE_MODEL,
+  withDirectorNote,
+  type ReferenceImageJob,
+} from "@/entities/reference-image/state";
 import type { ProjectShot } from "@/features/shot-board/state";
 import { actionErrorMessage } from "@/lib/api/errors";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -91,6 +95,13 @@ export function ShotFirstFrameGenerator({
       job={job.data ?? serverJob}
       onStart={(connectionId, modelId) =>
         start.mutate(shot.id, { connection_id: connectionId, model_id: modelId })
+      }
+      onRetry={(failed, note) =>
+        start.mutate(shot.id, {
+          connection_id: failed.connection_id,
+          model_id: failed.model_id,
+          prompt: note ? withDirectorNote(failed.prompt, note) : null,
+        })
       }
     />
   );

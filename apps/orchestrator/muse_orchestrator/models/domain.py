@@ -666,6 +666,9 @@ class ReferenceImageJob(Base):
     external_task_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     result_asset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_message_redacted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The provider's question when it answered with one instead of an image
+    # ({"kind", "text", "options", "asked_at"}); the job failed and the operator may pick an option.
+    question_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

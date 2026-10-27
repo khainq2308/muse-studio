@@ -23,6 +23,7 @@ import {
 import { FramePendingOverlay } from "@/features/shot-board/components/frame-pending-overlay";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
 import type { FramePending } from "@/features/shot-board/first-frame-activity";
+import type { StoryBibleEntity } from "@/entities/story-bible/api";
 import { SHOT_BOARD_TABS, type ShotBoardTab } from "@/features/shot-board/search";
 import { cameraMotionLabel, shotSizeLabel } from "@/features/shot-board/shot-labels";
 import {
@@ -107,6 +108,8 @@ interface ShotWorkspaceProps {
   firstFrameAction?: ReactNode;
   /** The shot's first frame is being rendered or waits in a batch. */
   firstFramePending?: FramePending;
+  /** Story Bible entries by code, for named entity chips. */
+  entities?: ReadonlyMap<string, StoryBibleEntity>;
   /** Move focus to the shot heading on mount (after Prev/Next or a chain link replaced it). */
   focusOnMount?: boolean;
 }
@@ -145,6 +148,7 @@ export function ShotWorkspace({
   latestTask,
   firstFrameAction,
   firstFramePending,
+  entities,
   focusOnMount = false,
 }: ShotWorkspaceProps) {
   const { t } = useTranslation("shot-board");
@@ -156,6 +160,7 @@ export function ShotWorkspace({
     if (focusOnMount) headingRef.current?.focus();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const label = shotLabel(shot);
+  const aspect = useMediaAspect();
   const lint = shotLintSummary(shot);
   const predecessor = shot.previous_shot_id
     ? shots.find((candidate) => candidate.id === shot.previous_shot_id)
@@ -246,7 +251,9 @@ export function ShotWorkspace({
   // The model chip is a button and keeps the pill look; the other chips only inform.
   const chip =
     "inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs text-muted-foreground";
-  const info = "inline-flex h-8 cursor-default items-center px-1 text-xs text-muted-foreground";
+  // Information chips (not buttons): pill-shaped like the prototype, no hover affordance.
+  const info =
+    "inline-flex h-8 cursor-default items-center gap-1.5 rounded-full border border-border bg-[var(--glass-strong)] px-3 text-xs text-muted-foreground";
 
   const composer = (
     <div className="space-y-2">
@@ -311,7 +318,24 @@ export function ShotWorkspace({
               {aspectRatio}
             </span>
           )}
-          <span className={info} title={t("composer.chips.firstFrame")}>
+          <span
+            className={cn(info, shot.first_frame_asset_id && !chainedFrom && "pl-1")}
+            title={t("composer.chips.firstFrame")}
+          >
+            {shot.first_frame_asset_id && !chainedFrom && (
+              <span
+                aria-hidden="true"
+                className="relative h-6 shrink-0 overflow-hidden rounded-full bg-media-well"
+                style={{ aspectRatio: aspect.ratio }}
+              >
+                <TakeMedia
+                  assetId={shot.first_frame_asset_id}
+                  label={t("frames.firstOf", { label })}
+                  maxBytes={FRAME_PREVIEW_MAX_BYTES}
+                  variant="cover"
+                />
+              </span>
+            )}
             {chainedFrom
               ? t("composer.firstFrameFrom", {
                   shot: t("studio.shotNumber", { number: chainedFrom.sequence_index }),
@@ -540,7 +564,11 @@ export function ShotWorkspace({
                 />
                 {firstFrameAction && <div className="mt-3">{firstFrameAction}</div>}
               </section>
-              <ShotPromptLint shot={shot} onEditActionBoundaries={onEditActionBoundaries} />
+              <ShotPromptLint
+                shot={shot}
+                entities={entities}
+                onEditActionBoundaries={onEditActionBoundaries}
+              />
               <section>
                 <InspectorHeading>{t("studio.details")}</InspectorHeading>
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">

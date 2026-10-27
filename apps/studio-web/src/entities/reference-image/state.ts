@@ -16,3 +16,11 @@ export const REFERENCE_IMAGE_POLL_WINDOW_MS = 30 * 60 * 1000;
 export function isReferenceImageJobFinished(job: ReferenceImageJob | undefined): boolean {
   return Boolean(job && (job.state === "succeeded" || job.state === "failed" || job.stale));
 }
+
+/**
+ * The prompt of a retry after the image model asked instead of rendering: the same prompt with
+ * the operator's choice or direction appended, so the model gets the answer up front.
+ */
+export function withDirectorNote(prompt: string, note: string): string {
+  return `${prompt.trim()}\n\nDirector's direction for this image (answering the image model's earlier question): ${note.trim()}`;
+}

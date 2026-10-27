@@ -80,7 +80,8 @@
     "emptyBlockedRef": "Thiếu ảnh tham chiếu",
     "emptyBlockedFrame": "Chờ frame cuối · {{shot}}",
     "emptyBlockedFrameGeneric": "Chờ frame cuối",
-    "firstFrame": "Khung đầu của {{label}}"
+    "firstFrame": "Khung đầu của {{label}}",
+    "hasFirstFrame": "Có khung đầu"
   },
   "frames": {
     "first": "Frame đầu",
@@ -176,7 +177,8 @@
     "actionStart": "Bắt đầu hành động",
     "actionEnd": "Kết thúc hành động",
     "editActionBoundaries": "Sửa ranh giới hành động",
-    "editActionBoundariesFor": "Sửa ranh giới hành động của {{label}}"
+    "editActionBoundariesFor": "Sửa ranh giới hành động của {{label}}",
+    "sentPrompt": "Prompt gửi đi ({{count}} ký tự) · negative · hash"
   },
   "takes": {
     "takeLabel": "Take {{number}}",
@@ -223,7 +225,8 @@
     "info": "Thông tin take",
     "infoNamed": "Thông tin {{label}}",
     "previewNamed": "Xem trước {{label}}",
-    "hideNamed": "Ẩn {{label}}"
+    "hideNamed": "Ẩn {{label}}",
+    "playingHint": "Đang phát · dùng thanh điều khiển của video để tua"
   },
   "selection": {
     "selected": "Đã chọn {{take}}.",
@@ -628,7 +631,9 @@
     "nothingToDo": "Không còn shot nào cần tạo khung đầu ({{count}} shot được bỏ qua).",
     "dockProgress": "Đang tạo khung đầu {{done}}/{{total}}",
     "dockPending_one": "Đang tạo khung đầu · còn {{count}} ảnh",
-    "dockPending_other": "Đang tạo khung đầu · còn {{count}} ảnh"
+    "dockPending_other": "Đang tạo khung đầu · còn {{count}} ảnh",
+    "declined": "model ảnh hỏi lại thay vì vẽ",
+    "answered": "đã gửi lại, xem tiến độ ở thanh dưới."
   },
   "framePending": {
     "running": "Đang vẽ khung đầu…",

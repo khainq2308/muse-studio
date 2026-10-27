@@ -24,18 +24,7 @@ interface MutationScope {
   sessionVersion: number;
 }
 
-/** Story Bible entries for one project (`GET /api/v1/projects/{project_id}/story-bible`). */
-export function useStoryBible(projectId: string) {
-  const sessionVersion = useSessionStore((state) => state.sessionVersion);
-  return useQuery({
-    queryKey: queryKeys.storyBible(sessionVersion, projectId),
-    queryFn: ({ signal }) =>
-      apiGet("/api/v1/projects/{project_id}/story-bible", {
-        signal,
-        pathParams: { project_id: projectId },
-      }),
-  });
-}
+export { useStoryBible } from "@/entities/story-bible/api";
 
 /** Saved script revisions for one project (`GET /api/v1/projects/{project_id}/script-revisions`). */
 export function useScriptRevisions(projectId: string) {

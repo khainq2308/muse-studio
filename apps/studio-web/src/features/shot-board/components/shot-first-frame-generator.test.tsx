@@ -45,6 +45,7 @@ const JOB = {
   external_task_id: null,
   result_asset_id: null,
   error_message: null,
+  question: null,
   stale: false,
   created_at: "2026-10-27T00:00:00Z",
   finished_at: null,
@@ -92,7 +93,7 @@ describe("ShotFirstFrameGenerator", () => {
     expect(screen.getByLabelText("Connection")).toHaveValue("conn_gw");
     await user.click(screen.getByRole("button", { name: "Tạo ảnh" }));
 
-    expect(await screen.findByText("Đã tạo ảnh ast_frame.")).toBeInTheDocument();
+    expect(await screen.findByText("Đã tạo ảnh xong.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(calls).toContainEqual({
       method: "POST",

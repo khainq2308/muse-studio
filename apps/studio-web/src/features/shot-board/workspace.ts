@@ -17,6 +17,18 @@ export function formatSeconds(value: number): string {
   return formatSecondsShared(value) || MISSING;
 }
 
+/** `HH:MM:SS:FF` at the project frame rate, as editors show it (24 fps when unknown). */
+export function formatTimecode(seconds: number, fps: number | undefined): string {
+  const rate = fps && fps > 0 ? Math.round(fps) : 24;
+  const total = Math.max(0, Math.round((Number.isFinite(seconds) ? seconds : 0) * rate));
+  const frames = total % rate;
+  const wholeSeconds = Math.floor(total / rate);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(Math.floor(wholeSeconds / 3600))}:${pad(Math.floor(wholeSeconds / 60) % 60)}:${pad(
+    wholeSeconds % 60,
+  )}:${pad(frames)}`;
+}
+
 /** A non-empty trimmed string, or the missing-value dash. */
 export function textOrMissing(value: string | null | undefined): string {
   return value && value.trim() ? value : MISSING;
