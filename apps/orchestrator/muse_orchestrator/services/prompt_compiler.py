@@ -24,6 +24,40 @@ class LocationLock:
     spatial_anchors: str
     lighting_rule: str
     time_of_day: str
+    # Indoors: weather is seen through windows only (see ``location_is_interior``).
+    interior: bool = False
+
+
+_EXTERIOR_WORDS = re.compile(
+    r"\b(exterior|outside|outdoors?|garden|street|road|forest|woods|yard|courtyard|gate|"
+    r"park|beach|field|rooftop|bridge|harbou?r|ngoài trời|bên ngoài|sân|vườn|đường|rừng|cổng)\b",
+    re.IGNORECASE,
+)
+_INTERIOR_WORDS = re.compile(
+    r"\b(interior|indoors?|inside|room|hallway|corridor|library|study|kitchen|bedroom|hall|"
+    r"lobby|foyer|office|cellar|basement|attic|staircase|stairwell|bathroom|"
+    r"phòng|hành lang|thư viện|nhà bếp|trong nhà|bên trong)\b",
+    re.IGNORECASE,
+)
+
+INTERIOR_WEATHER_RULE = (
+    "Interior space: the weather outside is seen only through the windows and heard; "
+    "no rain falls indoors, the floor and furniture stay dry."
+)
+INTERIOR_NEGATIVE = "rain falling indoors, puddles or wet floor indoors"
+
+
+def location_is_interior(name: str, anchors: str, space: object = None) -> bool:
+    """Whether a location is indoors: the Story Bible's ``space`` attribute
+    (``interior``/``exterior``) when set, else inferred from the name, then the anchors.
+
+    Without it, a scene's storm ("heavy storm, cold lightning") is drawn falling inside rooms.
+    """
+    if isinstance(space, str) and space.strip().lower() in ("interior", "exterior"):
+        return space.strip().lower() == "interior"
+    if _EXTERIOR_WORDS.search(name or ""):
+        return False
+    return bool(_INTERIOR_WORDS.search(name or "") or _INTERIOR_WORDS.search(anchors or ""))
 
 
 @dataclass
@@ -325,6 +359,9 @@ def _location_text(loc: LocationLock) -> str:
     text = f"{head}."
     if loc.spatial_anchors.strip():
         text = f"{text} Anchors: {loc.spatial_anchors}."
+    # Only indoor locations get it, so outdoor locations keep their historical text and hash.
+    if loc.interior:
+        text = f"{text} {INTERIOR_WEATHER_RULE}"
     return text
 
 
@@ -461,6 +498,8 @@ class PromptCompiler:
             sections["AUDIO"] = audio
         prompt_final = " ".join(v for v in sections.values() if v)
         negatives = list(style.negative_constraints)
+        if loc is not None and loc.interior:
+            negatives.append(INTERIOR_NEGATIVE)
         if shot.negative_extra.strip():
             negatives.append(shot.negative_extra.strip())
         negative_prompt = ", ".join(negatives)

@@ -35,6 +35,7 @@ from muse_orchestrator.services.prompt_compiler import (
     PromptCompiler,
     ShotSpec,
     StyleBibleLock,
+    location_is_interior,
 )
 from muse_orchestrator.services.generation_guards import prompt_version_of
 from muse_orchestrator.services.script_v2 import analyze_v2, is_v2
@@ -240,6 +241,9 @@ class PipelineService:
                     spatial_anchors=b.immutable_traits,
                     lighting_rule=str(attrs.get("lighting_rule", "natural lighting")),
                     time_of_day=str(attrs.get("time_of_day", "day")),
+                    interior=location_is_interior(
+                        b.display_name, b.immutable_traits, attrs.get("space")
+                    ),
                 )
             elif b.entry_type == "style":
                 style_lock = StyleBibleLock(

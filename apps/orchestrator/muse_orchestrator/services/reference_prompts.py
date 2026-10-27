@@ -7,6 +7,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from muse_orchestrator.services.prompt_compiler import INTERIOR_WEATHER_RULE, location_is_interior
+
 # muse2api accepts at most four reference images per image request.
 MAX_REFERENCE_IMAGES = 4
 REFERENCE_ENTRY_TYPES = frozenset({"character", "location", "prop"})
@@ -127,6 +129,11 @@ def shot_first_frame_prompt(shot: Any, entries: Mapping[str, Any], style: Any | 
         lighting = _clean((location.mutable_attributes or {}).get("lighting_rule"))
         if lighting:
             lines.append(f"Lighting: {lighting}.")
+        if location_is_interior(
+            location.display_name, location.immutable_traits,
+            (location.mutable_attributes or {}).get("space"),
+        ):
+            lines.append(INTERIOR_WEATHER_RULE)
     for code in shot.prop_codes or []:
         prop = _entry_for(code, entries)
         if prop is not None:

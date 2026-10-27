@@ -14,6 +14,9 @@ from muse_orchestrator.services.prompt_compiler import (
     LocationLock,
     PromptCompiler,
     StyleBibleLock,
+    INTERIOR_NEGATIVE,
+    INTERIOR_WEATHER_RULE,
+    location_is_interior,
 )
 from muse_orchestrator.services.script_parser import ScriptAnalyzerService
 from tests.test_m2_pipeline import client  # noqa: F401 - pytest fixture
@@ -165,3 +168,30 @@ def test_parser_scene_facts_never_contain_invented_phrases(script: str) -> None:
     blob = repr((proposal.scenes, proposal.locations))
     for text in INVENTED:
         assert text not in blob
+
+
+def test_indoor_locations_keep_the_storm_outside_the_windows() -> None:
+    indoor = _compile(LocationLock("loc_room", "Main living room", "fireplace on the right", "", "night",
+                                   interior=True))
+    assert INTERIOR_WEATHER_RULE in indoor.prompt_final
+    assert INTERIOR_NEGATIVE in indoor.negative_prompt
+    outdoor = _compile(LocationLock("loc_room", "Manor exterior", "iron gate", "", "night"))
+    assert INTERIOR_WEATHER_RULE not in outdoor.prompt_final
+    assert INTERIOR_NEGATIVE not in outdoor.negative_prompt
+
+
+@pytest.mark.parametrize(
+    ("name", "anchors", "space", "expected"),
+    [
+        ("Moonlight Manor exterior", "gothic iron gate in front", None, False),
+        ("Main living room", "wooden floor", None, True),
+        ("Second-floor hallway", "", None, True),
+        ("Closed-room library", "", None, True),
+        ("Old pier", "a small study desk on the boardwalk", None, True),
+        ("Main living room", "", "exterior", False),
+        ("Garden", "", "interior", True),
+        ("Snow forest", "", None, False),
+    ],
+)
+def test_interior_is_set_explicitly_or_inferred(name, anchors, space, expected) -> None:
+    assert location_is_interior(name, anchors, space) is expected
