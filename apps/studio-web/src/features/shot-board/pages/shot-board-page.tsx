@@ -1,5 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Focus, ImagePlus, LayoutGrid, LoaderCircle, RotateCcw, Rocket } from "lucide-react";
+import {
+  Focus,
+  ImagePlus,
+  LayoutGrid,
+  LoaderCircle,
+  MessageCircleQuestion,
+  RotateCcw,
+  Rocket,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FrameAmbient } from "@/components/shared/ambient-backdrop";
@@ -179,6 +187,13 @@ export function ShotBoardPage({
   const storyBible = useStoryBible(projectId);
   const entities = useMemo(
     () => new Map((storyBible.data ?? []).map((entry) => [entry.code_name, entry])),
+    [storyBible.data],
+  );
+  const characterOptions = useMemo(
+    () =>
+      (storyBible.data ?? [])
+        .filter((entry) => entry.entry_type === "character")
+        .map((entry) => ({ code: entry.code_name, name: entry.display_name || entry.code_name })),
     [storyBible.data],
   );
   const locationNames = useMemo(
@@ -504,6 +519,7 @@ export function ShotBoardPage({
       <ShotEditPanel
         key={shot.id}
         shot={shot}
+        characters={characterOptions}
         shots={shots}
         isSaving={updateMutation.isPending && updateShotId === shot.id}
         fieldErrors={
@@ -772,6 +788,8 @@ export function ShotBoardPage({
                   pendingFrames={frameActivity.pendingByShot}
                   locationNames={locationNames}
                 />
+                {/* Room for the floating dock, so it never covers the last row of cards. */}
+                <div aria-hidden="true" className="h-28 sm:h-20" />
                 <div className="glass fixed bottom-5 left-1/2 z-20 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl py-2.5 pr-2.5 pl-5">
                   <span className="text-sm text-muted-foreground">
                     {t("board.dock", { count: withoutTake, blocked: blockedCount })}
@@ -795,13 +813,24 @@ export function ShotBoardPage({
                   <Button
                     type="button"
                     variant="outline"
-                    className="rounded-full"
+                    className={cn(
+                      "rounded-full",
+                      (frameActivity.batch?.waiting.length ?? 0) > 0 &&
+                        "border-warning/50 text-warning",
+                    )}
                     aria-haspopup="dialog"
                     onClick={() => setFirstFrameBatchOpen(true)}
                     data-testid="first-frame-batch-open"
                   >
-                    {frameActivity.anyActive &&
-                    !(frameActivity.batch && frameActivity.batch.active > 0) ? (
+                    {(frameActivity.batch?.waiting.length ?? 0) > 0 ? (
+                      <>
+                        <MessageCircleQuestion aria-hidden="true" />
+                        {t("firstFrameBatch.dockAsking", {
+                          count: frameActivity.batch!.waiting.length,
+                        })}
+                      </>
+                    ) : frameActivity.anyActive &&
+                      !(frameActivity.batch && frameActivity.batch.active > 0) ? (
                       <>
                         <LoaderCircle className="animate-spin" aria-hidden="true" />
                         {t("firstFrameBatch.dockPending", {

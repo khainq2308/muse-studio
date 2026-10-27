@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { QueueTask } from "@/entities/task/state";
+import type { ReferenceImageJob } from "@/entities/reference-image/state";
 import {
   attentionCount,
   blockReason,
+  imageQuestionAttention,
   connectionAttention,
   projectAttention,
   type AttentionShot,
@@ -138,5 +140,27 @@ describe("projectAttention", () => {
   it("counts questions outside the newest tasks it reads", () => {
     const { items } = projectAttention([], page([task("s1", "awaiting_input")], 3));
     expect(items[1]).toEqual({ kind: "more_questions", count: 2 });
+  });
+
+  it("lists image questions per place they are answered and counts each image", () => {
+    const asking = (target: "shot_first_frame" | "bible_entry") =>
+      ({
+        target_kind: target,
+        state: "awaiting_input",
+        stale: false,
+        question: { kind: "question", text: "?", options: [] },
+      }) as unknown as ReferenceImageJob;
+    const items = imageQuestionAttention([
+      asking("shot_first_frame"),
+      asking("shot_first_frame"),
+      asking("bible_entry"),
+      { ...asking("shot_first_frame"), stale: true },
+      { ...asking("shot_first_frame"), state: "running", question: null },
+    ]);
+    expect(items).toEqual([
+      { kind: "image_questions", count: 2, target: "shot_first_frame" },
+      { kind: "image_questions", count: 1, target: "bible_entry" },
+    ]);
+    expect(attentionCount(items)).toBe(3);
   });
 });

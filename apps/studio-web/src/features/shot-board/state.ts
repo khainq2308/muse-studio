@@ -30,7 +30,10 @@ export type ShotEditField =
   | "composition"
   | "continuity_mode"
   | "previous_shot_id"
-  | "approval_state";
+  | "approval_state"
+  | "subject_codes"
+  | "audio_notes"
+  | "shot_negative_prompt";
 
 export const SHOT_APPROVAL_STATES = [
   "draft",
@@ -143,6 +146,10 @@ export const SHOT_LIMITS = {
   actionMaxChars: 4_000,
   /** `action_start`/`action_end`: the longest value the script parser stores (one line). */
   actionBoundaryMaxChars: 10_000,
+  /** `subject_codes`: characters in the shot. */
+  maxSubjects: 32,
+  /** `audio_notes`, `shot_negative_prompt` (MuseFlow v2 fields). */
+  notesMaxChars: 10_000,
 } as const;
 
 /** Lint codes about the action handoff between adjacent shots (ADR-010 boundaries). */
@@ -170,6 +177,10 @@ export interface ShotEditValues {
   /** Empty string means "no previous shot" (sent as null). */
   previous_shot_id: string;
   approval_state: ShotApprovalState;
+  /** Story Bible character codes in the shot, in the order they were picked. */
+  subject_codes: string[];
+  audio_notes: string;
+  shot_negative_prompt: string;
 }
 
 export function shotEditDefaults(shot: ProjectShot): ShotEditValues {
@@ -186,6 +197,9 @@ export function shotEditDefaults(shot: ProjectShot): ShotEditValues {
       : "standard",
     previous_shot_id: shot.previous_shot_id ?? "",
     approval_state: shot.approval_state,
+    subject_codes: [...(shot.subject_codes ?? [])],
+    audio_notes: shot.audio_notes ?? "",
+    shot_negative_prompt: shot.shot_negative_prompt ?? "",
   };
 }
 
@@ -216,6 +230,14 @@ export function buildShotUpdate(shot: ProjectShot, values: ShotEditValues): Shot
   const previousShotId = values.previous_shot_id || null;
   if (previousShotId !== shot.previous_shot_id) update.previous_shot_id = previousShotId;
   if (values.approval_state !== shot.approval_state) update.approval_state = values.approval_state;
+  const subjects = values.subject_codes;
+  if (subjects.join("\n") !== (shot.subject_codes ?? []).join("\n")) {
+    update.subject_codes = subjects;
+  }
+  const audioNotes = values.audio_notes.trim();
+  if (audioNotes !== (shot.audio_notes ?? "").trim()) update.audio_notes = audioNotes;
+  const negative = values.shot_negative_prompt.trim();
+  if (negative !== (shot.shot_negative_prompt ?? "").trim()) update.shot_negative_prompt = negative;
   return update;
 }
 
@@ -244,6 +266,9 @@ const SHOT_EDIT_FIELDS: readonly ShotEditField[] = [
   "continuity_mode",
   "previous_shot_id",
   "approval_state",
+  "subject_codes",
+  "audio_notes",
+  "shot_negative_prompt",
 ];
 
 function isShotEditField(value: unknown): value is ShotEditField {

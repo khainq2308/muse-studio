@@ -533,6 +533,19 @@ class Muse2ApiAdapter(VideoProvider):
         value = capabilities.get("video_first_frame") if isinstance(capabilities, dict) else None
         return value if isinstance(value, bool) else None
 
+    async def gateway_account_count(self) -> int | None:
+        """Accounts the gateway can render with (``/readyz`` ``accounts.total``); None if unknown.
+
+        A connection's ``max_concurrency`` above this only queues work inside the gateway.
+        """
+        try:
+            data = await self._request_json("GET", f"{self.base_url}/readyz", headers=self._headers())
+        except ProviderFailure:
+            return None
+        accounts = data.get("accounts")
+        total = accounts.get("total") if isinstance(accounts, dict) else None
+        return total if isinstance(total, int) and not isinstance(total, bool) and total >= 0 else None
+
     async def list_models(self) -> list[ModelCapability]:
         payload = await self._request_json("GET", f"{self.base_url}/v1/models", headers=self._headers())
         items = payload.get("data", [])

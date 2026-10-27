@@ -26,6 +26,20 @@ class ProjectCreateIn(BaseModel):
     output_profile: str = Field(default="1080p_h264", min_length=1, max_length=64)
 
 
+class ProjectUpdateIn(BaseModel):
+    """Project settings to change; omitted fields keep their value."""
+
+    model_config = {"extra": "forbid"}
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
+    aspect_ratio: str | None = Field(default=None, pattern=r"^(16:9|9:16|1:1|21:9)$")
+    fps: int | None = Field(default=None, ge=12, le=60)
+    style_preset: str | None = Field(default=None, min_length=1, max_length=128)
+    language: str | None = Field(default=None, min_length=1, max_length=16)
+    output_profile: str | None = Field(default=None, min_length=1, max_length=64)
+
+
 class ProjectOut(BaseModel):
     id: str
     name: str
@@ -110,6 +124,20 @@ async def create_project(
     actor: str = Depends(verify_single_admin),
 ) -> ProjectOut:
     project = await service.create_project(payload.model_dump(), actor)
+    return _project_out(project)
+
+
+@router.patch("/{project_id}", response_model=ProjectOut)
+async def update_project(
+    project_id: str,
+    payload: ProjectUpdateIn,
+    service: ProjectService = Depends(get_project_service),
+    actor: str = Depends(verify_single_admin),
+) -> ProjectOut:
+    """Change the project's name, description, aspect ratio, frame rate, style, language or
+    output profile. Takes already rendered keep their shape; new settings apply to what is
+    generated and exported next."""
+    project = await service.update_project(project_id, payload.model_dump(exclude_unset=True), actor)
     return _project_out(project)
 
 

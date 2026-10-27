@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Calendar, Copy, CopyPlus, History, LoaderCircle } from "lucide-react";
+import { Calendar, Copy, CopyPlus, History, LoaderCircle, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/shared/page-header";
@@ -7,6 +7,7 @@ import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import { useDuplicateProject, useProjects, type ProjectDuplicate } from "@/entities/project/api";
 import { useProjectRevisions } from "@/features/projects/api";
+import { ProjectProfileForm } from "@/features/projects/components/project-profile-form";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
 import { formatDateTime } from "@/lib/i18n/formatters";
 import { useSessionStore } from "@/lib/stores/session-store";
@@ -24,6 +25,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
   const duplicateMutation = useDuplicateProject();
   const [duplicated, setDuplicated] = useState<ProjectDuplicate | null>(null);
   const [pendingMode, setPendingMode] = useState<"settings" | "content" | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const currentProject = projectsQuery.data?.find((item) => item.id === projectId);
   const revisions = revisionsQuery.data ?? [];
@@ -130,11 +132,29 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
         </p>
       )}
 
-      {currentProject && (
+      {currentProject && editing && (
         <section
           aria-label={t("settings.profile.ariaLabel")}
-          className="grid gap-4 rounded-2xl border border-border bg-[var(--glass-strong)] p-5 sm:grid-cols-2 lg:grid-cols-4"
+          className="rounded-2xl border border-border bg-[var(--glass-strong)] p-5"
         >
+          <ProjectProfileForm project={currentProject} onDone={() => setEditing(false)} />
+        </section>
+      )}
+      {currentProject && !editing && (
+        <section
+          aria-label={t("settings.profile.ariaLabel")}
+          className="relative grid gap-4 rounded-2xl border border-border bg-[var(--glass-strong)] p-5 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="absolute top-4 right-4"
+            onClick={() => setEditing(true)}
+          >
+            <Pencil aria-hidden="true" />
+            {t("settings.profile.edit")}
+          </Button>
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
               {t("settings.profile.nameAndId")}

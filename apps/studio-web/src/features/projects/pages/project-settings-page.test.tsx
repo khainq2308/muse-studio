@@ -94,6 +94,9 @@ function stubApi(
         }
         return json(project({ id: "proj_new", name: "Glass Citadel" }), 201);
       }
+      if (method === "PATCH" && url.endsWith("/api/v1/projects/proj_a")) {
+        return json(project(body as Record<string, unknown>));
+      }
       if (url.includes("/revisions")) return json([]);
       if (url.endsWith("/api/v1/projects")) return json([project()]);
       return json([]);
@@ -192,5 +195,28 @@ describe("ProjectSettingsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Không thể nhân bản dự án: Original project not found.",
     );
+  });
+
+  it("edits the profile and sends only the changed settings, warning about existing media", async () => {
+    const calls = stubApi();
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Sửa cài đặt" }));
+    const form = screen.getByTestId("project-profile-form");
+    expect(screen.getByRole("button", { name: "Lưu cài đặt" })).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText("Tỉ lệ khung hình (Aspect ratio)"), "9:16");
+    await user.selectOptions(screen.getByLabelText("Tốc độ khung hình (Frame rate)"), "30");
+    expect(form).toHaveTextContent("giữ tỉ lệ, fps và phong cách cũ");
+    await user.click(screen.getByRole("button", { name: "Lưu cài đặt" }));
+    await vi.waitFor(() =>
+      expect(calls.filter((call) => call.method === "PATCH")).toEqual([
+        {
+          method: "PATCH",
+          url: expect.stringMatching(/\/api\/v1\/projects\/proj_a$/),
+          body: { aspect_ratio: "9:16", fps: 30 },
+        },
+      ]),
+    );
+    expect(await screen.findByRole("button", { name: "Sửa cài đặt" })).toBeInTheDocument();
   });
 });

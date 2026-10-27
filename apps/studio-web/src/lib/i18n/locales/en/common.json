@@ -169,7 +169,11 @@
         "failed": "Failed",
         "poll_timeout": "Timed out",
         "canceled": "Canceled"
-      }
+      },
+      "imageQuestions_one": "The image model is asking you about {{count}} image",
+      "imageQuestions_other": "The image model is asking you about {{count}} images",
+      "imageQuestionsOnBoard": "Answer in the First frames dialog on the storyboard",
+      "imageQuestionsInBible": "Answer in the Story Bible on the Script stage"
     },
     "session": {
       "connected": "Admin session: connected",

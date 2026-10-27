@@ -1,5 +1,13 @@
 import { Columns2, LoaderCircle, Plus, RefreshCw } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { AspectStage } from "@/components/shared/aspect-stage";
 import { QueryState } from "@/components/shared/query-state";
@@ -32,7 +40,7 @@ import {
 } from "@/features/shot-board/takes";
 import { authErrorMessage, isAuthError } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
-import { useMediaAspect } from "@/lib/media/aspect";
+import { aspectRatioValue, useMediaAspect } from "@/lib/media/aspect";
 import { useSessionStore } from "@/lib/stores/session-store";
 import { cn } from "@/lib/utils";
 
@@ -268,7 +276,17 @@ export function ShotTakeReview({
 
       {/* The stage fits the largest frame of the project's ratio (16:9, 9:16, 1:1, 21:9) into this
           box; below lg the box has its own height because the section is content-sized. */}
-      <AspectStage ratio={aspect.ratio} className="h-[min(52dvh,26rem)] w-full lg:h-auto lg:flex-1">
+      {/* Below lg the stage is as tall as the frame needs at the page width (no empty band above
+          and below a wide frame on a phone), capped at 52dvh / 26rem. */}
+      <AspectStage
+        ratio={aspect.ratio}
+        className="h-(--viewer-h) w-full lg:h-auto lg:flex-1"
+        style={
+          {
+            "--viewer-h": `min(52dvh, 26rem, calc((100vw - 2rem) / ${aspectRatioValue(aspect.ratio)}))`,
+          } as CSSProperties
+        }
+      >
         <div
           data-testid="shot-viewer"
           className={cn(

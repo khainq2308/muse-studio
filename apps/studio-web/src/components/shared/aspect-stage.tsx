@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { aspectRatioValue } from "@/lib/media/aspect";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,8 @@ interface AspectStageProps {
   className?: string;
   /** Classes for the frame itself (it is `position: relative`, so overlays can be absolute). */
   stageClassName?: string;
+  /** Inline style of the bounding box (for example a CSS variable its height reads). */
+  style?: CSSProperties;
   children: ReactNode;
 }
 
@@ -22,11 +24,18 @@ interface AspectStageProps {
  * never a definite height competing with the ratio: 9:16, 1:1, 16:9 and 21:9 all fit without
  * bars beyond the exact ratio. Children fill the frame (`size-full`).
  */
-export function AspectStage({ ratio, className, stageClassName, children }: AspectStageProps) {
+export function AspectStage({
+  ratio,
+  className,
+  stageClassName,
+  style,
+  children,
+}: AspectStageProps) {
   const value = aspectRatioValue(ratio);
   return (
     <div
       data-testid="aspect-stage"
+      style={style}
       className={cn(
         "flex min-h-0 min-w-0 items-center justify-center [container-type:size]",
         className,

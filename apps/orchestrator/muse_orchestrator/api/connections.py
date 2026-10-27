@@ -24,6 +24,20 @@ class ConnectionCreateIn(BaseModel):
     enabled: bool = True
 
 
+class ConnectionUpdateIn(BaseModel):
+    """Connection settings to change; omitted fields keep their value. An empty ``api_key``
+    keeps the stored key; the provider type cannot change."""
+
+    model_config = {"extra": "forbid"}
+
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    base_url: str | None = Field(default=None, min_length=4, max_length=512)
+    api_key: str | None = Field(default=None, max_length=4096)
+    timeout_seconds: float | None = Field(default=None, ge=5.0, le=120.0)
+    max_concurrency: int | None = Field(default=None, ge=1, le=20)
+    enabled: bool | None = None
+
+
 class ConnectionOut(BaseModel):
     id: str
     name: str
@@ -84,6 +98,18 @@ async def list_connections(
     service: ConnectionService = Depends(get_connection_service),
 ) -> list[ConnectionOut]:
     return [_to_connection_out(connection) for connection in await service.list_connections()]
+
+
+@router.patch("/{connection_id}", response_model=ConnectionOut)
+async def update_connection(
+    connection_id: str,
+    payload: ConnectionUpdateIn,
+    service: ConnectionService = Depends(get_connection_service),
+) -> ConnectionOut:
+    """Change a connection's name, URL, API key, timeout, concurrency or enabled flag. A new URL
+    or key resets the health to ``unknown`` until the connection is tested again."""
+    connection = await service.update_connection(connection_id, payload.model_dump(exclude_unset=True))
+    return _to_connection_out(connection)
 
 
 @router.post("/{connection_id}/test", response_model=ConnectionOut)

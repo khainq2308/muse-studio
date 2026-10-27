@@ -7,6 +7,7 @@ import type { QueueTask } from "@/entities/task/state";
 const mocks = vi.hoisted(() => ({
   tasks: vi.fn(),
   shots: vi.fn(),
+  images: vi.fn(() => ({ data: undefined as unknown })),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -36,7 +37,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/entities/task/api", () => ({ useRecentProjectTasks: mocks.tasks }));
 vi.mock("@/entities/shot/api", () => ({ useProjectShots: mocks.shots }));
 vi.mock("@/entities/reference-image/api", () => ({
-  useReferenceImageJobList: () => ({ data: undefined }),
+  useReferenceImageJobList: mocks.images,
 }));
 
 import { QueueControl } from "@/app/shell/queue-control";
@@ -168,5 +169,33 @@ describe("QueueControl", () => {
     expect(screen.getByTestId("queue-pill")).toHaveAttribute("aria-current", "page");
     rerender(<QueueControl projectId="p1" current={false} />);
     expect(screen.getByTestId("queue-pill")).not.toHaveAttribute("aria-current");
+  });
+
+  it("counts an image model's question as needing the operator and links to the storyboard", async () => {
+    mocks.tasks.mockReturnValue(tasksResult({}));
+    mocks.images.mockReturnValue({
+      data: {
+        items: [
+          {
+            id: "rij_1",
+            target_kind: "shot_first_frame",
+            state: "awaiting_input",
+            stale: false,
+            question: { kind: "question", text: "Wider?", options: [] },
+          },
+          { id: "rij_2", target_kind: "shot_first_frame", state: "queued", stale: false },
+        ],
+      },
+    });
+    render(<QueueControl projectId="p1" current={false} />);
+    expect(screen.getByTestId("queue-pill")).toHaveAccessibleName(
+      "Mở hàng đợi sinh media: 1 cần phản hồi, 1 đang chạy",
+    );
+    const { drawer } = await openDrawer();
+    const link = within(drawer).getByTestId("queue-image-questions");
+    expect(link).toHaveTextContent("Model ảnh đang hỏi bạn về 1 ảnh");
+    expect(link).toHaveAttribute("href", "/projects/p1/shot-board");
+    expect(link).toHaveAttribute("data-search", JSON.stringify({ layout: "board" }));
+    mocks.images.mockReturnValue({ data: undefined });
   });
 });

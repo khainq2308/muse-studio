@@ -133,6 +133,13 @@
     "moreQuestions": {
       "title_one": "Thêm {{count}} câu hỏi trong hàng đợi",
       "title_other": "Thêm {{count}} câu hỏi trong hàng đợi"
+    },
+    "imageQuestions": {
+      "shot_first_frame_one": "Model ảnh đang hỏi về {{count}} khung đầu",
+      "shot_first_frame_other": "Model ảnh đang hỏi về {{count}} khung đầu",
+      "bible_entry_one": "Model ảnh đang hỏi về {{count}} ảnh tham chiếu",
+      "bible_entry_other": "Model ảnh đang hỏi về {{count}} ảnh tham chiếu",
+      "detail": "Trả lời để loạt ảnh chạy tiếp · không tốn thêm lượt ảnh"
     }
   },
   "projects": {

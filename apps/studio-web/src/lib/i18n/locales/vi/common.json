@@ -161,7 +161,11 @@
         "failed": "Thất bại",
         "poll_timeout": "Hết thời gian",
         "canceled": "Đã hủy"
-      }
+      },
+      "imageQuestions_one": "Model ảnh đang hỏi bạn về {{count}} ảnh",
+      "imageQuestions_other": "Model ảnh đang hỏi bạn về {{count}} ảnh",
+      "imageQuestionsOnBoard": "Trả lời trong hộp thoại Tạo khung đầu ở Storyboard",
+      "imageQuestionsInBible": "Trả lời trong Story Bible ở stage Kịch bản"
     },
     "session": {
       "connected": "Phiên quản trị: đã kết nối",

@@ -164,6 +164,37 @@ class ProjectService:
     async def list_projects(self) -> list[tuple[Project, int]]:
         return await self.repository.list_projects_with_asset_counts()
 
+    async def update_project(self, project_id: str, values: dict[str, Any], actor: str) -> Project:
+        """Change a project's settings; only the given fields change.
+
+        Existing takes and frames keep the shape they were rendered with; a new aspect ratio,
+        frame rate or style applies to what is generated and exported next.
+        """
+        project = await self.repository.get_project(project_id)
+        if project is None:
+            raise ApplicationError(404, "Project not found.")
+        changed: dict[str, Any] = {}
+        if "name" in values:
+            name = str(values["name"] or "").strip()
+            if not name:
+                raise ApplicationError(422, "Project name cannot be blank.")
+            values = {**values, "name": name}
+        for field in ("name", "description", "aspect_ratio", "fps", "style_preset", "language", "output_profile"):
+            if field in values and values[field] is not None and getattr(project, field) != values[field]:
+                changed[field] = {"from": getattr(project, field), "to": values[field]}
+                setattr(project, field, values[field])
+        if not changed:
+            return project
+        audit = AuditEvent(
+            id=f"aud_{uuid.uuid4().hex[:10]}",
+            actor=actor,
+            action="project.update",
+            target_type="project",
+            target_id=project_id,
+            details_redacted={"changed": changed},
+        )
+        return await self.repository.save_project(project, audit)
+
     async def duplicate_project(
         self,
         project_id: str,
@@ -209,6 +240,14 @@ class ProjectService:
         if await self.repository.get_project(project_id) is None:
             raise ApplicationError(404, "Project không tồn tại.")
         return await self.repository.list_project_revisions(project_id)
+
+
+async def _gateway_accounts(provider: Any, healthy: bool) -> int | None:
+    """Accounts behind a muse2api gateway (``/readyz``); None for other providers or if unknown."""
+    probe = getattr(provider, "gateway_account_count", None)
+    if not healthy or probe is None or isinstance(provider, MockVideoProvider):
+        return None
+    return await probe()
 
 
 async def _video_first_frame_status(provider: Any, healthy: bool) -> str:
@@ -278,6 +317,42 @@ class ConnectionService:
     async def list_connections(self) -> list[ProviderConnection]:
         return await self.repository.list_connections()
 
+    async def update_connection(self, connection_id: str, values: dict[str, Any]) -> ProviderConnection:
+        """Change a connection's settings; only the given fields change.
+
+        A new base URL or API key puts the health back to ``unknown`` until the next test. The
+        provider type cannot change (tasks and accounts depend on it). An empty ``api_key``
+        keeps the stored key.
+        """
+        connection = await self.repository.get_connection(connection_id)
+        if connection is None:
+            raise ApplicationError(404, "Không tìm thấy Connection Profile.")
+        if "name" in values:
+            name = str(values["name"] or "").strip()
+            if not name:
+                raise ApplicationError(422, "Connection name cannot be blank.")
+            for existing in await self.repository.list_connections():
+                if existing.id != connection.id and existing.name.lower() == name.lower():
+                    raise ApplicationError(409, f"Connection '{name}' already exists.")
+            connection.name = name
+        reprobe = False
+        if "base_url" in values and values["base_url"] is not None:
+            base_url = validate_provider_base_url(str(values["base_url"]))
+            reprobe = reprobe or base_url != connection.base_url
+            connection.base_url = base_url
+        api_key = values.get("api_key")
+        if api_key:
+            connection.encrypted_api_key = self.secret_vault.encrypt(api_key)
+            connection.api_key_masked = self.secret_vault.mask(api_key)
+            reprobe = True
+        for field in ("timeout_seconds", "max_concurrency", "enabled"):
+            if field in values and values[field] is not None:
+                setattr(connection, field, values[field])
+        if reprobe:
+            connection.health_state = ConnectionHealthState.UNKNOWN
+            connection.last_error_redacted = None
+        return await self.repository.save_connection(connection)
+
     async def test_connection(self, connection_id: str) -> ProviderConnection:
         connection = await self.repository.get_connection(connection_id)
         if connection is None:
@@ -342,6 +417,9 @@ class ConnectionService:
             "account_count": len(accounts),
             "quota_lookup": "unsupported",
             "video_first_frame": await _video_first_frame_status(provider, health.healthy),
+            # Accounts behind the gateway; the Connections page warns when max_concurrency
+            # is higher (the extra slots only queue inside the gateway).
+            "gateway_accounts": await _gateway_accounts(provider, health.healthy),
         }
         return await self.repository.save_connection(connection)
 

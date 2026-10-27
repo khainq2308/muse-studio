@@ -259,6 +259,28 @@ function AttentionRow({ projectId, item }: { projectId: string | null; item: Att
           <Dot tone={item.kind === "needs_take" ? "warn" : "bad"} />
         </Link>
       );
+    case "image_questions":
+      if (!projectId) return null;
+      return (
+        <Link
+          to="/projects/$projectId/$module"
+          params={{
+            projectId,
+            module: item.target === "shot_first_frame" ? "shot-board" : "script-studio",
+          }}
+          search={item.target === "shot_first_frame" ? { layout: "board" } : { view: "script" }}
+          className={ROW}
+        >
+          <IconWell>
+            <MessageCircleQuestion className="size-5 text-warning" aria-hidden="true" />
+          </IconWell>
+          <RowText
+            title={t(`inbox.imageQuestions.${item.target}`, { count: item.count })}
+            detail={t("inbox.imageQuestions.detail")}
+          />
+          <Dot tone="warn" />
+        </Link>
+      );
     case "needs_takes":
       if (!projectId) return null;
       return (

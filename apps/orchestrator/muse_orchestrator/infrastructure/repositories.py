@@ -726,6 +726,14 @@ class StudioRepository:
         counts = {project_id: count for project_id, count in counts_result.all()}
         return [(project, int(counts.get(project.id, 0))) for project in projects]
 
+    async def save_project(self, project: Project, audit_event: AuditEvent | None = None) -> Project:
+        self.session.add(project)
+        if audit_event is not None:
+            self.session.add(audit_event)
+        await self.session.commit()
+        await self.session.refresh(project)
+        return project
+
     async def get_project(self, project_id: str) -> Project | None:
         return await self.session.get(Project, project_id)
 

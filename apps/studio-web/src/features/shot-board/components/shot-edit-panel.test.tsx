@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShotEditPanel } from "@/features/shot-board/components/shot-edit-panel";
@@ -53,6 +53,34 @@ describe("ShotEditPanel", () => {
       duration_seconds: 6.5,
       continuity_mode: "frame_chain",
       previous_shot_id: "shot-1",
+    });
+  });
+
+  it("picks the shot's characters from the Story Bible and saves audio and negative notes", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderPanel({
+      shot: makeShot({ subject_codes: ["char_conan", "char_unlisted"] }),
+      characters: [
+        { code: "char_conan", name: "Conan Edogawa" },
+        { code: "char_ran", name: "Ran Mori" },
+      ],
+    });
+    const subjects = screen.getByTestId("edit-subjects");
+    expect(within(subjects).getByRole("checkbox", { name: "Conan Edogawa" })).toBeChecked();
+    // A code the Story Bible does not list stays on the shot.
+    expect(within(subjects).getByRole("checkbox", { name: "char_unlisted" })).toBeChecked();
+
+    await user.click(within(subjects).getByRole("checkbox", { name: "Conan Edogawa" }));
+    await user.click(within(subjects).getByRole("checkbox", { name: "Ran Mori" }));
+    await user.type(screen.getByLabelText("Âm thanh trong shot"), "Tiếng mưa");
+    await user.type(screen.getByLabelText("Negative prompt riêng của shot"), "extra fingers");
+    await user.click(screen.getByRole("button", { name: "Lưu shot" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith({
+      subject_codes: ["char_unlisted", "char_ran"],
+      audio_notes: "Tiếng mưa",
+      shot_negative_prompt: "extra fingers",
     });
   });
 

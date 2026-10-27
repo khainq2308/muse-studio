@@ -421,7 +421,12 @@
     "actionStart": "Bắt đầu hành động",
     "actionEnd": "Kết thúc hành động",
     "previousActionEnd": "{{label}} kết thúc ở: {{value}}",
-    "boundaryHint": "Mô tả khung hình lúc shot bắt đầu và lúc kết thúc để các shot nối tiếp nhau mạch lạc. Nội dung cụ thể được đưa vào prompt; để trống thì bỏ qua."
+    "boundaryHint": "Mô tả khung hình lúc shot bắt đầu và lúc kết thúc để các shot nối tiếp nhau mạch lạc. Nội dung cụ thể được đưa vào prompt; để trống thì bỏ qua.",
+    "subjects": "Nhân vật trong shot",
+    "noCharacters": "Story Bible chưa có nhân vật nào.",
+    "subjectsHint": "Bấm để thêm hoặc bỏ. Nhân vật được khoá ngoại hình trong prompt và lấy ảnh tham chiếu cho khung đầu.",
+    "audioNotes": "Âm thanh trong shot",
+    "negative": "Negative prompt riêng của shot"
   },
   "states": {
     "approval": {
@@ -462,7 +467,10 @@
     "compositionNotBlank": "Bố cục không được để trống.",
     "compositionMaxChars": "Bố cục tối đa {{max}} ký tự.",
     "actionStartMaxChars": "Bắt đầu hành động tối đa {{max}} ký tự.",
-    "actionEndMaxChars": "Kết thúc hành động tối đa {{max}} ký tự."
+    "actionEndMaxChars": "Kết thúc hành động tối đa {{max}} ký tự.",
+    "subjectsMax": "Tối đa {{max}} nhân vật.",
+    "audioNotesMaxChars": "Tối đa {{max}} ký tự.",
+    "negativeMaxChars": "Tối đa {{max}} ký tự."
   },
   "errors": {
     "unknownError": "lỗi không xác định",
@@ -639,7 +647,9 @@
     "dockPending_other": "Đang tạo khung đầu · còn {{count}} ảnh",
     "declined": "model ảnh hỏi lại thay vì vẽ",
     "answered": "đã gửi lại, xem tiến độ ở thanh dưới.",
-    "asking": "model ảnh đang hỏi bạn, loạt ảnh chờ câu trả lời"
+    "asking": "model ảnh đang hỏi bạn, loạt ảnh chờ câu trả lời",
+    "dockAsking_one": "Model ảnh đang hỏi bạn",
+    "dockAsking_other": "Model ảnh đang hỏi bạn ({{count}})"
   },
   "framePending": {
     "running": "Đang vẽ khung đầu…",

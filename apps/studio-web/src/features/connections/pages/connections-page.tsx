@@ -3,10 +3,12 @@ import {
   CheckCircle2,
   KeyRound,
   LoaderCircle,
+  Pencil,
   Plus,
   Server,
   ShieldAlert,
   Trash2,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -16,6 +18,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import {
+  concurrencyExceedsAccounts,
+  gatewayAccounts,
   useConnectionAccounts,
   useConnections,
   useCreateAccount,
@@ -26,6 +30,7 @@ import {
   useUpdateAccount,
   type Connection,
 } from "@/entities/connection/api";
+import { ConnectionEditForm } from "@/features/connections/components/connection-edit-form";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
 import { formatNumber, formatTime } from "@/lib/i18n/formatters";
 import { useSessionStore } from "@/lib/stores/session-store";
@@ -439,6 +444,7 @@ export function ConnectionsPage() {
   const [maxConcurrency, setMaxConcurrency] = useState(2);
   const [timeoutSeconds, setTimeoutSeconds] = useState(30);
   const [testingId, setTestingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<RowError | null>(null);
 
   function closeCreateForm() {
@@ -698,6 +704,20 @@ export function ConnectionsPage() {
                     </p>
                   )}
 
+                  {concurrencyExceedsAccounts(conn) && (
+                    <p
+                      role="note"
+                      className="mt-2 flex items-center gap-1.5 text-xs text-warning"
+                      data-testid={`connection-over-accounts-${conn.id}`}
+                    >
+                      <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                      {t("edit.overAccountsShort", {
+                        max: conn.max_concurrency,
+                        accounts: gatewayAccounts(conn),
+                      })}
+                    </p>
+                  )}
+
                   <div className="mt-3 flex items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">
                       {conn.last_checked_at
@@ -729,7 +749,21 @@ export function ConnectionsPage() {
                       )}
                       {t("list.testAndProbe")}
                     </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={editingId === conn.id}
+                      aria-label={t("edit.editNamed", { name: conn.name })}
+                      onClick={() => setEditingId(editingId === conn.id ? null : conn.id)}
+                    >
+                      <Pencil className="size-3.5" aria-hidden="true" />
+                      {t("edit.edit")}
+                    </Button>
                   </div>
+                  {editingId === conn.id && (
+                    <ConnectionEditForm connection={conn} onDone={() => setEditingId(null)} />
+                  )}
 
                   {connectionError?.id === conn.id && (
                     <p role="alert" className="mt-2 text-xs text-destructive">

@@ -3,7 +3,10 @@ import { ArrowUpRight, ListChecks, LoaderCircle, MessageCircleQuestion } from "l
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useReferenceImageJobList } from "@/entities/reference-image/api";
-import { isReferenceImageJobFinished } from "@/entities/reference-image/state";
+import {
+  isReferenceImageJobFinished,
+  isReferenceImageJobWaiting,
+} from "@/entities/reference-image/state";
 import { digestQueueTasks, queuePillStatus, type QueueDigestGroup } from "@/entities/task/digest";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,11 +43,19 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
   const tasksQuery = useRecentProjectTasks(projectId);
   const imageJobs = useReferenceImageJobList(projectId);
   // Image jobs (first frames, Story Bible references) render on the same gateway account, so
-  // they count as running work too.
+  // they count as running work too; one whose model asked a question needs the operator (a
+  // batch of first frames waits on it).
+  const images = imageJobs.data?.items ?? [];
+  const imageQuestions = images.filter(isReferenceImageJobWaiting);
   const imagesRunning =
-    imageJobs.data?.items?.filter((job) => !isReferenceImageJobFinished(job)).length ?? 0;
+    images.filter((job) => !isReferenceImageJobFinished(job)).length - imageQuestions.length;
+  const frameQuestions = imageQuestions.filter((job) => job.target_kind === "shot_first_frame");
   const videoStatus = queuePillStatus(tasksQuery.data);
-  const status = { ...videoStatus, running: videoStatus.running + imagesRunning };
+  const status = {
+    ...videoStatus,
+    running: videoStatus.running + imagesRunning,
+    needsInput: videoStatus.needsInput + imageQuestions.length,
+  };
 
   const counts = [
     status.needsInput > 0 && t("shell.queue.needsInput", { count: status.needsInput }),
@@ -88,6 +99,31 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
           <SheetDescription>{t("shell.queue.description")}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {imageQuestions.length > 0 && (
+            <Link
+              to="/projects/$projectId/$module"
+              params={{
+                projectId,
+                module: frameQuestions.length > 0 ? "shot-board" : "script-studio",
+              }}
+              search={frameQuestions.length > 0 ? { layout: "board" } : { view: "script" }}
+              onClick={() => setOpen(false)}
+              data-testid="queue-image-questions"
+              className="mb-3 flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm text-foreground transition-colors hover:bg-warning/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <MessageCircleQuestion className="size-4 shrink-0 text-warning" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="block font-medium">
+                  {t("shell.queue.imageQuestions", { count: imageQuestions.length })}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {frameQuestions.length > 0
+                    ? t("shell.queue.imageQuestionsOnBoard")
+                    : t("shell.queue.imageQuestionsInBible")}
+                </span>
+              </span>
+            </Link>
+          )}
           {tasksQuery.isPending ? (
             <p role="status" className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />

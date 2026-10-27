@@ -429,7 +429,12 @@
     "actionStart": "Action start",
     "actionEnd": "Action end",
     "previousActionEnd": "{{label}} ends with: {{value}}",
-    "boundaryHint": "Describe the frame at the start and at the end of the shot so consecutive shots hand over cleanly. Specific text goes into the prompt; leave empty to skip."
+    "boundaryHint": "Describe the frame at the start and at the end of the shot so consecutive shots hand over cleanly. Specific text goes into the prompt; leave empty to skip.",
+    "subjects": "Characters in the shot",
+    "noCharacters": "The Story Bible has no characters yet.",
+    "subjectsHint": "Click to add or remove. Characters get their locked look in the prompt and their reference images for the first frame.",
+    "audioNotes": "Audio in the shot",
+    "negative": "Shot negative prompt"
   },
   "states": {
     "approval": {
@@ -470,7 +475,10 @@
     "compositionNotBlank": "Composition must not be blank.",
     "compositionMaxChars": "Composition must be at most {{max}} characters.",
     "actionStartMaxChars": "Action start must be at most {{max}} characters.",
-    "actionEndMaxChars": "Action end must be at most {{max}} characters."
+    "actionEndMaxChars": "Action end must be at most {{max}} characters.",
+    "subjectsMax": "At most {{max}} characters.",
+    "audioNotesMaxChars": "At most {{max}} characters.",
+    "negativeMaxChars": "At most {{max}} characters."
   },
   "errors": {
     "unknownError": "unknown error",
@@ -649,7 +657,9 @@
     "dockPending_other": "Rendering first frames · {{count}} left",
     "declined": "the image model asked instead of rendering",
     "answered": "sent again; follow it in the dock.",
-    "asking": "the image model is asking you; the batch waits for your answer"
+    "asking": "the image model is asking you; the batch waits for your answer",
+    "dockAsking_one": "The image model is asking you",
+    "dockAsking_other": "The image model is asking you ({{count}})"
   },
   "framePending": {
     "running": "Rendering first frame…",

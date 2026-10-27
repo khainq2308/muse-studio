@@ -57,7 +57,11 @@
       "stateAndAssets": "State & Assets",
       "revisionNum": "Revision #{{number}}",
       "assetCount_one": "{{count}} registered media asset",
-      "assetCount_other": "{{count}} registered media assets"
+      "assetCount_other": "{{count}} registered media assets",
+      "edit": "Edit settings",
+      "save": "Save settings",
+      "cancel": "Cancel",
+      "shapeChangeNote": "Takes, first frames and reference images already made keep their old ratio, frame rate and style. The new settings apply to what is generated and exported from now on."
     },
     "revisions": {
       "ariaLabel": "Revision history",
@@ -76,6 +80,7 @@
   },
   "actions": {
     "createProject": "create project",
-    "duplicateProject": "duplicate project"
+    "duplicateProject": "duplicate project",
+    "updateProject": "update the project settings"
   }
 }

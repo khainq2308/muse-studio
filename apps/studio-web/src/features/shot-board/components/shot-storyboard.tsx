@@ -267,7 +267,7 @@ export function ShotStoryboard({
                         >
                           {shot.title.trim() || shotLabel(shot)}
                         </span>
-                        <span className="mt-1 flex min-w-0 items-center font-mono text-xs text-white/70">
+                        <span className="mt-1 flex min-w-0 items-center text-xs text-white/75 tabular-nums">
                           <span
                             aria-hidden="true"
                             className={cn(

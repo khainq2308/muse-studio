@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { apiGet, apiPost } from "@/lib/api/client";
+import { apiGet, apiPatch, apiPost, type ApiJsonResponse } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
 import type { components } from "@/lib/api/schema";
 import { useSessionStore } from "@/lib/stores/session-store";
@@ -8,6 +8,27 @@ import { useSessionStore } from "@/lib/stores/session-store";
 export type Project = components["schemas"]["ProjectOut"];
 export type ProjectCreateRequest = components["schemas"]["ProjectCreateIn"];
 export type ProjectDuplicate = components["schemas"]["ProjectDuplicateOut"];
+export type ProjectUpdateRequest = components["schemas"]["ProjectUpdateIn"];
+
+const PROJECT_PATCH_PATH = "/api/v1/projects/{project_id}";
+
+/**
+ * Change a project's settings (`PATCH /api/v1/projects/{project_id}`, changed fields only).
+ * Refreshes the project list, which every page reads the project from.
+ */
+export function useUpdateProject(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: queryKeys.projectActions(sessionVersion),
+    mutationFn: (request: ProjectUpdateRequest) =>
+      apiPatch<ApiJsonResponse<typeof PROJECT_PATCH_PATH, "patch">>(PROJECT_PATCH_PATH, request, {
+        pathParams: { project_id: projectId },
+      }),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects(sessionVersion) }),
+  });
+}
 
 export function useProjects() {
   const sessionVersion = useSessionStore((state) => state.sessionVersion);
