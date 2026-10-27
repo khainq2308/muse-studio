@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useConnections } from "@/entities/connection/api";
 import { useStartShotFirstFrameImage } from "@/entities/reference-image/api";
 import {
+  isReferenceImageJobRetrying,
   DEFAULT_IMAGE_MODEL,
   withDirectorNote,
   type ReferenceImageJob,
@@ -265,6 +266,18 @@ export function FirstFrameBatchDialog({
                   {t("firstFrameBatch.refresh")}
                 </Button>
               </p>
+            )}
+            {shown.jobs.some(isReferenceImageJobRetrying) && (
+              <ul className="space-y-1.5 text-xs" data-testid="first-frame-batch-retrying">
+                {shown.jobs.filter(isReferenceImageJobRetrying).map((job) => (
+                  <li key={job.id} className="space-y-0.5">
+                    <p className="font-medium">
+                      {shotTitle(job.target_id)} · {t("firstFrameBatch.retrying")}
+                    </p>
+                    <p className="line-clamp-3 text-muted-foreground">{job.question?.text}</p>
+                  </li>
+                ))}
+              </ul>
             )}
             {shown.waiting.length > 0 && (
               <ul className="space-y-2 text-xs" data-testid="first-frame-batch-waiting">

@@ -649,7 +649,8 @@
     "answered": "đã gửi lại, xem tiến độ ở thanh dưới.",
     "asking": "model ảnh đang hỏi bạn, loạt ảnh chờ câu trả lời",
     "dockAsking_one": "Model ảnh đang hỏi bạn",
-    "dockAsking_other": "Model ảnh đang hỏi bạn ({{count}})"
+    "dockAsking_other": "Model ảnh đang hỏi bạn ({{count}})",
+    "retrying": "muse.ai đã hỏi lại một lần; Studio tự gửi lại trong cuộc hội thoại mới (chưa cần bạn trả lời)"
   },
   "framePending": {
     "running": "Đang vẽ khung đầu…",

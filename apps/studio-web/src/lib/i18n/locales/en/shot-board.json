@@ -659,7 +659,8 @@
     "answered": "sent again; follow it in the dock.",
     "asking": "the image model is asking you; the batch waits for your answer",
     "dockAsking_one": "The image model is asking you",
-    "dockAsking_other": "The image model is asking you ({{count}})"
+    "dockAsking_other": "The image model is asking you ({{count}})",
+    "retrying": "muse.ai asked once; Studio sent the request again in a new conversation (no answer needed yet)"
   },
   "framePending": {
     "running": "Rendering first frame…",

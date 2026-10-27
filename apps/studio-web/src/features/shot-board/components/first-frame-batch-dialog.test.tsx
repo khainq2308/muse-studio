@@ -272,4 +272,21 @@ describe("FirstFrameBatchDialog", () => {
       ),
     );
   });
+
+  it("says when muse.ai asked once and the request was sent again in a new conversation", () => {
+    stubApi(() => []);
+    renderDialog(
+      batchOf([
+        job("rij_b", "sht_b", {
+          batch_id: "rib_1",
+          state: "running",
+          question: { kind: "question", text: "Try a wider shot?", options: [] },
+        }),
+      ]),
+    );
+    const retrying = screen.getByTestId("first-frame-batch-retrying");
+    expect(retrying).toHaveTextContent("Butler · muse.ai đã hỏi lại một lần");
+    expect(retrying).toHaveTextContent("Try a wider shot?");
+    expect(screen.queryByTestId("first-frame-batch-waiting")).toBeNull();
+  });
 });

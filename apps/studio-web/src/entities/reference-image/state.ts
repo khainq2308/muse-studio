@@ -22,6 +22,16 @@ export function isReferenceImageJobWaiting(job: ReferenceImageJob | undefined): 
   return Boolean(job && job.state === "awaiting_input" && job.question && !job.stale);
 }
 
+/**
+ * The image model asked a first question; the job dropped it and sent the request again in a
+ * new conversation (no answer needed yet). Shown so the question does not vanish silently.
+ */
+export function isReferenceImageJobRetrying(job: ReferenceImageJob | undefined): boolean {
+  return Boolean(
+    job && (job.state === "running" || job.state === "queued") && job.question && !job.stale,
+  );
+}
+
 /** Succeeded, failed, or silent long enough that the worker is gone (`stale`). */
 export function isReferenceImageJobFinished(job: ReferenceImageJob | undefined): boolean {
   return Boolean(job && (job.state === "succeeded" || job.state === "failed" || job.stale));

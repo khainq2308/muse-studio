@@ -586,3 +586,27 @@ def test_queued_jobs_waiting_behind_a_live_batch_are_not_stale() -> None:
     assert ris.stale_job_ids([waiting, job("r", "running", old)], now) == {"q", "r"}
     # A fresh queued job is never stale.
     assert ris.stale_job_ids([job("n", "queued", fresh)], now) == set()
+
+
+async def test_a_dropped_first_question_stays_visible_until_the_image_arrives(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    job_id = await _bible_job(client, pid, cid)
+    seen: list = []
+    provider = FakeImageProvider([{"status": "needs_input", "question": QUESTION}, {"status": "running"}, DONE])
+    original_get = provider.get_task
+
+    async def get_task(task_id):
+        status = await original_get(task_id)
+        async with maker() as session:
+            from muse_orchestrator.models.domain import ReferenceImageJob
+            row = await session.get(ReferenceImageJob, job_id)
+            seen.append((row.state, bool(row.question_json)))
+        return status
+
+    provider.get_task = get_task
+    assert await _run(maker, job_id, provider) == "succeeded"
+    # While the second request renders, the job is running and still shows the first question.
+    assert ("running", True) in seen
+    done = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}")).json()
+    assert done["question"] is None and done["state"] == "succeeded"

@@ -76,8 +76,9 @@ class ReferenceImageJobOut(BaseModel):
     external_task_id: str | None
     result_asset_id: str | None
     error_message: str | None
-    # The provider's question: pending while awaiting_input; on a failed job, the last question
-    # before it failed (its conversation is gone, so only a new job can follow it).
+    # The provider's question: pending while awaiting_input; on a running job, a first question
+    # that was dropped and the request sent again in a new conversation; on a failed job, the
+    # last question before it failed (its conversation is gone, only a new job can follow it).
     question: ProviderQuestionOut | None
     # Queued/running but silent for a while: the worker is gone; start a new job.
     stale: bool

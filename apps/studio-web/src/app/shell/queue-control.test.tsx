@@ -198,4 +198,40 @@ describe("QueueControl", () => {
     expect(link).toHaveAttribute("data-search", JSON.stringify({ layout: "board" }));
     mocks.images.mockReturnValue({ data: undefined });
   });
+
+  it("lists the running first-frame batch in the drawer, with the shot being drawn", async () => {
+    mocks.tasks.mockReturnValue(tasksResult({}));
+    mocks.shots.mockReturnValue({ data: [{ id: "shot-a", sequence_index: 14, title: "Arrival" }] });
+    const frame = (id: string, state: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      target_kind: "shot_first_frame",
+      target_id: `t-${id}`,
+      batch_id: "rib_1",
+      state,
+      stale: false,
+      question: null,
+      ...extra,
+    });
+    mocks.images.mockReturnValue({
+      data: {
+        items: [
+          frame("j3", "queued"),
+          frame("j2", "running", { target_id: "shot-a" }),
+          frame("j1", "succeeded"),
+        ],
+      },
+    });
+    render(<QueueControl projectId="p1" current={false} />);
+    const { drawer } = await openDrawer();
+    const section = within(drawer).getByTestId("queue-image-work");
+    expect(section).toHaveTextContent("Khung đầu: xong 1/3 · 0 lỗi");
+    expect(section).toHaveTextContent("Đang vẽ: Shot 14 · Arrival");
+    expect(within(section).getByRole("link")).toHaveAttribute(
+      "data-search",
+      JSON.stringify({ layout: "board" }),
+    );
+    // No video task: the drawer must not claim the queue is empty.
+    expect(within(drawer).queryByText("Chưa có tác vụ nào trong dự án này.")).toBeNull();
+    mocks.images.mockReturnValue({ data: undefined });
+  });
 });

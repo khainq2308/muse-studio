@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   isReferenceImageJobFinished,
+  isReferenceImageJobRetrying,
   isReferenceImageJobWaiting,
   type ReferenceImageJob,
 } from "@/entities/reference-image/state";
@@ -207,6 +208,17 @@ function JobStatus({
         <CheckCircle2 className="size-3.5" aria-hidden="true" />
         {t("imageGeneration.succeeded")}
       </p>
+    );
+  }
+  if (isReferenceImageJobRetrying(job)) {
+    return (
+      <div role="status" className="space-y-1 text-xs text-muted-foreground">
+        <p className="flex items-center gap-1.5">
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+          {t("imageGeneration.retryingAfterQuestion")}
+        </p>
+        <p className="line-clamp-3 pl-5">{job.question?.text}</p>
+      </div>
     );
   }
   if (job.stale) {

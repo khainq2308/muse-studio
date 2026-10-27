@@ -426,6 +426,7 @@ class ReferenceImageService:
             logger.exception("Reference image job %s failed", job.id)
             return await self._fail(job, f"Unexpected reference image error ({type(exc).__name__}).")
         job.result_asset_id = asset.id
+        job.question_json = None
         job.state = "succeeded"
         job.finished_at = datetime.now(timezone.utc)
         await session.commit()
@@ -533,7 +534,9 @@ class ReferenceImageService:
                     await self._cancel_quietly(provider, task_id)
                     questions += 1
                     logger.info("Image job %s got a question instead of an image; retrying once", job.id)
-                    await self._touch(job)
+                    # Kept on the still-running job so Studio can say muse.ai asked and the
+                    # request went out again, instead of the question vanishing.
+                    await self._mirror(job, "running", _redacted_question(status.question, secrets))
                     break
                 if waited >= POLL_TIMEOUT_SECONDS:
                     await self._cancel_quietly(provider, task_id)
