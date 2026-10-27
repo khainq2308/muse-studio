@@ -304,9 +304,11 @@ describe("ScriptStudioPage", () => {
     await user.click(within(editor).getByRole("button", { name: "Tải lên & gắn vào" }));
 
     expect(await within(editor).findByText(/Đã gắn asset tải lên/)).toBeInTheDocument();
-    expect(within(editor).getByTestId("editor-reference-assets")).toHaveTextContent(
-      "ast_uploaded_1",
-    );
+    expect(
+      within(within(editor).getByTestId("editor-reference-assets")).getByRole("button", {
+        name: /ast_uploaded_1/,
+      }),
+    ).toBeInTheDocument();
 
     await user.click(within(editor).getByRole("button", { name: "Tạo mục" }));
     expect(await within(editor).findByTestId("story-bible-upsert-result")).toHaveTextContent(

@@ -198,7 +198,8 @@
       "generateReferenceTitle": "Generate a reference image of {{name}}",
       "generateReferenceSummary": "The image model draws {{name}} from the look, outfit and style locked in the Story Bible. The image is attached to this entry right away; shots with {{name}} use it through their first-frame image.",
       "generateReferenceAction": "generate a reference image",
-      "generateReferenceUnsaved": "Save this entry before generating a reference image."
+      "generateReferenceUnsaved": "Save this entry before generating a reference image.",
+      "advanced": "Advanced: entry type and code"
     }
   },
   "validation": {
@@ -258,7 +259,8 @@
     "emptyDescription": "Import a script to break it into scenes, shots and Story Bible entries.",
     "emptyWithDraft": "Draft v{{version}} is saved but not applied. Open the import desk to apply it.",
     "scriptApplied": "Script applied",
-    "everApplied": "Applied before"
+    "everApplied": "Applied before",
+    "reimportShort": "Re-import"
   },
   "storyBible": {
     "title": "Story Bible",

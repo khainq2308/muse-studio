@@ -59,6 +59,19 @@ function escapeRegExp(value: string): string {
  * case-insensitive on whole words (a combining mark continues a word); longer names win where
  * names overlap. Text and names are compared in NFC, so text pasted in decomposed form matches.
  */
+/**
+ * Names a script line may use for an entry. A character is often written by one part of their
+ * name ("Kenji" for "Kenji Yamada", "Mori" for "Kogoro Mori"), so each part of three letters or
+ * more counts too; locations and props match only their full name ("room" alone is not a set).
+ */
+export function mentionNames(entry: { entry_type: string; display_name: string }): string[] {
+  const full = entry.display_name.trim();
+  if (!full) return [];
+  if (entry.entry_type !== "character") return [full];
+  const parts = full.split(/\s+/).filter((part) => [...part].length >= 3);
+  return [full, ...parts];
+}
+
 export function mentionSegments(rawText: string, names: readonly string[]): TextSegment[] {
   const text = rawText.normalize("NFC");
   const usable = [

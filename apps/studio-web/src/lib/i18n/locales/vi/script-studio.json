@@ -186,7 +186,8 @@
       "generateReferenceTitle": "Tạo ảnh tham chiếu cho {{name}}",
       "generateReferenceSummary": "Model ảnh vẽ {{name}} từ ngoại hình, trang phục và style đã khóa trong Story Bible. Ảnh được gắn ngay vào mục này; video của các shot có {{name}} sẽ dùng nó qua ảnh khung đầu.",
       "generateReferenceAction": "tạo ảnh tham chiếu",
-      "generateReferenceUnsaved": "Lưu mục này trước khi tạo ảnh tham chiếu."
+      "generateReferenceUnsaved": "Lưu mục này trước khi tạo ảnh tham chiếu.",
+      "advanced": "Nâng cao: loại mục và mã định danh"
     }
   },
   "validation": {
@@ -246,7 +247,8 @@
     "emptyDescription": "Nhập kịch bản để tách thành cảnh, shot và các mục Story Bible.",
     "emptyWithDraft": "Bản nháp v{{version}} đã được lưu nhưng chưa áp dụng. Mở màn nhập kịch bản để áp dụng.",
     "scriptApplied": "Kịch bản đã áp dụng",
-    "everApplied": "Đã từng áp dụng"
+    "everApplied": "Đã từng áp dụng",
+    "reimportShort": "Nhập lại"
   },
   "storyBible": {
     "title": "Story Bible",

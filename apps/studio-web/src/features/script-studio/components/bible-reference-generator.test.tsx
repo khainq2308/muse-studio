@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StoryBibleEditor } from "@/features/script-studio/components/story-bible-editor";
@@ -109,8 +109,13 @@ describe("Story Bible reference generation", () => {
       path: "/api/v1/projects/proj_1/story-bible/char_conan/reference-images",
       body: { connection_id: "conn_gw", model_id: "muse-image" },
     });
+    // The gallery shows images, not ids; each image has a remove button named by its id.
     await waitFor(() =>
-      expect(screen.getByTestId("editor-reference-assets")).toHaveTextContent("ast_new"),
+      expect(
+        within(screen.getByTestId("editor-reference-assets")).getByRole("button", {
+          name: /ast_new/,
+        }),
+      ).toBeInTheDocument(),
     );
 
     await user.click(screen.getByRole("button", { name: "Lưu mục" }));
