@@ -10,7 +10,7 @@ import asyncio
 import logging
 import os
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
@@ -46,6 +46,8 @@ BUSY_RETRY_DELAYS_SECONDS = (15, 30, 60, 90, 120, 150, 150)
 # The gateway accepted the job but had no free account, so nothing was generated.
 NO_ACCOUNT_ERROR_CODE = "no_account_available"
 MAX_DISPATCHES = 3
+# Fresh dispatches after the provider answered with a question instead of an image.
+QUESTION_RETRIES = 1
 POLL_INTERVAL_SECONDS = 5.0
 POLL_TIMEOUT_SECONDS = 15 * 60
 # A running job that has not reported progress for this long is shown as stale (worker gone).
@@ -64,11 +66,36 @@ def _image_provider(connection: Any) -> Muse2ApiAdapter:
     )
 
 
-def is_stale(job: ReferenceImageJob, now: datetime | None = None) -> bool:
-    if job.state not in ("queued", "running"):
-        return False
-    updated = job.updated_at if job.updated_at.tzinfo else job.updated_at.replace(tzinfo=timezone.utc)
-    return (now or datetime.now(timezone.utc)) - updated > STALE_AFTER
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def stale_job_ids(jobs: Iterable[ReferenceImageJob], now: datetime | None = None) -> set[str]:
+    """Queued/running jobs whose worker is gone.
+
+    A running job is stale once it has been silent for ``STALE_AFTER``. A queued job waits its
+    turn (a batch renders one image at a time), so it is stale only when the project's queue
+    shows no life: no running job reported within ``STALE_AFTER`` and no job finished within it.
+    ``jobs`` should be the project's jobs of one target kind.
+    """
+    now = now or datetime.now(timezone.utc)
+    jobs = list(jobs)
+
+    def silent(job: ReferenceImageJob) -> bool:
+        return now - _aware(job.updated_at) > STALE_AFTER
+
+    queue_alive = any(
+        (job.state == "running" and not silent(job))
+        or (job.finished_at is not None and now - _aware(job.finished_at) <= STALE_AFTER)
+        for job in jobs
+    )
+    stale: set[str] = set()
+    for job in jobs:
+        if job.state == "running" and silent(job):
+            stale.add(job.id)
+        elif job.state == "queued" and silent(job) and not queue_alive:
+            stale.add(job.id)
+    return stale
 
 
 class _JobFailed(Exception):
@@ -172,13 +199,11 @@ class ReferenceImageService:
             if not wanted <= {s.id for s in shots}:
                 raise ApplicationError(422, "Mọi shot_ids phải thuộc project đang thao tác.")
             shots = [s for s in shots if s.id in wanted]
-        busy = {
-            job.target_id
-            for job in await self.repository.list_reference_image_jobs(
-                project_id, target_kind=TARGET_SHOT_FIRST_FRAME, limit=1000
-            )
-            if job.state in ("queued", "running") and not is_stale(job)
-        }
+        existing = await self.repository.list_reference_image_jobs(
+            project_id, target_kind=TARGET_SHOT_FIRST_FRAME, limit=1000
+        )
+        stale = stale_job_ids(existing)
+        busy = {job.target_id for job in existing if job.state in ("queued", "running") and job.id not in stale}
         entries, style = await self._bible(project_id)
         eligible: list[ShotRecord] = []
         skipped: list[dict[str, str]] = []
@@ -196,8 +221,11 @@ class ReferenceImageService:
                 422, f"Tối đa {MAX_BATCH_JOBS} ảnh khung đầu trong một lượt; chọn bớt shot.",
                 category="batch_too_large", retryable=False,
             )
+        batch_id = f"rib_{uuid.uuid4().hex[:10]}"
         staged = [
-            await self._stage_first_frame(project, connection, model_id, shot, entries, style, None, commit=False)
+            await self._stage_first_frame(
+                project, connection, model_id, shot, entries, style, None, commit=False, batch_id=batch_id
+            )
             for shot in eligible
         ]
         await self.repository.commit_pipeline_changes()
@@ -210,18 +238,25 @@ class ReferenceImageService:
     async def _stage_first_frame(
         self, project: Any, connection: Any, model_id: str | None, shot: Any,
         entries: dict[str, StoryBibleEntry], style: StoryBibleEntry | None, prompt: str | None,
-        *, commit: bool = True,
+        *, commit: bool = True, batch_id: str | None = None,
     ) -> ReferenceImageJob:
         refs = shot_reference_asset_ids(shot, entries)
         await self._validate_references(project.id, refs)
         text = (prompt or "").strip() or shot_first_frame_prompt(shot, entries, style)
         return await self._stage(
-            project, connection, model_id, TARGET_SHOT_FIRST_FRAME, shot.id, text, refs, commit=commit
+            project, connection, model_id, TARGET_SHOT_FIRST_FRAME, shot.id, text, refs,
+            commit=commit, batch_id=batch_id,
         )
 
     async def list_jobs(self, project_id: str, *, target_kind: str | None, limit: int) -> list[ReferenceImageJob]:
         await self._project(project_id)
         return await self.repository.list_reference_image_jobs(project_id, target_kind=target_kind, limit=limit)
+
+    async def stale_ids_for(self, project_id: str, target_kind: str) -> set[str]:
+        """Stale jobs of a project's queue (see ``stale_job_ids``)."""
+        return stale_job_ids(
+            await self.repository.list_reference_image_jobs(project_id, target_kind=target_kind, limit=1000)
+        )
 
     async def get_job(self, project_id: str, job_id: str) -> ReferenceImageJob:
         job = await self.repository.session.get(ReferenceImageJob, job_id)
@@ -265,7 +300,7 @@ class ReferenceImageService:
 
     async def _stage(
         self, project: Any, connection: Any, model_id: str | None, kind: str, target_id: str,
-        prompt: str, refs: list[str], *, commit: bool = True,
+        prompt: str, refs: list[str], *, commit: bool = True, batch_id: str | None = None,
     ) -> ReferenceImageJob:
         if len(prompt) > MAX_PROMPT_CHARS:
             raise ApplicationError(422, f"Prompt ảnh tối đa {MAX_PROMPT_CHARS} ký tự.")
@@ -274,6 +309,7 @@ class ReferenceImageService:
             project_id=project.id,
             target_kind=kind,
             target_id=target_id,
+            batch_id=batch_id,
             connection_id=connection.id,
             model_id=(model_id or DEFAULT_IMAGE_MODEL).strip()[:128],
             aspect_ratio=project.aspect_ratio,
@@ -383,6 +419,7 @@ class ReferenceImageService:
 
     async def _generate(self, job: ReferenceImageJob, provider: Any, request: ImageGenerationRequest) -> str:
         """Dispatch and poll until the provider has an image; return its result reference."""
+        questions = 0
         for dispatch in range(1, MAX_DISPATCHES + 1):
             task_id = await self._dispatch(job, provider, request)
             waited = 0.0
@@ -405,7 +442,15 @@ class ReferenceImageService:
                         break
                     raise _JobFailed(f"Provider failed the image: {status.error_message or status.error_code or 'no reason given'}")
                 if status.status == "needs_input":
+                    # The muse.ai agent sometimes declines a frame and offers alternatives instead
+                    # of rendering; nothing was generated. A fresh conversation usually renders it,
+                    # so ask once more before failing. Never answer the question for the operator.
                     await self._cancel_quietly(provider, task_id)
+                    questions += 1
+                    if questions <= QUESTION_RETRIES and dispatch < MAX_DISPATCHES:
+                        logger.info("Image job %s got a question instead of an image; retrying once", job.id)
+                        await self._touch(job)
+                        break
                     question = (status.question or {}).get("text") or "a question"
                     raise _JobFailed(f"Provider asked for input instead of rendering ({question}); the task was cancelled.")
                 if waited >= POLL_TIMEOUT_SECONDS:

@@ -655,6 +655,8 @@ class ReferenceImageJob(Base):
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     target_kind: Mapped[str] = mapped_column(String(32), nullable=False)
     target_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    # Jobs staged together by one bulk request; null for a single job.
+    batch_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     connection_id: Mapped[str] = mapped_column(String(64), nullable=False)
     model_id: Mapped[str] = mapped_column(String(128), nullable=False)
     aspect_ratio: Mapped[str] = mapped_column(String(16), nullable=False)

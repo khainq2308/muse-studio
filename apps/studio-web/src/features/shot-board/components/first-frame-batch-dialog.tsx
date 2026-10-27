@@ -1,15 +1,14 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ImagePlus, LoaderCircle, TriangleAlert } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { CheckCircle2, ImagePlus, LoaderCircle, RotateCcw, TriangleAlert } from "lucide-react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useConnections } from "@/entities/connection/api";
-import { DEFAULT_IMAGE_MODEL, isReferenceImageJobFinished } from "@/entities/reference-image/state";
-import { useFirstFrameJobs, useStartFirstFrameBatch } from "@/features/shot-board/api";
+import { DEFAULT_IMAGE_MODEL } from "@/entities/reference-image/state";
+import { useStartFirstFrameBatch } from "@/features/shot-board/api";
+import type { FirstFrameBatchProgress } from "@/features/shot-board/first-frame-activity";
 import type { ProjectShot } from "@/features/shot-board/state";
 import { actionErrorMessage } from "@/lib/api/errors";
-import { queryKeys } from "@/lib/api/queryKeys";
 import { useSessionStore } from "@/lib/stores/session-store";
 
 interface FirstFrameBatchDialogProps {
@@ -19,6 +18,11 @@ interface FirstFrameBatchDialogProps {
   shots: readonly ProjectShot[];
   /** The connection chosen in the generation settings, preselected when it can render images. */
   preferredConnectionId: string;
+  /** The newest batch as the server reports it (survives a reload). */
+  batch: FirstFrameBatchProgress | null;
+  /** The jobs list could not be refreshed. */
+  progressError: boolean;
+  onRefreshProgress: () => void;
 }
 
 const fieldClass =
@@ -30,8 +34,8 @@ function isChained(shot: ProjectShot): boolean {
 
 /**
  * Generates the first frame of many shots (ADR-020): counts what will be rendered, confirms the
- * image cost, then follows the batch the worker renders one image at a time. Stays mounted while
- * closed, so reopening it shows the progress of the batch it started.
+ * image cost, then shows the newest batch the worker renders one image at a time. The progress
+ * comes from the server, so it is still there after closing the dialog or reloading the page.
  */
 export function FirstFrameBatchDialog({
   open,
@@ -39,17 +43,20 @@ export function FirstFrameBatchDialog({
   projectId,
   shots,
   preferredConnectionId,
+  batch,
+  progressError,
+  onRefreshProgress,
 }: FirstFrameBatchDialogProps) {
   const { t } = useTranslation("shot-board");
   const idPrefix = useId();
-  const queryClient = useQueryClient();
   const adminToken = useSessionStore((state) => state.adminToken);
-  const sessionVersion = useSessionStore((state) => state.sessionVersion);
   const connections = useConnections();
   const start = useStartFirstFrameBatch(projectId);
   const [connectionId, setConnectionId] = useState("");
   const [modelId, setModelId] = useState(DEFAULT_IMAGE_MODEL);
   const [regenerateExisting, setRegenerateExisting] = useState(false);
+  /** A finished batch the user put aside with "New batch". */
+  const [dismissedBatchId, setDismissedBatchId] = useState<string | null>(null);
 
   const imageConnections = useMemo(
     () => (connections.data ?? []).filter((c) => c.provider_type === "muse2api" && c.enabled),
@@ -68,43 +75,28 @@ export function FirstFrameBatchDialog({
   }, [shots]);
   const toRender = counts.missing + (regenerateExisting ? counts.withFrame : 0);
 
-  const batch = start.data;
-  const batchIds = useMemo(() => new Set(batch?.jobs.map((job) => job.id) ?? []), [batch]);
-  const jobsQuery = useFirstFrameJobs(projectId, batchIds.size > 0);
-  const batchJobs = useMemo(() => {
-    const latest = new Map((jobsQuery.data?.items ?? []).map((job) => [job.id, job]));
-    return (batch?.jobs ?? []).map((job) => latest.get(job.id) ?? job);
-  }, [batch, jobsQuery.data]);
-  const progress = useMemo(
-    () => ({
-      done: batchJobs.filter((job) => job.state === "succeeded").length,
-      failed: batchJobs.filter((job) => job.state === "failed"),
-      stale: batchJobs.filter(
-        (job) => job.stale && (job.state === "queued" || job.state === "running"),
-      ).length,
-      active: batchJobs.filter((job) => !isReferenceImageJobFinished(job)).length,
-    }),
-    [batchJobs],
-  );
-  const running = batchIds.size > 0 && progress.active > 0;
+  const shown = batch && (batch.active > 0 || batch.id !== dismissedBatchId) ? batch : null;
+  const running = Boolean(shown && shown.active > 0);
+  const skipped = start.data && start.data.batch_id === shown?.id ? start.data.skipped : [];
+  const nothingToDo = start.data && start.data.batch_id === null ? start.data.skipped : null;
   const shotTitle = (shotId: string) => shots.find((s) => s.id === shotId)?.title ?? shotId;
 
-  // Refresh the shots each time another first frame lands, so thumbnails follow the batch.
-  const seenDone = useRef(0);
-  useEffect(() => {
-    if (progress.done === seenDone.current) return;
-    seenDone.current = progress.done;
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.projectShots(sessionVersion, projectId),
-    });
-  }, [progress.done, projectId, queryClient, sessionVersion]);
-
   const begin = () => {
-    seenDone.current = 0;
     start.mutate({
       connection_id: selectedConnection,
       model_id: modelId.trim() || DEFAULT_IMAGE_MODEL,
       only_missing: !regenerateExisting,
+    });
+  };
+
+  // Only the shots whose image failed; each retry spends one image generation per shot.
+  const retryFailed = () => {
+    if (!shown) return;
+    start.mutate({
+      connection_id: shown.jobs[0]?.connection_id ?? selectedConnection,
+      model_id: shown.jobs[0]?.model_id ?? (modelId.trim() || DEFAULT_IMAGE_MODEL),
+      shot_ids: shown.failed.map((job) => job.target_id),
+      only_missing: true,
     });
   };
 
@@ -120,7 +112,7 @@ export function FirstFrameBatchDialog({
         </DialogTitle>
         <DialogDescription className="text-xs">{t("firstFrameBatch.intro")}</DialogDescription>
 
-        {!batch ? (
+        {!shown ? (
           <div className="space-y-4 text-sm">
             <ul className="grid gap-1.5 text-xs" data-testid="first-frame-batch-counts">
               <li>{t("firstFrameBatch.countMissing", { count: counts.missing })}</li>
@@ -183,6 +175,11 @@ export function FirstFrameBatchDialog({
               <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
               {t("firstFrameBatch.cost", { count: toRender })}
             </p>
+            {nothingToDo && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t("firstFrameBatch.nothingToDo", { count: nothingToDo.length })}
+              </p>
+            )}
             {start.error && (
               <p role="alert" className="text-xs text-destructive">
                 {actionErrorMessage(start.error, adminToken, t("firstFrameBatch.action"))}
@@ -212,41 +209,36 @@ export function FirstFrameBatchDialog({
                 <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
               )}
               {t("firstFrameBatch.progress", {
-                done: progress.done,
-                total: batchJobs.length,
-                failed: progress.failed.length,
+                done: shown.done,
+                total: shown.jobs.length,
+                failed: shown.failed.length,
               })}
             </p>
-            {batch.skipped.length > 0 && (
+            {skipped.length > 0 && (
               <p className="text-xs text-muted-foreground">
                 {t("firstFrameBatch.skipped", {
-                  chained: batch.skipped.filter((s) => s.reason === "chained").length,
-                  withFrame: batch.skipped.filter((s) => s.reason === "has_first_frame").length,
-                  running: batch.skipped.filter((s) => s.reason === "job_running").length,
+                  chained: skipped.filter((s) => s.reason === "chained").length,
+                  withFrame: skipped.filter((s) => s.reason === "has_first_frame").length,
+                  running: skipped.filter((s) => s.reason === "job_running").length,
                 })}
               </p>
             )}
-            {progress.stale > 0 && (
+            {shown.stale > 0 && (
               <p role="alert" className="text-xs text-warning">
-                {t("firstFrameBatch.stale", { count: progress.stale })}
+                {t("firstFrameBatch.stale", { count: shown.stale })}
               </p>
             )}
-            {jobsQuery.isError && (
+            {progressError && (
               <p role="alert" className="text-xs text-destructive">
                 {t("firstFrameBatch.pollFailed")}{" "}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void jobsQuery.refetch()}
-                >
+                <Button type="button" size="sm" variant="ghost" onClick={onRefreshProgress}>
                   {t("firstFrameBatch.refresh")}
                 </Button>
               </p>
             )}
-            {progress.failed.length > 0 && (
+            {shown.failed.length > 0 && (
               <ul className="space-y-1 text-xs" data-testid="first-frame-batch-failed">
-                {progress.failed.map((job) => (
+                {shown.failed.map((job) => (
                   <li key={job.id} className="text-destructive">
                     <span className="font-medium">{shotTitle(job.target_id)}</span>:{" "}
                     {job.error_message}
@@ -255,8 +247,29 @@ export function FirstFrameBatchDialog({
               </ul>
             )}
             {!running && (
-              <div className="flex justify-end">
-                <Button type="button" variant="outline" onClick={() => start.reset()}>
+              <div className="flex flex-wrap justify-end gap-2">
+                {shown.failed.length > 0 && (
+                  <Button
+                    type="button"
+                    disabled={start.isPending || !selectedConnection}
+                    onClick={retryFailed}
+                  >
+                    {start.isPending ? (
+                      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RotateCcw className="size-4" aria-hidden="true" />
+                    )}
+                    {t("firstFrameBatch.retryFailed", { count: shown.failed.length })}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setDismissedBatchId(shown.id);
+                    start.reset();
+                  }}
+                >
                   {t("firstFrameBatch.newBatch")}
                 </Button>
               </div>

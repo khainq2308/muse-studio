@@ -65,7 +65,8 @@
     "selectedFrame": "{{label}} selected take last frame",
     "sceneNumber": "Scene {{number}}",
     "skipToWorkspace": "Skip to workspace",
-    "unsavedDraft": "Unsaved draft"
+    "unsavedDraft": "Unsaved draft",
+    "firstFrame": "First frame of {{label}}"
   },
   "storyboard": {
     "noMatch": "No shots match this filter.",
@@ -79,7 +80,8 @@
     "emptyRunning": "Generating…",
     "emptyBlockedRef": "Missing reference",
     "emptyBlockedFrame": "Waiting for last frame · {{shot}}",
-    "emptyBlockedFrameGeneric": "Waiting for last frame"
+    "emptyBlockedFrameGeneric": "Waiting for last frame",
+    "firstFrame": "First frame of {{label}}"
   },
   "frames": {
     "first": "First frame",
@@ -630,6 +632,16 @@
     "stale_other": "The worker stopped reporting progress for {{count}} images. Check the worker, then generate again.",
     "pollFailed": "The progress could not be loaded.",
     "refresh": "Refresh",
-    "newBatch": "New batch"
+    "newBatch": "New batch",
+    "retryFailed_one": "Retry {{count}} failed image",
+    "retryFailed_other": "Retry {{count}} failed images",
+    "nothingToDo": "No shot needs a first frame ({{count}} skipped).",
+    "dockProgress": "First frames {{done}}/{{total}}",
+    "dockPending_one": "Rendering first frames · {{count}} left",
+    "dockPending_other": "Rendering first frames · {{count}} left"
+  },
+  "framePending": {
+    "running": "Rendering first frame…",
+    "queued": "Queued"
   }
 }

@@ -3,6 +3,10 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FirstFrameBatchDialog } from "@/features/shot-board/components/first-frame-batch-dialog";
+import {
+  summarizeFirstFrameJobs,
+  type FirstFrameBatchProgress,
+} from "@/features/shot-board/first-frame-activity";
 import { makeConnection, makeShot } from "@/features/shot-board/test-fixtures";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { useSessionStore } from "@/lib/stores/session-store";
@@ -12,6 +16,7 @@ function job(id: string, shotId: string, overrides: Record<string, unknown> = {}
     id,
     target_kind: "shot_first_frame",
     target_id: shotId,
+    batch_id: null as string | null,
     state: "queued",
     connection_id: "conn_gw",
     model_id: "muse-image",
@@ -73,12 +78,12 @@ function stubApi(listItems: () => unknown[]) {
   return calls;
 }
 
-function renderDialog() {
+function renderDialog(batch: FirstFrameBatchProgress | null = null) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const invalidate = vi.spyOn(client, "invalidateQueries");
-  render(
+  const element = (current: FirstFrameBatchProgress | null) => (
     <QueryClientProvider client={client}>
       <FirstFrameBatchDialog
         open
@@ -86,10 +91,21 @@ function renderDialog() {
         projectId="proj_1"
         shots={SHOTS}
         preferredConnectionId=""
+        batch={current}
+        progressError={false}
+        onRefreshProgress={vi.fn()}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return invalidate;
+  const view = render(element(batch));
+  return {
+    invalidate,
+    rerender: (next: FirstFrameBatchProgress | null) => view.rerender(element(next)),
+  };
+}
+
+function batchOf(jobs: ReturnType<typeof job>[]): FirstFrameBatchProgress {
+  return summarizeFirstFrameJobs(jobs as never).batch!;
 }
 
 beforeEach(() => {
@@ -116,44 +132,66 @@ describe("FirstFrameBatchDialog", () => {
     expect(screen.getByText(/tốn 3 lượt ảnh/)).toBeInTheDocument();
   });
 
-  it("starts the batch on the image connection and follows it to the end", async () => {
-    let items = [job("rij_a", "sht_a", { state: "running" }), job("rij_b", "sht_b")];
-    const calls = stubApi(() => items);
+  it("starts the batch on the image connection and refreshes the job list", async () => {
+    const calls = stubApi(() => []);
     const user = userEvent.setup();
-    const invalidate = renderDialog();
-
+    const { invalidate } = renderDialog();
     const startButton = await screen.findByRole("button", { name: "Tạo 2 ảnh khung đầu" });
     await waitFor(() => expect(startButton).toBeEnabled());
     expect(screen.getByLabelText("Connection")).toHaveValue("conn_gw");
     await user.click(startButton);
-
-    expect(calls).toContainEqual({
-      method: "POST",
-      path: "/api/v1/projects/proj_1/first-frame-images",
-      body: { connection_id: "conn_gw", model_id: "muse-image", only_missing: true },
-    });
-    const progress = await screen.findByTestId("first-frame-batch-progress");
-    expect(progress).toHaveTextContent("Bỏ qua: 1 shot nối khung, 1 shot đã có khung đầu, 0 shot");
     await waitFor(() =>
-      expect(
-        calls.some((c) => c.path.includes("reference-image-jobs?target_kind=shot_first_frame")),
-      ).toBe(true),
+      expect(calls).toContainEqual({
+        method: "POST",
+        path: "/api/v1/projects/proj_1/first-frame-images",
+        body: { connection_id: "conn_gw", model_id: "muse-image", only_missing: true },
+      }),
     );
-    expect(within(progress).getByRole("status")).toHaveTextContent("Đã xong 0/2 ảnh · 0 lỗi");
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: queryKeys.referenceImageJobs(0, "proj_1", "shot_first_frame"),
+      }),
+    );
+  });
 
-    items = [
-      job("rij_a", "sht_a", { state: "succeeded", result_asset_id: "ast_a" }),
-      job("rij_b", "sht_b", { state: "failed", error_message: "[invalid_request] blocked" }),
-    ];
-    await waitFor(
-      () =>
-        expect(within(progress).getByRole("status")).toHaveTextContent("Đã xong 1/2 ảnh · 1 lỗi"),
-      { timeout: 8000 },
+  it("shows the server's batch progress, retries only failed shots and puts a finished batch aside", async () => {
+    const calls = stubApi(() => []);
+    const user = userEvent.setup();
+    const running = batchOf([
+      job("rij_b", "sht_b", { batch_id: "rib_1" }),
+      job("rij_a", "sht_a", { batch_id: "rib_1", state: "running" }),
+    ]);
+    const { rerender } = renderDialog(running);
+    const progress = screen.getByTestId("first-frame-batch-progress");
+    expect(within(progress).getByRole("status")).toHaveTextContent("Đã xong 0/2 ảnh · 0 lỗi");
+    expect(screen.queryByRole("button", { name: "Tạo loạt mới" })).not.toBeInTheDocument();
+
+    rerender(
+      batchOf([
+        job("rij_b", "sht_b", {
+          batch_id: "rib_1",
+          state: "failed",
+          error_message: "[x] declined",
+        }),
+        job("rij_a", "sht_a", { batch_id: "rib_1", state: "succeeded", result_asset_id: "ast_a" }),
+      ]),
     );
+    expect(within(progress).getByRole("status")).toHaveTextContent("Đã xong 1/2 ảnh · 1 lỗi");
     expect(screen.getByTestId("first-frame-batch-failed")).toHaveTextContent(
-      "Butler: [invalid_request] blocked",
+      "Butler: [x] declined",
     );
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.projectShots(0, "proj_1") });
-    expect(screen.getByRole("button", { name: "Tạo loạt mới" })).toBeInTheDocument();
-  }, 15000);
+
+    await user.click(screen.getByRole("button", { name: "Thử lại 1 ảnh lỗi" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST").slice(-1)[0]?.body).toEqual({
+        connection_id: "conn_gw",
+        model_id: "muse-image",
+        shot_ids: ["sht_b"],
+        only_missing: true,
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Tạo loạt mới" }));
+    expect(screen.getByTestId("first-frame-batch-counts")).toBeInTheDocument();
+  });
 });

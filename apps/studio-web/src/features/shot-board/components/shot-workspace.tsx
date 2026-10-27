@@ -20,7 +20,9 @@ import {
   ShotDetails,
   ShotPromptLint,
 } from "@/features/shot-board/components/shot-details";
+import { FramePendingOverlay } from "@/features/shot-board/components/frame-pending-overlay";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
+import type { FramePending } from "@/features/shot-board/first-frame-activity";
 import { SHOT_BOARD_TABS, type ShotBoardTab } from "@/features/shot-board/search";
 import { cameraMotionLabel, shotSizeLabel } from "@/features/shot-board/shot-labels";
 import {
@@ -103,6 +105,8 @@ interface ShotWorkspaceProps {
   latestTask?: ReactNode;
   /** Generates the shot's first frame (rendered under the frame chain). */
   firstFrameAction?: ReactNode;
+  /** The shot's first frame is being rendered or waits in a batch. */
+  firstFramePending?: FramePending;
   /** Move focus to the shot heading on mount (after Prev/Next or a chain link replaced it). */
   focusOnMount?: boolean;
 }
@@ -140,6 +144,7 @@ export function ShotWorkspace({
   stage,
   latestTask,
   firstFrameAction,
+  firstFramePending,
   focusOnMount = false,
 }: ShotWorkspaceProps) {
   const { t } = useTranslation("shot-board");
@@ -527,7 +532,12 @@ export function ShotWorkspace({
                   prompt below can be long. */}
               <section>
                 <InspectorHeading>{t("studio.frameChain")}</InspectorHeading>
-                <FrameChain shot={shot} predecessor={predecessor} successors={successors} />
+                <FrameChain
+                  shot={shot}
+                  predecessor={predecessor}
+                  successors={successors}
+                  pending={firstFramePending}
+                />
                 {firstFrameAction && <div className="mt-3">{firstFrameAction}</div>}
               </section>
               <ShotPromptLint shot={shot} onEditActionBoundaries={onEditActionBoundaries} />
@@ -588,10 +598,12 @@ function FrameChain({
   shot,
   predecessor,
   successors,
+  pending,
 }: {
   shot: ProjectShot;
   predecessor: ProjectShot | undefined;
   successors: readonly ProjectShot[];
+  pending?: FramePending;
 }) {
   const { t } = useTranslation("shot-board");
   const aspect = useMediaAspect();
@@ -611,6 +623,7 @@ function FrameChain({
             maxBytes={FRAME_PREVIEW_MAX_BYTES}
             variant="cover"
           />
+          {pending && <FramePendingOverlay state={pending} compact />}
         </span>
         <span className="min-w-0">
           <b className="block font-semibold text-foreground">{t("frames.first")}</b>

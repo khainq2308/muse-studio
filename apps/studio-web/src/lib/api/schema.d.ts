@@ -2177,6 +2177,8 @@ export interface components {
         };
         /** FirstFrameBatchOut */
         FirstFrameBatchOut: {
+            /** Batch Id */
+            batch_id: string | null;
             /** Jobs */
             jobs: components["schemas"]["ReferenceImageJobOut"][];
             /** Skipped */
@@ -2664,6 +2666,8 @@ export interface components {
         ReferenceImageJobOut: {
             /** Aspect Ratio */
             aspect_ratio: string;
+            /** Batch Id */
+            batch_id: string | null;
             /** Connection Id */
             connection_id: string;
             /** Created At */

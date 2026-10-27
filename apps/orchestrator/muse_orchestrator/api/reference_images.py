@@ -11,7 +11,7 @@ from muse_orchestrator.api.dependencies import get_reference_image_service
 from muse_orchestrator.application.reference_image_service import (
     MAX_PROMPT_CHARS,
     ReferenceImageService,
-    is_stale,
+    stale_job_ids,
 )
 from muse_orchestrator.core.security import verify_single_admin
 from muse_orchestrator.services.reference_prompts import MAX_REFERENCE_IMAGES
@@ -54,6 +54,8 @@ class ReferenceImageJobOut(BaseModel):
     id: str
     target_kind: Literal["bible_entry", "shot_first_frame"]
     target_id: str
+    # The bulk request the job belongs to; null for a single job.
+    batch_id: str | None
     state: Literal["queued", "running", "succeeded", "failed"]
     connection_id: str
     model_id: str
@@ -69,11 +71,12 @@ class ReferenceImageJobOut(BaseModel):
     finished_at: str | None
 
 
-def _serialize(job: Any) -> ReferenceImageJobOut:
+def _serialize(job: Any, stale: set[str] | frozenset[str] = frozenset()) -> ReferenceImageJobOut:
     return ReferenceImageJobOut(
         id=job.id,
         target_kind=job.target_kind,
         target_id=job.target_id,
+        batch_id=job.batch_id,
         state=job.state,
         connection_id=job.connection_id,
         model_id=job.model_id,
@@ -83,7 +86,7 @@ def _serialize(job: Any) -> ReferenceImageJobOut:
         external_task_id=job.external_task_id,
         result_asset_id=job.result_asset_id,
         error_message=job.error_message_redacted,
-        stale=is_stale(job),
+        stale=job.id in stale,
         created_at=job.created_at.isoformat(),
         finished_at=job.finished_at.isoformat() if job.finished_at else None,
     )
@@ -156,10 +159,13 @@ async def get_reference_image_job(
     service: ReferenceImageService = Depends(get_reference_image_service),
     actor: str = Depends(verify_single_admin),
 ) -> ReferenceImageJobOut:
-    return _serialize(await service.get_job(project_id, job_id))
+    job = await service.get_job(project_id, job_id)
+    return _serialize(job, await service.stale_ids_for(project_id, job.target_kind))
 
 
 class FirstFrameBatchOut(BaseModel):
+    # Null when every shot was skipped.
+    batch_id: str | None
     jobs: list[ReferenceImageJobOut]
     skipped: list[SkippedShotOut]
 
@@ -195,6 +201,7 @@ async def generate_first_frame_images(
     )
     await schedule_reference_image_batch(request, [job.id for job in jobs])
     return FirstFrameBatchOut(
+        batch_id=jobs[0].batch_id if jobs else None,
         jobs=[_serialize(job) for job in jobs],
         skipped=[SkippedShotOut(**item) for item in skipped],
     )
@@ -210,4 +217,8 @@ async def list_reference_image_jobs(
 ) -> ReferenceImageJobListOut:
     """The project's reference image jobs, newest first."""
     jobs = await service.list_jobs(project_id, target_kind=target_kind, limit=limit)
-    return ReferenceImageJobListOut(items=[_serialize(job) for job in jobs])
+    stale = stale_job_ids(jobs) if target_kind else set()
+    if not target_kind:
+        for kind in {job.target_kind for job in jobs}:
+            stale |= stale_job_ids(job for job in jobs if job.target_kind == kind)
+    return ReferenceImageJobListOut(items=[_serialize(job, stale) for job in jobs])

@@ -9,6 +9,7 @@ function job(overrides: Partial<ReferenceImageJob>): ReferenceImageJob {
     id: "rij_1",
     target_kind: "bible_entry",
     target_id: "bib_1",
+    batch_id: null,
     state: "queued",
     connection_id: "conn_gw",
     model_id: "muse-image",

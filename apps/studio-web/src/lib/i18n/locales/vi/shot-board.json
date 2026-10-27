@@ -64,7 +64,8 @@
     "selectedFrame": "Frame cuối của take đã chọn – {{label}}",
     "sceneNumber": "Cảnh {{number}}",
     "skipToWorkspace": "Chuyển tới vùng làm việc",
-    "unsavedDraft": "Nháp chưa lưu"
+    "unsavedDraft": "Nháp chưa lưu",
+    "firstFrame": "Khung đầu của {{label}}"
   },
   "storyboard": {
     "noMatch": "Không có shot nào khớp bộ lọc này.",
@@ -78,7 +79,8 @@
     "emptyRunning": "Đang sinh…",
     "emptyBlockedRef": "Thiếu ảnh tham chiếu",
     "emptyBlockedFrame": "Chờ frame cuối · {{shot}}",
-    "emptyBlockedFrameGeneric": "Chờ frame cuối"
+    "emptyBlockedFrameGeneric": "Chờ frame cuối",
+    "firstFrame": "Khung đầu của {{label}}"
   },
   "frames": {
     "first": "Frame đầu",
@@ -620,6 +622,16 @@
     "stale_other": "{{count}} ảnh không còn được worker báo tiến độ. Kiểm tra worker rồi tạo lại.",
     "pollFailed": "Không tải được tiến độ.",
     "refresh": "Làm mới",
-    "newBatch": "Tạo loạt mới"
+    "newBatch": "Tạo loạt mới",
+    "retryFailed_one": "Thử lại {{count}} ảnh lỗi",
+    "retryFailed_other": "Thử lại {{count}} ảnh lỗi",
+    "nothingToDo": "Không còn shot nào cần tạo khung đầu ({{count}} shot được bỏ qua).",
+    "dockProgress": "Đang tạo khung đầu {{done}}/{{total}}",
+    "dockPending_one": "Đang tạo khung đầu · còn {{count}} ảnh",
+    "dockPending_other": "Đang tạo khung đầu · còn {{count}} ảnh"
+  },
+  "framePending": {
+    "running": "Đang vẽ khung đầu…",
+    "queued": "Đang chờ vẽ"
   }
 }

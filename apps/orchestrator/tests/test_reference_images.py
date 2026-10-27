@@ -317,16 +317,28 @@ async def test_unknown_dispatch_outcome_is_never_resent(env) -> None:
     assert (await _bible(client, pid))["char_ran_mori"]["reference_asset_ids"] == []
 
 
-async def test_question_from_the_provider_cancels_and_fails(env) -> None:
+async def test_a_question_is_retried_once_then_the_job_fails(env) -> None:
     client, maker, _pool = env
     pid, cid = await _setup(client)
     job_id = await _bible_job(client, pid, cid)
     question = {"kind": "question", "text": "Which pose?", "options": [], "asked_at": None}
-    provider = FakeImageProvider([{"status": "needs_input", "question": question}])
+    asked = {"status": "needs_input", "question": question}
+    provider = FakeImageProvider([asked, asked])
     assert await _run(maker, job_id, provider) == "failed"
-    assert provider.cancelled == ["img:task_1"]
+    assert len(provider.requests) == 1 + ris.QUESTION_RETRIES
+    assert provider.cancelled == ["img:task_1", "img:task_2"]
     job = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}")).json()
     assert "Which pose?" in job["error_message"]
+
+
+async def test_a_declined_frame_renders_on_the_retry(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    job_id = await _bible_job(client, pid, cid)
+    question = {"kind": "question", "text": "I couldn't generate that frame.", "options": [], "asked_at": None}
+    provider = FakeImageProvider([{"status": "needs_input", "question": question}, DONE])
+    assert await _run(maker, job_id, provider) == "succeeded"
+    assert provider.cancelled == ["img:task_1"] and len(provider.requests) == 2
 
 
 async def test_deleted_target_fails_and_removes_the_downloaded_file(env) -> None:
@@ -399,6 +411,7 @@ async def test_first_frame_batch_skips_chained_shots_runs_in_order_then_skips_ex
     assert body["skipped"] == [{"shot_id": second["id"], "reason": "chained"}]
     job_ids = [job["id"] for job in body["jobs"]]
     assert [job["target_id"] for job in body["jobs"]] == [first["id"]]
+    assert body["batch_id"].startswith("rib_") and body["jobs"][0]["batch_id"] == body["batch_id"]
     assert pool.jobs == [("reference_image_batch_job", (job_ids,), {"_job_id": f"reference-image-batch:{job_ids[0]}"})]
 
     provider = FakeImageProvider([DONE])
@@ -430,7 +443,8 @@ async def test_first_frame_batch_with_everything_skipped_schedules_nothing(env) 
     pool.jobs.clear()
     again = await client.post(f"/api/v1/projects/{pid}/first-frame-images",
                               json={"connection_id": cid, "shot_ids": [shots[0]["id"]]})
-    assert again.json() == {"jobs": [], "skipped": [{"shot_id": shots[0]["id"], "reason": "job_running"}]}
+    assert again.json() == {
+        "batch_id": None, "jobs": [], "skipped": [{"shot_id": shots[0]["id"], "reason": "job_running"}]}
     assert pool.jobs == []
     foreign = await client.post(f"/api/v1/projects/{pid}/first-frame-images",
                                 json={"connection_id": cid, "shot_ids": ["sht_other"]})
@@ -447,3 +461,23 @@ async def test_first_frame_batch_is_capped(env, monkeypatch) -> None:
 
 async def _no_sleep(seconds: float) -> None:
     return None
+
+
+def test_queued_jobs_waiting_behind_a_live_batch_are_not_stale() -> None:
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime(2026, 10, 27, 12, 0, tzinfo=timezone.utc)
+    old, fresh = now - timedelta(minutes=30), now - timedelta(seconds=20)
+
+    def job(job_id: str, state: str, updated: datetime, finished: datetime | None = None) -> Any:
+        return SimpleNamespace(id=job_id, state=state, updated_at=updated, finished_at=finished)
+
+    waiting = job("q", "queued", old)
+    # A live running job keeps the waiting ones alive.
+    assert ris.stale_job_ids([waiting, job("r", "running", fresh)], now) == set()
+    # Between two images: one just finished, the next is not running yet.
+    assert ris.stale_job_ids([waiting, job("d", "succeeded", old, finished=fresh)], now) == set()
+    # A silent running job and the queue behind it are stale (the worker is gone).
+    assert ris.stale_job_ids([waiting, job("r", "running", old)], now) == {"q", "r"}
+    # A fresh queued job is never stale.
+    assert ris.stale_job_ids([job("n", "queued", fresh)], now) == set()

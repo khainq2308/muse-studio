@@ -1,7 +1,9 @@
 import { ArrowRight, Dot } from "lucide-react";
 import { useMemo, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { FramePendingOverlay } from "@/features/shot-board/components/frame-pending-overlay";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
+import type { FramePending } from "@/features/shot-board/first-frame-activity";
 import {
   groupShotsByScene,
   shotGenerationLabel,
@@ -24,6 +26,8 @@ interface ShotStoryboardProps {
   selectedShotId?: string;
   filter: ShotFilter;
   onOpen: (shotId: string) => void;
+  /** Shots whose first frame is being rendered or waits in a batch. */
+  pendingFrames?: ReadonlyMap<string, FramePending>;
 }
 
 function statusDotClass(state: ProjectShot["generation_state"]): string {
@@ -67,7 +71,13 @@ function cardLayout(aspect: { ratio: string; portrait: boolean }): CardLayout {
  * Every shot as a storyboard, scene by scene: the selected take's last frame large, and an arrow
  * where a shot's first frame is chained from the shot before it.
  */
-export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotStoryboardProps) {
+export function ShotStoryboard({
+  shots,
+  selectedShotId,
+  filter,
+  onOpen,
+  pendingFrames,
+}: ShotStoryboardProps) {
   const { t } = useTranslation("shot-board");
   const aspect = useMediaAspect();
   const groups = useMemo(() => filterSceneGroups(shots, filter), [shots, filter]);
@@ -117,7 +127,11 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                 const next = group.shots[index + 1];
                 const chained =
                   next?.previous_shot_id === shot.id && next.continuity_mode === "frame_chain";
-                const hasFrame = Boolean(shot.selected_take_id && shot.last_frame_asset_id);
+                const takeFrame = shot.selected_take_id ? shot.last_frame_asset_id : null;
+                // Before any take, the generated first frame stands in as the storyboard image.
+                const poster = takeFrame ?? shot.first_frame_asset_id;
+                const hasFrame = Boolean(poster);
+                const pending = pendingFrames?.get(shot.id);
                 const isDanger = isShotBlocked(shot) || shot.generation_state === "failed";
                 const previousShot = shot.previous_shot_id
                   ? shotsById.get(shot.previous_shot_id)
@@ -161,8 +175,12 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                     >
                       {hasFrame ? (
                         <TakeMedia
-                          assetId={shot.last_frame_asset_id}
-                          label={t("storyboard.frame", { label: shotLabel(shot) })}
+                          assetId={poster}
+                          label={
+                            takeFrame
+                              ? t("storyboard.frame", { label: shotLabel(shot) })
+                              : t("storyboard.firstFrame", { label: shotLabel(shot) })
+                          }
                           maxBytes={FRAME_PREVIEW_MAX_BYTES}
                           variant="cover"
                         />
@@ -182,6 +200,7 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                           {emptyReason}
                         </span>
                       )}
+                      {pending && <FramePendingOverlay state={pending} />}
                       <span className="absolute top-2 left-2 rounded-md bg-black/55 px-1.5 font-mono text-xs font-semibold text-white">
                         <span className="sr-only">{t("storyboard.shotPrefix")}</span>
                         {String(shot.sequence_index).padStart(2, "0")}

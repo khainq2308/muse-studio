@@ -344,6 +344,20 @@
     animation: muse-pop-out var(--duration-fast) var(--ease-in-soft) both;
   }
 
+  /* A light sweep across a shot thumbnail whose first frame is being rendered. */
+  .frame-sweep {
+    animation: muse-frame-sweep 1.6s linear infinite;
+  }
+
+  @keyframes muse-frame-sweep {
+    from {
+      background-position: 125% 0;
+    }
+    to {
+      background-position: -125% 0;
+    }
+  }
+
   @keyframes muse-overlay-in {
     from {
       opacity: 0;

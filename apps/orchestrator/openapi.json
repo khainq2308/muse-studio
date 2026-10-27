@@ -2252,6 +2252,17 @@
       },
       "FirstFrameBatchOut": {
         "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
           "jobs": {
             "items": {
               "$ref": "#/components/schemas/ReferenceImageJobOut"
@@ -2268,6 +2279,7 @@
           }
         },
         "required": [
+          "batch_id",
           "jobs",
           "skipped"
         ],
@@ -3534,6 +3546,17 @@
             "title": "Aspect Ratio",
             "type": "string"
           },
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
           "connection_id": {
             "title": "Connection Id",
             "type": "string"
@@ -3636,6 +3659,7 @@
           "id",
           "target_kind",
           "target_id",
+          "batch_id",
           "state",
           "connection_id",
           "model_id",
