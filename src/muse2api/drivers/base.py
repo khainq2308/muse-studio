@@ -65,6 +65,8 @@ class VideoRequest:
     size: str | None = None
     duration: int | None = None
     first_frame: InputImage | None = None
+    reference_images: list[InputImage] = field(default_factory=list)
+    """Appearance references (characters, setting); attached after the first frame."""
     timeout: float = 600.0
     on_progress: ProgressCallback | None = None
     cancel: asyncio.Event | None = None
@@ -99,6 +101,8 @@ class DriverCapabilities:
     # The first frame of a video request is actually used as the opening frame
     # (image-to-video), not merely attached as loose context.
     video_first_frame: bool = False
+    # A video request may carry appearance references next to its first frame.
+    video_references: bool = False
     renew_session: bool = False
     quota: bool = False
 

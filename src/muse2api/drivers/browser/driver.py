@@ -107,7 +107,7 @@ class BrowserDriver(MuseDriver):
     name = "browser"
     capabilities = DriverCapabilities(
         chat=True, chat_images=True, image=True, image_edit=True, video=True,
-        video_first_frame=True, renew_session=True,
+        video_first_frame=True, video_references=True, renew_session=True,
     )
 
     def __init__(self, settings: Settings) -> None:
@@ -812,7 +812,19 @@ class BrowserDriver(MuseDriver):
 
     async def generate_video(self, account: Account, req: VideoRequest) -> MediaResult:
         prompt = self._media_prompt(req.prompt, "video", req.size, req.duration)
-        if req.first_frame:
+        refs = list(req.reference_images)
+        if req.first_frame and refs:
+            # Name each attachment's role, or muse.ai may open on a reference sheet.
+            prompt = (
+                f"{len(refs) + 1} images are attached. Animate the FIRST attached image into a "
+                "video: use it exactly as the first frame, keep its composition, subjects, "
+                "colours and style, and continue the motion from it. The other "
+                f"{len(refs)} attached image(s) are appearance references only (character "
+                "faces, hair, outfits and the setting): keep every character looking like "
+                "them for the whole video, but never show them as frames, cuts or "
+                f"split screens. {prompt}"
+            )
+        elif req.first_frame:
             # Without an explicit instruction muse.ai treats the attachment as loose
             # context and renders plain text-to-video.
             prompt = (
@@ -820,7 +832,14 @@ class BrowserDriver(MuseDriver):
                 "the first frame: keep its composition, subjects, colours and style, and "
                 f"continue the motion from it. {prompt}"
             )
-        images = [req.first_frame] if req.first_frame else []
+        elif refs:
+            prompt = (
+                "The attached image(s) are appearance references only (character faces, hair, "
+                "outfits and the setting): keep every character looking like them for the whole "
+                "video, but do not copy their composition and never show them as frames. "
+                f"{prompt}"
+            )
+        images = ([req.first_frame] if req.first_frame else []) + refs
         return await self._generate(account, prompt, images, "video", req.timeout,
                                     req.on_progress, req.cancel, req.on_question)
 

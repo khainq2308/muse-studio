@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import time
+from dataclasses import replace
 
 
 def test_health(client):
@@ -13,13 +14,14 @@ def test_health(client):
 def test_readyz_advertises_first_frame_capability(client):
     # The mock driver ignores first frames; only the browser driver uses them.
     driver = client.get("/readyz").json()["driver"]
-    assert driver["capabilities"] == {"video_first_frame": False}
+    assert driver["capabilities"] == {"video_first_frame": False, "video_references": False}
 
 
 def test_browser_driver_declares_first_frame_capability():
     from muse2api.drivers.browser.driver import BrowserDriver
 
     assert BrowserDriver.capabilities.video_first_frame is True
+    assert BrowserDriver.capabilities.video_references is True
 
 
 def test_auth_required(client):
@@ -299,3 +301,51 @@ def test_admin_accounts_crud(client, auth, admin):
     assert client.post(f"/admin/accounts/{acc['id']}/renew", headers=admin).json()["ok"]
     assert client.delete(f"/admin/accounts/{acc['id']}", headers=admin).status_code == 200
     assert client.get("/admin/status", headers=admin).json()["accounts"]["total"] == 0
+
+
+def _capture_video_requests(client, monkeypatch) -> list:
+    gateway = client.app.state.services.gateway
+    original, seen = gateway.generate_video, []
+
+    async def spy(req):
+        seen.append(req)
+        return await original(req)
+
+    monkeypatch.setattr(gateway, "generate_video", spy)
+    return seen
+
+
+def _wait_video(client, auth, task_id: str) -> dict:
+    for _ in range(50):
+        task = client.get(f"/v1/videos/{task_id}", headers=auth).json()
+        if task["status"] in ("succeeded", "failed"):
+            return task
+        time.sleep(0.02)
+    return task
+
+
+def test_video_with_first_frame_and_references(client, auth, monkeypatch):
+    driver = client.app.state.services.driver
+    monkeypatch.setattr(driver, "capabilities", replace(driver.capabilities, video_references=True))
+    seen = _capture_video_requests(client, monkeypatch)
+    r = client.post("/v1/videos", headers=auth, json={
+        "prompt": "they walk in", "image": _PNG_DATA_URL,
+        "reference_images": [_PNG_DATA_URL, _PNG_DATA_URL],
+    })
+    assert r.status_code == 200, r.text
+    assert _wait_video(client, auth, r.json()["id"])["status"] == "succeeded"
+    assert seen[0].first_frame is not None
+    assert len(seen[0].reference_images) == 2
+
+
+def test_video_rejects_more_than_three_references(client, auth):
+    r = client.post("/v1/videos", headers=auth, json={
+        "prompt": "x", "reference_images": [_PNG_DATA_URL] * 4,
+    })
+    assert 400 <= r.status_code < 500
+
+
+def test_video_references_need_a_driver_that_attaches_them(client, auth):
+    # The mock driver does not use references, so it refuses them instead of dropping them.
+    r = client.post("/v1/videos", headers=auth, json={"prompt": "x", "reference_images": [_PNG_DATA_URL]})
+    assert 400 <= r.status_code < 500
