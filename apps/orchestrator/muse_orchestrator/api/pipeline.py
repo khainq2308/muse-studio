@@ -117,6 +117,32 @@ class BibleEntryCreateIn(BaseModel):
         return self
 
 
+class DialogueLineIn(BaseModel):
+    """One spoken line of a shot: a Story Bible character code or ``NARRATOR``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    speaker: str = Field(..., min_length=1, max_length=128)
+    at: float = Field(default=0.0, ge=0, le=MAX_SHOT_DURATION_SECONDS, allow_inf_nan=False)
+    text: str = Field(..., min_length=1, max_length=1000)
+    delivery: str = Field(default="", max_length=200)
+    # Voice-over (narrator, a character off frame) rather than lip-synced on screen.
+    off_screen: bool | None = None
+
+    @field_validator("speaker", "text")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be blank")
+        return value.strip()
+
+    @model_validator(mode="after")
+    def _narrator_is_off_screen(self) -> "DialogueLineIn":
+        if self.off_screen is None:
+            self.off_screen = self.speaker == "NARRATOR"
+        return self
+
+
 class ShotUpdateIn(BaseModel):
     # Unknown fields fail with 422: silently ignoring them returned 200 without saving
     # anything (action_start/action_end were dropped this way before they were added).
@@ -138,6 +164,8 @@ class ShotUpdateIn(BaseModel):
     )
     shot_negative_prompt: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
     audio_notes: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    # Spoken lines (MuseFlow v2 "Thoại"); replaces the shot's lines. [] removes them.
+    dialogue_lines: list[DialogueLineIn] | None = Field(default=None, max_length=12)
     duration_seconds: float | None = Field(
         default=None, gt=0, le=MAX_SHOT_DURATION_SECONDS, allow_inf_nan=False
     )
@@ -548,9 +576,11 @@ async def update_and_review_shot(
     service: PipelineService = Depends(get_pipeline_service),
     actor: str = Depends(verify_single_admin),
 ) -> ShotReviewOut:
-    shot = await service.update_shot(
-        project_id, shot_id, payload.model_dump(exclude_unset=True)
-    )
+    updates = payload.model_dump(exclude_unset=True)
+    if payload.dialogue_lines is not None:
+        # Each stored line is complete (defaults and the derived off_screen included).
+        updates["dialogue_lines"] = [line.model_dump() for line in payload.dialogue_lines]
+    shot = await service.update_shot(project_id, shot_id, updates)
     return {
         "id": shot.id,
         "prompt_final": shot.prompt_final,

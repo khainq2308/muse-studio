@@ -122,3 +122,33 @@ async def test_validate_endpoint_checks_without_saving(client: AsyncClient) -> N
     assert legacy["issues"][0]["code"] == "ANALYZER_WARNING"
     assert (await client.get(f"/api/v1/projects/{pid}/script-revisions")).json() == []
     assert (await client.get(f"/api/v1/projects/{pid}/shots")).json() == []
+
+
+async def test_dialogue_lines_can_be_replaced_through_the_shot_patch(client: AsyncClient) -> None:  # noqa: F811
+    pid = await _project(client)
+    assert (await _import(client, pid, EXAMPLE)).status_code == 201
+    _clock, stairs = (await client.get(f"/api/v1/projects/{pid}/shots")).json()
+    url = f"/api/v1/projects/{pid}/shots/{stairs['id']}"
+
+    patched = await client.patch(url, json={"dialogue_lines": [
+        {"speaker": "char_kogoro_mori", "at": 0.5, "text": " Có chuyện gì vậy? ", "delivery": "loud"},
+        {"speaker": "NARRATOR", "at": 3, "text": "Tiếng hét vang lên."},
+    ]})
+    assert patched.status_code == 200, patched.text
+    shot = next(s for s in (await client.get(f"/api/v1/projects/{pid}/shots")).json() if s["id"] == stairs["id"])
+    assert shot["dialogue_lines"] == [
+        {"speaker": "char_kogoro_mori", "at": 0.5, "text": "Có chuyện gì vậy?", "delivery": "loud", "off_screen": False},
+        {"speaker": "NARRATOR", "at": 3.0, "text": "Tiếng hét vang lên.", "delivery": "", "off_screen": True},
+    ]
+    assert ('at 0.5s Kogoro Mori (middle-aged man, loud and overconfident, Vietnamese) says in Vietnamese, '
+            'loud (on screen, lip-synced): "Có chuyện gì vậy?"') in shot["prompt_final"]
+    assert "Narrator" in shot["prompt_final"] and "voice-over, no lip sync" in shot["prompt_final"]
+
+    for bad in ([{"speaker": " ", "text": "x"}], [{"speaker": "NARRATOR", "text": "x", "at": -1}],
+                [{"speaker": "NARRATOR", "text": "x", "who": "y"}], [{"speaker": "NARRATOR", "text": "x"}] * 13):
+        assert (await client.patch(url, json={"dialogue_lines": bad})).status_code == 422
+
+    cleared = await client.patch(url, json={"dialogue_lines": []})
+    assert cleared.status_code == 200
+    shot = next(s for s in (await client.get(f"/api/v1/projects/{pid}/shots")).json() if s["id"] == stairs["id"])
+    assert shot["dialogue_lines"] == [] and "says in" not in shot["prompt_final"]

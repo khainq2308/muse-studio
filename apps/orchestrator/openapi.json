@@ -1715,6 +1715,54 @@
         "title": "DiagnosticRecentLogOut",
         "type": "object"
       },
+      "DialogueLineIn": {
+        "additionalProperties": false,
+        "description": "One spoken line of a shot: a Story Bible character code or ``NARRATOR``.",
+        "properties": {
+          "at": {
+            "default": 0.0,
+            "maximum": 600.0,
+            "minimum": 0.0,
+            "title": "At",
+            "type": "number"
+          },
+          "delivery": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Delivery",
+            "type": "string"
+          },
+          "off_screen": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off Screen"
+          },
+          "speaker": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Speaker",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speaker",
+          "text"
+        ],
+        "title": "DialogueLineIn",
+        "type": "object"
+      },
       "DialogueLineOut": {
         "properties": {
           "at": {
@@ -4749,6 +4797,21 @@
               }
             ],
             "title": "Continuity Mode"
+          },
+          "dialogue_lines": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DialogueLineIn"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dialogue Lines"
           },
           "duration_seconds": {
             "anyOf": [

@@ -2079,6 +2079,28 @@ export interface components {
             /** Task Id */
             task_id: string | null;
         };
+        /**
+         * DialogueLineIn
+         * @description One spoken line of a shot: a Story Bible character code or ``NARRATOR``.
+         */
+        DialogueLineIn: {
+            /**
+             * At
+             * @default 0
+             */
+            at: number;
+            /**
+             * Delivery
+             * @default
+             */
+            delivery: string;
+            /** Off Screen */
+            off_screen?: boolean | null;
+            /** Speaker */
+            speaker: string;
+            /** Text */
+            text: string;
+        };
         /** DialogueLineOut */
         DialogueLineOut: {
             /** At */
@@ -3144,6 +3166,8 @@ export interface components {
             composition?: string | null;
             /** Continuity Mode */
             continuity_mode?: ("standard" | "frame_chain") | null;
+            /** Dialogue Lines */
+            dialogue_lines?: components["schemas"]["DialogueLineIn"][] | null;
             /** Duration Seconds */
             duration_seconds?: number | null;
             /** First Frame Asset Id */
