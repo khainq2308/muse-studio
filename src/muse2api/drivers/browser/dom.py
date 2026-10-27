@@ -21,6 +21,10 @@ FILE_INPUT = 'input[type="file"]'
 LOGIN_HINTS = ("log in", "sign in", "create an account", "use another account")
 QUOTA_HINTS = ("out of credits", "usage limit", "limit reached", "token limit")
 STALL_HINTS = ("Still sending", "Connecting...")
+# Shown under the user's message when muse.ai never acknowledged it (seen 2026-10-27 with a
+# 4-image video request: the page stayed on /thread/new and no reply ever came).
+UNDELIVERED_HINTS = ("Không xác nhận là đã gửi", "Not confirmed as sent", "Failed to send",
+                     "Gửi không thành công")
 
 
 def q(value: str) -> str:
@@ -61,8 +65,10 @@ CHAT_STATE = f"""(() => {{
       h: m ? (m.videoHeight || m.naturalHeight || 0) : 0,
     }};
   }});
-  const tail = document.body ? document.body.innerText.slice(-600) : '';
+  const body = document.body ? document.body.innerText : '';
+  const tail = body.slice(-600);
   return {{ agentCount: bubbles.length, lastText: last,
+            undelivered: {json.dumps(list(UNDELIVERED_HINTS))}.some(h => body.includes(h)),
             generating: !!document.querySelector({q(STOP_BUTTON)}),
             approval: !!document.querySelector({q(APPROVAL_CARD)}),
             attachments: atts, tail }};

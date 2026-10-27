@@ -614,6 +614,8 @@ class BrowserDriver(MuseDriver):
     # shown or attachment loading): giving up then threw away images that landed
     # a minute later, and the failover started the whole generation over.
     _OVERRUN_FACTOR = 2.5
+    # A request with no reply and an unsent marker after this long was not delivered.
+    _UNDELIVERED_AFTER = 30.0
 
     # Times the operator is asked whether to keep waiting after the timeout.
     _MAX_STALL_PROMPTS = 3
@@ -690,6 +692,15 @@ class BrowserDriver(MuseDriver):
                 return fresh[-1]
             busy = bool(st.get("generating")) or any(kind in (a.get("tid") or "") for a in new_atts)
             elapsed = time.monotonic() - started
+            # The message never reached muse.ai (no reply, nothing generating, an
+            # "unsent"/"still sending" marker): fail now instead of waiting for the media
+            # timeout. Nothing was generated, so the caller may safely send it again.
+            if (elapsed > self._UNDELIVERED_AFTER and not busy and not new_atts
+                    and st.get("agentCount", 0) <= base_count
+                    and (st.get("undelivered")
+                         or any(h in st.get("tail", "") for h in dom.STALL_HINTS))):
+                raise UpstreamError(f"muse.ai did not receive the {kind} request (message not "
+                                    f"delivered after {elapsed:.0f}s); nothing was generated")
             if on_progress:
                 on_progress(min(95, int(elapsed / timeout * 100)))
             # An attachment node for this kind is on the page but its (blob) src

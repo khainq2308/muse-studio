@@ -142,3 +142,32 @@ async def test_keep_waiting_is_bounded(tmp_path, monkeypatch):
     with pytest.raises(UpstreamTimeout):
         await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 0.02, None, None, ask)
     assert len(asked) == BrowserDriver._MAX_STALL_PROMPTS
+
+
+def _clock(monkeypatch, step: float):
+    now = [0.0]
+
+    def tick():
+        now[0] += step
+        return now[0]
+
+    monkeypatch.setattr(drv.time, "monotonic", tick)
+
+
+async def test_an_undelivered_message_fails_fast_instead_of_waiting_for_the_timeout(tmp_path, monkeypatch):
+    unsent = {"agentCount": 0, "lastText": "", "generating": False, "attachments": [], "undelivered": True}
+    d, tab, sent, _ = _driver(tmp_path, monkeypatch, Page([unsent]), FakeSession())
+    _clock(monkeypatch, 5.0)
+    with pytest.raises(drv.UpstreamError, match="did not receive"):
+        await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 1200, None, None)
+    assert sent == []
+
+
+async def test_a_slow_but_delivered_render_is_not_mistaken_for_an_unsent_message(tmp_path, monkeypatch):
+    # Generating (stop button shown) with the marker text somewhere on the page: keep waiting.
+    rendering = {"agentCount": 1, "lastText": "Generating video", "generating": True, "attachments": [],
+                 "undelivered": True}
+    page = Page([rendering] * 20 + [{"agentCount": 1, "attachments": [VIDEO]}])
+    d, tab, _, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    _clock(monkeypatch, 5.0)
+    assert await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 1200, None, None) == VIDEO
