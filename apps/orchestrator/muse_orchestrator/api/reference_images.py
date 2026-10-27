@@ -13,6 +13,7 @@ from muse_orchestrator.application.reference_image_service import (
     ReferenceImageService,
     stale_job_ids,
 )
+from muse_orchestrator.api.queue import TaskReplyIn
 from muse_orchestrator.core.security import verify_single_admin
 from muse_orchestrator.services.reference_prompts import MAX_REFERENCE_IMAGES
 
@@ -64,7 +65,9 @@ class ReferenceImageJobOut(BaseModel):
     target_id: str
     # The bulk request the job belongs to; null for a single job.
     batch_id: str | None
-    state: Literal["queued", "running", "succeeded", "failed"]
+    # awaiting_input: the image model asked a question and keeps the conversation open for the
+    # operator's answer (POST .../reply) or a skip (POST .../cancel).
+    state: Literal["queued", "running", "awaiting_input", "succeeded", "failed"]
     connection_id: str
     model_id: str
     aspect_ratio: str
@@ -73,7 +76,8 @@ class ReferenceImageJobOut(BaseModel):
     external_task_id: str | None
     result_asset_id: str | None
     error_message: str | None
-    # Set when the job failed because the provider asked a question instead of rendering.
+    # The provider's question: pending while awaiting_input; on a failed job, the last question
+    # before it failed (its conversation is gone, so only a new job can follow it).
     question: ProviderQuestionOut | None
     # Queued/running but silent for a while: the worker is gone; start a new job.
     stale: bool
@@ -172,6 +176,36 @@ async def get_reference_image_job(
 ) -> ReferenceImageJobOut:
     job = await service.get_job(project_id, job_id)
     return _serialize(job, await service.stale_ids_for(project_id, job.target_kind))
+
+
+@router.post("/reference-image-jobs/{job_id}/reply", response_model=ReferenceImageJobOut)
+async def reply_to_reference_image_job(
+    project_id: str,
+    job_id: str,
+    payload: TaskReplyIn,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> ReferenceImageJobOut:
+    """Answer the image model's question in its own conversation (``awaiting_input`` jobs).
+
+    409 when the job (or the provider task) is not waiting; 422 for a ``choice`` outside the
+    question's options. The job is ``running`` again; the worker keeps polling the same task.
+    """
+    job = await service.reply_job(project_id, job_id, text=payload.text, choice=payload.choice)
+    return _serialize(job)
+
+
+@router.post("/reference-image-jobs/{job_id}/cancel", response_model=ReferenceImageJobOut)
+async def cancel_reference_image_job(
+    project_id: str,
+    job_id: str,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> ReferenceImageJobOut:
+    """Skip an ``awaiting_input`` job: its provider task is cancelled and the worker fails the
+    job, then moves on to the next image of its batch. 409 when it is not waiting."""
+    job = await service.cancel_waiting_job(project_id, job_id)
+    return _serialize(job)
 
 
 class FirstFrameBatchOut(BaseModel):

@@ -12,13 +12,23 @@ export const REFERENCE_IMAGE_ENTRY_TYPES: readonly string[] = ["character", "loc
 export const REFERENCE_IMAGE_POLL_MS = 3000;
 export const REFERENCE_IMAGE_POLL_WINDOW_MS = 30 * 60 * 1000;
 
+export type ImageAnswer = { text: string } | { choice: string };
+
+/**
+ * The image model asked a question and keeps its conversation open: the operator's answer goes
+ * to that same conversation (`POST .../reply`), not to a new image.
+ */
+export function isReferenceImageJobWaiting(job: ReferenceImageJob | undefined): boolean {
+  return Boolean(job && job.state === "awaiting_input" && job.question && !job.stale);
+}
+
 /** Succeeded, failed, or silent long enough that the worker is gone (`stale`). */
 export function isReferenceImageJobFinished(job: ReferenceImageJob | undefined): boolean {
   return Boolean(job && (job.state === "succeeded" || job.state === "failed" || job.stale));
 }
 
 /**
- * The prompt of a retry after the image model asked instead of rendering: the same prompt with
+ * The prompt of a new job after the image model's conversation was closed (failed or skipped): the same prompt with
  * the operator's choice or direction appended, so the model gets the answer up front.
  */
 export function withDirectorNote(prompt: string, note: string): string {

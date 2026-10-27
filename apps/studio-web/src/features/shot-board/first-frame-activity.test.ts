@@ -55,4 +55,14 @@ describe("summarizeFirstFrameJobs", () => {
     expect(activity.batch).toBeNull();
     expect(summarizeFirstFrameJobs(undefined).anyActive).toBe(false);
   });
+
+  it("marks a shot whose image model asks a question and keeps the batch waiting on it", () => {
+    const question = { kind: "question" as const, text: "Wider?", options: [] };
+    const activity = summarizeFirstFrameJobs([
+      job("j2", "s2", { batch_id: "b1" }),
+      job("j1", "s1", { batch_id: "b1", state: "awaiting_input", question }),
+    ]);
+    expect(activity.pendingByShot.get("s1")).toBe("asking");
+    expect(activity.batch).toMatchObject({ active: 2, waiting: [{ id: "j1" }], failed: [] });
+  });
 });

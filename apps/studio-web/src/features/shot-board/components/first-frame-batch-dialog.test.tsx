@@ -61,6 +61,9 @@ function stubApi(listItems: () => unknown[]) {
           makeConnection({ id: "conn_gw", name: "Gateway", provider_type: "muse2api" }),
         ]);
       }
+      if (method === "POST" && /\/(reply|cancel)$/.test(url.pathname)) {
+        return Response.json(job("rij_b", "sht_b", { state: "running" }));
+      }
       if (method === "POST") {
         return Response.json(
           {
@@ -232,5 +235,41 @@ describe("FirstFrameBatchDialog", () => {
       }),
     );
     expect(await screen.findByText(/đã gửi lại/)).toBeInTheDocument();
+  });
+
+  it("answers a waiting image model in its open conversation, or skips the image", async () => {
+    const calls = stubApi(() => []);
+    const user = userEvent.setup();
+    const asking = job("rij_b", "sht_b", {
+      batch_id: "rib_1",
+      state: "awaiting_input",
+      question: {
+        kind: "question",
+        text: "Try a wider hallway shot?",
+        options: ["Yes, the wider one"],
+      },
+    });
+    renderDialog(batchOf([asking, job("rij_a", "sht_a", { batch_id: "rib_1" })]));
+    const waiting = screen.getByTestId("first-frame-batch-waiting");
+    expect(waiting).toHaveTextContent("Butler · model ảnh đang hỏi bạn");
+    expect(within(waiting).getByText(/không tốn thêm lượt ảnh/)).toBeInTheDocument();
+
+    await user.click(within(waiting).getByRole("button", { name: "Yes, the wider one" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST")).toContainEqual({
+        method: "POST",
+        path: "/api/v1/projects/proj_1/reference-image-jobs/rij_b/reply",
+        body: { choice: "Yes, the wider one" },
+      }),
+    );
+    // No new image job is started for an answer.
+    expect(calls.some((c) => c.path.endsWith("/first-frame-image"))).toBe(false);
+
+    await user.click(within(waiting).getByRole("button", { name: "Bỏ qua ảnh này" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST").slice(-1)[0]?.path).toBe(
+        "/api/v1/projects/proj_1/reference-image-jobs/rij_b/cancel",
+      ),
+    );
   });
 });

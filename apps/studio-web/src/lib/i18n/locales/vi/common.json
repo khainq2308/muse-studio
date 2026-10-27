@@ -238,7 +238,14 @@
     "notePlaceholder": "Ví dụ: dùng góc rộng ở hành lang thay vì cận cảnh",
     "sendNote": "Thử lại với chỉ dẫn",
     "retryAsIs": "Thử lại như cũ",
-    "declined": "Model ảnh không vẽ khung này mà hỏi lại:"
+    "declined": "Model ảnh không vẽ khung này mà hỏi lại:",
+    "replyLabel": "Trả lời model ảnh",
+    "sendReply": "Trả lời",
+    "skip": "Bỏ qua ảnh này",
+    "liveHint": "Trả lời ngay trong cuộc hội thoại đang mở, không tốn thêm lượt ảnh.",
+    "closedHint": "Cuộc hội thoại đã đóng: mỗi lựa chọn tạo một ảnh mới.",
+    "replyAction": "gửi câu trả lời",
+    "waiting": "Model ảnh đang hỏi bạn"
   },
   "infoHint": {
     "open": "Giải thích: {{label}}"

@@ -229,7 +229,12 @@
     "infoNamed": "Info for {{label}}",
     "previewNamed": "Preview {{label}}",
     "hideNamed": "Hide {{label}}",
-    "playingHint": "Playing · use the video controls to seek"
+    "play": "Play",
+    "pause": "Pause",
+    "stop": "Stop, back to the still",
+    "playNamed": "Play {{label}}",
+    "pauseNamed": "Pause {{label}}",
+    "seek": "Seek {{label}}"
   },
   "selection": {
     "selected": "{{take}} selected.",
@@ -643,10 +648,12 @@
     "dockPending_one": "Rendering first frames · {{count}} left",
     "dockPending_other": "Rendering first frames · {{count}} left",
     "declined": "the image model asked instead of rendering",
-    "answered": "sent again; follow it in the dock."
+    "answered": "sent again; follow it in the dock.",
+    "asking": "the image model is asking you; the batch waits for your answer"
   },
   "framePending": {
     "running": "Rendering first frame…",
-    "queued": "Queued"
+    "queued": "Queued",
+    "asking": "Asking you"
   }
 }

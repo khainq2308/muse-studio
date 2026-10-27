@@ -136,3 +136,30 @@ export function shotLintSummary(shot: Pick<ProjectShot, "lint_report">): ShotLin
     tone: "border border-success/30 bg-success/10 text-success",
   };
 }
+
+/** Gap between scenes (gap-x-10) and the connector between two cards (w-6 + mx-2), in px. */
+const SCENE_GAP_PX = 40;
+const CONNECTOR_PX = 40;
+/** Cards grow up to this factor of their base width to fill the row. */
+const MAX_GROWTH = 1.5;
+
+/**
+ * Card width that fills the row: as many scenes of the usual size as fit at the base width,
+ * then the cards widened to use the rest (up to MAX_GROWTH). Null until the width is known.
+ */
+export function fittedCardWidth(
+  containerPx: number,
+  basePx: number,
+  shotsPerScene: number,
+): number | null {
+  if (containerPx <= 0 || basePx <= 0) return null;
+  const n = Math.max(1, shotsPerScene);
+  const sceneAt = (card: number) => n * card + (n - 1) * CONNECTOR_PX;
+  const scenes = Math.max(
+    1,
+    Math.floor((containerPx + SCENE_GAP_PX) / (sceneAt(basePx) + SCENE_GAP_PX)),
+  );
+  const free = containerPx - (scenes - 1) * SCENE_GAP_PX - scenes * (n - 1) * CONNECTOR_PX;
+  const card = Math.floor(free / (scenes * n));
+  return Math.max(Math.min(card, Math.round(basePx * MAX_GROWTH)), Math.min(basePx, containerPx));
+}

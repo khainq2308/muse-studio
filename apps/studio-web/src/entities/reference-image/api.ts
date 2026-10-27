@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import {
   REFERENCE_IMAGE_POLL_MS,
@@ -6,6 +6,7 @@ import {
   isReferenceImageJobFinished,
   type BibleReferenceRequest,
   type FirstFrameRequest,
+  type ImageAnswer,
 } from "@/entities/reference-image/state";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -92,6 +93,34 @@ export function useReferenceImageJob(projectId: string, jobId: string | null) {
         ? false
         : REFERENCE_IMAGE_POLL_MS;
     },
+  });
+}
+
+/**
+ * Answer the image model's question in its open conversation, or skip the image
+ * (`POST /api/v1/projects/{project_id}/reference-image-jobs/{job_id}/reply|cancel`). The worker
+ * keeps polling the same provider task, so an answer spends no new image. Refreshes the job
+ * queries so the question disappears at once.
+ */
+export function useAnswerReferenceImageJob(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: queryKeys.referenceImageActions(sessionVersion, projectId),
+    mutationFn: ({ jobId, answer }: { jobId: string; answer: ImageAnswer | "skip" }) =>
+      answer === "skip"
+        ? apiPost("/api/v1/projects/{project_id}/reference-image-jobs/{job_id}/cancel", undefined, {
+            pathParams: { project_id: projectId, job_id: jobId },
+          })
+        : apiPost("/api/v1/projects/{project_id}/reference-image-jobs/{job_id}/reply", answer, {
+            pathParams: { project_id: projectId, job_id: jobId },
+          }),
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey.includes(projectId) &&
+          String(query.queryKey[0] ?? "").startsWith("reference-image"),
+      }),
   });
 }
 

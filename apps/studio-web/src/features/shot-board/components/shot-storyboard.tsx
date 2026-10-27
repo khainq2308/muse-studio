@@ -1,5 +1,5 @@
 import { ArrowRight, Dot } from "lucide-react";
-import { useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { FramePendingOverlay } from "@/features/shot-board/components/frame-pending-overlay";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
@@ -13,6 +13,7 @@ import {
 import { FRAME_PREVIEW_MAX_BYTES } from "@/features/shot-board/takes";
 import {
   filterSceneGroups,
+  fittedCardWidth,
   formatSeconds,
   isShotBlocked,
   type ShotFilter,
@@ -70,6 +71,17 @@ function cardLayout(aspect: { ratio: string; portrait: boolean }): CardLayout {
   return { widthClass: "w-60", widthRem: 15, compactCaption: false, ratio };
 }
 
+function useElementWidth(element: HTMLElement | null): number {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return width;
+}
+
 /**
  * Every shot as a storyboard, scene by scene: the selected take's last frame large, and an arrow
  * where a shot's first frame is chained from the shot before it.
@@ -91,9 +103,24 @@ export function ShotStoryboard({
     [shots],
   );
   const layout = cardLayout(aspect);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const containerWidth = useElementWidth(container);
+  // The usual scene length (most scenes of a MuseFlow v2 script have two shots).
+  const shotsPerScene = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const group of groups)
+      counts.set(group.shots.length, (counts.get(group.shots.length) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 1;
+  }, [groups]);
+  const rootPx =
+    typeof document === "undefined"
+      ? 16
+      : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const cardPx = fittedCardWidth(containerWidth, layout.widthRem * rootPx, shotsPerScene);
+  const cardWidthRem = cardPx ? cardPx / rootPx : layout.widthRem;
   const itemStyle = {
-    "--cv-w": `${layout.widthRem + 4.5}rem`,
-    "--cv-h": `${(layout.widthRem / layout.ratio + 1).toFixed(2)}rem`,
+    "--cv-w": `${cardWidthRem + 4.5}rem`,
+    "--cv-h": `${(cardWidthRem / layout.ratio + 1).toFixed(2)}rem`,
   } as CSSProperties;
 
   if (groups.length === 0) {
@@ -107,7 +134,11 @@ export function ShotStoryboard({
   return (
     // Scenes flow side by side and wrap, so short scenes (two shots each in a MuseFlow v2
     // script) fill the row instead of leaving most of it empty.
-    <div className="flex flex-wrap items-start gap-x-10 gap-y-8" data-testid="shot-storyboard">
+    <div
+      ref={setContainer}
+      className="flex flex-wrap items-start gap-x-10 gap-y-8"
+      data-testid="shot-storyboard"
+    >
       {groups.map((group) => {
         const sceneNumber = sceneNumbers.get(group.sceneId) ?? 1;
         const sceneLocation = group.shots
@@ -181,14 +212,14 @@ export function ShotStoryboard({
                       className={cn(
                         "group focus-ring interactive-card relative block overflow-hidden rounded-2xl border bg-media-well text-left",
                         shot.id === selectedShotId && "shot-selected",
-                        layout.widthClass,
+                        !cardPx && layout.widthClass,
                         hasFrame
                           ? "border-white/10"
                           : isDanger
                             ? "border-destructive/45 hatch"
                             : "border-dashed border-border hatch",
                       )}
-                      style={{ aspectRatio: aspect.ratio }}
+                      style={{ aspectRatio: aspect.ratio, width: cardPx ?? undefined }}
                     >
                       {hasFrame ? (
                         <TakeMedia

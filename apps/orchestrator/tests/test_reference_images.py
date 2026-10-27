@@ -1,6 +1,7 @@
 """Reference image jobs (ADR-020): Story Bible references, shot first frames, conditioning."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
 import tempfile
@@ -17,6 +18,7 @@ os.environ.setdefault("MEDIA_ROOT", tempfile.mkdtemp(prefix="muse_reference_test
 
 from muse_orchestrator.application import reference_image_service as ris  # noqa: E402
 from muse_orchestrator.application.reference_image_service import ReferenceImageService  # noqa: E402
+from muse_orchestrator.application.services import ApplicationError  # noqa: E402
 from muse_orchestrator.core.config import settings  # noqa: E402
 from muse_orchestrator.core.database import get_db  # noqa: E402
 from muse_orchestrator.infrastructure.repositories import StudioRepository  # noqa: E402
@@ -317,19 +319,119 @@ async def test_unknown_dispatch_outcome_is_never_resent(env) -> None:
     assert (await _bible(client, pid))["char_ran_mori"]["reference_asset_ids"] == []
 
 
-async def test_a_question_is_retried_once_then_the_job_fails(env) -> None:
+class AskingProvider(FakeImageProvider):
+    """Every task asks ``question`` until it is answered (``reply``) or cancelled."""
+
+    def __init__(self, question: dict[str, Any]) -> None:
+        super().__init__([])
+        self.question = question
+        self.replies: list[tuple[str, dict[str, str]]] = []
+
+    async def get_task(self, task_id: str) -> ProviderTaskStatus:
+        if task_id in self.cancelled:
+            return ProviderTaskStatus(external_task_id=task_id, status="failed", error_code="cancelled")
+        if any(answered == task_id for answered, _ in self.replies):
+            return ProviderTaskStatus(external_task_id=task_id, **DONE)
+        return ProviderTaskStatus(external_task_id=task_id, status="needs_input", question=self.question)
+
+    async def reply(self, task_id: str, answer: dict[str, str]) -> ProviderTaskStatus:
+        self.replies.append((task_id, answer))
+        return ProviderTaskStatus(external_task_id=task_id, status="running")
+
+
+QUESTION = {"kind": "question", "text": "Try the wider hallway shot?", "options": ["Yes, the wider one"], "asked_at": None}
+
+
+async def _start_waiting_job(env, provider: AskingProvider):
+    """Run a job in the background until it waits for the operator; return (pid, job_id, worker)."""
     client, maker, _pool = env
     pid, cid = await _setup(client)
     job_id = await _bible_job(client, pid, cid)
-    question = {"kind": "question", "text": "Which pose?", "options": [], "asked_at": None}
-    asked = {"status": "needs_input", "question": question}
-    provider = FakeImageProvider([asked, asked])
+
+    async def sleep(_seconds: float) -> None:
+        await asyncio.sleep(0.002)
+
+    async def work() -> str:
+        async with maker() as session:
+            service = ReferenceImageService(StudioRepository(session), provider_factory=lambda c: provider, sleep=sleep)
+            return await service.run_job(job_id)
+
+    worker = asyncio.create_task(work())
+    for _ in range(500):
+        job = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}")).json()
+        if job["state"] == "awaiting_input":
+            return pid, job_id, worker, job
+        await asyncio.sleep(0.002)
+    worker.cancel()
+    raise AssertionError("the job never waited for an answer")
+
+
+async def _operator(maker, provider):
+    session = maker()
+    return session, ReferenceImageService(StudioRepository(session), provider_factory=lambda c: provider)
+
+
+async def test_a_second_question_waits_and_the_answer_goes_to_the_same_conversation(env) -> None:
+    client, maker, _pool = env
+    provider = AskingProvider(QUESTION)
+    pid, job_id, worker, waiting = await _start_waiting_job(env, provider)
+    # The first question is dropped once for a fresh conversation; the second one waits.
+    assert provider.cancelled == ["img:task_1"] and len(provider.requests) == 2
+    assert waiting["question"] == {"kind": "question", "text": QUESTION["text"], "options": QUESTION["options"]}
+    assert waiting["stale"] is False
+
+    session, service = await _operator(maker, provider)
+    async with session:
+        with pytest.raises(ApplicationError) as invalid:
+            await service.reply_job(pid, job_id, choice="Something else")
+        assert invalid.value.status_code == 422
+        replied = await service.reply_job(pid, job_id, choice="Yes, the wider one")
+        assert replied.state == "running" and replied.question_json is None
+
+    assert await asyncio.wait_for(worker, 5) == "succeeded"
+    # Answered in the waiting task itself: no new conversation, nothing cancelled.
+    assert provider.replies == [("img:task_2", {"choice": "Yes, the wider one"})]
+    assert len(provider.requests) == 2 and provider.cancelled == ["img:task_1"]
+    done = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}")).json()
+    assert done["state"] == "succeeded" and done["question"] is None and done["result_asset_id"]
+
+
+async def test_a_waiting_job_can_be_skipped_and_only_waiting_jobs_take_answers(env) -> None:
+    client, maker, _pool = env
+    provider = AskingProvider(QUESTION)
+    pid, job_id, worker, _waiting = await _start_waiting_job(env, provider)
+
+    response = await client.post(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}/reply", json={})
+    assert response.status_code == 422  # exactly one of text/choice
+    session, service = await _operator(maker, provider)
+    async with session:
+        await service.cancel_waiting_job(pid, job_id)
+    assert await asyncio.wait_for(worker, 5) == "failed"
+    assert provider.cancelled == ["img:task_1", "img:task_2"] and provider.replies == []
+    job = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}")).json()
+    assert "Skipped by the operator" in job["error_message"]
+    # The question stays on the failed job so a new job can follow it.
+    assert job["question"]["text"] == QUESTION["text"]
+
+    late = await client.post(
+        f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}/reply", json={"text": "wider please"}
+    )
+    assert late.status_code == 409
+    assert (await client.post(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}/cancel")).status_code == 409
+
+
+async def test_an_unanswered_question_times_out(env, monkeypatch) -> None:
+    client, maker, _pool = env
+    monkeypatch.setattr(ris, "INPUT_WAIT_SECONDS", 10)
+    pid, cid = await _setup(client)
+    job_id = await _bible_job(client, pid, cid)
+    asked = {"status": "needs_input", "question": QUESTION}
+    provider = FakeImageProvider([asked] * 5)
     assert await _run(maker, job_id, provider) == "failed"
-    assert len(provider.requests) == 1 + ris.QUESTION_RETRIES
     assert provider.cancelled == ["img:task_1", "img:task_2"]
     job = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}")).json()
-    assert "Which pose?" in job["error_message"]
-    assert job["question"] == {"kind": "question", "text": "Which pose?", "options": []}
+    assert "No answer within" in job["error_message"]
+    assert job["question"]["options"] == QUESTION["options"]
 
 
 async def test_a_declined_frame_renders_on_the_retry(env) -> None:

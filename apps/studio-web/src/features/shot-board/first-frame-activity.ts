@@ -1,16 +1,22 @@
 import {
   isReferenceImageJobFinished,
+  isReferenceImageJobWaiting,
   type ReferenceImageJob,
 } from "@/entities/reference-image/state";
 
-/** A first frame that is being rendered (`running`) or waits its turn in a batch (`queued`). */
-export type FramePending = "queued" | "running";
+/**
+ * A first frame that is being rendered (`running`), waits its turn in a batch (`queued`), or
+ * whose image model asked the operator a question (`asking`).
+ */
+export type FramePending = "queued" | "running" | "asking";
 
 export interface FirstFrameBatchProgress {
   id: string;
   jobs: ReferenceImageJob[];
   done: number;
   failed: ReferenceImageJob[];
+  /** Jobs whose image model asked a question and waits for the operator's answer. */
+  waiting: ReferenceImageJob[];
   /** Queued or running and still reported by the worker. */
   active: number;
   /** Queued or running but silent: the worker is gone. */
@@ -51,7 +57,12 @@ export function summarizeFirstFrameJobs(
   }
   const pendingByShot = new Map<string, FramePending>();
   for (const [shotId, job] of latestByShot) {
-    if (isActive(job)) pendingByShot.set(shotId, job.state === "running" ? "running" : "queued");
+    if (isActive(job)) {
+      pendingByShot.set(
+        shotId,
+        isReferenceImageJobWaiting(job) ? "asking" : job.state === "queued" ? "queued" : "running",
+      );
+    }
   }
   const batchId = jobs.find((job) => job.batch_id)?.batch_id ?? null;
   let batch: FirstFrameBatchProgress | null = null;
@@ -62,9 +73,10 @@ export function summarizeFirstFrameJobs(
       jobs: batchJobs,
       done: batchJobs.filter((job) => job.state === "succeeded").length,
       failed: batchJobs.filter((job) => job.state === "failed"),
+      waiting: batchJobs.filter(isReferenceImageJobWaiting),
       active: batchJobs.filter(isActive).length,
       stale: batchJobs.filter(
-        (job) => job.stale && (job.state === "queued" || job.state === "running"),
+        (job) => job.stale && !isReferenceImageJobFinished({ ...job, stale: false }),
       ).length,
     };
   }

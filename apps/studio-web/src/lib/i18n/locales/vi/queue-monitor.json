@@ -105,6 +105,7 @@
     "declined": "model hỏi lại",
     "stale": "worker không phản hồi",
     "firstFrame": "Khung đầu",
-    "reference": "Ảnh tham chiếu"
+    "reference": "Ảnh tham chiếu",
+    "asking": "đang hỏi bạn · trả lời ở Storyboard"
   }
 }

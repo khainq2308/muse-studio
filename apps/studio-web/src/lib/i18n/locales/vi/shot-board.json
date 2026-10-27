@@ -226,7 +226,12 @@
     "infoNamed": "Thông tin {{label}}",
     "previewNamed": "Xem trước {{label}}",
     "hideNamed": "Ẩn {{label}}",
-    "playingHint": "Đang phát · dùng thanh điều khiển của video để tua"
+    "play": "Phát",
+    "pause": "Tạm dừng",
+    "stop": "Dừng, về khung tĩnh",
+    "playNamed": "Phát {{label}}",
+    "pauseNamed": "Tạm dừng {{label}}",
+    "seek": "Tua {{label}}"
   },
   "selection": {
     "selected": "Đã chọn {{take}}.",
@@ -633,10 +638,12 @@
     "dockPending_one": "Đang tạo khung đầu · còn {{count}} ảnh",
     "dockPending_other": "Đang tạo khung đầu · còn {{count}} ảnh",
     "declined": "model ảnh hỏi lại thay vì vẽ",
-    "answered": "đã gửi lại, xem tiến độ ở thanh dưới."
+    "answered": "đã gửi lại, xem tiến độ ở thanh dưới.",
+    "asking": "model ảnh đang hỏi bạn, loạt ảnh chờ câu trả lời"
   },
   "framePending": {
     "running": "Đang vẽ khung đầu…",
-    "queued": "Đang chờ vẽ"
+    "queued": "Đang chờ vẽ",
+    "asking": "Đang hỏi bạn"
   }
 }

@@ -150,6 +150,8 @@ export function ShotTakeReview({
     takes[0] ??
     null;
   const playing = focusedTake !== null && previewTakeId === focusedTake.id;
+  /** The playing video element, driven by the transport under the viewer. */
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const focusTake = (takeId: string) => {
     setFocusedTakeId(takeId);
     // Choosing another take returns the viewer to a still; nothing plays on its own.
@@ -282,6 +284,7 @@ export function ShotTakeReview({
               variant="hero"
               fill
               still={false}
+              onVideo={setVideo}
             />
           ) : focusedTake ? (
             <TakeMedia
@@ -365,6 +368,7 @@ export function ShotTakeReview({
         <TakeDetail
           take={focusedTake}
           previewOpen={playing}
+          video={video}
           busy={busyTakeId === focusedTake.id}
           actionsEnabled={!actionPending}
           onTogglePreview={() =>

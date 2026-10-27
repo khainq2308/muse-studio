@@ -1,4 +1,4 @@
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, MessageCircleQuestion } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { FramePending } from "@/features/shot-board/first-frame-activity";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ export function FramePendingOverlay({
   compact?: boolean;
 }) {
   const { t } = useTranslation("shot-board");
-  const label = state === "running" ? t("framePending.running") : t("framePending.queued");
+  const label = t(`framePending.${state}`);
   return (
     <span
       role="status"
@@ -33,13 +33,20 @@ export function FramePendingOverlay({
           className="frame-sweep pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,rgb(255_255_255/0.16)_50%,transparent_75%)] bg-[length:250%_100%] motion-reduce:hidden"
         />
       )}
-      <LoaderCircle
-        aria-hidden="true"
-        className={cn(
-          compact ? "size-4" : "size-5",
-          state === "running" ? "animate-spin motion-reduce:animate-none" : "opacity-60",
-        )}
-      />
+      {state === "asking" ? (
+        <MessageCircleQuestion
+          aria-hidden="true"
+          className={cn(compact ? "size-4" : "size-5", "text-warning")}
+        />
+      ) : (
+        <LoaderCircle
+          aria-hidden="true"
+          className={cn(
+            compact ? "size-4" : "size-5",
+            state === "running" ? "animate-spin motion-reduce:animate-none" : "opacity-60",
+          )}
+        />
+      )}
       {!compact && <span className="text-xs font-medium">{label}</span>}
     </span>
   );

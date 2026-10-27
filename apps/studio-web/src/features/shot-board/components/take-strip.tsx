@@ -1,4 +1,14 @@
-import { CheckCircle2, Flag, FlagOff, Info, LoaderCircle, Play, Square, Star } from "lucide-react";
+import {
+  CheckCircle2,
+  Flag,
+  FlagOff,
+  Info,
+  LoaderCircle,
+  Pause,
+  Play,
+  Square,
+  Star,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -14,6 +24,7 @@ import {
 import { formatTimecode } from "@/features/shot-board/workspace";
 import { formatDateTime } from "@/lib/i18n/formatters";
 import { useMediaAspect } from "@/lib/media/aspect";
+import { useVideoClock } from "@/lib/media/use-video-clock";
 import { cn } from "@/lib/utils";
 
 interface TakeStripProps {
@@ -138,6 +149,8 @@ interface TakeDetailProps {
   /** Shot length and project frame rate for the transport timecode. */
   durationSeconds?: number;
   fps?: number;
+  /** The playing video in the viewer, driven by this transport. */
+  video?: HTMLVideoElement | null;
   /** The continuity flag form, when open for this take. */
   children?: ReactNode;
 }
@@ -157,41 +170,78 @@ export function TakeDetail({
   onClearFlag,
   durationSeconds,
   fps,
+  video,
   children,
 }: TakeDetailProps) {
   const { t } = useTranslation("shot-board");
+  const clock = useVideoClock(previewOpen ? video : null);
   const label = takeLabel(take);
   const createdAt = parseTakeCreatedAt(take.created_at);
   const pill = "h-8 rounded-full px-3";
   return (
     <div data-testid={`take-detail-${take.id}`} className="space-y-2.5">
-      {/* Transport: the video loads only on Play (media rule), then its own controls take over. */}
+      {/* One transport for the viewer: the video loads only on Play (media rule), then this
+          bar drives it (play/pause, scrub, timecode); the video has no native controls. */}
       <div className="mx-auto flex w-full max-w-xl items-center gap-3" data-testid="take-transport">
         <Button
           type="button"
           size="sm"
           className="size-9 shrink-0 rounded-full px-0"
-          onClick={onTogglePreview}
-          aria-expanded={previewOpen}
+          onClick={previewOpen ? clock.toggle : onTogglePreview}
           aria-label={
-            previewOpen ? t("takes.hideNamed", { label }) : t("takes.previewNamed", { label })
+            !previewOpen
+              ? t("takes.previewNamed", { label })
+              : clock.playing
+                ? t("takes.pauseNamed", { label })
+                : t("takes.playNamed", { label })
           }
-          title={previewOpen ? t("takes.hide") : t("takes.preview")}
+          title={
+            !previewOpen ? t("takes.preview") : clock.playing ? t("takes.pause") : t("takes.play")
+          }
         >
-          {previewOpen ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+          {previewOpen && clock.playing ? (
+            <Pause aria-hidden="true" />
+          ) : (
+            <Play aria-hidden="true" />
+          )}
         </Button>
+        <span className="font-mono text-xs text-muted-foreground tabular-nums">
+          {formatTimecode(previewOpen ? clock.current : 0, fps)}
+        </span>
         {previewOpen ? (
-          <span className="text-xs text-muted-foreground">{t("takes.playingHint")}</span>
+          <input
+            type="range"
+            min={0}
+            max={clock.duration || durationSeconds || 0}
+            step={0.01}
+            value={clock.current}
+            disabled={!clock.duration}
+            onChange={(event) => clock.seek(Number(event.target.value))}
+            aria-label={t("takes.seek", { label })}
+            className="h-1 min-w-0 flex-1 cursor-pointer accent-primary"
+          />
         ) : (
-          <>
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              {formatTimecode(0, fps)}
-            </span>
-            <span aria-hidden="true" className="h-1 min-w-0 flex-1 rounded-full bg-white/15" />
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              {formatTimecode(durationSeconds ?? 0, fps)}
-            </span>
-          </>
+          <span aria-hidden="true" className="h-1 min-w-0 flex-1 rounded-full bg-white/15" />
+        )}
+        <span className="font-mono text-xs text-muted-foreground tabular-nums">
+          {formatTimecode(
+            previewOpen && clock.duration ? clock.duration : (durationSeconds ?? 0),
+            fps,
+          )}
+        </span>
+        {previewOpen && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="size-8 shrink-0 rounded-full px-0"
+            onClick={onTogglePreview}
+            aria-expanded={previewOpen}
+            aria-label={t("takes.hideNamed", { label })}
+            title={t("takes.stop")}
+          >
+            <Square aria-hidden="true" />
+          </Button>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">

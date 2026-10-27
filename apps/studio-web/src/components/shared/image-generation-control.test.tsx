@@ -36,6 +36,7 @@ function renderControl(props: Partial<Parameters<typeof ImageGenerationControl>[
   const onStart = vi.fn();
   const view = render(
     <ImageGenerationControl
+      projectId="proj_1"
       buttonLabel="Generate reference image"
       confirmTitle="Generate Conan"
       summary="Draws Conan from the Story Bible."
@@ -76,6 +77,7 @@ describe("ImageGenerationControl", () => {
 
     rerender(
       <ImageGenerationControl
+        projectId="proj_1"
         buttonLabel="Generate reference image"
         confirmTitle="t"
         summary="s"
@@ -107,6 +109,7 @@ describe("ImageGenerationControl", () => {
     };
     rerender(
       <ImageGenerationControl
+        projectId="proj_1"
         {...props}
         job={job({ state: "succeeded", result_asset_id: "ast_9" })}
       />,
@@ -116,13 +119,20 @@ describe("ImageGenerationControl", () => {
 
     rerender(
       <ImageGenerationControl
+        projectId="proj_1"
         {...props}
         job={job({ state: "failed", error_message: "[invalid_request] blocked" })}
       />,
     );
     expect(screen.getByRole("alert")).toHaveTextContent("[invalid_request] blocked");
 
-    rerender(<ImageGenerationControl {...props} job={job({ state: "running", stale: true })} />);
+    rerender(
+      <ImageGenerationControl
+        projectId="proj_1"
+        {...props}
+        job={job({ state: "running", stale: true })}
+      />,
+    );
     expect(screen.getByRole("alert")).toHaveTextContent(/không còn báo tiến độ/);
   });
 
@@ -134,6 +144,7 @@ describe("ImageGenerationControl", () => {
     expect(onStart).toHaveBeenCalledTimes(1);
     rerender(
       <ImageGenerationControl
+        projectId="proj_1"
         buttonLabel="Generate reference image"
         confirmTitle="Generate Conan"
         summary="s"

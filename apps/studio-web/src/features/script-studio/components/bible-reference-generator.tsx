@@ -62,6 +62,7 @@ export function BibleReferenceGenerator({
 
   return (
     <ImageGenerationControl
+      projectId={projectId}
       buttonLabel={t("bible.editor.generateReference")}
       confirmTitle={t("bible.editor.generateReferenceTitle", { name: displayName })}
       summary={t("bible.editor.generateReferenceSummary", { name: displayName })}

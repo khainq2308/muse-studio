@@ -107,6 +107,7 @@
     "declined": "model asked back",
     "stale": "worker not responding",
     "firstFrame": "First frame",
-    "reference": "Reference"
+    "reference": "Reference",
+    "asking": "asking you · answer it on the storyboard"
   }
 }

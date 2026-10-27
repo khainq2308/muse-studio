@@ -3,6 +3,7 @@ import { shotApprovalLabel, shotLabel } from "@/features/shot-board/state";
 import { takeActionErrorMessage } from "@/features/shot-board/takes";
 import { makeShot } from "@/features/shot-board/test-fixtures";
 import {
+  fittedCardWidth,
   filterSceneGroups,
   formatSeconds,
   isShotBlocked,
@@ -93,5 +94,18 @@ describe("shot board helpers in English", () => {
     expect(takeActionErrorMessage(new ApiError({ status: 403, detail: "no" }), "flag")).toBe(
       "The current session does not have permission to save the continuity flag.",
     );
+  });
+});
+
+describe("fittedCardWidth", () => {
+  it("widens two-shot scenes to fill the row, within bounds", () => {
+    // 1290 px: two 2-shot scenes per row at 240 px, widened to 292 px.
+    expect(fittedCardWidth(1290, 240, 2)).toBe(292);
+    // One-shot scenes: three per row at 900 px, widened to 273 px.
+    expect(fittedCardWidth(900, 240, 1)).toBe(273);
+    // Never wider than 1.5x the base, never narrower than the base.
+    expect(fittedCardWidth(300, 160, 1)).toBe(240);
+    expect(fittedCardWidth(500, 240, 2)).toBe(240);
+    expect(fittedCardWidth(0, 240, 2)).toBeNull();
   });
 });

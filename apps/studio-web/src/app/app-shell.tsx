@@ -28,7 +28,8 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-40 px-3 pt-(--app-header-pt)">
+      {/* The fade behind the island keeps scrolled content from showing above and around it. */}
+      <header className="sticky top-0 z-40 -mb-3 bg-gradient-to-b from-background via-background/85 to-transparent px-3 pt-(--app-header-pt) pb-3">
         <div className="glass mx-auto flex max-w-(--app-max-w) flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl p-1.5 sm:p-2 md:h-(--app-header-h) md:flex-nowrap md:py-0">
           <Link
             to="/"

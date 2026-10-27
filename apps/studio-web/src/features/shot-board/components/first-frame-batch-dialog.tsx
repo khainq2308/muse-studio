@@ -2,7 +2,10 @@ import { CheckCircle2, ImagePlus, LoaderCircle, RotateCcw, TriangleAlert } from 
 import { useEffect, useId, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ProviderQuestionReply } from "@/components/shared/provider-question-reply";
+import {
+  LiveQuestionReply,
+  ProviderQuestionReply,
+} from "@/components/shared/provider-question-reply";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useConnections } from "@/entities/connection/api";
@@ -263,6 +266,18 @@ export function FirstFrameBatchDialog({
                 </Button>
               </p>
             )}
+            {shown.waiting.length > 0 && (
+              <ul className="space-y-2 text-xs" data-testid="first-frame-batch-waiting">
+                {shown.waiting.map((job) => (
+                  <li key={job.id} className="space-y-1.5">
+                    <p className="font-medium">
+                      {shotTitle(job.target_id)} · {t("firstFrameBatch.asking")}
+                    </p>
+                    <LiveQuestionReply projectId={projectId} job={job} />
+                  </li>
+                ))}
+              </ul>
+            )}
             {shown.failed.length > 0 && (
               <ul className="space-y-1 text-xs" data-testid="first-frame-batch-failed">
                 {shown.failed.map((job) => (
@@ -278,8 +293,10 @@ export function FirstFrameBatchDialog({
                           text={job.question.text}
                           options={job.question.options}
                           busy={answer.isPending}
-                          onAnswer={(note) => reply(job, note)}
-                          onRetry={() => reply(job, null)}
+                          onAnswer={(value) =>
+                            reply(job, "choice" in value ? value.choice : value.text)
+                          }
+                          onSecondary={() => reply(job, null)}
                         />
                       </>
                     ) : (

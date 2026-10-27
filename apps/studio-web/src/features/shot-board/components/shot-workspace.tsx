@@ -527,7 +527,7 @@ export function ShotWorkspace({
                 tabIndex={active ? 0 : -1}
                 onClick={() => onTabChange(value)}
                 className={cn(
-                  "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   active
                     ? "bg-primary font-medium text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",

@@ -20,8 +20,8 @@ from muse_orchestrator.core.config import SecretRedactor, settings
 from muse_orchestrator.core.security import vault
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models.domain import Asset, ReferenceImageJob, ShotRecord, StoryBibleEntry
-from muse_orchestrator.providers.base import ImageGenerationRequest, ProviderFailure
-from muse_orchestrator.providers.muse2api_adapter import Muse2ApiAdapter
+from muse_orchestrator.providers.base import ErrorCategory, ImageGenerationRequest, ProviderFailure
+from muse_orchestrator.providers.muse2api_adapter import CANCELLED_ERROR_CODE, Muse2ApiAdapter
 from muse_orchestrator.services.asset_storage import AssetStorageError, media_rel_path
 from muse_orchestrator.services.generation_queue import GenerationQueueService, verify_downloaded_artifact
 from muse_orchestrator.services.reference_prompts import (
@@ -48,6 +48,11 @@ NO_ACCOUNT_ERROR_CODE = "no_account_available"
 MAX_DISPATCHES = 3
 # Fresh dispatches after the provider answered with a question instead of an image.
 QUESTION_RETRIES = 1
+# How long a job keeps the provider's conversation open for the operator's answer. The gateway
+# gives up after 30 min (muse2api DEFAULT_INPUT_TIMEOUT); this is the worker's own bound.
+INPUT_WAIT_SECONDS = 35 * 60
+# States in which a job is still in flight (the worker owns it).
+ACTIVE_STATES = frozenset({"queued", "running", "awaiting_input"})
 POLL_INTERVAL_SECONDS = 5.0
 POLL_TIMEOUT_SECONDS = 15 * 60
 # A running job that has not reported progress for this long is shown as stale (worker gone).
@@ -71,9 +76,10 @@ def _aware(value: datetime) -> datetime:
 
 
 def stale_job_ids(jobs: Iterable[ReferenceImageJob], now: datetime | None = None) -> set[str]:
-    """Queued/running jobs whose worker is gone.
+    """Queued/running/awaiting-input jobs whose worker is gone.
 
-    A running job is stale once it has been silent for ``STALE_AFTER``. A queued job waits its
+    A running or awaiting-input job is stale once it has been silent for ``STALE_AFTER`` (the
+    worker touches a job it waits on every poll). A queued job waits its
     turn (a batch renders one image at a time), so it is stale only when the project's queue
     shows no life: no running job reported within ``STALE_AFTER`` and no job finished within it.
     ``jobs`` should be the project's jobs of one target kind.
@@ -85,17 +91,27 @@ def stale_job_ids(jobs: Iterable[ReferenceImageJob], now: datetime | None = None
         return now - _aware(job.updated_at) > STALE_AFTER
 
     queue_alive = any(
-        (job.state == "running" and not silent(job))
+        (job.state in ("running", "awaiting_input") and not silent(job))
         or (job.finished_at is not None and now - _aware(job.finished_at) <= STALE_AFTER)
         for job in jobs
     )
     stale: set[str] = set()
     for job in jobs:
-        if job.state == "running" and silent(job):
+        if job.state in ("running", "awaiting_input") and silent(job):
             stale.add(job.id)
         elif job.state == "queued" and silent(job) and not queue_alive:
             stale.add(job.id)
     return stale
+
+
+def _redacted_question(question: dict[str, Any] | None, secrets: list[str]) -> dict[str, Any] | None:
+    if not question:
+        return None
+    return {
+        "kind": question.get("kind") or "question",
+        "text": SecretRedactor.redact_text(str(question.get("text") or ""), secrets),
+        "options": [SecretRedactor.redact_text(str(option), secrets) for option in question.get("options") or []],
+    }
 
 
 class _JobFailed(Exception):
@@ -265,6 +281,48 @@ class ReferenceImageService:
             raise ApplicationError(404, "Không tìm thấy lượt tạo ảnh tham chiếu.")
         return job
 
+    # --- operator answer ------------------------------------------------------------------
+
+    async def _waiting_job(self, project_id: str, job_id: str) -> tuple[ReferenceImageJob, Any]:
+        job = await self.get_job(project_id, job_id)
+        if job.state != "awaiting_input" or not job.external_task_id:
+            raise ApplicationError(
+                409,
+                "Lượt tạo ảnh này không còn chờ câu trả lời.",
+                category=ErrorCategory.INPUT_NOT_PENDING.value,
+                retryable=False,
+            )
+        connection = await self.repository.get_connection(job.connection_id)
+        if connection is None:
+            raise ApplicationError(404, "Connection không tồn tại.")
+        return job, self.provider_factory(connection)
+
+    async def reply_job(
+        self, project_id: str, job_id: str, *, text: str | None = None, choice: str | None = None
+    ) -> ReferenceImageJob:
+        """Answer the image model's question in the same conversation (the worker keeps polling).
+
+        409 when the job is not waiting (or the provider no longer is); 422 for a ``choice`` the
+        question did not offer.
+        """
+        job, provider = await self._waiting_job(project_id, job_id)
+        options = (job.question_json or {}).get("options") or []
+        if choice is not None and choice not in options:
+            raise ApplicationError(422, "Lựa chọn không có trong câu hỏi.", category="invalid_choice", retryable=False)
+        await provider.reply(job.external_task_id, {"text": text} if text is not None else {"choice": choice})
+        job.state = "running"
+        job.question_json = None
+        job.updated_at = datetime.now(timezone.utc)
+        await self.repository.session.commit()
+        return job
+
+    async def cancel_waiting_job(self, project_id: str, job_id: str) -> ReferenceImageJob:
+        """Skip a job waiting on a question: cancel the provider task; the worker then fails it
+        and moves on to the batch's next image."""
+        job, provider = await self._waiting_job(project_id, job_id)
+        await provider.cancel(job.external_task_id)
+        return job
+
     async def _project(self, project_id: str) -> Any:
         project = await self.repository.get_project(project_id)
         if project is None:
@@ -350,7 +408,7 @@ class ReferenceImageService:
                 reference_image_urls=await self._reference_uris(job),
                 idempotency_key=job.id,
             )
-            result_ref = await self._generate(job, provider, request)
+            result_ref = await self._generate(job, provider, request, secrets)
             asset = await self._store(job, provider, connection, result_ref)
             try:
                 await self._attach(job, asset)
@@ -359,17 +417,9 @@ class ReferenceImageService:
                 _unlink_quietly(os.path.join(settings.media_root, asset.storage_rel_path))
                 raise
         except _JobFailed as exc:
-            question = None
-            if exc.question:
-                question = {
-                    "kind": exc.question.get("kind") or "question",
-                    "text": SecretRedactor.redact_text(str(exc.question.get("text") or ""), secrets),
-                    "options": [
-                        SecretRedactor.redact_text(str(option), secrets)
-                        for option in exc.question.get("options") or []
-                    ],
-                }
-            return await self._fail(job, SecretRedactor.redact_text(exc.message, secrets), question)
+            return await self._fail(
+                job, SecretRedactor.redact_text(exc.message, secrets), _redacted_question(exc.question, secrets)
+            )
         except ProviderFailure as exc:
             return await self._fail(job, SecretRedactor.redact_text(f"[{exc.category.value}] {exc.message}", secrets))
         except Exception as exc:  # noqa: BLE001 - recorded on the job, never leaves it running
@@ -428,25 +478,48 @@ class ReferenceImageService:
             return task.external_task_id
         raise AssertionError("unreachable")  # pragma: no cover
 
-    async def _generate(self, job: ReferenceImageJob, provider: Any, request: ImageGenerationRequest) -> str:
+    async def _generate(
+        self, job: ReferenceImageJob, provider: Any, request: ImageGenerationRequest, secrets: list[str]
+    ) -> str:
         """Dispatch and poll until the provider has an image; return its result reference."""
         questions = 0
         for dispatch in range(1, MAX_DISPATCHES + 1):
             task_id = await self._dispatch(job, provider, request)
             waited = 0.0
+            input_waited = 0.0
             while True:
                 await self.sleep(POLL_INTERVAL_SECONDS)
-                waited += POLL_INTERVAL_SECONDS
                 try:
                     status = await provider.get_task(task_id)
                 except ProviderFailure as exc:
+                    waited += POLL_INTERVAL_SECONDS
                     if exc.retryable and waited < POLL_TIMEOUT_SECONDS:
                         await self._touch(job)
                         continue
                     raise
+                if status.status == "needs_input" and (
+                    questions >= QUESTION_RETRIES or dispatch >= MAX_DISPATCHES
+                ):
+                    # Keep the conversation open: the operator's answer goes to this same task
+                    # (reply_job), so muse.ai keeps the context of its own question. A new
+                    # conversation would only ask again.
+                    input_waited += POLL_INTERVAL_SECONDS
+                    if input_waited > INPUT_WAIT_SECONDS:
+                        await self._cancel_quietly(provider, task_id)
+                        raise _JobFailed(
+                            f"No answer within {INPUT_WAIT_SECONDS // 60} min; the task was cancelled.",
+                            question=status.question,
+                        )
+                    await self._mirror(job, "awaiting_input", _redacted_question(status.question, secrets))
+                    continue
+                waited += POLL_INTERVAL_SECONDS
+                if status.status in ("queued", "running") and job.state != "running":
+                    await self._mirror(job, "running", None)
                 if status.status == "succeeded":
                     return status.result_media_url or task_id
                 if status.status == "failed":
+                    if status.error_code == CANCELLED_ERROR_CODE and job.question_json is not None:
+                        raise _JobFailed("Skipped by the operator; the task was cancelled.", question=job.question_json)
                     if status.error_code == NO_ACCOUNT_ERROR_CODE and dispatch < MAX_DISPATCHES:
                         # Nothing was generated upstream; send the request again.
                         await self._touch(job)
@@ -455,23 +528,30 @@ class ReferenceImageService:
                 if status.status == "needs_input":
                     # The muse.ai agent sometimes declines a frame and offers alternatives instead
                     # of rendering; nothing was generated. A fresh conversation usually renders it,
-                    # so ask once more before failing. Never answer the question for the operator.
+                    # so the first question is dropped and the request sent once more. A later
+                    # question waits for the operator (above). Never answer it for the operator.
                     await self._cancel_quietly(provider, task_id)
                     questions += 1
-                    if questions <= QUESTION_RETRIES and dispatch < MAX_DISPATCHES:
-                        logger.info("Image job %s got a question instead of an image; retrying once", job.id)
-                        await self._touch(job)
-                        break
-                    question = (status.question or {}).get("text") or "a question"
-                    raise _JobFailed(
-                        f"Provider asked for input instead of rendering ({question}); the task was cancelled.",
-                        question=status.question,
-                    )
+                    logger.info("Image job %s got a question instead of an image; retrying once", job.id)
+                    await self._touch(job)
+                    break
                 if waited >= POLL_TIMEOUT_SECONDS:
                     await self._cancel_quietly(provider, task_id)
                     raise _JobFailed(f"No image after {int(POLL_TIMEOUT_SECONDS)} s; the task was cancelled.")
                 await self._touch(job)
         raise _JobFailed("The gateway had no free account after several attempts.")
+
+    async def _mirror(self, job: ReferenceImageJob, state: str, question: dict[str, Any] | None) -> None:
+        """Mirror the provider: ``awaiting_input`` with its question, or ``running`` again.
+
+        The row is re-read first, because ``reply_job`` (an API request) also moves a job back
+        to ``running``; a follow-up question must still be shown.
+        """
+        await self.repository.session.refresh(job)
+        if job.state != state or job.question_json != question:
+            job.state = state
+            job.question_json = question
+        await self._touch(job)
 
     @staticmethod
     async def _cancel_quietly(provider: Any, task_id: str) -> None:

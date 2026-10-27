@@ -51,9 +51,11 @@ export function ImageJobList({ jobs, shots, entries }: ImageJobListProps) {
         const state = job.stale
           ? t("images.stale")
           : running
-            ? job.state === "running"
-              ? t("images.running")
-              : t("images.queued")
+            ? job.state === "awaiting_input"
+              ? t("images.asking")
+              : job.state === "running"
+                ? t("images.running")
+                : t("images.queued")
             : job.state === "succeeded"
               ? t("images.succeeded")
               : job.question

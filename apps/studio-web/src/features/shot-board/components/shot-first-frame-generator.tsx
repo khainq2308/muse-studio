@@ -74,6 +74,7 @@ export function ShotFirstFrameGenerator({
 
   return (
     <ImageGenerationControl
+      projectId={projectId}
       buttonLabel={
         shot.first_frame_asset_id ? t("firstFrame.regenerate") : t("firstFrame.generate")
       }

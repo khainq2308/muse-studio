@@ -2,10 +2,14 @@ import { CheckCircle2, ImagePlus, LoaderCircle, TriangleAlert } from "lucide-rea
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
-import { ProviderQuestionReply } from "@/components/shared/provider-question-reply";
+import {
+  LiveQuestionReply,
+  ProviderQuestionReply,
+} from "@/components/shared/provider-question-reply";
 import { Button } from "@/components/ui/button";
 import {
   isReferenceImageJobFinished,
+  isReferenceImageJobWaiting,
   type ReferenceImageJob,
 } from "@/entities/reference-image/state";
 
@@ -15,6 +19,7 @@ export interface ImageGenerationConnection {
 }
 
 interface ImageGenerationControlProps {
+  projectId: string;
   buttonLabel: string;
   confirmTitle: string;
   /** What will be rendered and where the image goes; shown in the confirmation. */
@@ -44,6 +49,7 @@ const fieldClass =
  * or a shot first frame, ADR-020). The caller owns the request and the job query.
  */
 export function ImageGenerationControl({
+  projectId,
   buttonLabel,
   confirmTitle,
   summary,
@@ -100,7 +106,7 @@ export function ImageGenerationControl({
         {buttonLabel}
       </Button>
       {blockedReason && <p className="text-xs text-muted-foreground">{blockedReason}</p>}
-      <JobStatus job={job} busy={isStarting} onRetry={onRetry} />
+      <JobStatus projectId={projectId} job={job} busy={isStarting} onRetry={onRetry} />
 
       {open && (
         <ConfirmActionDialog
@@ -161,24 +167,29 @@ export function ImageGenerationControl({
 }
 
 function JobStatus({
+  projectId,
   job,
   busy,
   onRetry,
 }: {
+  projectId: string;
   job: ReferenceImageJob | undefined;
   busy: boolean;
   onRetry?: (job: ReferenceImageJob, note: string | null) => void;
 }) {
   const { t } = useTranslation();
   if (!job) return null;
+  if (isReferenceImageJobWaiting(job)) {
+    return <LiveQuestionReply projectId={projectId} job={job} />;
+  }
   if (job.state === "failed" && job.question && onRetry) {
     return (
       <ProviderQuestionReply
         text={job.question.text}
         options={job.question.options}
         busy={busy}
-        onAnswer={(note) => onRetry(job, note)}
-        onRetry={() => onRetry(job, null)}
+        onAnswer={(answer) => onRetry(job, "choice" in answer ? answer.choice : answer.text)}
+        onSecondary={() => onRetry(job, null)}
       />
     );
   }

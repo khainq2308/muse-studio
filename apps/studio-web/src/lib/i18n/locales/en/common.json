@@ -246,7 +246,14 @@
     "notePlaceholder": "For example: a wider hallway shot instead of a close-up",
     "sendNote": "Retry with this direction",
     "retryAsIs": "Retry as is",
-    "declined": "The image model asked instead of rendering:"
+    "declined": "The image model asked instead of rendering:",
+    "replyLabel": "Answer the image model",
+    "sendReply": "Answer",
+    "skip": "Skip this image",
+    "liveHint": "Answers go into the open conversation; no extra image is spent.",
+    "closedHint": "The conversation was closed: each choice renders a new image.",
+    "replyAction": "send the answer",
+    "waiting": "The image model is asking you"
   },
   "infoHint": {
     "open": "About {{label}}"

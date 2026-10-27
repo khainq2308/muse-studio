@@ -69,7 +69,7 @@ export function StageNav({
                 title={label}
                 className={cn(
                   STAGE_LINK,
-                  "w-8 justify-center px-0 sm:w-9",
+                  "w-8 justify-center px-0 sm:w-9 sm:px-0",
                   active ? STAGE_ACTIVE : STAGE_IDLE,
                 )}
               >
