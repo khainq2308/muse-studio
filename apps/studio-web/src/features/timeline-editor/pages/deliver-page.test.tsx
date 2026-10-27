@@ -282,7 +282,7 @@ describe("DeliverPage preflight", () => {
     expect(meta).toHaveTextContent("sẽ xuất 1280x720 · 30 fps");
     expect(meta).not.toHaveTextContent("1920x1080 · 24 fps");
     expect(screen.getByTestId("deliver-sequence-settings")).toHaveTextContent(
-      "Sequence đã lưu: 1920x1080 · 24 fps",
+      "Bản dựng đã lưu: 1920x1080 · 24 fps",
     );
   });
 
@@ -329,7 +329,7 @@ describe("DeliverPage preflight", () => {
     await advance(0);
 
     expect(screen.getByTestId("export-duration-note")).toHaveTextContent(
-      "MP4 dài khoảng 16s (đã gồm title card 3s ở đầu video)",
+      "MP4 dài khoảng 16s (đã gồm thẻ tiêu đề 3s ở đầu video)",
     );
   });
 
@@ -355,7 +355,7 @@ describe("DeliverPage preflight", () => {
     const skipped = screen.getByTestId("export-skipped-features");
     expect(skipped.querySelectorAll("li")).toHaveLength(1);
     expect(skipped).toHaveTextContent(/chưa có file âm thanh/);
-    expect(skipped).not.toHaveTextContent(/phụ đề|title card|âm thanh của clip/);
+    expect(skipped).not.toHaveTextContent(/phụ đề|thẻ tiêu đề|âm thanh của clip/);
     expect(callsTo(fetchMock, "POST", EXPORTS_PATH)).toHaveLength(0);
   });
 
@@ -587,7 +587,7 @@ describe("DeliverPage defaults and versions", () => {
     });
     await advance(0);
     expect(screen.getByTestId("export-outdated")).toHaveTextContent(
-      /phiên bản sequence trước|earlier version of the sequence/,
+      /phiên bản bản dựng trước|earlier version of the bản dựng/,
     );
     queryClient.clear();
   });
@@ -618,7 +618,7 @@ describe("DeliverPage defaults and versions", () => {
     const items = within(history).getAllByTestId("export-history-item");
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("exp-prev-1");
-    expect(items[0]).toHaveTextContent(/Sequence trước|Earlier sequence/);
+    expect(items[0]).toHaveTextContent(/Bản dựng trước|Earlier bản dựng/);
     expect(items[1]).toHaveTextContent("exp-prev-2");
     expect(items[1]).toHaveTextContent("FFmpeg encoder failed");
     expect(within(items[0]!).getByRole("button", { name: /asset-prev-1/ })).toBeInTheDocument();

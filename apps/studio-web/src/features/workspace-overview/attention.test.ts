@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { QueueTask } from "@/entities/task/state";
 import {
+  attentionCount,
   blockReason,
   connectionAttention,
   projectAttention,
@@ -17,6 +18,7 @@ function shot(id: string, overrides: Partial<AttentionShot> = {}): AttentionShot
     lint_report: [],
     selected_take_id: null,
     last_frame_asset_id: null,
+    first_frame_asset_id: null,
     ...overrides,
   };
 }
@@ -100,6 +102,16 @@ describe("projectAttention", () => {
     expect(items[3]).toMatchObject({ shot: { id: "s4" } });
     // Paused tasks are not generating.
     expect(generating).toBe(2);
+  });
+
+  it("groups several shots without a take into one row, counted per shot", () => {
+    const { items } = projectAttention(
+      [shot("s3"), shot("s1", { generation_state: "failed" }), shot("s2"), shot("s4")],
+      page([]),
+    );
+    expect(kinds(items)).toEqual(["failed", "needs_takes"]);
+    expect(items[1]).toMatchObject({ shots: [{ id: "s2" }, { id: "s3" }, { id: "s4" }] });
+    expect(attentionCount(items)).toBe(4);
   });
 
   it("lists a shot once, by its most urgent reason", () => {

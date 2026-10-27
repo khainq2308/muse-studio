@@ -54,7 +54,7 @@ test("picking a project audio file, saving and seeing the mixed audio in the Del
   );
 
   await page.goto(EDIT_URL);
-  await page.getByRole("tab", { name: "Sequence" }).click();
+  await page.getByRole("tab", { name: /^(?:Sequence|Bản dựng)$/ }).click();
   const track = page.getByTestId("music-track");
   await expect(track.getByTestId("music-track-without-asset")).toContainText(
     "audio_track_without_asset",

@@ -79,7 +79,7 @@ describe("ShotDetails", () => {
     expect(field(details, "Shot sau")).toHaveTextContent("shot-gone");
     expect(screen.getByTestId("shot-first-frame")).toHaveTextContent("asset-ff");
     expect(field(details, "Take đã chọn")).toHaveTextContent("take-7");
-    expect(field(details, "Chế độ continuity")).toHaveTextContent("Nối frame");
+    expect(field(details, "Chế độ nối cảnh")).toHaveTextContent("Nối frame");
   });
 
   it("shows the action boundaries, and a dash when a boundary is empty", () => {

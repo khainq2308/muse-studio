@@ -6,7 +6,7 @@ import { MODULE_TRANSLATION_KEYS } from "@/app/shell/module-labels";
 import { cn } from "@/lib/utils";
 
 const STAGE_LINK =
-  "inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] px-3.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  "inline-flex h-8 shrink-0 items-center gap-2 rounded-[10px] px-3 text-sm whitespace-nowrap sm:h-9 sm:px-3.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const STAGE_IDLE = "text-muted-foreground hover:bg-accent hover:text-foreground";
 const STAGE_ACTIVE = "bg-primary font-semibold text-primary-foreground shadow-sm";
 
@@ -69,7 +69,7 @@ export function StageNav({
                 title={label}
                 className={cn(
                   STAGE_LINK,
-                  "w-9 justify-center px-0",
+                  "w-8 justify-center px-0 sm:w-9",
                   active ? STAGE_ACTIVE : STAGE_IDLE,
                 )}
               >

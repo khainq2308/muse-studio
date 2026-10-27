@@ -13,7 +13,11 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { TakeMedia } from "@/components/shared/take-media";
 import { Button } from "@/components/ui/button";
-import type { AttentionItem, AttentionShot } from "@/features/workspace-overview/attention";
+import {
+  attentionCount,
+  type AttentionItem,
+  type AttentionShot,
+} from "@/features/workspace-overview/attention";
 import { POSTER_MAX_BYTES } from "@/features/workspace-overview/progress";
 import { cn } from "@/lib/utils";
 
@@ -66,7 +70,7 @@ export function AttentionInbox({
         </h2>
         {complete && (
           <span className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
-            {t("inbox.count", { count: items.length })}
+            {t("inbox.count", { count: attentionCount(items) })}
           </span>
         )}
       </div>
@@ -255,7 +259,63 @@ function AttentionRow({ projectId, item }: { projectId: string | null; item: Att
           <Dot tone={item.kind === "needs_take" ? "warn" : "bad"} />
         </Link>
       );
+    case "needs_takes":
+      if (!projectId) return null;
+      return (
+        <Link
+          to="/projects/$projectId/$module"
+          params={{ projectId, module: "shot-board" }}
+          search={{ layout: "board" }}
+          className={ROW}
+        >
+          <ShotStack shots={item.shots} />
+          <RowText
+            title={t("inbox.needsTakes.title", { count: item.shots.length })}
+            detail={t("inbox.needsTakes.detail")}
+          />
+          <span className="inline-flex h-8 items-center rounded-full bg-primary px-3 text-xs font-semibold whitespace-nowrap text-primary-foreground">
+            {t("inbox.needsTakes.action")}
+          </span>
+        </Link>
+      );
   }
+}
+
+/** Up to three shot frames fanned out, so a grouped row still shows what it is about. */
+function ShotStack({ shots }: { shots: readonly AttentionShot[] }) {
+  const framed = shots.filter((shot) => shotFrame(shot)).slice(0, 3);
+  if (framed.length === 0) {
+    return (
+      <IconWell>
+        <Clapperboard className="size-5" aria-hidden="true" />
+      </IconWell>
+    );
+  }
+  return (
+    <span className="relative block size-14" aria-hidden="true">
+      {framed.map((shot, index) => (
+        <span
+          key={shot.id}
+          className="absolute top-0 block h-14 w-10 overflow-hidden rounded-lg bg-[var(--media-well)] ring-2 ring-background"
+          style={{ left: `${index * 0.5}rem`, zIndex: framed.length - index }}
+        >
+          <TakeMedia
+            assetId={shotFrame(shot)!}
+            label=""
+            maxBytes={POSTER_MAX_BYTES}
+            variant="cover"
+          />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The selected take's last frame, else the shot's first frame (ADR-020). */
+function shotFrame(shot: AttentionShot): string | null {
+  return (
+    (shot.selected_take_id ? shot.last_frame_asset_id : null) ?? shot.first_frame_asset_id ?? null
+  );
 }
 
 function RowText({ title, detail }: { title: string; detail: string }) {
@@ -281,7 +341,7 @@ function IconWell({ children, tone }: { children: ReactNode; tone?: "bad" }) {
 }
 
 function ShotWell({ shot, fallback }: { shot: AttentionShot | undefined; fallback: ReactNode }) {
-  const frame = shot?.selected_take_id ? shot.last_frame_asset_id : null;
+  const frame = shot ? shotFrame(shot) : null;
   if (!frame) return <IconWell>{fallback}</IconWell>;
   return (
     <span className="relative block size-14 overflow-hidden rounded-xl bg-[var(--media-well)]">

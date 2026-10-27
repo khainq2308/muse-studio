@@ -107,7 +107,7 @@ describe("BatchLaunchPanel", () => {
     const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveTextContent("Khởi chạy hàng loạt cho 2 shot?");
     expect(dialog).toHaveTextContent("Live gateway");
-    expect(dialog).toHaveTextContent("Provider thật (muse2api): có thể tốn quota");
+    expect(dialog).toHaveTextContent("Nhà cung cấp thật (muse2api): có thể tốn quota");
     expect(dialog).toHaveTextContent("muse-video-v1");
     expect(onLaunch).not.toHaveBeenCalled();
 
@@ -165,7 +165,7 @@ describe("BatchLaunchPanel", () => {
     );
     const warning = within(result).getByTestId("batch-warning");
     expect(warning).toHaveAttribute("data-code", "frame_chain_continuity_not_guaranteed");
-    expect(warning).toHaveTextContent("Không đảm bảo continuity nối frame");
+    expect(warning).toHaveTextContent("Không đảm bảo nối khung liền mạch");
     expect(warning).toHaveTextContent("first-frame conditioning is 'unknown'");
     expect(
       within(warning)

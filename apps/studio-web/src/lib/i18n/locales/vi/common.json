@@ -225,11 +225,11 @@
     }
   },
   "imageGeneration": {
-    "connection": "Connection",
+    "connection": "Kết nối",
     "model": "Model ảnh",
     "confirm": "Tạo ảnh",
-    "cost": "Sẽ tạo 1 ảnh trên provider thật (muse2api) và tốn 1 lượt ảnh của tài khoản. Thường mất 1–2 phút.",
-    "noConnection": "Cần một connection muse2api đang bật để tạo ảnh.",
+    "cost": "Sẽ tạo 1 ảnh trên nhà cung cấp thật (muse2api) và tốn 1 lượt ảnh của tài khoản. Thường mất 1–2 phút.",
+    "noConnection": "Cần một kết nối muse2api đang bật để tạo ảnh.",
     "running": "Đang tạo ảnh… thường mất 1–2 phút.",
     "succeeded": "Đã tạo ảnh xong.",
     "failed": "Không tạo được ảnh: {{message}}",

@@ -618,7 +618,7 @@ describe("WorkflowCanvasPage: quota confirmation", () => {
     ]);
     expect(api.to("POST", RUNS)).toHaveLength(0);
     expect(dialog).toHaveTextContent("Xác nhận chạy workflow (full)");
-    expect(dialog).toHaveTextContent("Lần chạy này có thể tốn quota của provider.");
+    expect(dialog).toHaveTextContent("Lần chạy này có thể tốn quota của nhà cung cấp.");
     const live = within(screen.getByTestId("quota-node-n_video"));
     expect(live.getByText("muse2api")).toBeInTheDocument();
     expect(live.getByText("thật, có thể tốn quota")).toBeInTheDocument();
@@ -627,7 +627,7 @@ describe("WorkflowCanvasPage: quota confirmation", () => {
     expect(live.getByText("mọi cảnh")).toBeInTheDocument();
     expect(screen.getByTestId("quota-node-n_video")).toHaveTextContent("tối đa 12 shot.");
     const mock = within(screen.getByTestId("quota-node-n_video_mock"));
-    expect(mock.getByText("mock, không tốn phí provider")).toBeInTheDocument();
+    expect(mock.getByText("mock, không tốn phí nhà cung cấp")).toBeInTheDocument();
     expect(mock.getByText("scene-2")).toBeInTheDocument();
     expect(dialog).toHaveTextContent("Mỗi lần chạy sinh tối đa 50 shot");
 
@@ -1401,16 +1401,16 @@ describe("WorkflowCanvasPage: graph editing", () => {
     renderPage();
     await waitForCanvas();
 
-    const connection = await inspector().findByRole("combobox", { name: /Connection/ });
+    const connection = await inspector().findByRole("combobox", { name: /Kết nối/ });
     await waitFor(() =>
       expect(
         within(connection)
           .getAllByRole("option")
           .map((o) => o.textContent),
       ).toEqual([
-        "Chọn connection",
+        "Chọn kết nối",
         "Muse gateway (muse2api)",
-        "Local mock (mock, không tốn phí provider)",
+        "Local mock (mock, không tốn phí nhà cung cấp)",
       ]),
     );
     fireEvent.click(inspector().getByRole("button", { name: "Áp dụng vào bản nháp" }));

@@ -850,7 +850,7 @@ describe("ScriptStudioPage", () => {
     expect(items[1]).toHaveTextContent("#1");
     expect(items[1]).toHaveTextContent("SCENE 1: Neon Alley");
     expect(within(outline).queryByRole("button")).not.toBeInTheDocument();
-    expect(importPanel).not.toHaveTextContent(/Opening Sequence/);
+    expect(importPanel).not.toHaveTextContent(/Opening Bản dựng/);
     expect(within(importPanel).getByTestId("local-scene-count")).toHaveTextContent(
       "Xem trước cục bộ: 1 cảnh",
     );
@@ -1058,7 +1058,7 @@ describe("ScriptStudioPage views", () => {
     expect(next).toHaveTextContent(
       "1 shot bị chặn đang cần các ảnh tham chiếu ở trên; có thể còn các nguyên nhân chặn khác.",
     );
-    expect(within(next).getByRole("link", { name: /Chuyển tới Shot Board/ })).toHaveAttribute(
+    expect(within(next).getByRole("link", { name: /Chuyển tới stage Shot/ })).toHaveAttribute(
       "href",
       "/projects/project-1/shot-board",
     );
@@ -1214,7 +1214,7 @@ describe("ScriptStudioPage views", () => {
 
     const next = await screen.findByTestId("script-studio-next-step");
     expect(next).toHaveTextContent(
-      "1 shot đang bị chặn; xem chi tiết nguyên nhân trên Shot Board.",
+      "1 shot đang bị chặn; xem chi tiết nguyên nhân trên stage Shot.",
     );
     expect(screen.queryByTestId("story-bible-attention")).toBeNull();
   });

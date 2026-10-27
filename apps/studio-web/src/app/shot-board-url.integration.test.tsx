@@ -105,7 +105,8 @@ describe("Shot Board URL state", () => {
     const router = mount("/projects/project-1/shot-board?layout=board");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Shot" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Lọc shot" })).toBeInTheDocument();
+    // The loading state carries a hidden "Shot" heading too; wait for the storyboard itself.
+    expect(await screen.findByRole("group", { name: "Lọc shot" })).toBeInTheDocument();
     expect(screen.queryByTestId("shot-workspace-shot-1")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Tập trung" }));

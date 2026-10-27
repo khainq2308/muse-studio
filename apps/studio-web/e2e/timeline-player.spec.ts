@@ -95,10 +95,10 @@ test.describe("Edit stage title card", () => {
     await expect(page.getByTestId("sequence-player-title")).toHaveText("Episode 1");
     await expect(page.getByTestId("player-timecode")).toHaveText("00:00:00:00 / 00:00:15:00");
 
-    await page.getByRole("tab", { name: "Sequence" }).click();
-    await expect(page.getByRole("textbox", { name: /Chữ title card|Title card text/ })).toHaveValue(
-      "Episode 1",
-    );
+    await page.getByRole("tab", { name: /^(?:Sequence|Bản dựng)$/ }).click();
+    await expect(
+      page.getByRole("textbox", { name: /Chữ thẻ tiêu đề|Title card text/ }),
+    ).toHaveValue("Episode 1");
     await page
       .getByRole("button", { name: /^(?:Ghép lại từ các shot|Re-assemble from shots)$/ })
       .click();

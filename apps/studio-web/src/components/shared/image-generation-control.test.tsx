@@ -61,7 +61,7 @@ describe("ImageGenerationControl", () => {
     const dialog = screen.getByRole("alertdialog", { name: "Generate Conan" });
     expect(dialog).toHaveTextContent("Draws Conan from the Story Bible.");
     expect(dialog).toHaveTextContent(/tốn 1 lượt ảnh/);
-    expect(screen.getByLabelText("Connection")).toHaveValue("conn_b");
+    expect(screen.getByLabelText("Kết nối")).toHaveValue("conn_b");
     const model = screen.getByLabelText("Model ảnh");
     await user.clear(model);
     await user.type(model, "muse-image-hd");
@@ -72,7 +72,7 @@ describe("ImageGenerationControl", () => {
   it("is unavailable without an image connection or with a blocking reason", () => {
     const { rerender } = renderControl({ connections: [] });
     expect(screen.getByRole("button", { name: "Generate reference image" })).toBeDisabled();
-    expect(screen.getByText(/Cần một connection muse2api đang bật/)).toBeInTheDocument();
+    expect(screen.getByText(/Cần một kết nối muse2api đang bật/)).toBeInTheDocument();
 
     rerender(
       <ImageGenerationControl

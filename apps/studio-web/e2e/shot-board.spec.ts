@@ -193,7 +193,9 @@ test("edits a shot, maps a 422 to the field and shows the recompiled prompt", as
 
   await page.goto("/projects/test-project/shot-board");
 
-  await expect(page.getByRole("heading", { level: 1, name: "Shot Board" })).toBeAttached();
+  await expect(
+    page.getByRole("heading", { level: 1, name: /^(?:Shot Board|Shot)$/ }),
+  ).toBeAttached();
   const nav = page.getByRole("navigation", { name: /Project modules|Module dự án/i });
   await expect(nav.getByRole("link", { name: /^(?:Shot|Shots)$/ })).toHaveAttribute(
     "aria-current",
@@ -297,7 +299,7 @@ test("launches a batch after confirmation and lists frame-chain warnings and blo
   const setup = page.getByRole("dialog", { name: /^(?:Generation setup|Cấu hình sinh take)$/ });
   await expect(setup.getByLabel(/^(?:Connection|Kết nối)$/)).toHaveValue("conn-live");
   await expect(setup.getByTestId("connection-cost-label")).toContainText(
-    /Live provider \(muse2api\): generation may consume quota\.|Provider thật \(muse2api\): việc sinh có thể tốn quota\./,
+    /Live provider \(muse2api\): generation may consume quota\.|Nhà cung cấp thật \(muse2api\): việc sinh có thể tốn quota\./,
   );
   await page.keyboard.press("Escape");
   await expect(setup).toBeHidden();
@@ -333,7 +335,7 @@ test("launches a batch after confirmation and lists frame-chain warnings and blo
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText(/Launch batch for 3 shots\?|Khởi chạy hàng loạt cho 3 shot\?/);
   await expect(dialog).toContainText(
-    /Live provider \(muse2api\): may consume quota|Provider thật \(muse2api\): có thể tốn quota/,
+    /Live provider \(muse2api\): may consume quota|Nhà cung cấp thật \(muse2api\): có thể tốn quota/,
   );
   await dialog.getByRole("button", { name: /^(?:Confirm launch|Xác nhận khởi chạy)$/ }).click();
 
@@ -344,7 +346,7 @@ test("launches a batch after confirmation and lists frame-chain warnings and blo
   const warning = result.getByTestId("batch-warning");
   await expect(warning).toHaveAttribute("data-code", "frame_chain_continuity_not_guaranteed");
   await expect(warning).toContainText(
-    /Frame-chain continuity not guaranteed|Không đảm bảo continuity nối frame/,
+    /Frame-chain continuity not guaranteed|Không đảm bảo nối khung liền mạch/,
   );
   await expect(warning.getByRole("listitem")).toHaveText(["Shot 2 · Chase"]);
   await expect(result.getByTestId("batch-blocked-shots")).toContainText(

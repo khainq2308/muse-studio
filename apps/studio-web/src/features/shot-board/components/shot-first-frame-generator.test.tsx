@@ -90,7 +90,7 @@ describe("ShotFirstFrameGenerator", () => {
     await waitFor(() => expect(button).toBeEnabled());
     await user.click(button);
     // The mock connection cannot render images, so only the gateway is offered.
-    expect(screen.getByLabelText("Connection")).toHaveValue("conn_gw");
+    expect(screen.getByLabelText("Kết nối")).toHaveValue("conn_gw");
     await user.click(screen.getByRole("button", { name: "Tạo ảnh" }));
 
     expect(await screen.findByText("Đã tạo ảnh xong.")).toBeInTheDocument();

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Focus, ImagePlus, LayoutGrid, LoaderCircle, RotateCcw, Rocket } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { FrameAmbient } from "@/components/shared/ambient-backdrop";
 import { LeaveGuardDialog } from "@/components/shared/leave-guard-dialog";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,6 @@ import {
   ShotEnqueueResult,
   ShotGenerateConfirm,
 } from "@/features/shot-board/components/shot-generate-confirm";
-import { ShotAmbient } from "@/features/shot-board/components/shot-ambient";
 import { ShotFilterBar } from "@/features/shot-board/components/shot-filter-bar";
 import { ShotRail } from "@/features/shot-board/components/shot-rail";
 import { ShotStoryboard } from "@/features/shot-board/components/shot-storyboard";
@@ -583,8 +583,13 @@ export function ShotBoardPage({
         aria-labelledby="shot-board-heading"
         className="relative isolate"
       >
-        <ShotAmbient
-          assetId={selectedShot?.selected_take_id ? selectedShot.last_frame_asset_id : null}
+        {/* The selected take's last frame, else the shot's first frame, so a shot with no
+            take yet still lights the stage. */}
+        <FrameAmbient
+          assetId={
+            (selectedShot?.selected_take_id ? selectedShot.last_frame_asset_id : null) ??
+            selectedShot?.first_frame_asset_id
+          }
         />
         {/* The storyboard shows its own visible heading once shots are listed. */}
         {(layout === "focus" || shots.length === 0) && (

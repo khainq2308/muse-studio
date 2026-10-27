@@ -381,7 +381,7 @@ test("Escape in the A/B compare and the flag form keeps the shot workspace open"
   // The inline flag form, with focus on a non-editable control so only the form owns Escape.
   await panel.getByRole("button", { name: /^(?:Show|Xem) Take 2$/ }).click();
   await panel
-    .getByRole("button", { name: /^(?:Flag continuity on|Gắn cờ continuity cho) Take 2$/ })
+    .getByRole("button", { name: /^(?:Flag continuity on|Gắn cờ nối cảnh cho) Take 2$/ })
     .click();
   const form = panel.getByTestId("continuity-flag-form-take-2");
   await expect(form).toBeVisible();
@@ -414,7 +414,7 @@ test("flags continuity with regenerate after confirmation and links to the Gener
   await panel.getByRole("button", { name: /^(?:Show|Xem) Take 2$/ }).click();
   await panel
     .getByRole("button", {
-      name: /^(?:Flag continuity on|Gắn cờ continuity cho) Take 2$/,
+      name: /^(?:Flag continuity on|Gắn cờ nối cảnh cho) Take 2$/,
     })
     .click();
 
@@ -432,7 +432,7 @@ test("flags continuity with regenerate after confirmation and links to the Gener
 
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText(
-    /Mock provider \(no provider cost\)|Provider mock \(không tốn chi phí provider\)/,
+    /Mock provider \(no provider cost\)|Nhà cung cấp mock \(không tốn chi phí nhà cung cấp\)/,
   );
   await expect(confirm).toContainText("muse-video-mock-v1");
   await confirm
@@ -443,7 +443,7 @@ test("flags continuity with regenerate after confirmation and links to the Gener
 
   const result = panel.getByTestId("take-flag-result");
   await expect(result).toContainText(
-    /Continuity flag saved on Take 2\.|Đã lưu cờ continuity cho Take 2\./,
+    /Continuity flag saved on Take 2\.|Đã lưu cờ nối cảnh cho Take 2\./,
   );
   await expect(result.getByTestId("regenerated-task-id")).toHaveText("task-regen-1");
   await expect(panel.getByTestId("take-detail-take-2").getByTestId("take-notes")).toHaveText(

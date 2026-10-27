@@ -207,9 +207,9 @@ describe("ShotWorkspace", () => {
   });
 
   it("explains why generating is disabled and offers the setup next to it", () => {
-    renderWorkspace("prompt", { disabledReason: "Chọn một kết nối provider để sinh take." });
+    renderWorkspace("prompt", { disabledReason: "Chọn một kết nối nhà cung cấp để sinh take." });
     expect(screen.getByRole("button", { name: "Sinh take Shot 2 · Terrace" })).toBeDisabled();
-    expect(screen.getByText("Chọn một kết nối provider để sinh take.")).toBeInTheDocument();
+    expect(screen.getByText("Chọn một kết nối nhà cung cấp để sinh take.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cài đặt sinh media" })).toBeInTheDocument();
   });
 

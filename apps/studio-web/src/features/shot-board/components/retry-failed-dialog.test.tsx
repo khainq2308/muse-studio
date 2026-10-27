@@ -53,12 +53,12 @@ describe("RetryFailedDialog", () => {
 
     const dialog = screen.getByRole("alertdialog", { name: "Thử lại 2 shot lỗi?" });
     expect(dialog).toHaveTextContent("Live gateway");
-    expect(dialog).toHaveTextContent("Provider thật (muse2api)");
+    expect(dialog).toHaveTextContent("Nhà cung cấp thật (muse2api)");
     expect(within(dialog).getByTestId("retry-failed-model")).toHaveTextContent(
       "Mô hình: veo-3 · áp dụng cho mọi shot thử lại, thay cho mô hình của lần sinh trước.",
     );
     expect(within(dialog).getByTestId("retry-failed-quota")).toHaveTextContent(
-      "có thể tốn quota của provider",
+      "có thể tốn quota của nhà cung cấp",
     );
     expect(onConfirm).not.toHaveBeenCalled();
     // Focus starts on the safe choice.
@@ -71,7 +71,7 @@ describe("RetryFailedDialog", () => {
   it("labels a mock connection as costing nothing and blocks confirming without a connection", () => {
     renderDialog({ connection: makeConnection() });
     expect(screen.getByRole("alertdialog")).toHaveTextContent("Mock studio");
-    expect(screen.getByRole("alertdialog")).toHaveTextContent("không tốn chi phí provider");
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("không tốn chi phí nhà cung cấp");
     cleanup();
 
     renderDialog({ connection: undefined });

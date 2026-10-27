@@ -8,11 +8,11 @@
   "leaveBody": "Nội dung kịch bản hoặc chỉnh sửa Story Bible chưa lưu sẽ bị mất. Lưu trước nếu muốn giữ chúng.",
   "leaveConfirm": "Bỏ thay đổi và rời đi",
   "nextStep": {
-    "title": "Tiếp theo: Shot Board.",
+    "title": "Tiếp theo: stage Shot.",
     "blockedByBible": "{{count}} shot bị chặn đang cần các ảnh tham chiếu ở trên; có thể còn các nguyên nhân chặn khác.",
-    "blockedTotal": "{{count}} shot đang bị chặn; xem chi tiết nguyên nhân trên Shot Board.",
+    "blockedTotal": "{{count}} shot đang bị chặn; xem chi tiết nguyên nhân trên stage Shot.",
     "ready": "{{count}} shot sẵn sàng để duyệt và sinh media.",
-    "action": "Chuyển tới Shot Board"
+    "action": "Chuyển tới stage Shot"
   },
   "import": {
     "title": "Nhập kịch bản",
@@ -41,7 +41,7 @@
     "confirmReplace": "Xác nhận thay thế các shot hiện tại và take đã sinh",
     "applyRevision": "Áp dụng revision vào Story Bible & shot",
     "reviewStoryBible": "Xem lại Story Bible",
-    "openShotBoard": "Mở Shot Board",
+    "openShotBoard": "Mở stage Shot",
     "importedRevision": "Đã nhập revision kịch bản v{{version}} ({{id}})",
     "charactersDetected": "Nhân vật phát hiện",
     "locationsDetected": "Bối cảnh phát hiện",
@@ -261,7 +261,7 @@
     "missingReferenceUsed_one": "Chưa có ảnh tham chiếu · {{count}} shot đang dùng thực thể này",
     "missingReferenceUsed_other": "Chưa có ảnh tham chiếu · {{count}} shot đang dùng thực thể này",
     "noReference": "Chưa có ảnh tham chiếu",
-    "referencesNotSent": "Ảnh tham chiếu sẽ không được gửi tới provider với cấu hình hiện tại (kết nối: {{connections}}). Shot vẫn được sinh video nhưng không kèm ảnh tham chiếu; khoá tham chiếu chỉ kiểm tra dự án có ảnh, không đảm bảo provider dùng ảnh."
+    "referencesNotSent": "Ảnh tham chiếu sẽ không được gửi tới nhà cung cấp với cấu hình hiện tại (kết nối: {{connections}}). Shot vẫn được sinh video nhưng không kèm ảnh tham chiếu; khoá tham chiếu chỉ kiểm tra dự án có ảnh, không đảm bảo nhà cung cấp dùng ảnh."
   },
   "entryTypes": {
     "character": "Nhân vật",
@@ -317,10 +317,10 @@
     "normalize": {
       "open": "Chuẩn hóa sang v2",
       "title": "Chuẩn hóa kịch bản sang MuseFlow v2",
-      "intro": "Model chat của connection soạn bản MuseFlow v2 từ kịch bản đang có trong trình soạn. Không có gì được áp dụng: bạn duyệt và sửa bản nháp trước khi nhập.",
+      "intro": "Model chat của kết nối soạn bản MuseFlow v2 từ kịch bản đang có trong trình soạn. Không có gì được áp dụng: bạn duyệt và sửa bản nháp trước khi nhập.",
       "cost": "Chỉ dùng model chat, không sinh video. Chat dùng chung tài khoản gateway với việc sinh video, nên có thể phải chờ khi đang sinh video.",
-      "connection": "Connection",
-      "noConnection": "Chưa có connection muse2api nào đang bật. Thêm connection ở màn Kết nối.",
+      "connection": "Kết nối",
+      "noConnection": "Chưa có kết nối muse2api nào đang bật. Thêm kết nối ở màn Kết nối.",
       "model": "Model chat",
       "start": "Bắt đầu chuẩn hóa",
       "starting": "Đang gửi…",

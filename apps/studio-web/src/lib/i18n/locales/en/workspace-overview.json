@@ -119,6 +119,12 @@
       "detail": "Nothing to do · follow it in the queue"
     },
     "needsTake": "No take selected · generate or pick one",
+    "needsTakes": {
+      "title_one": "{{count}} shot without a take",
+      "title_other": "{{count}} shots without a take",
+      "detail": "Launch a batch from the storyboard, or pick a take shot by shot",
+      "action": "Batch generate"
+    },
     "loading": "Loading what needs you...",
     "gap": {
       "shots": "This project's shots could not be loaded.",

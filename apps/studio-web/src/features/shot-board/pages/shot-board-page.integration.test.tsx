@@ -224,7 +224,7 @@ describe("ShotBoardPage", () => {
     await user.type(duration, "9");
 
     await user.click(screen.getByRole("tab", { name: /^Prompt & lint/ }));
-    await user.click(screen.getByRole("tab", { name: "Continuity" }));
+    await user.click(screen.getByRole("tab", { name: "Nối cảnh" }));
     expect(
       within(screen.getByTestId("shot-edit-panel-shot-1")).getByLabelText("Thời lượng (giây)"),
     ).toHaveValue(9);
@@ -418,7 +418,7 @@ describe("ShotBoardPage", () => {
     await user.selectOptions(setup.getByLabelText("Kết nối"), "conn-mock");
     expect(setup.getByLabelText("Model")).toHaveValue("muse-video-mock-v1");
     expect(setup.getByTestId("connection-cost-label")).toHaveTextContent(
-      "Provider mock: không tốn chi phí provider.",
+      "Nhà cung cấp mock: không tốn chi phí nhà cung cấp.",
     );
     await closeGenerationSetup(user);
     expect(generate).toBeEnabled();
@@ -430,7 +430,7 @@ describe("ShotBoardPage", () => {
     expect(dialog).toHaveTextContent(
       "Đưa yêu cầu sinh video cho Shot 1 · Hero enters vào hàng đợi?",
     );
-    expect(dialog).toHaveTextContent("Provider mock (không tốn chi phí provider)");
+    expect(dialog).toHaveTextContent("Nhà cung cấp mock (không tốn chi phí nhà cung cấp)");
     await user.click(within(dialog).getByRole("button", { name: "Xác nhận và đưa vào hàng đợi" }));
 
     const result = await within(workspace).findByTestId("shot-enqueue-result");
@@ -707,7 +707,7 @@ describe("ShotBoardPage workspace navigation", () => {
     const details = await screen.findByRole("tab", { name: "Chi tiết" });
     details.focus();
     await user.keyboard("{ArrowRight}");
-    const continuity = screen.getByRole("tab", { name: "Continuity" });
+    const continuity = screen.getByRole("tab", { name: "Nối cảnh" });
     expect(continuity).toHaveFocus();
     expect(continuity).toHaveAttribute("aria-selected", "true");
     expect(onNavigate).toHaveBeenLastCalledWith(
@@ -925,10 +925,10 @@ describe("ShotBoardPage workspace navigation", () => {
     await user.click(open);
     const dialog = await screen.findByRole("alertdialog", { name: "Thử lại 2 shot lỗi?" });
     expect(dialog).toHaveTextContent("Live gateway");
-    expect(dialog).toHaveTextContent("Provider thật (muse2api)");
+    expect(dialog).toHaveTextContent("Nhà cung cấp thật (muse2api)");
     expect(within(dialog).getByTestId("retry-failed-model")).toHaveTextContent("veo-3");
     expect(within(dialog).getByTestId("retry-failed-quota")).toHaveTextContent(
-      "có thể tốn quota của provider",
+      "có thể tốn quota của nhà cung cấp",
     );
     // Cancelling sends nothing.
     await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
@@ -1050,7 +1050,7 @@ describe("ShotBoardPage generation setup and queue status", () => {
     expect(screen.getByRole("dialog", { name: "Cấu hình sinh take" })).toBeInTheDocument();
     expect(setup.getByLabelText("Kết nối")).toHaveValue("conn-mock");
     expect(setup.getByTestId("connection-cost-label")).toHaveTextContent(
-      "Provider mock: không tốn chi phí provider.",
+      "Nhà cung cấp mock: không tốn chi phí nhà cung cấp.",
     );
     // A choice made by the user survives leaving and re-entering the module.
     await user.selectOptions(setup.getByLabelText("Đầu ra khi sinh một shot"), "image");
@@ -1107,7 +1107,7 @@ describe("ShotBoardPage generation setup and queue status", () => {
     );
     expect(waiting).toHaveTextContent("Chờ phản hồi");
     expect(waiting).toHaveTextContent(
-      "Provider đang chờ phản hồi. Trả lời trong Hàng đợi sinh media để tiếp tục.",
+      "Nhà cung cấp đang chờ phản hồi. Trả lời trong Hàng đợi sinh media để tiếp tục.",
     );
 
     await user.click(screen.getByTestId("shot-card-shot-3"));
@@ -1324,7 +1324,7 @@ describe("ShotBoardPage generation setup and queue status", () => {
     );
     mount();
 
-    await screen.findByText("Chọn một kết nối provider để sinh take.");
+    await screen.findByText("Chọn một kết nối nhà cung cấp để sinh take.");
     const shortcuts = screen.getAllByRole("button", { name: "Cài đặt sinh media" });
     // The last one sits next to the disabled Generate button.
     await user.click(shortcuts[shortcuts.length - 1]!);

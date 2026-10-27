@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { FrameAmbient } from "@/components/shared/ambient-backdrop";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import { useProjectShots } from "@/entities/shot/api";
@@ -339,6 +340,17 @@ export function TimelineEditorPage({
       : null;
   };
 
+  // Stage glow: the clip being edited, else the first clip, else (empty sequence) the first
+  // shot's frame, like the Shot stage and Deliver.
+  const glowClip = activeClip ?? draftClips[0];
+  const firstShot = orderedShots?.[0];
+  const ambientAssetId = glowClip
+    ? frameFor(glowClip)
+    : firstShot
+      ? ((firstShot.selected_take_id ? firstShot.last_frame_asset_id : null) ??
+        firstShot.first_frame_asset_id)
+      : null;
+
   const commitDraft = (next: DraftClip[]) => {
     saveClipsMutation.reset();
     setConfirmingSubtitleLoss(false);
@@ -513,7 +525,12 @@ export function TimelineEditorPage({
 
   return (
     <MediaAspectContext.Provider value={mediaAspect}>
-      <div data-testid="timeline-editor-page" data-project-id={projectId}>
+      <div
+        data-testid="timeline-editor-page"
+        data-project-id={projectId}
+        className="relative isolate"
+      >
+        <FrameAmbient assetId={ambientAssetId} />
         <h1 className="sr-only">{t("editTitle")}</h1>
         {/* One screen on lg, like the prototype: the timeline is docked at the bottom and the bin
             and inspector scroll inside their panels. Without the fixed height a 60-shot bin made

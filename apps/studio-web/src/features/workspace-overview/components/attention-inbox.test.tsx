@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,21 +7,31 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     to,
     params,
+    search,
     children,
     ...rest
-  }: { to: string; params?: Record<string, string>; children: ReactNode } & Record<
-    string,
-    unknown
-  >) => (
-    <a
-      href={to
-        .replace("$projectId", params?.projectId ?? "")
-        .replace("$module", params?.module ?? "")}
-      {...rest}
-    >
-      {children}
-    </a>
-  ),
+  }: {
+    to: string;
+    params?: Record<string, string>;
+    search?: Record<string, string | undefined>;
+    children: ReactNode;
+  } & Record<string, unknown>) => {
+    const query = new URLSearchParams(
+      Object.entries(search ?? {}).filter((entry): entry is [string, string] => !!entry[1]),
+    ).toString();
+    return (
+      <a
+        href={
+          to
+            .replace("$projectId", params?.projectId ?? "")
+            .replace("$module", params?.module ?? "") + (query ? `?${query}` : "")
+        }
+        {...rest}
+      >
+        {children}
+      </a>
+    );
+  },
 }));
 
 import type { AttentionItem, AttentionShot } from "@/features/workspace-overview/attention";
@@ -41,6 +52,7 @@ function shot(index: number): AttentionShot {
     lint_report: [],
     selected_take_id: null,
     last_frame_asset_id: null,
+    first_frame_asset_id: null,
   };
 }
 
@@ -95,5 +107,25 @@ describe("AttentionInbox", () => {
     expect(
       screen.getByRole("link", { name: /2 task đang chờ chạy hoặc đang sinh/ }),
     ).toHaveAttribute("href", "/projects/p1/queue-monitor");
+  });
+
+  it("shows shots without a take as one row that opens the storyboard's batch launch", () => {
+    const shots = [shot(1), { ...shot(2), first_frame_asset_id: "ast_f2" }, shot(3)];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AttentionInbox
+          projectId="p1"
+          items={[{ kind: "needs_takes", shots }]}
+          generating={0}
+          gaps={[]}
+          loading={false}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("3 việc")).toBeInTheDocument();
+    const row = screen.getByRole("link", { name: /3 shot chưa chọn take/ });
+    expect(row).toHaveAttribute("href", "/projects/p1/shot-board?layout=board");
+    expect(row).toHaveTextContent("Sinh hàng loạt");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 });

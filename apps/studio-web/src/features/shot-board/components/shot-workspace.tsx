@@ -406,15 +406,19 @@ export function ShotWorkspace({
           <p className="flex flex-wrap items-center justify-center gap-x-2.5 font-mono text-xs tracking-wider text-muted-foreground uppercase">
             <span>{t("studio.scene", { number: position.scene })}</span>
             <span>{t("studio.shotOf", { index: position.index, total: position.total })}</span>
-            {shot.shot_size && <span>{shotSizeLabel(shot.shot_size)}</span>}
-            {shot.camera_motion && <span>{cameraMotionLabel(shot.camera_motion)}</span>}
+            {shot.shot_size && (
+              <span className="hidden sm:inline">{shotSizeLabel(shot.shot_size)}</span>
+            )}
+            {shot.camera_motion && (
+              <span className="hidden sm:inline">{cameraMotionLabel(shot.camera_motion)}</span>
+            )}
             <span>{formatSeconds(shot.duration_seconds)}</span>
           </p>
           <h3
             id={headingId}
             ref={headingRef}
             tabIndex={-1}
-            className="mt-0.5 line-clamp-2 text-xl font-semibold tracking-tight break-words focus-visible:outline-none"
+            className="mt-0.5 line-clamp-1 text-lg font-semibold sm:line-clamp-2 sm:text-xl tracking-tight break-words focus-visible:outline-none"
           >
             <span className="sr-only">{label}</span>
             <span aria-hidden="true">{shot.title.trim() || label}</span>

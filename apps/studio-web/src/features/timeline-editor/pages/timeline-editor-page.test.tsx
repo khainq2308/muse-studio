@@ -319,7 +319,7 @@ describe("TimelineEditorPage honest sequence view", () => {
     expect(screen.getAllByTestId("timeline-subtitle-cue")).toHaveLength(1);
     const notes = screen.getByTestId("timeline-subtitle-notes");
     expect(notes).toHaveTextContent("1 khối phụ đề không đọc được");
-    expect(notes).toHaveTextContent("1 phụ đề bắt đầu sau khi sequence kết thúc");
+    expect(notes).toHaveTextContent("1 phụ đề bắt đầu sau khi bản dựng kết thúc");
   });
 
   it("no longer calls subtitles metadata only", async () => {
@@ -420,15 +420,15 @@ describe("TimelineEditorPage inspector", () => {
 
     expect(screen.getByRole("tab", { name: "Clip" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: "Clip" })).toBeVisible();
-    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
-    expect(screen.getByRole("tabpanel", { name: "Sequence" })).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Bản dựng" }));
+    expect(screen.getByRole("tabpanel", { name: "Bản dựng" })).toBeVisible();
     expect(screen.getByRole("button", { name: REASSEMBLE })).toBeEnabled();
     cleanup();
 
     stubApi({ [`GET ${TIMELINE_PATH}`]: () => json({ detail: "Timeline not found" }, 404) });
     mount();
     await advance(0);
-    expect(screen.getByRole("tab", { name: "Sequence" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Bản dựng" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: ASSEMBLE })).toBeInTheDocument();
   });
 
@@ -437,10 +437,10 @@ describe("TimelineEditorPage inspector", () => {
     mount();
     await advance(0);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Bản dựng" }));
     fireEvent.change(screen.getByLabelText(/Phụ đề \(nội dung/i), { target: { value: "1\nHi" } });
     fireEvent.click(screen.getByRole("tab", { name: "Clip" }));
-    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Bản dựng" }));
     expect(screen.getByLabelText(/Phụ đề \(nội dung/i)).toHaveValue("1\nHi");
   });
 });
@@ -843,11 +843,11 @@ describe("TimelineEditorPage clip editing", () => {
     const { fetchMock } = await mountEditor();
 
     fireEvent.click(screen.getByRole("button", { name: /Shot: shot-2/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Gỡ khỏi sequence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gỡ khỏi bản dựng" }));
     fireEvent.click(screen.getByRole("button", { name: /cancel|hủy/i }));
     expect(screen.getAllByTestId("timeline-clip")).toHaveLength(3);
 
-    fireEvent.click(screen.getByRole("button", { name: "Gỡ khỏi sequence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gỡ khỏi bản dựng" }));
     fireEvent.click(screen.getByRole("button", { name: "Gỡ clip" }));
     expect(screen.getAllByTestId("timeline-clip")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /Shot: shot-2/ })).toBeNull();
@@ -898,7 +898,7 @@ describe("TimelineEditorPage clip editing", () => {
 
     setNumber("Trim đầu (s)", "1");
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
-    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Bản dựng" }));
     expect(screen.getByRole("button", { name: REASSEMBLE })).toBeDisabled();
     expect(
       screen.getByText(/Lưu hoặc bỏ thay đổi clip trước khi ghép lại|Save or discard clip edits/),
@@ -923,7 +923,7 @@ describe("TimelineEditorPage clip editing", () => {
     await advance(0);
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Bản dựng" }));
     const cues = screen.getByRole("textbox", { name: /Phụ đề \(nội dung/ });
     fireEvent.change(cues, { target: { value: "1\n00:00:00,000 --> 00:00:02,000\nHello" } });
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
@@ -958,9 +958,9 @@ describe("TimelineEditorPage title card", () => {
       timeline: withTitle({ text: "Opening", duration_seconds: 2 }),
     });
 
-    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
-    expect(screen.getByLabelText("Chữ title card")).toHaveValue("Opening");
-    expect(screen.getByLabelText("Thời lượng title card (s)")).toHaveValue(2);
+    fireEvent.click(screen.getByRole("tab", { name: "Bản dựng" }));
+    expect(screen.getByLabelText("Chữ thẻ tiêu đề")).toHaveValue("Opening");
+    expect(screen.getByLabelText("Thời lượng thẻ tiêu đề (s)")).toHaveValue(2);
     fireEvent.click(screen.getByRole("button", { name: REASSEMBLE }));
     await advance(0);
 
@@ -991,10 +991,10 @@ describe("TimelineEditorPage title card", () => {
     await advance(0);
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
-    expect(screen.getByLabelText("Chữ title card")).toHaveValue("Old");
-    fireEvent.change(screen.getByLabelText("Chữ title card"), { target: { value: "Episode 1" } });
-    fireEvent.change(screen.getByLabelText("Thời lượng title card (s)"), {
+    fireEvent.click(screen.getByRole("tab", { name: "Bản dựng" }));
+    expect(screen.getByLabelText("Chữ thẻ tiêu đề")).toHaveValue("Old");
+    fireEvent.change(screen.getByLabelText("Chữ thẻ tiêu đề"), { target: { value: "Episode 1" } });
+    fireEvent.change(screen.getByLabelText("Thời lượng thẻ tiêu đề (s)"), {
       target: { value: "3.5" },
     });
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
@@ -1014,16 +1014,16 @@ describe("TimelineEditorPage title card", () => {
 
   it("validates the title card like the backend and blocks assembling until it is fixed", async () => {
     const { fetchMock } = await mountEditor();
-    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
-    const duration = screen.getByLabelText("Thời lượng title card (s)");
+    fireEvent.click(screen.getByRole("tab", { name: "Bản dựng" }));
+    const duration = screen.getByLabelText("Thời lượng thẻ tiêu đề (s)");
     expect(duration).toHaveAttribute("min", "0");
     expect(duration).toHaveAttribute("max", "60");
 
     fireEvent.change(duration, { target: { value: "3" } });
-    expect(screen.getByText(/Nhập chữ cho title card/)).toBeInTheDocument();
+    expect(screen.getByText(/Nhập chữ cho thẻ tiêu đề/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: REASSEMBLE })).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText("Chữ title card"), { target: { value: "Hello" } });
+    fireEvent.change(screen.getByLabelText("Chữ thẻ tiêu đề"), { target: { value: "Hello" } });
     fireEvent.change(duration, { target: { value: "61" } });
     expect(screen.getByText(/từ 0 đến 60 s/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: REASSEMBLE })).toBeDisabled();
@@ -1043,8 +1043,8 @@ describe("TimelineEditorPage title card", () => {
     const { fetchMock } = await mountEditor({
       timeline: withTitle({ text: "Opening", duration_seconds: 2 }),
     });
-    fireEvent.click(screen.getByRole("tab", { name: "Sequence" }));
-    fireEvent.change(screen.getByLabelText("Chữ title card"), { target: { value: "Cold open" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Bản dựng" }));
+    fireEvent.change(screen.getByLabelText("Chữ thẻ tiêu đề"), { target: { value: "Cold open" } });
     fireEvent.click(screen.getByRole("tab", { name: "Clip" }));
     setNumber("Trim đầu (s)", "1");
     fireEvent.click(saveButton());
@@ -1098,7 +1098,7 @@ function audioAsset(id: string, filename: string) {
   };
 }
 
-const sequenceTab = () => screen.getByRole("tab", { name: "Sequence" });
+const sequenceTab = () => screen.getByRole("tab", { name: "Bản dựng" });
 
 describe("TimelineEditorPage music and clip audio", () => {
   it("picks a project audio file for a new music track and saves it without re-assembling (⌘S)", async () => {

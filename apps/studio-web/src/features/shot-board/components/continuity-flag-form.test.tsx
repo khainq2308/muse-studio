@@ -44,13 +44,13 @@ describe("ContinuityFlagForm confirmation", () => {
       <ContinuityFlagForm
         {...initial}
         connection={undefined}
-        regenerateDisabledReason="Chọn một kết nối provider để sinh take."
+        regenerateDisabledReason="Chọn một kết nối nhà cung cấp để sinh take."
       />,
     );
 
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Xác nhận và sinh lại" })).not.toBeInTheDocument();
-    const submit = screen.getByRole("button", { name: "Gắn cờ continuity" });
+    const submit = screen.getByRole("button", { name: "Gắn cờ nối cảnh" });
     expect(submit).toBeEnabled();
     expect(submit).toHaveFocus();
     expect(screen.getByRole("checkbox", { name: "Sinh lại shot này ngay" })).toBeDisabled();

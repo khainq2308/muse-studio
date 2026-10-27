@@ -1,6 +1,7 @@
 import { ArrowRight, CheckCircle2, Download, LoaderCircle, Play, RefreshCw, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { FrameAmbient } from "@/components/shared/ambient-backdrop";
 import { AspectStage } from "@/components/shared/aspect-stage";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { TakeMedia } from "@/components/shared/take-media";
@@ -244,8 +245,9 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       <div
         data-testid="deliver-page"
         data-project-id={projectId}
-        className="grid items-center gap-8 lg:min-h-[calc(100dvh-var(--app-chrome-h))] lg:grid-cols-[minmax(0,1fr)_34rem] lg:px-6"
+        className="relative isolate grid items-center gap-8 lg:min-h-[calc(100dvh-var(--app-chrome-h))] lg:grid-cols-[minmax(0,1fr)_34rem] lg:px-6"
       >
+        <FrameAmbient assetId={posterAssetId ?? storyPosterAssetId} />
         <figure className="flex flex-col items-center gap-3 lg:items-end">
           <AspectStage
             ratio={mediaAspect.ratio}

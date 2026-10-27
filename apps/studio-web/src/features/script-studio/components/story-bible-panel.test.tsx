@@ -7,7 +7,7 @@ import type { StoryBibleEntry } from "@/features/script-studio/state";
 
 afterEach(cleanup);
 
-const NOT_SENT = "Ảnh tham chiếu sẽ không được gửi tới provider với cấu hình hiện tại";
+const NOT_SENT = "Ảnh tham chiếu sẽ không được gửi tới nhà cung cấp với cấu hình hiện tại";
 
 function makeConnection(overrides: Partial<Connection>): Connection {
   return {

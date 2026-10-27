@@ -40,7 +40,7 @@ describe("ShotEditPanel", () => {
     const duration = screen.getByLabelText("Thời lượng (giây)");
     await user.clear(duration);
     await user.type(duration, "6.5");
-    await user.selectOptions(screen.getByLabelText("Chế độ continuity"), "frame_chain");
+    await user.selectOptions(screen.getByLabelText("Chế độ nối cảnh"), "frame_chain");
     const previous = screen.getByLabelText("Shot trước (cùng scene)");
     expect(
       Array.from((previous as HTMLSelectElement).options).map((option) => option.value),
@@ -195,7 +195,7 @@ describe("ShotEditPanel", () => {
     );
 
     expect(screen.queryByRole("note")).toBeNull();
-    await user.selectOptions(screen.getByLabelText("Chế độ continuity"), "frame_chain");
+    await user.selectOptions(screen.getByLabelText("Chế độ nối cảnh"), "frame_chain");
     expect(screen.getByRole("note")).toHaveTextContent("sẽ xóa asset frame đầu của shot này");
   });
 });

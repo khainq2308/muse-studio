@@ -15,6 +15,7 @@ export type AttentionShot = Pick<
   | "lint_report"
   | "selected_take_id"
   | "last_frame_asset_id"
+  | "first_frame_asset_id"
 >;
 
 /** Why a blocked shot cannot generate; the Shot stage tab that explains it follows from this. */
@@ -35,7 +36,9 @@ export type AttentionItem =
   | { kind: "more_questions"; count: number }
   | { kind: "failed"; shot: AttentionShot }
   | { kind: "blocked"; shot: AttentionShot; reason: BlockReason }
-  | { kind: "needs_take"; shot: AttentionShot };
+  | { kind: "needs_take"; shot: AttentionShot }
+  /** Several shots without a take: one row, resolved by a batch launch on the storyboard. */
+  | { kind: "needs_takes"; shots: AttentionShot[] };
 
 function isConnectionProblem(state: Connection["health_state"]): state is ConnectionProblem {
   return state === "degraded" || state === "auth_error" || state === "unavailable";
@@ -79,11 +82,20 @@ export function connectionAttention(
  * beats a block, which beats a missing take), in Shot stage order:
  * - provider questions (`awaiting_input`), then a count of questions outside the task window;
  * - shots whose last generation failed, blocked shots, then shots with no selected take that
- *   have no active task and are not generating.
+ *   have no active task and are not generating (one grouped row when there are several: they
+ *   are all resolved the same way, so 59 identical rows would only bury the rest).
  *
  * `generating` (queued or running tasks) is information, not work for the user, and is
  * returned apart from the items. Paused tasks are neither.
  */
+/** How many things the items stand for: a grouped row counts each of its shots. */
+export function attentionCount(items: readonly AttentionItem[]): number {
+  return items.reduce(
+    (sum, item) => sum + (item.kind === "needs_takes" ? item.shots.length : 1),
+    0,
+  );
+}
+
 export function projectAttention(
   shots: readonly AttentionShot[],
   tasks: Pick<QueueTaskPage, "items" | "summary">,
@@ -118,8 +130,9 @@ export function projectAttention(
   items.push(
     ...failed.map((shot) => ({ kind: "failed" as const, shot })),
     ...blocked.map((shot) => ({ kind: "blocked" as const, shot, reason: blockReason(shot) })),
-    ...needsTake.map((shot) => ({ kind: "needs_take" as const, shot })),
   );
+  if (needsTake.length === 1) items.push({ kind: "needs_take", shot: needsTake[0]! });
+  if (needsTake.length > 1) items.push({ kind: "needs_takes", shots: needsTake });
 
   const generating = digest.active.filter(
     (task) => task.state === "queued" || task.state === "running",

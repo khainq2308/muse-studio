@@ -197,7 +197,7 @@ test.describe("Workflow Canvas module", () => {
     await expect(dialog).toContainText(
       /Confirm workflow run \(full\)|Xác nhận chạy workflow \(full\)/,
     );
-    await expect(dialog).toContainText(/may use provider quota|có thể tốn quota của provider/);
+    await expect(dialog).toContainText(/may use provider quota|có thể tốn quota của nhà cung cấp/);
     const spending = dialog.getByTestId("quota-node-n_video");
     await expect(spending).toContainText("muse2api");
     await expect(spending).toContainText("Muse gateway");

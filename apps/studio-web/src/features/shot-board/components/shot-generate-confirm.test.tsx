@@ -11,7 +11,7 @@ import { makeConnection, makeShot } from "@/features/shot-board/test-fixtures";
 
 afterEach(cleanup);
 
-const NOT_SENT = "Ảnh tham chiếu sẽ không được gửi tới provider với cấu hình hiện tại";
+const NOT_SENT = "Ảnh tham chiếu sẽ không được gửi tới nhà cung cấp với cấu hình hiện tại";
 
 function renderConfirm({
   referencesSupported,

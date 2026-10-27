@@ -139,7 +139,7 @@ describe("FirstFrameBatchDialog", () => {
     const { invalidate } = renderDialog();
     const startButton = await screen.findByRole("button", { name: "Tạo 2 ảnh khung đầu" });
     await waitFor(() => expect(startButton).toBeEnabled());
-    expect(screen.getByLabelText("Connection")).toHaveValue("conn_gw");
+    expect(screen.getByLabelText("Kết nối")).toHaveValue("conn_gw");
     await user.click(startButton);
     await waitFor(() =>
       expect(calls).toContainEqual({
