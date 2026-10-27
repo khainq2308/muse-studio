@@ -501,12 +501,12 @@ export function ShotEditPanel({
           {fieldError("subject_codes")}
         </fieldset>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 md:col-span-2">
           <label htmlFor={fieldId("audio_notes")} className="text-sm font-medium">
             {t("edit.audioNotes")}
           </label>
           <textarea
-            rows={2}
+            rows={3}
             className={inputClass}
             {...fieldProps("audio_notes")}
             {...register("audio_notes")}
@@ -514,12 +514,12 @@ export function ShotEditPanel({
           {fieldError("audio_notes")}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 md:col-span-2">
           <label htmlFor={fieldId("shot_negative_prompt")} className="text-sm font-medium">
             {t("edit.negative")}
           </label>
           <textarea
-            rows={2}
+            rows={3}
             className={inputClass}
             {...fieldProps("shot_negative_prompt")}
             {...register("shot_negative_prompt")}
