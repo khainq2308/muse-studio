@@ -303,8 +303,8 @@
     "seeLatest": "Xem lý do ở thẻ \"Lần sinh gần nhất\".",
     "noNewGeneration": "Không có lượt sinh mới nào được bắt đầu.",
     "startNew": "Bắt đầu tác vụ mới",
-    "referencesNotSent_one": "Ảnh tham chiếu sẽ không được gửi tới nhà cung cấp với cấu hình hiện tại: video được sinh mà không dùng {{count}} ảnh tham chiếu của shot này.",
-    "referencesNotSent_other": "Ảnh tham chiếu sẽ không được gửi tới nhà cung cấp với cấu hình hiện tại: video được sinh mà không dùng {{count}} ảnh tham chiếu của shot này."
+    "referencesViaFrame": "Ảnh tham chiếu đến video qua khung đầu của shot (gateway hiện không nhận ảnh tham chiếu trực tiếp).",
+    "referencesNoFrame": "Shot này chưa có khung đầu: video sẽ chỉ dựa vào mô tả chữ, nhân vật có thể không giống ảnh tham chiếu. Nên tạo khung đầu trước ở tab Prompt & lint."
   },
   "latestTask": {
     "title": "Lần sinh gần nhất",

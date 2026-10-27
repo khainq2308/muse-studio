@@ -273,7 +273,10 @@
     "missingReferenceUsed_one": "No reference image · {{count}} shot uses this entity",
     "missingReferenceUsed_other": "No reference image · {{count}} shots use this entity",
     "noReference": "No reference image",
-    "referencesNotSent": "Reference images will not be sent to the provider with the current configuration (connections: {{connections}}). Shots still render, without the reference images; the reference lock only checks that the project has an image, not that the provider uses it."
+    "referencesViaFirstFrame": "With the current gateway setup, videos take no reference images directly. References reach the video through first frames: {{covered}}/{{total}} shots have one.",
+    "referencesMissingFrames_one": "{{count}} shot has no first frame, so its video relies on the text alone.",
+    "referencesMissingFrames_other": "{{count}} shots have no first frame, so their videos rely on the text alone.",
+    "makeFirstFrames": "Make first frames on the storyboard"
   },
   "entryTypes": {
     "character": "Character",

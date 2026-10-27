@@ -28,14 +28,16 @@ from muse_orchestrator.core.security import vault
 from muse_orchestrator.models.domain import (
     ShotRecord, ShotGenerationState, ProviderConnection, ConnectionHealthState,
     GenerationTaskRecord, GenerationDispatchLeaseRecord, QueueTaskState, Asset, ShotTakeRecord,
-    ConnectionAccount, PROVIDER_SLOT_TASK_STATES,
+    ConnectionAccount, PROVIDER_SLOT_TASK_STATES, StoryBibleEntry,
 )
+from muse_orchestrator.providers.muse2api_adapter import MAX_VIDEO_REFERENCE_IMAGES
 from muse_orchestrator.providers.base import (
     VideoProvider, ImageGenerationRequest, VideoGenerationRequest,
     ProviderFailure, ErrorCategory, StoredMedia, ProviderTaskStatus, InteractiveProvider,
     CancellableProvider, CancelOutcome,
 )
 from muse_orchestrator.services.arq_dispatch import generation_step_token
+from muse_orchestrator.services.reference_prompts import shot_reference_asset_ids
 from muse_orchestrator.services.asset_storage import (
     AssetStorageError,
     LocalAssetStorage,
@@ -586,13 +588,20 @@ class GenerationQueueService:
         return f"data:{asset.mime_type};base64,{encoded}"
 
     @staticmethod
-    async def load_reference_data_uris(db: AsyncSession, shot: Any) -> list[str]:
+    async def _story_bible_by_code(db: AsyncSession, project_id: str) -> dict[str, StoryBibleEntry]:
+        rows = await db.execute(select(StoryBibleEntry).where(StoryBibleEntry.project_id == project_id))
+        return {entry.code_name: entry for entry in rows.scalars().all()}
+
+    @staticmethod
+    async def load_reference_data_uris(
+        db: AsyncSession, shot: Any, asset_ids: list[str] | None = None
+    ) -> list[str]:
         """Load the shot's reference images as validated data URIs (same checks as frames).
 
         At most ``_MAX_REFERENCE_IMAGES`` images and ``_FIRST_FRAME_MAX_BYTES`` in total;
         a missing, foreign, non-image or corrupt reference fails the dispatch closed.
         """
-        asset_ids = [a for a in (shot.reference_asset_ids or []) if a]
+        asset_ids = [a for a in (asset_ids if asset_ids is not None else shot.reference_asset_ids or []) if a]
         if not asset_ids:
             return []
         if len(asset_ids) > _MAX_REFERENCE_IMAGES:
@@ -1639,13 +1648,27 @@ class GenerationQueueService:
             # Reference images are sent only where the provider has a field for them;
             # otherwise the history says so instead of implying they were applied.
             references: list[str] = []
-            if shot.reference_asset_ids:
+            if task.task_type == "video":
+                # A video takes the same references as its first frame (the shot's own, then
+                # the cast, location and props from the Story Bible), minus the frame itself.
+                reference_ids = [
+                    asset_id
+                    for asset_id in shot_reference_asset_ids(
+                        shot, await GenerationQueueService._story_bible_by_code(db, shot.project_id)
+                    )
+                    if asset_id != planned_frame
+                ][:MAX_VIDEO_REFERENCE_IMAGES]
+            else:
+                reference_ids = [a for a in (shot.reference_asset_ids or []) if a]
+            if reference_ids:
                 if task.task_type == "video" and not getattr(provider, "supports_video_references", True):
                     dispatch_markers.append(
                         "Reference images not sent: this provider payload has no video reference field."
                     )
                 else:
-                    references = await GenerationQueueService.load_reference_data_uris(db, shot)
+                    references = await GenerationQueueService.load_reference_data_uris(
+                        db, shot, asset_ids=reference_ids
+                    )
                     dispatch_markers.append(f"Reference images sent: {len(references)}.")
             if task.task_type == "image":
                 lease_state["dispatch_in_flight"] = True

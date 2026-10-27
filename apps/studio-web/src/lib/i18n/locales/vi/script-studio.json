@@ -261,7 +261,10 @@
     "missingReferenceUsed_one": "Chưa có ảnh tham chiếu · {{count}} shot đang dùng thực thể này",
     "missingReferenceUsed_other": "Chưa có ảnh tham chiếu · {{count}} shot đang dùng thực thể này",
     "noReference": "Chưa có ảnh tham chiếu",
-    "referencesNotSent": "Ảnh tham chiếu sẽ không được gửi tới nhà cung cấp với cấu hình hiện tại (kết nối: {{connections}}). Shot vẫn được sinh video nhưng không kèm ảnh tham chiếu; khoá tham chiếu chỉ kiểm tra dự án có ảnh, không đảm bảo nhà cung cấp dùng ảnh."
+    "referencesViaFirstFrame": "Video không nhận ảnh tham chiếu trực tiếp với cấu hình gateway hiện tại. Ảnh tham chiếu đến video qua khung đầu: {{covered}}/{{total}} shot đã có khung đầu.",
+    "referencesMissingFrames_one": "{{count}} shot chưa có khung đầu nên video của shot đó chỉ dựa vào mô tả chữ.",
+    "referencesMissingFrames_other": "{{count}} shot chưa có khung đầu nên video của các shot đó chỉ dựa vào mô tả chữ.",
+    "makeFirstFrames": "Tạo khung đầu ở Storyboard"
   },
   "entryTypes": {
     "character": "Nhân vật",

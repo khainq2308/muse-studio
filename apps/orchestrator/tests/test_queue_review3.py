@@ -16,6 +16,7 @@ from muse_orchestrator.models.domain import (
     GenerationDispatchLeaseRecord,
     QueueTaskState,
     ShotRecord,
+    StoryBibleEntry,
 )
 from muse_orchestrator.providers.base import ProviderTask, ProviderTaskStatus
 from muse_orchestrator.services import generation_queue
@@ -237,6 +238,41 @@ async def test_video_references_on_a_provider_without_the_field_are_reported(cli
 
     assert provider.requests[0].reference_image_urls == []
     assert any(line.startswith("Reference images not sent") for line in task.history_log)
+
+
+@pytest.mark.asyncio
+async def test_video_sends_the_cast_references_after_the_shots_own_up_to_three(client: AsyncClient, monkeypatch):
+    pid, cid, s1 = await _shot_with_reference(client)
+    own = (await _shots(client, pid))[s1["id"]]["reference_asset_ids"]
+    cast_assets = []
+    for index in range(3):
+        upload = await client.post(
+            "/api/v1/assets/upload",
+            data={"project_id": pid, "asset_type": "reference"},
+            files={"file": (f"cast{index}.png", _png(), "image/png")},
+        )
+        assert upload.status_code == 201, upload.text
+        cast_assets.append(upload.json()["id"])
+    async with STATE["maker"]() as db:
+        for index, asset_id in enumerate(cast_assets):
+            db.add(StoryBibleEntry(
+                id=f"sb_cast_{index}", project_id=pid, entry_type="character",
+                code_name=f"char_cast_{index}", display_name=f"Cast {index}",
+                reference_asset_ids=[asset_id],
+            ))
+        shot = await db.get(ShotRecord, s1["id"])
+        shot.subject_codes = [f"char_cast_{index}" for index in range(3)]
+        await db.commit()
+    provider = _RecordingProvider(supports_video_references=True)
+    monkeypatch.setattr(generation_queue, "build_provider", lambda conn, account=None: provider)
+    tid = (await client.post("/api/v1/queue/tasks", json={"shot_id": s1["id"], "connection_id": cid})).json()["id"]
+
+    task = await _drive_until_dispatched(tid)
+
+    # The shot's own reference first, then the cast in order, capped at three for the gateway.
+    (request,) = provider.requests
+    assert len(own) == 1 and len(request.reference_image_urls) == 3
+    assert "Reference images sent: 3." in task.history_log
 
 
 @pytest.mark.asyncio

@@ -306,8 +306,8 @@
     "seeLatest": "See \"Latest generation\" for the reason.",
     "noNewGeneration": "No new generation was started.",
     "startNew": "Start a new task",
-    "referencesNotSent_one": "Reference images will not be sent to the provider with the current configuration: the video is generated without this shot's {{count}} reference image.",
-    "referencesNotSent_other": "Reference images will not be sent to the provider with the current configuration: the video is generated without this shot's {{count}} reference images."
+    "referencesViaFrame": "References reach the video through the shot's first frame (the gateway takes no reference images directly).",
+    "referencesNoFrame": "This shot has no first frame: the video will rely on the text alone and characters may not match their references. Make the first frame first on the Prompt & lint tab."
   },
   "latestTask": {
     "title": "Latest generation",

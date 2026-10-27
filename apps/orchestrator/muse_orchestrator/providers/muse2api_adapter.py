@@ -392,13 +392,22 @@ def _dispatch_outcome_unknown(detail: str) -> ProviderFailure:
     )
 
 
-def muse2api_video_references_supported() -> bool:
-    """Whether the active video payload profile has a field for reference images.
+def muse2api_video_references_supported(gateway_capability: str | None = None) -> bool:
+    """Whether video tasks send reference images under the active video payload profile.
 
-    www222fff's video schema has none (the gateway ignores unknown fields), so references are
-    not sent there; compat and czg86389-hub send ``reference_images``.
+    compat and czg86389-hub always send ``reference_images``. www222fff's original schema has
+    no such field, so there it depends on the gateway: one that advertises
+    ``driver.capabilities.video_references`` in ``/readyz`` (recorded by "Test & probe" as
+    ``capabilities_snapshot.video_references == "supported"``) attaches them after the first
+    frame (ADR-020 follow-up).
     """
-    return settings.video_payload_profile != "www222fff"
+    if settings.video_payload_profile != "www222fff":
+        return True
+    return gateway_capability == "supported"
+
+
+# The gateway attaches at most 3 references next to the first frame (4 attachments).
+MAX_VIDEO_REFERENCE_IMAGES = 3
 
 
 class Muse2ApiAdapter(VideoProvider):
@@ -410,6 +419,7 @@ class Muse2ApiAdapter(VideoProvider):
         transport: httpx.AsyncBaseTransport | None = None,
         proxy: str | None = None,
         dns_resolver: Callable[[str, int], Awaitable[list[tuple[Any, ...]]]] | None = None,
+        video_references: str | None = None,
     ):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
@@ -419,6 +429,9 @@ class Muse2ApiAdapter(VideoProvider):
         # Injectable for deterministic tests; production uses loop.getaddrinfo so DNS
         # resolution does not block the event loop.
         self._dns_resolver = dns_resolver
+        # The connection's probed ``video_references`` capability (see
+        # ``muse2api_video_references_supported``).
+        self._video_references = video_references
 
     def _headers(self, idempotency_key: str = "") -> dict[str, str]:
         headers = {"Accept": "application/json"}
@@ -516,6 +529,18 @@ class Muse2ApiAdapter(VideoProvider):
                 latency = (time.perf_counter() - start) * 1000.0
                 safe_msg = SecretRedactor.redact_text(str(exc), [self.api_key or ""])
                 return ProviderHealth(healthy=False, ready=False, status_state="unavailable", latency_ms=round(latency, 2), details={"error": safe_msg})
+
+    async def video_references_capability(self) -> bool | None:
+        """Whether the gateway attaches reference images to a video request
+        (``/readyz`` ``driver.capabilities.video_references``); None if unknown."""
+        try:
+            data = await self._request_json("GET", f"{self.base_url}/readyz", headers=self._headers())
+        except ProviderFailure:
+            return None
+        driver = data.get("driver")
+        capabilities = driver.get("capabilities") if isinstance(driver, dict) else None
+        value = capabilities.get("video_references") if isinstance(capabilities, dict) else None
+        return value if isinstance(value, bool) else None
 
     async def first_frame_capability(self) -> bool | None:
         """Whether the gateway advertises real first-frame (image-to-video) conditioning.
@@ -638,8 +663,8 @@ class Muse2ApiAdapter(VideoProvider):
 
     @property
     def supports_video_references(self) -> bool:
-        """www222fff's video schema has no reference field (unknown fields are ignored)."""
-        return muse2api_video_references_supported()
+        """See ``muse2api_video_references_supported`` (gateway capability under www222fff)."""
+        return muse2api_video_references_supported(self._video_references)
 
     async def generate_video(self, request: VideoGenerationRequest) -> ProviderTask:
         body = self._build_video_payload(request)

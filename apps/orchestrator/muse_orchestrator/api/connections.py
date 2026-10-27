@@ -56,8 +56,10 @@ class ConnectionOut(BaseModel):
     video_references_supported: bool = Field(
         description=(
             "Whether video tasks on this connection send Story Bible / shot reference images to "
-            "the provider. False for muse2api under MUSE2API_VIDEO_PAYLOAD_PROFILE=www222fff, "
-            "whose video schema has no reference field; the shot is still rendered, without them."
+            "the provider. Under MUSE2API_VIDEO_PAYLOAD_PROFILE=www222fff this is true only once "
+            "\"Test & probe\" found a gateway that attaches them next to the first frame "
+            "(/readyz driver.capabilities.video_references); otherwise the shot is still "
+            "rendered, without them."
         )
     )
 
@@ -80,7 +82,7 @@ def _to_connection_out(connection: ProviderConnection) -> ConnectionOut:
         capabilities_snapshot=connection.capabilities_snapshot,
         last_error_redacted=connection.last_error_redacted,
         last_checked_at=connection.last_checked_at,
-        video_references_supported=connection_supports_video_references(connection.provider_type),
+        video_references_supported=connection_supports_video_references(connection),
     )
 
 

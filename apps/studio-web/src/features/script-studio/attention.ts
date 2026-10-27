@@ -72,3 +72,45 @@ export function connectionsNotSendingVideoReferences(
     .filter((connection) => connection.enabled && connection.video_references_supported === false)
     .map((connection) => connection.name);
 }
+
+type CoverageShot = Pick<
+  ProjectShot,
+  | "subject_codes"
+  | "location_code"
+  | "prop_codes"
+  | "reference_asset_ids"
+  | "first_frame_asset_id"
+  | "continuity_mode"
+  | "previous_shot_id"
+>;
+
+/**
+ * Where a connection sends no reference images with a video, Story Bible references reach the
+ * video only through the shot's first frame (ADR-020). Counts the shots that use a referenced
+ * entry (or have references of their own) and draw their own first frame (not chained from the
+ * previous shot), and how many of them already have it.
+ */
+export function firstFrameCoverage(
+  entries: readonly Pick<StoryBibleEntry, "code_name" | "reference_asset_ids">[],
+  shots: readonly CoverageShot[],
+): { needing: number; covered: number } {
+  const referenced = new Set(
+    entries.filter((entry) => entry.reference_asset_ids.length > 0).map((entry) => entry.code_name),
+  );
+  let needing = 0;
+  let covered = 0;
+  for (const shot of shots) {
+    if (shot.continuity_mode === "frame_chain" && shot.previous_shot_id) continue;
+    const codes = [
+      ...(shot.subject_codes ?? []),
+      shot.location_code ?? "",
+      ...(shot.prop_codes ?? []),
+    ];
+    const uses =
+      (shot.reference_asset_ids ?? []).length > 0 || codes.some((code) => referenced.has(code));
+    if (!uses) continue;
+    needing += 1;
+    if (shot.first_frame_asset_id) covered += 1;
+  }
+  return { needing, covered };
+}

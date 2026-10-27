@@ -527,6 +527,7 @@ export function ScriptStudioPage({
           onEdit={openEditEntry}
           onAddReference={openReferenceEditor}
           referencesNotSentBy={referencesNotSentBy}
+          projectId={projectId}
         />
       </div>
     </section>

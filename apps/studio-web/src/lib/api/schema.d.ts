@@ -1963,7 +1963,7 @@ export interface components {
             timeout_seconds: number;
             /**
              * Video References Supported
-             * @description Whether video tasks on this connection send Story Bible / shot reference images to the provider. False for muse2api under MUSE2API_VIDEO_PAYLOAD_PROFILE=www222fff, whose video schema has no reference field; the shot is still rendered, without them.
+             * @description Whether video tasks on this connection send Story Bible / shot reference images to the provider. Under MUSE2API_VIDEO_PAYLOAD_PROFILE=www222fff this is true only once "Test & probe" found a gateway that attaches them next to the first frame (/readyz driver.capabilities.video_references); otherwise the shot is still rendered, without them.
              */
             video_references_supported: boolean;
         };

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Connection } from "@/entities/connection/api";
@@ -7,7 +8,18 @@ import type { StoryBibleEntry } from "@/features/script-studio/state";
 
 afterEach(cleanup);
 
-const NOT_SENT = "Ảnh tham chiếu sẽ không được gửi tới nhà cung cấp với cấu hình hiện tại";
+const shot = (overrides: Record<string, unknown>) =>
+  ({
+    subject_codes: ["char_linh"],
+    location_code: "",
+    prop_codes: [],
+    reference_asset_ids: [],
+    first_frame_asset_id: null,
+    continuity_mode: "standard",
+    previous_shot_id: null,
+    lint_report: [],
+    ...overrides,
+  }) as never;
 
 function makeConnection(overrides: Partial<Connection>): Connection {
   return {
@@ -41,23 +53,29 @@ const lockedEntry: StoryBibleEntry = {
   requires_reference_lock: true,
 };
 
-function renderPanel(entries: StoryBibleEntry[], referencesNotSentBy: readonly string[]) {
+function renderPanel(
+  entries: StoryBibleEntry[],
+  referencesNotSentBy: readonly string[],
+  shots: readonly never[] = [],
+) {
   return render(
-    <StoryBiblePanel
-      entries={entries}
-      shots={[]}
-      shotCountsKnown
-      isPending={false}
-      errorMessage={null}
-      onRetry={() => {}}
-      attentionItems={[]}
-      editor={null}
-      isEditorBusy={false}
-      onNew={() => {}}
-      onEdit={() => {}}
-      onAddReference={() => {}}
-      referencesNotSentBy={referencesNotSentBy}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <StoryBiblePanel
+        entries={entries}
+        shots={shots}
+        shotCountsKnown
+        isPending={false}
+        errorMessage={null}
+        onRetry={() => {}}
+        attentionItems={[]}
+        editor={null}
+        isEditorBusy={false}
+        onNew={() => {}}
+        onEdit={() => {}}
+        onAddReference={() => {}}
+        referencesNotSentBy={referencesNotSentBy}
+      />
+    </QueryClientProvider>,
   );
 }
 
@@ -75,15 +93,33 @@ describe("connectionsNotSendingVideoReferences", () => {
 });
 
 describe("StoryBiblePanel reference delivery notice", () => {
-  it("says references will not be sent when a connection drops them", () => {
-    renderPanel([lockedEntry], ["www gateway"]);
+  it("counts the shots that carry the references through a first frame", () => {
+    const withRef = { ...lockedEntry, reference_asset_ids: ["ast_ref"] };
+    renderPanel(
+      [withRef],
+      ["www gateway"],
+      [
+        shot({ first_frame_asset_id: "ast_ff" }),
+        shot({}),
+        // Chained shots take their frame from the shot before; they are not counted.
+        shot({ continuity_mode: "frame_chain", previous_shot_id: "sht_prev" }),
+      ],
+    );
     const notice = screen.getByTestId("story-bible-references-not-sent");
-    expect(notice).toHaveTextContent(NOT_SENT);
-    expect(notice).toHaveTextContent("www gateway");
+    expect(notice).toHaveTextContent("1/2 shot đã có khung đầu");
+    expect(notice).toHaveTextContent("1 shot chưa có khung đầu");
+  });
+
+  it("is a quiet note once every such shot has its first frame", () => {
+    const withRef = { ...lockedEntry, reference_asset_ids: ["ast_ref"] };
+    renderPanel([withRef], ["www gateway"], [shot({ first_frame_asset_id: "ast_ff" })]);
+    const notice = screen.getByTestId("story-bible-references-not-sent");
+    expect(notice).toHaveTextContent("1/1 shot đã có khung đầu");
+    expect(notice).not.toHaveTextContent("chưa có khung đầu");
   });
 
   it("is absent when every connection sends references", () => {
-    renderPanel([lockedEntry], []);
+    renderPanel([{ ...lockedEntry, reference_asset_ids: ["ast_ref"] }], [], [shot({})]);
     expect(screen.queryByTestId("story-bible-references-not-sent")).toBeNull();
   });
 

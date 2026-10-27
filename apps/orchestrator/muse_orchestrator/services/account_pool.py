@@ -84,7 +84,7 @@ def decrypt_account_proxy_url(account: ConnectionAccount) -> str | None:
     return vault.decrypt(account.encrypted_proxy_url)
 
 
-def connection_supports_video_references(provider_type: str) -> bool:
+def connection_supports_video_references(connection: ProviderConnection) -> bool:
     """Whether a video task on a connection of this type sends reference images.
 
     Mirrors the dispatch decision (``getattr(provider, "supports_video_references", True)``
@@ -92,9 +92,16 @@ def connection_supports_video_references(provider_type: str) -> bool:
     the mock provider has no such attribute (references are "sent"), and muse2api depends on
     the active video payload profile.
     """
-    if provider_type == "muse2api":
-        return muse2api_video_references_supported()
+    if connection.provider_type == "muse2api":
+        return muse2api_video_references_supported(_video_references_capability(connection))
     return True
+
+
+def _video_references_capability(connection: ProviderConnection) -> str | None:
+    raw = getattr(connection, "capabilities_snapshot", None)
+    snapshot = raw if isinstance(raw, dict) else {}
+    value = snapshot.get("video_references")
+    return value if isinstance(value, str) else None
 
 
 def build_provider_for_account(
@@ -119,12 +126,14 @@ def build_provider_for_account(
             base_url=connection.base_url,
             api_key=vault.decrypt(connection.encrypted_api_key),
             timeout=connection.timeout_seconds,
+            video_references=_video_references_capability(connection),
         )
     return Muse2ApiAdapter(
         base_url=connection.base_url,
         api_key=decrypt_account_api_key(account),
         timeout=connection.timeout_seconds,
         proxy=decrypt_account_proxy_url(account),
+        video_references=_video_references_capability(connection),
     )
 
 

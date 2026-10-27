@@ -242,6 +242,19 @@ class ProjectService:
         return await self.repository.list_project_revisions(project_id)
 
 
+async def _video_references_status(provider: Any, healthy: bool) -> str:
+    """``supported`` when the gateway attaches reference images to videos (``/readyz``)."""
+    probe = getattr(provider, "video_references_capability", None)
+    if isinstance(provider, MockVideoProvider):
+        return "supported"
+    if not healthy or probe is None:
+        return "unknown"
+    advertised = await probe()
+    if advertised is None:
+        return "unknown"
+    return "supported" if advertised else "unsupported"
+
+
 async def _gateway_accounts(provider: Any, healthy: bool) -> int | None:
     """Accounts behind a muse2api gateway (``/readyz``); None for other providers or if unknown."""
     probe = getattr(provider, "gateway_account_count", None)
@@ -420,6 +433,7 @@ class ConnectionService:
             # Accounts behind the gateway; the Connections page warns when max_concurrency
             # is higher (the extra slots only queue inside the gateway).
             "gateway_accounts": await _gateway_accounts(provider, health.healthy),
+            "video_references": await _video_references_status(provider, health.healthy),
         }
         return await self.repository.save_connection(connection)
 
