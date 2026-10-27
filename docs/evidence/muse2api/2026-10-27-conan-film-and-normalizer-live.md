@@ -75,6 +75,7 @@ Everything below proves the pipeline, not model quality.
 
 ## 4. Not proven here
 
-- Real text-to-video quality (the account only produces fallbacks).
+- Real text-to-video quality (the account only produces fallbacks). A second account later
+  returned real video for one 4 s test clip: `2026-10-27-new-account-real-video.md`.
 - Whether `muse-video` speaks the `Audio:` section of a v2 prompt.
 - The normalizer on a full 30-scene script, and after the tightened rules.
