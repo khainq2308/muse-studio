@@ -641,6 +641,34 @@ class ScriptNormalizationJob(Base):
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
+class ReferenceImageJob(Base):
+    """One generated still image for a Story Bible entry or a shot's first frame (ADR-020).
+
+    ``target_kind``: ``bible_entry`` (``target_id`` = entry id; the image is appended to the
+    entry's ``reference_asset_ids``) or ``shot_first_frame`` (``target_id`` = shot id; the image
+    becomes the shot's ``first_frame_asset_id``). ``state``: queued -> running -> succeeded |
+    failed. The job never creates a take, so a shot's video take selection is untouched.
+    """
+
+    __tablename__ = "reference_image_jobs"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    target_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    connection_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    model_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    aspect_ratio: Mapped[str] = mapped_column(String(16), nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    reference_asset_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    state: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    external_task_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    result_asset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error_message_redacted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 class BackupRecord(Base):
     """M7: a project backup archive (ZIP stored under media_root/backups)."""
 

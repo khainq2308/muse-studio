@@ -193,7 +193,12 @@
       "discardTitle": "Discard unsaved edits?",
       "discardBody": "This Story Bible entry has unsaved edits. Discarding will lose these changes.",
       "discardConfirm": "Discard edits",
-      "keepEditing": "Keep editing"
+      "keepEditing": "Keep editing",
+      "generateReference": "Generate reference image",
+      "generateReferenceTitle": "Generate a reference image of {{name}}",
+      "generateReferenceSummary": "The image model draws {{name}} from the look, outfit and style locked in the Story Bible. The image is attached to this entry right away; shots with {{name}} use it through their first-frame image.",
+      "generateReferenceAction": "generate a reference image",
+      "generateReferenceUnsaved": "Save this entry before generating a reference image."
     }
   },
   "validation": {

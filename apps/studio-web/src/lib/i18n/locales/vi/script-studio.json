@@ -181,7 +181,12 @@
       "discardTitle": "Bỏ thay đổi chưa lưu?",
       "discardBody": "Mục Story Bible này có các thay đổi chưa được lưu. Nếu hủy, các chỉnh sửa sẽ bị mất.",
       "discardConfirm": "Bỏ thay đổi",
-      "keepEditing": "Tiếp tục chỉnh sửa"
+      "keepEditing": "Tiếp tục chỉnh sửa",
+      "generateReference": "Tạo ảnh tham chiếu",
+      "generateReferenceTitle": "Tạo ảnh tham chiếu cho {{name}}",
+      "generateReferenceSummary": "Model ảnh vẽ {{name}} từ ngoại hình, trang phục và style đã khóa trong Story Bible. Ảnh được gắn ngay vào mục này; video của các shot có {{name}} sẽ dùng nó qua ảnh khung đầu.",
+      "generateReferenceAction": "tạo ảnh tham chiếu",
+      "generateReferenceUnsaved": "Lưu mục này trước khi tạo ảnh tham chiếu."
     }
   },
   "validation": {

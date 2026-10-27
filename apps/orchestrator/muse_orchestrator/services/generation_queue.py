@@ -367,7 +367,7 @@ async def _extract_video_boundary_frames(
 
 
 
-async def _verify_downloaded_artifact(path: str, task_type: str, provider_type: str, mime_type: str) -> None:
+async def verify_downloaded_artifact(path: str, task_type: str, provider_type: str, mime_type: str) -> None:
     """Reject empty, mislabeled, or undecodable media before the task can succeed."""
     if provider_type == "mock":
         # Mock provider artifacts are deliberately synthetic and used only in tests/demo flows.
@@ -1913,7 +1913,7 @@ class GenerationQueueService:
         stored: StoredMedia | None = None
         try:
             stored = await provider.download_result(p_status.result_media_url or task.external_task_id, dest_dir)
-            await _verify_downloaded_artifact(
+            await verify_downloaded_artifact(
                 stored.local_path, task.task_type, conn.provider_type, stored.mime_type
             )
         except ProviderFailure as exc:

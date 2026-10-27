@@ -1,0 +1,96 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useCallback } from "react";
+import {
+  REFERENCE_IMAGE_POLL_MS,
+  REFERENCE_IMAGE_POLL_WINDOW_MS,
+  isReferenceImageJobFinished,
+  type BibleReferenceRequest,
+  type FirstFrameRequest,
+} from "@/entities/reference-image/state";
+import { apiGet, apiPost } from "@/lib/api/client";
+import { queryKeys } from "@/lib/api/queryKeys";
+import { useSessionStore } from "@/lib/stores/session-store";
+
+interface MutationScope {
+  projectId: string;
+  sessionVersion: number;
+}
+
+/**
+ * Render a reference image for a Story Bible entry (ADR-020,
+ * `POST /api/v1/projects/{project_id}/story-bible/{code_name}/reference-images`, 202). The
+ * worker appends the image to the entry's `reference_asset_ids`. Spends one image generation.
+ */
+export function useStartBibleReferenceImage(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const mutation = useMutation({
+    mutationKey: queryKeys.referenceImageActions(sessionVersion, projectId),
+    mutationFn: ({
+      codeName,
+      request,
+      projectId: scopeProjectId,
+    }: { codeName: string; request: BibleReferenceRequest } & MutationScope) =>
+      apiPost("/api/v1/projects/{project_id}/story-bible/{code_name}/reference-images", request, {
+        pathParams: { project_id: scopeProjectId, code_name: codeName },
+      }),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (codeName: string, request: BibleReferenceRequest) =>
+      rawMutate({ codeName, request, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
+}
+
+/**
+ * Render the opening still of a shot (ADR-020,
+ * `POST /api/v1/projects/{project_id}/shots/{shot_id}/first-frame-image`, 202). The worker sets
+ * it as the shot's `first_frame_asset_id`. Spends one image generation.
+ */
+export function useStartShotFirstFrameImage(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const mutation = useMutation({
+    mutationKey: queryKeys.referenceImageActions(sessionVersion, projectId),
+    mutationFn: ({
+      shotId,
+      request,
+      projectId: scopeProjectId,
+    }: { shotId: string; request: FirstFrameRequest } & MutationScope) =>
+      apiPost("/api/v1/projects/{project_id}/shots/{shot_id}/first-frame-image", request, {
+        pathParams: { project_id: scopeProjectId, shot_id: shotId },
+      }),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (shotId: string, request: FirstFrameRequest) =>
+      rawMutate({ shotId, request, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
+}
+
+/**
+ * One reference image job (`GET /api/v1/projects/{project_id}/reference-image-jobs/{job_id}`),
+ * polled until it succeeds, fails or turns stale, within a bounded window.
+ */
+export function useReferenceImageJob(projectId: string, jobId: string | null) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  return useQuery({
+    queryKey: queryKeys.referenceImageJob(sessionVersion, projectId, jobId ?? ""),
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/projects/{project_id}/reference-image-jobs/{job_id}", {
+        signal,
+        pathParams: { project_id: projectId, job_id: jobId! },
+      }),
+    enabled: Boolean(jobId),
+    refetchInterval: (query) => {
+      if (isReferenceImageJobFinished(query.state.data)) return false;
+      const startedAt =
+        query.state.dataUpdatedAt - query.state.dataUpdateCount * REFERENCE_IMAGE_POLL_MS;
+      return Date.now() - startedAt > REFERENCE_IMAGE_POLL_WINDOW_MS
+        ? false
+        : REFERENCE_IMAGE_POLL_MS;
+    },
+  });
+}

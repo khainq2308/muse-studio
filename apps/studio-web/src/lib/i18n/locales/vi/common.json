@@ -223,5 +223,16 @@
       "escape": "Đóng hộp thoại hoặc thoát khỏi ô nhập",
       "rail": "Duyệt danh sách shot bên trái"
     }
+  },
+  "imageGeneration": {
+    "connection": "Connection",
+    "model": "Model ảnh",
+    "confirm": "Tạo ảnh",
+    "cost": "Sẽ tạo 1 ảnh trên provider thật (muse2api) và tốn 1 lượt ảnh của tài khoản. Thường mất 1–2 phút.",
+    "noConnection": "Cần một connection muse2api đang bật để tạo ảnh.",
+    "running": "Đang tạo ảnh… thường mất 1–2 phút.",
+    "succeeded": "Đã tạo ảnh {{id}}.",
+    "failed": "Không tạo được ảnh: {{message}}",
+    "stale": "Worker không còn báo tiến độ cho lượt tạo ảnh này. Kiểm tra worker rồi tạo lại."
   }
 }

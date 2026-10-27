@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Focus, LayoutGrid, RotateCcw, Rocket } from "lucide-react";
+import { Focus, ImagePlus, LayoutGrid, RotateCcw, Rocket } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LeaveGuardDialog } from "@/components/shared/leave-guard-dialog";
@@ -57,6 +57,8 @@ import { ShotFilterBar } from "@/features/shot-board/components/shot-filter-bar"
 import { ShotRail } from "@/features/shot-board/components/shot-rail";
 import { ShotStoryboard } from "@/features/shot-board/components/shot-storyboard";
 import { ShotTakeReview } from "@/features/shot-board/components/shot-take-review";
+import { FirstFrameBatchDialog } from "@/features/shot-board/components/first-frame-batch-dialog";
+import { ShotFirstFrameGenerator } from "@/features/shot-board/components/shot-first-frame-generator";
 import { ShotWorkspace } from "@/features/shot-board/components/shot-workspace";
 import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 import {
@@ -167,6 +169,7 @@ export function ShotBoardPage({
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [filter, setFilter] = useState<ShotFilter>("all");
   const [batchOpen, setBatchOpen] = useState(false);
+  const [firstFrameBatchOpen, setFirstFrameBatchOpen] = useState(false);
   const [retryFailedOpen, setRetryFailedOpen] = useState(false);
 
   const shots = useMemo(() => shotsQuery.data ?? [], [shotsQuery.data]);
@@ -629,6 +632,14 @@ export function ShotBoardPage({
           </DialogContent>
         </Dialog>
 
+        <FirstFrameBatchDialog
+          open={firstFrameBatchOpen}
+          onOpenChange={setFirstFrameBatchOpen}
+          projectId={projectId}
+          shots={shots}
+          preferredConnectionId={settings.connectionId}
+        />
+
         <RetryFailedDialog
           open={retryFailedOpen}
           onOpenChange={setRetryFailedOpen}
@@ -742,6 +753,16 @@ export function ShotBoardPage({
                   )}
                   <Button
                     type="button"
+                    variant="outline"
+                    className="rounded-full"
+                    aria-haspopup="dialog"
+                    onClick={() => setFirstFrameBatchOpen(true)}
+                  >
+                    <ImagePlus aria-hidden="true" />
+                    {t("firstFrameBatch.open")}
+                  </Button>
+                  <Button
+                    type="button"
                     className="rounded-full"
                     aria-haspopup="dialog"
                     onClick={() => {
@@ -805,6 +826,14 @@ export function ShotBoardPage({
                       editPanel={renderEditPanel(selectedShot)}
                       actions={renderShotActions(selectedShot)}
                       latestTask={renderLatestTask(selectedShot)}
+                      firstFrameAction={
+                        <ShotFirstFrameGenerator
+                          key={selectedShot.id}
+                          projectId={projectId}
+                          shot={selectedShot}
+                          preferredConnectionId={settings.connectionId}
+                        />
+                      }
                       stage={(composer) => (
                         <ShotTakeReview
                           key={selectedShot.id}

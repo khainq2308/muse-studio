@@ -502,7 +502,8 @@
       "duration": "Shot duration. Change it in the shot editor (Details tab).",
       "aspect": "Output format, set in the project settings.",
       "firstFrame": "Where this shot's first frame comes from."
-    }
+    },
+    "firstFrameSet": "First frame: set image"
   },
   "studio": {
     "scene": "Scene {{number}}",
@@ -518,7 +519,8 @@
     "intoShot": "into {{shot}}",
     "notChained": "not chained",
     "prompt": "Prompt",
-    "shotNumber": "Shot {{number}}"
+    "shotNumber": "Shot {{number}}",
+    "firstFrameSet": "first-frame image set"
   },
   "board": {
     "eyebrow_one": "Storyboard · {{count}} shot · {{seconds}}",
@@ -593,5 +595,41 @@
     "notRetried_other": "{{count}} failed shots were not retried.",
     "refusedShots": "Refused shots",
     "resultTitle": "Retry result"
+  },
+  "firstFrame": {
+    "generate": "Generate first frame",
+    "regenerate": "Regenerate first frame",
+    "title": "Generate the first frame of “{{title}}”",
+    "summary": "The image model draws the opening frame of the shot from its size, composition and start state, with the Story Bible references of its cast, location and props (at most 4). The next video of the shot starts from this image; muse.ai may treat it as a reference rather than match it pixel for pixel.",
+    "replaces": "The shot's current first frame is replaced by the new image.",
+    "chained": "A frame-chained shot takes its first frame from the last frame of the previous shot.",
+    "action": "generate a first frame"
+  },
+  "firstFrameBatch": {
+    "open": "First frames",
+    "title": "Generate first frames in bulk",
+    "intro": "The image model draws the opening frame of each shot from its size, composition, start state and the Story Bible references. The worker renders one image at a time because the gateway shares one account; each shot's next video starts from its image.",
+    "countMissing_one": "{{count}} shot without a first frame will be rendered.",
+    "countMissing_other": "{{count}} shots without a first frame will be rendered.",
+    "countWithFrame_one": "{{count}} shot already has a first frame (skipped).",
+    "countWithFrame_other": "{{count}} shots already have a first frame (skipped).",
+    "countChained_one": "{{count}} chained shot takes its first frame from the previous shot (skipped).",
+    "countChained_other": "{{count}} chained shots take their first frame from the previous shot (skipped).",
+    "regenerateExisting": "Also regenerate the {{count}} shots that have a first frame",
+    "connection": "Connection",
+    "model": "Image model",
+    "noConnection": "An enabled muse2api connection is required to generate images.",
+    "cost_one": "Renders {{count}} image on the live provider (muse2api), spends {{count}} image generation, about {{count}} minute.",
+    "cost_other": "Renders {{count}} images on the live provider (muse2api), spends {{count}} image generations, about {{count}} minutes.",
+    "start_one": "Generate {{count}} first frame",
+    "start_other": "Generate {{count}} first frames",
+    "action": "generate first frames in bulk",
+    "progress": "{{done}}/{{total}} images done · {{failed}} failed",
+    "skipped": "Skipped: {{chained}} chained shots, {{withFrame}} with a first frame, {{running}} with an image already rendering.",
+    "stale_one": "The worker stopped reporting progress for {{count}} image. Check the worker, then generate again.",
+    "stale_other": "The worker stopped reporting progress for {{count}} images. Check the worker, then generate again.",
+    "pollFailed": "The progress could not be loaded.",
+    "refresh": "Refresh",
+    "newBatch": "New batch"
   }
 }

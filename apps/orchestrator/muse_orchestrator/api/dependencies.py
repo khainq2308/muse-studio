@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from muse_orchestrator.application.account_service import ConnectionAccountService
 from muse_orchestrator.application.batch_service import BatchLaunchService
 from muse_orchestrator.application.export_service import ExportJobService
+from muse_orchestrator.application.reference_image_service import ReferenceImageService
 from muse_orchestrator.application.script_normalization_service import ScriptNormalizationService
 from muse_orchestrator.application.pipeline_service import PipelineService
 from muse_orchestrator.application.queue_service import QueueTaskService
@@ -39,6 +40,12 @@ def get_script_normalization_service(
     repository: StudioRepository = Depends(get_studio_repository),
 ) -> ScriptNormalizationService:
     return ScriptNormalizationService(repository)
+
+
+def get_reference_image_service(
+    repository: StudioRepository = Depends(get_studio_repository),
+) -> ReferenceImageService:
+    return ReferenceImageService(repository)
 
 
 def get_project_service(

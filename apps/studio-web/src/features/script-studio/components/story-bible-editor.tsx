@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, LoaderCircle, Plus, Save, Trash2, Upload, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { BibleReferenceGenerator } from "@/features/script-studio/components/bible-reference-generator";
 import { ReferenceAssetPreview } from "@/features/script-studio/components/reference-asset-preview";
 import {
   BIBLE_ENTRY_LIMITS,
@@ -28,6 +29,7 @@ import {
   type StoryBibleUpsertResult,
   type UploadedAsset,
 } from "@/features/script-studio/state";
+import { REFERENCE_IMAGE_ENTRY_TYPES } from "@/entities/reference-image/state";
 import { formatNumber } from "@/lib/i18n/formatters";
 import { cn } from "@/lib/utils";
 
@@ -147,6 +149,7 @@ const inputClass = cn(
 );
 
 interface StoryBibleEditorProps {
+  projectId: string;
   /** Existing entry when editing; null when creating a new entry. */
   entry: StoryBibleEntry | null;
   isSaving: boolean;
@@ -163,6 +166,7 @@ interface StoryBibleEditorProps {
 }
 
 export function StoryBibleEditor({
+  projectId,
   entry,
   isSaving,
   fieldErrors,
@@ -269,6 +273,23 @@ export function StoryBibleEditor({
 
   const entryType = watch("entry_type");
   const referenceAssetIds = watch("reference_asset_ids");
+
+  // A generated reference was already appended on the server. Mirror it in the form so a later
+  // save keeps it: a clean form takes it as its new baseline, a form with unsaved edits keeps
+  // those edits and gains the asset.
+  const attachGeneratedReference = useCallback(
+    (assetId: string) => {
+      const current = getValues("reference_asset_ids");
+      if (current.includes(assetId)) return;
+      const next = [...current, assetId];
+      if (isDirty) {
+        setValue("reference_asset_ids", next, { shouldDirty: true });
+      } else {
+        reset({ ...getValues(), reference_asset_ids: next });
+      }
+    },
+    [getValues, isDirty, reset, setValue],
+  );
   const busy = isSaving || isUploadingAsset;
 
   const fieldId = (name: string) => `${idPrefix}-${name}`;
@@ -603,6 +624,20 @@ export function StoryBibleEditor({
               </p>
             </div>
           </div>
+
+          {REFERENCE_IMAGE_ENTRY_TYPES.includes(entryType) &&
+            (entry ? (
+              <BibleReferenceGenerator
+                projectId={projectId}
+                codeName={entry.code_name}
+                displayName={entry.display_name}
+                onGenerated={attachGeneratedReference}
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t("bible.editor.generateReferenceUnsaved")}
+              </p>
+            ))}
 
           {referenceAssetIds.length > 0 && (
             <ul className="flex flex-wrap gap-3" data-testid="editor-reference-assets">

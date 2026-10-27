@@ -332,6 +332,20 @@ describe("ShotWorkspace labels and chips", () => {
     expect(panel).not.toHaveTextContent("close_up");
   });
 
+  it("names the real first-frame source: the previous shot only when frame-chained (ADR-020)", () => {
+    const chip = () =>
+      within(screen.getByTestId("shot-composer")).getByTitle(/Nguồn của khung hình đầu tiên/)
+        .textContent;
+    const { rerenderWith } = renderWorkspace("prompt", {
+      shot: { ...shot, continuity_mode: "frame_chain", first_frame_asset_id: null },
+    });
+    expect(chip()).toBe("Frame đầu: Shot 1");
+    rerenderWith({ ...shot, continuity_mode: "standard", first_frame_asset_id: "asset-frame" });
+    expect(chip()).toBe("Frame đầu: ảnh đã đặt");
+    rerenderWith({ ...shot, continuity_mode: "standard", first_frame_asset_id: null });
+    expect(chip()).not.toContain("Shot 1");
+  });
+
   it("marks the composer chips as information with a tooltip, not as buttons", () => {
     renderWorkspace("prompt");
     const duration = within(screen.getByTestId("shot-composer")).getByTitle(/Thời lượng shot/);

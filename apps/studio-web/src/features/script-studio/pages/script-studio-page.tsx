@@ -266,6 +266,7 @@ export function ScriptStudioPage({
     return (
       <StoryBibleEditor
         key={reactKey}
+        projectId={projectId}
         entry={entry}
         isSaving={isUpsertTarget && upsertMutation.isPending}
         fieldErrors={

@@ -101,6 +101,8 @@ interface ShotWorkspaceProps {
   stage: (composer: ReactNode) => ReactNode;
   /** The latest generation task of the shot, at the foot of the inspector. */
   latestTask?: ReactNode;
+  /** Generates the shot's first frame (rendered under the frame chain). */
+  firstFrameAction?: ReactNode;
   /** Move focus to the shot heading on mount (after Prev/Next or a chain link replaced it). */
   focusOnMount?: boolean;
 }
@@ -137,6 +139,7 @@ export function ShotWorkspace({
   actions,
   stage,
   latestTask,
+  firstFrameAction,
   focusOnMount = false,
 }: ShotWorkspaceProps) {
   const { t } = useTranslation("shot-board");
@@ -153,6 +156,9 @@ export function ShotWorkspace({
     ? shots.find((candidate) => candidate.id === shot.previous_shot_id)
     : undefined;
   const successors = shots.filter((candidate) => candidate.previous_shot_id === shot.id);
+  // Only a frame-chained shot starts from its predecessor's last frame; any other shot starts
+  // from the first frame set on it, if any (ADR-020).
+  const chainedFrom = shot.continuity_mode === "frame_chain" ? predecessor : undefined;
   const headingId = `${idPrefix}-heading`;
   const tabId = (value: ShotBoardTab) => `${idPrefix}-tab-${value}`;
   const panelId = `${idPrefix}-panel`;
@@ -301,11 +307,13 @@ export function ShotWorkspace({
             </span>
           )}
           <span className={info} title={t("composer.chips.firstFrame")}>
-            {predecessor
+            {chainedFrom
               ? t("composer.firstFrameFrom", {
-                  shot: t("studio.shotNumber", { number: predecessor.sequence_index }),
+                  shot: t("studio.shotNumber", { number: chainedFrom.sequence_index }),
                 })
-              : shotContinuityLabel(shot.continuity_mode)}
+              : shot.first_frame_asset_id
+                ? t("composer.firstFrameSet")
+                : shotContinuityLabel(shot.continuity_mode)}
           </span>
           <Button
             type="button"
@@ -515,11 +523,14 @@ export function ShotWorkspace({
         >
           {tab === "prompt" ? (
             <div className="space-y-5">
-              <ShotPromptLint shot={shot} onEditActionBoundaries={onEditActionBoundaries} />
+              {/* First: the first frame decides how the next video starts (ADR-020), and the
+                  prompt below can be long. */}
               <section>
                 <InspectorHeading>{t("studio.frameChain")}</InspectorHeading>
                 <FrameChain shot={shot} predecessor={predecessor} successors={successors} />
+                {firstFrameAction && <div className="mt-3">{firstFrameAction}</div>}
               </section>
+              <ShotPromptLint shot={shot} onEditActionBoundaries={onEditActionBoundaries} />
               <section>
                 <InspectorHeading>{t("studio.details")}</InspectorHeading>
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
@@ -585,6 +596,7 @@ function FrameChain({
   const { t } = useTranslation("shot-board");
   const aspect = useMediaAspect();
   const label = shotLabel(shot);
+  const chainedFrom = shot.continuity_mode === "frame_chain" ? predecessor : undefined;
   const well = cn(
     "relative shrink-0 overflow-hidden rounded-lg bg-media-well",
     aspect.portrait ? "w-12" : "w-20",
@@ -603,11 +615,13 @@ function FrameChain({
         <span className="min-w-0">
           <b className="block font-semibold text-foreground">{t("frames.first")}</b>
           <span className="text-muted-foreground">
-            {predecessor
+            {chainedFrom
               ? t("studio.fromShot", {
-                  shot: t("studio.shotNumber", { number: predecessor.sequence_index }),
+                  shot: t("studio.shotNumber", { number: chainedFrom.sequence_index }),
                 })
-              : t("studio.free")}
+              : shot.first_frame_asset_id
+                ? t("studio.firstFrameSet")
+                : t("studio.free")}
           </span>
         </span>
       </div>

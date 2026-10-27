@@ -10,6 +10,7 @@ from muse_orchestrator.models.domain import (
     AuditEvent,
     Project,
     ProjectRevision,
+    ReferenceImageJob,
     ScriptRevision,
     StoryBibleEntry,
     SceneRecord,
@@ -980,6 +981,18 @@ class StudioRepository:
     async def list_story_bible_entries(self, project_id: str) -> list[StoryBibleEntry]:
         result = await self.session.execute(
             select(StoryBibleEntry).where(StoryBibleEntry.project_id == project_id)
+        )
+        return list(result.scalars().all())
+
+    async def list_reference_image_jobs(
+        self, project_id: str, *, target_kind: str | None = None, limit: int = 100
+    ) -> list[ReferenceImageJob]:
+        """Newest first."""
+        query = select(ReferenceImageJob).where(ReferenceImageJob.project_id == project_id)
+        if target_kind:
+            query = query.where(ReferenceImageJob.target_kind == target_kind)
+        result = await self.session.execute(
+            query.order_by(ReferenceImageJob.created_at.desc(), ReferenceImageJob.id.desc()).limit(limit)
         )
         return list(result.scalars().all())
 

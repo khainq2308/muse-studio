@@ -494,7 +494,8 @@
       "duration": "Thời lượng shot. Đổi trong trình chỉnh sửa shot (thẻ Chi tiết).",
       "aspect": "Định dạng đầu ra, đặt trong cài đặt dự án.",
       "firstFrame": "Nguồn của khung hình đầu tiên của shot này."
-    }
+    },
+    "firstFrameSet": "Frame đầu: ảnh đã đặt"
   },
   "studio": {
     "scene": "Cảnh {{number}}",
@@ -510,7 +511,8 @@
     "intoShot": "nối sang {{shot}}",
     "notChained": "không nối",
     "prompt": "Prompt",
-    "shotNumber": "Shot {{number}}"
+    "shotNumber": "Shot {{number}}",
+    "firstFrameSet": "ảnh khung đầu đã đặt"
   },
   "board": {
     "eyebrow": "Storyboard · {{count}} shot · {{seconds}}",
@@ -583,5 +585,41 @@
     "notRetried_other": "{{count}} shot lỗi không được thử lại.",
     "refusedShots": "Shot bị từ chối",
     "resultTitle": "Kết quả thử lại"
+  },
+  "firstFrame": {
+    "generate": "Tạo khung đầu",
+    "regenerate": "Tạo lại khung đầu",
+    "title": "Tạo ảnh khung đầu cho “{{title}}”",
+    "summary": "Model ảnh vẽ khung mở đầu của shot từ cỡ cảnh, bố cục, khung đầu, cùng ảnh tham chiếu của nhân vật, bối cảnh và đạo cụ trong Story Bible (tối đa 4). Video tiếp theo của shot sẽ bắt đầu từ ảnh này; muse.ai có thể dùng nó như tham chiếu thay vì khớp từng điểm ảnh.",
+    "replaces": "Ảnh khung đầu hiện tại của shot sẽ được thay bằng ảnh mới.",
+    "chained": "Shot nối khung lấy khung đầu từ khung cuối của shot trước.",
+    "action": "tạo ảnh khung đầu"
+  },
+  "firstFrameBatch": {
+    "open": "Tạo khung đầu",
+    "title": "Tạo ảnh khung đầu hàng loạt",
+    "intro": "Model ảnh vẽ khung mở đầu của từng shot từ cỡ cảnh, bố cục, khung đầu và ảnh tham chiếu trong Story Bible. Worker vẽ lần lượt từng ảnh vì gateway dùng chung một tài khoản; video tiếp theo của mỗi shot sẽ bắt đầu từ ảnh của nó.",
+    "countMissing_one": "{{count}} shot chưa có khung đầu sẽ được tạo.",
+    "countMissing_other": "{{count}} shot chưa có khung đầu sẽ được tạo.",
+    "countWithFrame_one": "{{count}} shot đã có khung đầu (bỏ qua).",
+    "countWithFrame_other": "{{count}} shot đã có khung đầu (bỏ qua).",
+    "countChained_one": "{{count}} shot nối khung lấy khung đầu từ shot trước (bỏ qua).",
+    "countChained_other": "{{count}} shot nối khung lấy khung đầu từ shot trước (bỏ qua).",
+    "regenerateExisting": "Tạo lại cả {{count}} shot đã có khung đầu",
+    "connection": "Connection",
+    "model": "Model ảnh",
+    "noConnection": "Cần một connection muse2api đang bật để tạo ảnh.",
+    "cost_one": "Sẽ tạo {{count}} ảnh trên provider thật (muse2api), tốn {{count}} lượt ảnh, khoảng {{count}} phút.",
+    "cost_other": "Sẽ tạo {{count}} ảnh trên provider thật (muse2api), tốn {{count}} lượt ảnh, khoảng {{count}} phút.",
+    "start_one": "Tạo {{count}} ảnh khung đầu",
+    "start_other": "Tạo {{count}} ảnh khung đầu",
+    "action": "tạo ảnh khung đầu hàng loạt",
+    "progress": "Đã xong {{done}}/{{total}} ảnh · {{failed}} lỗi",
+    "skipped": "Bỏ qua: {{chained}} shot nối khung, {{withFrame}} shot đã có khung đầu, {{running}} shot đang có lượt tạo ảnh.",
+    "stale_one": "{{count}} ảnh không còn được worker báo tiến độ. Kiểm tra worker rồi tạo lại.",
+    "stale_other": "{{count}} ảnh không còn được worker báo tiến độ. Kiểm tra worker rồi tạo lại.",
+    "pollFailed": "Không tải được tiến độ.",
+    "refresh": "Làm mới",
+    "newBatch": "Tạo loạt mới"
   }
 }

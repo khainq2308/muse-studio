@@ -63,6 +63,15 @@ export const queryKeys = {
   /** One script normalization job (`GET /api/v1/projects/{project_id}/scripts/normalize/{job_id}`). */
   scriptNormalization: (sessionVersion: number, projectId: string, jobId: string) =>
     ["script-normalization", sessionVersion, projectId, jobId] as const,
+  /** One reference image job (`GET /api/v1/projects/{project_id}/reference-image-jobs/{job_id}`). */
+  referenceImageJob: (sessionVersion: number, projectId: string, jobId: string) =>
+    ["reference-image-job", sessionVersion, projectId, jobId] as const,
+  /** Reference image jobs of a project, newest first (`GET .../reference-image-jobs`). */
+  referenceImageJobs: (sessionVersion: number, projectId: string, targetKind: string) =>
+    ["reference-image-jobs", sessionVersion, projectId, targetKind] as const,
+  /** Mutation key for generated Story Bible references and shot first frames. */
+  referenceImageActions: (sessionVersion: number, projectId: string) =>
+    ["reference-image-actions", sessionVersion, projectId] as const,
   /** Mutation key for Script Studio actions (Story Bible upsert, script import, reference upload). */
   scriptStudioActions: (sessionVersion: number, projectId: string) =>
     ["script-studio-actions", sessionVersion, projectId] as const,

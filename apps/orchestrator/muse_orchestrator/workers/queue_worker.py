@@ -11,6 +11,10 @@ from typing import Any
 
 from arq import cron, func
 from arq.connections import RedisSettings
+from muse_orchestrator.application.reference_image_service import (
+    POLL_TIMEOUT_SECONDS as REFERENCE_IMAGE_POLL_TIMEOUT_SECONDS,
+    ReferenceImageService,
+)
 from muse_orchestrator.application.script_normalization_service import ScriptNormalizationService
 from muse_orchestrator.application.workflow_runner import WorkflowRunner
 from muse_orchestrator.core.config import SecretRedactor, settings
@@ -183,6 +187,28 @@ async def normalize_script_job(ctx: dict[str, Any], job_id: str) -> dict[str, An
     async with AsyncSessionLocal() as db:
         state = await ScriptNormalizationService(StudioRepository(db)).run_job(job_id)
     return {"job_id": job_id, "state": state}
+
+
+# Busy-account waits (about 10 minutes) plus up to three dispatches polled for 15 minutes each.
+REFERENCE_IMAGE_JOB_TIMEOUT_SECONDS = 600 + 3 * REFERENCE_IMAGE_POLL_TIMEOUT_SECONDS + 300
+
+
+async def reference_image_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
+    """ARQ Worker Job: render one QUEUED reference image (Story Bible entry or shot first frame)."""
+    async with AsyncSessionLocal() as db:
+        state = await ReferenceImageService(StudioRepository(db)).run_job(job_id)
+    return {"job_id": job_id, "state": state}
+
+
+# A batch renders up to MAX_BATCH_JOBS images in sequence (about 1 minute each when the account is free).
+REFERENCE_IMAGE_BATCH_TIMEOUT_SECONDS = 8 * 3600
+
+
+async def reference_image_batch_job(ctx: dict[str, Any], job_ids: list[str]) -> dict[str, Any]:
+    """ARQ Worker Job: render a batch of QUEUED reference images one after another."""
+    async with AsyncSessionLocal() as db:
+        states = await ReferenceImageService(StudioRepository(db)).run_batch(job_ids)
+    return {"states": states}
 
 
 async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, Any]:
@@ -518,6 +544,8 @@ class WorkerSettings:
         # beyond the default job timeout below.
         func(process_export_job, timeout=EXPORT_JOB_TIMEOUT_SECONDS),
         func(normalize_script_job, timeout=NORMALIZE_SCRIPT_JOB_TIMEOUT_SECONDS, max_tries=1),
+        func(reference_image_job, timeout=REFERENCE_IMAGE_JOB_TIMEOUT_SECONDS, max_tries=1),
+        func(reference_image_batch_job, timeout=REFERENCE_IMAGE_BATCH_TIMEOUT_SECONDS, max_tries=1),
         # keep_result=0 releases the job id so recovery can re-enqueue the same poll count.
         func(advance_workflow_run, timeout=GENERATION_STEP_JOB_TIMEOUT_SECONDS, keep_result=0),
         recover_pending_generation_tasks_job,

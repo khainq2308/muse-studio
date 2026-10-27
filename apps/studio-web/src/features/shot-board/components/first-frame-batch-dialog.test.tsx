@@ -1,0 +1,159 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FirstFrameBatchDialog } from "@/features/shot-board/components/first-frame-batch-dialog";
+import { makeConnection, makeShot } from "@/features/shot-board/test-fixtures";
+import { queryKeys } from "@/lib/api/queryKeys";
+import { useSessionStore } from "@/lib/stores/session-store";
+
+function job(id: string, shotId: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    target_kind: "shot_first_frame",
+    target_id: shotId,
+    state: "queued",
+    connection_id: "conn_gw",
+    model_id: "muse-image",
+    aspect_ratio: "16:9",
+    prompt: "p",
+    reference_asset_ids: [],
+    external_task_id: null,
+    result_asset_id: null,
+    error_message: null,
+    stale: false,
+    created_at: "2026-10-27T00:00:00Z",
+    finished_at: null,
+    ...overrides,
+  };
+}
+
+const SHOTS = [
+  makeShot({ id: "sht_a", title: "Arrival", first_frame_asset_id: null }),
+  makeShot({ id: "sht_b", title: "Butler", first_frame_asset_id: null }),
+  makeShot({ id: "sht_c", title: "Clock", first_frame_asset_id: "ast_old" }),
+  makeShot({
+    id: "sht_d",
+    title: "Door",
+    continuity_mode: "frame_chain",
+    previous_shot_id: "sht_c",
+  }),
+];
+
+function stubApi(listItems: () => unknown[]) {
+  const calls: Array<{ method: string; path: string; body: unknown }> = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? "GET";
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ method, path: url.pathname + url.search, body });
+      if (url.pathname === "/api/v1/connections") {
+        return Response.json([
+          makeConnection({ id: "conn_mock", name: "Mock", provider_type: "mock" }),
+          makeConnection({ id: "conn_gw", name: "Gateway", provider_type: "muse2api" }),
+        ]);
+      }
+      if (method === "POST") {
+        return Response.json(
+          {
+            jobs: [job("rij_a", "sht_a"), job("rij_b", "sht_b")],
+            skipped: [
+              { shot_id: "sht_c", reason: "has_first_frame" },
+              { shot_id: "sht_d", reason: "chained" },
+            ],
+          },
+          { status: 202 },
+        );
+      }
+      return Response.json({ items: listItems() });
+    }),
+  );
+  return calls;
+}
+
+function renderDialog() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  render(
+    <QueryClientProvider client={client}>
+      <FirstFrameBatchDialog
+        open
+        onOpenChange={vi.fn()}
+        projectId="proj_1"
+        shots={SHOTS}
+        preferredConnectionId=""
+      />
+    </QueryClientProvider>,
+  );
+  return invalidate;
+}
+
+beforeEach(() => {
+  useSessionStore.setState({ adminToken: "", sessionVersion: 0 });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("FirstFrameBatchDialog", () => {
+  it("counts what will be rendered and lets existing first frames be regenerated", async () => {
+    stubApi(() => []);
+    const user = userEvent.setup();
+    renderDialog();
+    const counts = screen.getByTestId("first-frame-batch-counts");
+    expect(counts).toHaveTextContent("2 shot chưa có khung đầu sẽ được tạo.");
+    expect(counts).toHaveTextContent("1 shot đã có khung đầu (bỏ qua).");
+    expect(counts).toHaveTextContent("1 shot nối khung lấy khung đầu từ shot trước (bỏ qua).");
+    expect(await screen.findByRole("button", { name: "Tạo 2 ảnh khung đầu" })).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /Tạo lại cả 1 shot/ }));
+    expect(screen.getByRole("button", { name: "Tạo 3 ảnh khung đầu" })).toBeInTheDocument();
+    expect(screen.getByText(/tốn 3 lượt ảnh/)).toBeInTheDocument();
+  });
+
+  it("starts the batch on the image connection and follows it to the end", async () => {
+    let items = [job("rij_a", "sht_a", { state: "running" }), job("rij_b", "sht_b")];
+    const calls = stubApi(() => items);
+    const user = userEvent.setup();
+    const invalidate = renderDialog();
+
+    const startButton = await screen.findByRole("button", { name: "Tạo 2 ảnh khung đầu" });
+    await waitFor(() => expect(startButton).toBeEnabled());
+    expect(screen.getByLabelText("Connection")).toHaveValue("conn_gw");
+    await user.click(startButton);
+
+    expect(calls).toContainEqual({
+      method: "POST",
+      path: "/api/v1/projects/proj_1/first-frame-images",
+      body: { connection_id: "conn_gw", model_id: "muse-image", only_missing: true },
+    });
+    const progress = await screen.findByTestId("first-frame-batch-progress");
+    expect(progress).toHaveTextContent("Bỏ qua: 1 shot nối khung, 1 shot đã có khung đầu, 0 shot");
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.path.includes("reference-image-jobs?target_kind=shot_first_frame")),
+      ).toBe(true),
+    );
+    expect(within(progress).getByRole("status")).toHaveTextContent("Đã xong 0/2 ảnh · 0 lỗi");
+
+    items = [
+      job("rij_a", "sht_a", { state: "succeeded", result_asset_id: "ast_a" }),
+      job("rij_b", "sht_b", { state: "failed", error_message: "[invalid_request] blocked" }),
+    ];
+    await waitFor(
+      () =>
+        expect(within(progress).getByRole("status")).toHaveTextContent("Đã xong 1/2 ảnh · 1 lỗi"),
+      { timeout: 8000 },
+    );
+    expect(screen.getByTestId("first-frame-batch-failed")).toHaveTextContent(
+      "Butler: [invalid_request] blocked",
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.projectShots(0, "proj_1") });
+    expect(screen.getByRole("button", { name: "Tạo loạt mới" })).toBeInTheDocument();
+  }, 15000);
+});

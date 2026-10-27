@@ -94,3 +94,22 @@ async def enqueue_normalization_job(redis: Any, job_id: str) -> bool:
     """Schedule the chat-model normalizer for a persisted QUEUED normalization job."""
     job = await redis.enqueue_job("normalize_script_job", job_id, _job_id=normalization_job_id(job_id))
     return job is not None
+
+
+def reference_image_job_id(job_id: str) -> str:
+    """Stable ARQ job ID for one reference image job; re-enqueueing dedupes."""
+    return f"reference-image:{job_id}"
+
+
+async def enqueue_reference_image_job(redis: Any, job_id: str) -> bool:
+    """Schedule the image model for a persisted QUEUED reference image job."""
+    job = await redis.enqueue_job("reference_image_job", job_id, _job_id=reference_image_job_id(job_id))
+    return job is not None
+
+
+async def enqueue_reference_image_batch(redis: Any, job_ids: list[str]) -> bool:
+    """Schedule one worker job that renders the batch's images one after another."""
+    job = await redis.enqueue_job(
+        "reference_image_batch_job", job_ids, _job_id=f"reference-image-batch:{job_ids[0]}"
+    )
+    return job is not None

@@ -259,16 +259,14 @@ async def is_frame_produced_by_shot(db: AsyncSession, shot_id: str, asset_id: st
 async def resolve_conditioning_frame(db: AsyncSession, shot: Any) -> ConditioningFrame:
     """Resolve the conditioning first frame for a video generation of ``shot``.
 
-    - Only ``frame_chain`` shots are conditioned (unchanged product rule).
-    - With ``previous_shot_id``: the upstream selected take's last frame (same project,
-      asset exists); missing → fail closed (BLOCKED_UPSTREAM_FRAME).
-    - Otherwise: the operator-set ``first_frame_asset_id`` unless it is a frame extracted
-      from this shot's own takes (legacy rows wrote that there); a dangling operator frame
-      fails closed instead of silently becoming text-to-video.
+    - A ``frame_chain`` shot with ``previous_shot_id``: the upstream selected take's last
+      frame (same project, asset exists); missing → fail closed (BLOCKED_UPSTREAM_FRAME).
+    - Any other shot (``standard`` included, ADR-020): the operator-set
+      ``first_frame_asset_id`` unless it is a frame extracted from this shot's own takes
+      (legacy rows wrote that there); a dangling operator frame fails closed instead of
+      silently becoming text-to-video. No operator frame means text-to-video.
     """
-    if getattr(shot, "continuity_mode", None) != "frame_chain":
-        return NO_CONDITIONING
-    if shot.previous_shot_id:
+    if getattr(shot, "continuity_mode", None) == "frame_chain" and shot.previous_shot_id:
         upstream = await db.get(ShotRecord, shot.previous_shot_id)
         frame_id = await upstream_selected_last_frame(db, shot, upstream)
         if frame_id is None:

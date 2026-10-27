@@ -231,5 +231,16 @@
       "escape": "Close a dialog or leave a text field",
       "rail": "Browse the shot list on the left"
     }
+  },
+  "imageGeneration": {
+    "connection": "Connection",
+    "model": "Image model",
+    "confirm": "Generate image",
+    "cost": "Renders 1 image on the live provider (muse2api) and spends 1 image generation of the account. Usually takes 1–2 minutes.",
+    "noConnection": "An enabled muse2api connection is required to generate images.",
+    "running": "Generating the image… usually 1–2 minutes.",
+    "succeeded": "Image {{id}} generated.",
+    "failed": "The image could not be generated: {{message}}",
+    "stale": "The worker stopped reporting progress for this image. Check the worker, then generate again."
   }
 }
