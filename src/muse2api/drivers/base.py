@@ -25,6 +25,13 @@ QuestionCallback = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 """Receives a 0-100 progress estimate."""
 
 
+class ChatRewrite(str):
+    """A chat chunk that replaces everything emitted so far (the page re-rendered the reply,
+    e.g. once a code block was recognised). Streaming clients receive it as plain text;
+    a non-streaming completion replaces its buffer with it instead of appending.
+    """
+
+
 @dataclass
 class InputImage:
     data: bytes

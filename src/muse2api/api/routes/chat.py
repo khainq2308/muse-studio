@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 from ...core.media import load_image_ref
 from ...core.models import resolve_model
 from ...core.prompt import flatten_messages, message_turns
-from ...drivers.base import ChatRequest, InputImage
+from ...drivers.base import ChatRequest, ChatRewrite, InputImage
 from ...errors import InvalidRequest, Muse2APIError
 from ...services.container import Services
 from ..deps import get_services, require_api_key
@@ -60,7 +60,10 @@ async def chat_completions(body: ChatCompletionRequest, request: Request,
     stream = svc.gateway.chat_stream(req)
 
     if not body.stream:
-        text = "".join([d async for d in stream])
+        text = ""
+        async for delta in stream:
+            # A re-render replaces the reply so far; appending it duplicated the answer.
+            text = str(delta) if isinstance(delta, ChatRewrite) else text + delta
         return {
             "id": completion_id,
             "object": "chat.completion",

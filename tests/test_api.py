@@ -349,3 +349,20 @@ def test_video_references_need_a_driver_that_attaches_them(client, auth):
     # The mock driver does not use references, so it refuses them instead of dropping them.
     r = client.post("/v1/videos", headers=auth, json={"prompt": "x", "reference_images": [_PNG_DATA_URL]})
     assert 400 <= r.status_code < 500
+
+
+def test_non_stream_chat_replaces_a_re_rendered_reply(client, auth, monkeypatch):
+    from muse2api.drivers.base import ChatRewrite
+
+    driver = client.app.state.services.driver
+
+    async def stream(_account, _req):
+        yield '{"a": '
+        yield ChatRewrite('[{"a": 1}]')  # the page re-rendered the reply as a code block
+        yield ' '
+
+    monkeypatch.setattr(driver, "chat_stream", stream)
+    r = client.post("/v1/chat/completions", headers=auth,
+                    json={"model": "muse-chat", "messages": [{"role": "user", "content": "x"}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["choices"][0]["message"]["content"] == '[{"a": 1}] '

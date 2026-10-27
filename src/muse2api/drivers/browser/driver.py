@@ -37,6 +37,7 @@ from ...errors import (
 from ...upstream import muse
 from ..base import (
     ChatRequest,
+    ChatRewrite,
     DriverCapabilities,
     ImageRequest,
     InputImage,
@@ -563,7 +564,7 @@ class BrowserDriver(MuseDriver):
                     continue
                 got_first = True
                 if text != last:
-                    delta = text[len(emitted):] if text.startswith(emitted) else text
+                    delta = text[len(emitted):] if text.startswith(emitted) else ChatRewrite(text)
                     if delta:
                         emitted = text
                         yield delta
