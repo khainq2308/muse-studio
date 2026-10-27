@@ -247,5 +247,8 @@
     "sendNote": "Retry with this direction",
     "retryAsIs": "Retry as is",
     "declined": "The image model asked instead of rendering:"
+  },
+  "infoHint": {
+    "open": "About {{label}}"
   }
 }

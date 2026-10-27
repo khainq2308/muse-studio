@@ -11,7 +11,8 @@
     "allReady": "Mọi shot đều đã có take được chọn.",
     "openShots": "Mở stage Shot",
     "loading": "Đang tải shot…",
-    "frameLabel": "Frame take đã chọn của {{label}}"
+    "frameLabel": "Frame take đã chọn của {{label}}",
+    "firstFrameLabel": "Khung đầu của {{label}}"
   },
   "viewer": {
     "noFrame": "Take của clip này không còn là take được chọn của shot, nên chưa có frame xem trước."
@@ -24,7 +25,10 @@
   "empty": {
     "title": "Chưa có timeline cho dự án này",
     "description": "Ghép timeline từ take đã chọn của các shot. Bạn có thể đổi cách ghép ở tab Sequence.",
-    "assemble": "Ghép timeline"
+    "assemble": "Ghép timeline",
+    "readyCount_one": "{{count}}/{{total}} shot có take đã chọn sẽ vào timeline.",
+    "readyCount_other": "{{count}}/{{total}} shot có take đã chọn sẽ vào timeline.",
+    "openShots": "Mở Shot để sinh take"
   },
   "timeline": {
     "lanes": {
@@ -90,7 +94,8 @@
     "downloadTooLarge": "File lớn hơn giới hạn {{mb}} MB của tải xuống trong trình duyệt.",
     "pollingStopped": "Đã dừng tự động làm mới sau 30 phút. Trạng thái hiển thị có thể đã cũ.",
     "pollingRefresh": "Làm mới",
-    "letterboxNotice": "Tỉ lệ {{export}} khác tỉ lệ của timeline ({{timeline}}): khung sẽ được thêm viền đen (letterbox) để vừa tỉ lệ."
+    "letterboxNotice": "Tỉ lệ {{export}} khác tỉ lệ của timeline ({{timeline}}): khung sẽ được thêm viền đen (letterbox) để vừa tỉ lệ.",
+    "storyPoster": "Shot 1 · chưa có timeline"
   },
   "sequence": {
     "assemble": "Ghép timeline",
@@ -160,7 +165,9 @@
     "subtitlePlaceholderLine": "Lời thoại cảnh mở đầu...",
     "titleText": "Chữ title card",
     "titleDuration": "Thời lượng title card (s)",
-    "titleHint": "Chữ trắng trên nền đen ở đầu video, được render vào MP4. 0 s là không có title card (tối đa {{max}} s). Áp dụng khi ghép lại hoặc khi lưu chỉnh sửa clip."
+    "titleHint": "Chữ trắng trên nền đen ở đầu video, được render vào MP4. 0 s là không có title card (tối đa {{max}} s). Áp dụng khi ghép lại hoặc khi lưu chỉnh sửa clip.",
+    "hintTransition": "cách chuyển cảnh",
+    "hintSubtitles": "phụ đề nhúng"
   },
   "features": {
     "audio_track_without_asset": "track nhạc không tắt tiếng nhưng chưa có file âm thanh (sẽ im lặng)"
@@ -346,7 +353,8 @@
       "number": "Nhập một số.",
       "volumeRange": "Âm lượng phải từ 0 đến {{max}}.",
       "fadeNegative": "Fade không được âm."
-    }
+    },
+    "hint": "nhạc nền"
   },
   "audioSummary": {
     "silent": "một track âm thanh câm (không có track nhạc và không clip nào có tiếng)",

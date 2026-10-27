@@ -91,13 +91,26 @@ export function TakeBin({
                     )}
                     style={{ aspectRatio: aspect.ratio }}
                   >
-                    {shot.selected_take_id && shot.last_frame_asset_id && (
+                    {shot.selected_take_id && shot.last_frame_asset_id ? (
                       <TakeMedia
                         assetId={shot.last_frame_asset_id}
                         label={t("bin.frameLabel", { label })}
                         maxBytes={FRAME_MAX_BYTES}
                         variant="cover"
                       />
+                    ) : (
+                      // No take yet: the generated first frame, dimmed, so the bin still reads
+                      // as the story instead of a grid of empty boxes.
+                      shot.first_frame_asset_id && (
+                        <span className="absolute inset-0 opacity-40 grayscale-[35%]">
+                          <TakeMedia
+                            assetId={shot.first_frame_asset_id}
+                            label={t("bin.firstFrameLabel", { label })}
+                            maxBytes={FRAME_MAX_BYTES}
+                            variant="cover"
+                          />
+                        </span>
+                      )
                     )}
                     <span className="absolute top-1 left-1 rounded bg-black/55 px-1 font-mono text-xs text-white">
                       {shot.sequence_index}

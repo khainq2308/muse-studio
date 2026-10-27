@@ -1,6 +1,7 @@
 import { LoaderCircle, Subtitles, Type, Wand2 } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { InfoHint } from "@/components/shared/info-hint";
 import { Button } from "@/components/ui/button";
 import {
   MAX_TRANSITION_DURATION_SECONDS,
@@ -99,7 +100,9 @@ export function SequenceSettings({
           />
         </label>
       </div>
-      <p className="text-xs text-muted-foreground">{t("settings.transitionHint")}</p>
+      <div className="-mt-2 flex justify-end">
+        <InfoHint label={t("settings.hintTransition")}>{t("settings.transitionHint")}</InfoHint>
+      </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
         <label className="space-y-1.5">
@@ -193,7 +196,9 @@ export function SequenceSettings({
           />
         </label>
       </div>
-      <p className="text-xs text-muted-foreground">{t("settings.subtitleNote")}</p>
+      <div className="-mt-2 flex justify-end">
+        <InfoHint label={t("settings.hintSubtitles")}>{t("settings.subtitleNote")}</InfoHint>
+      </div>
 
       {hasTimeline && (
         <Button

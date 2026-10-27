@@ -1,4 +1,13 @@
-import { AlertTriangle, LoaderCircle, RotateCcw, Save, Subtitles, Type, Wand2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  LoaderCircle,
+  RotateCcw,
+  Save,
+  Subtitles,
+  Type,
+  Wand2,
+} from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
@@ -506,10 +515,13 @@ export function TimelineEditorPage({
     <MediaAspectContext.Provider value={mediaAspect}>
       <div data-testid="timeline-editor-page" data-project-id={projectId}>
         <h1 className="sr-only">{t("editTitle")}</h1>
-        {/* The stage fills the screen; when the timeline panel grows (warnings, confirmations) the
-            page grows with it instead of squeezing the bin, viewer and inspector. */}
-        <div className="grid gap-3 lg:min-h-[calc(100dvh-var(--app-chrome-h))] lg:grid-rows-[minmax(26rem,1fr)_auto]">
-          <div className="grid min-h-0 gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_21rem]">
+        {/* One screen on lg, like the prototype: the timeline is docked at the bottom and the bin
+            and inspector scroll inside their panels. Without the fixed height a 60-shot bin made
+            the page ~2,800 px tall and pushed the empty state and the timeline off screen. When
+            the timeline panel grows (warnings, confirmations) the upper row shrinks to 18rem and
+            the page scrolls from there. */}
+        <div className="grid gap-3 lg:h-[calc(100dvh-var(--app-chrome-h))] lg:grid-rows-[minmax(18rem,1fr)_auto]">
+          <div className="grid min-h-0 gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_21rem] lg:grid-rows-[minmax(0,1fr)]">
             <TakeBin
               shots={orderedShots}
               errorMessage={
@@ -537,9 +549,20 @@ export function TimelineEditorPage({
                 {authErrorMessage(timelineQuery.error, activeAdminToken, t("resources.timeline"))}
               </p>
             ) : !timeline ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border p-8 text-center">
+              <div className="flex min-h-0 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border p-8 text-center">
                 <h2 className="text-lg font-semibold">{t("empty.title")}</h2>
                 <p className="max-w-sm text-sm text-muted-foreground">{t("empty.description")}</p>
+                {orderedShots && orderedShots.length > 0 && (
+                  <p
+                    className="font-mono text-xs text-muted-foreground tabular-nums"
+                    data-testid="timeline-empty-count"
+                  >
+                    {t("empty.readyCount", {
+                      count: orderedShots.filter((shot) => shot.selected_take_id).length,
+                      total: orderedShots.length,
+                    })}
+                  </p>
+                )}
                 <Button
                   type="button"
                   size="lg"
@@ -553,6 +576,14 @@ export function TimelineEditorPage({
                   )}
                   {assembleMutation.isPending ? t("sequence.assembling") : t("empty.assemble")}
                 </Button>
+                {onOpenShots &&
+                  orderedShots &&
+                  orderedShots.some((shot) => !shot.selected_take_id) && (
+                    <Button type="button" variant="ghost" size="sm" onClick={onOpenShots}>
+                      {t("empty.openShots")}
+                      <ArrowUpRight aria-hidden="true" />
+                    </Button>
+                  )}
                 {assembleError && (
                   <p role="alert" className="text-xs text-destructive">
                     {assembleError}

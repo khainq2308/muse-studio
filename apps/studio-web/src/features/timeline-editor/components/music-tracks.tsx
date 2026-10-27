@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InfoHint } from "@/components/shared/info-hint";
 import { Button } from "@/components/ui/button";
 import type { ProjectAsset } from "@/features/timeline-editor/api";
 import {
@@ -104,6 +105,11 @@ export function MusicTracks({
       <h3 id={`${idPrefix}-title`} className="flex items-center gap-1.5 text-xs font-semibold">
         <Music className="size-3.5" aria-hidden="true" />
         {t("music.title")}
+        <InfoHint label={t("music.hint")}>
+          <p>{t("music.uploadHint", { mb: formatNumber(UPLOAD_MB) })}</p>
+          <p>{t("music.loopNote")}</p>
+          <p>{t("music.saveNote")}</p>
+        </InfoHint>
       </h3>
 
       {assetsLoading && (
@@ -367,12 +373,8 @@ export function MusicTracks({
           {t("music.limit", { max: MAX_AUDIO_TRACKS })}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
-        {t("music.uploadHint", { mb: formatNumber(UPLOAD_MB) })}{" "}
-        <span className="text-foreground">{t("music.licenseNote")}</span>
-      </p>
-      <p className="text-xs text-muted-foreground">{t("music.loopNote")}</p>
-      <p className="text-xs text-muted-foreground">{t("music.saveNote")}</p>
+      {/* Legal responsibility stays visible; the rest is behind the ⓘ in the heading. */}
+      <p className="text-xs text-foreground">{t("music.licenseNote")}</p>
     </section>
   );
 }

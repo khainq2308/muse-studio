@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, LoaderCircle, Play, RefreshCw, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Download, LoaderCircle, Play, RefreshCw, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AspectStage } from "@/components/shared/aspect-stage";
@@ -178,6 +178,18 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       ? shot.last_frame_asset_id
       : null;
   }, [clips, shotsQuery.data]);
+  // No timeline yet: the first shot's image (a take frame, else its first frame), faded, so the
+  // stage previews the film instead of showing an empty black box.
+  const storyPosterAssetId = useMemo(() => {
+    if (posterAssetId) return null;
+    const first = [...(shotsQuery.data ?? [])].sort(
+      (a, b) => a.sequence_index - b.sequence_index,
+    )[0];
+    if (!first) return null;
+    return (
+      (first.selected_take_id ? first.last_frame_asset_id : null) ?? first.first_frame_asset_id
+    );
+  }, [posterAssetId, shotsQuery.data]);
 
   // Only preview the rendered video after a successful export of the currently saved sequence.
   const renderedPreviewAssetId =
@@ -188,6 +200,13 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       ? exportStatus.output_asset_id
       : null;
   const showingRenderedPreview = Boolean(renderedPreviewAssetId);
+  const stageCaption = t(
+    showingRenderedPreview
+      ? "deliver.renderedPreview"
+      : storyPosterAssetId
+        ? "deliver.storyPoster"
+        : "deliver.firstClipFrame",
+  );
   // The heading describes what is exported: the rendered file once it exists, otherwise the
   // options chosen below (not the saved sequence's own settings).
   const headingFormat =
@@ -230,10 +249,13 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
         <figure className="flex flex-col items-center gap-3 lg:items-end">
           <AspectStage
             ratio={mediaAspect.ratio}
-            className="h-[min(64dvh,640px)] w-full lg:justify-end"
+            className={cn(
+              "h-[min(64dvh,640px)] w-full lg:justify-end",
+              storyPosterAssetId && "opacity-50",
+            )}
           >
             <TakeMedia
-              assetId={renderedPreviewAssetId ?? posterAssetId}
+              assetId={renderedPreviewAssetId ?? posterAssetId ?? storyPosterAssetId}
               label={t(
                 showingRenderedPreview ? "deliver.renderedPreview" : "deliver.firstClipFrame",
               )}
@@ -262,10 +284,15 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                 {timeline.name} · {formatTimecode(timeline.total_duration_seconds)}
               </span>
             )}
+            {/* The caption labels the frame on the frame itself, like the timeline chip. */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/55 px-2 py-1 text-xs text-white backdrop-blur"
+            >
+              {stageCaption}
+            </span>
           </AspectStage>
-          <figcaption className="text-xs text-muted-foreground">
-            {t(showingRenderedPreview ? "deliver.renderedPreview" : "deliver.firstClipFrame")}
-          </figcaption>
+          <figcaption className="sr-only">{stageCaption}</figcaption>
         </figure>
 
         <section
@@ -328,8 +355,9 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
               </p>
               <p className="text-sm text-muted-foreground">{t("deliver.noTimelineHint")}</p>
               {onOpenEdit && (
-                <Button type="button" variant="outline" onClick={onOpenEdit}>
+                <Button type="button" onClick={onOpenEdit}>
                   {t("deliver.goEdit")}
+                  <ArrowRight aria-hidden="true" />
                 </Button>
               )}
             </div>

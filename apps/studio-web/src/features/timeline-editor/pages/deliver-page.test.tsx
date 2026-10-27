@@ -638,7 +638,9 @@ describe("DeliverPage defaults and versions", () => {
     ]);
 
     expect(
-      screen.getByText(/^(?:Xem trước MP4 đã xuất|Rendered MP4 preview)$/),
+      screen.getByText(/^(?:Xem trước MP4 đã xuất|Rendered MP4 preview)$/, {
+        selector: "figcaption",
+      }),
     ).toBeInTheDocument();
 
     queryClient.clear();

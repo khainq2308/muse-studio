@@ -239,5 +239,8 @@
     "sendNote": "Thử lại với chỉ dẫn",
     "retryAsIs": "Thử lại như cũ",
     "declined": "Model ảnh không vẽ khung này mà hỏi lại:"
+  },
+  "infoHint": {
+    "open": "Giải thích: {{label}}"
   }
 }

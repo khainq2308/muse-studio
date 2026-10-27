@@ -1176,7 +1176,12 @@ describe("TimelineEditorPage music and clip audio", () => {
     });
     fireEvent.click(sequenceTab());
     fireEvent.click(screen.getByRole("button", { name: "Thêm track nhạc" }));
+    // Upload limits sit behind the music ⓘ; the licence note stays visible.
+    // (Fake timers: the popover opens synchronously, so no findBy here.)
+    const hint = screen.getByRole("button", { name: "Giải thích: nhạc nền" });
+    fireEvent.click(hint);
     expect(screen.getByText(/tối đa 150 MB/)).toBeInTheDocument();
+    fireEvent.click(hint);
     expect(screen.getByText(/bản quyền/)).toBeInTheDocument();
 
     const input = screen.getByTestId("music-upload-input") as HTMLInputElement;
