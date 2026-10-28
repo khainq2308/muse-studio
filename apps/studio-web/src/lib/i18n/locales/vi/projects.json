@@ -36,11 +36,16 @@
   },
   "settings": {
     "title": "Cài đặt dự án",
-    "description": "Hồ sơ dự án và lịch sử revision. Thao tác nhân bản sẽ sao chép cấu hình này sang một dự án mới, rỗng.",
+    "description": "Hồ sơ dự án và lịch sử revision. Nhân bản cài đặt tạo một dự án mới, rỗng với cấu hình này; Nhân bản kèm nội dung sao chép thêm Story Bible, revision kịch bản, scene và shot (không có take hay media đã sinh).",
     "duplicate": "Nhân bản cài đặt",
+    "duplicateWithContent": "Nhân bản kèm nội dung",
     "duplicating": "Đang nhân bản...",
     "duplicatedNotice": "Đã nhân bản cài đặt dự án thành {{name}} ({{projectId}}). {{scopeNote}}",
     "scopeNote": "Chỉ sao chép cấu hình cài đặt; Story Bible, các shot và asset không được sao chép.",
+    "duplicatedWithContentNotice": "Đã nhân bản dự án kèm nội dung thành {{name}} ({{projectId}}): {{entries}} mục Story Bible, {{revisions}} revision kịch bản, {{scenes}} scene, {{shots}} shot, {{references}} ảnh tham chiếu.",
+    "contentScopeNote": "Take, media đã sinh, tác vụ, bản xuất, timeline và workflow không được sao chép.",
+    "referencesDropped_one": "{{count}} ảnh tham chiếu không sao chép được (không thuộc dự án, thiếu file hoặc không phải ảnh); bản sao không còn tham chiếu tới chúng.",
+    "referencesDropped_other": "{{count}} ảnh tham chiếu không sao chép được (không thuộc dự án, thiếu file hoặc không phải ảnh); bản sao không còn tham chiếu tới chúng.",
     "openCopyInScript": "Mở bản sao trong Kịch bản & Story Bible →",
     "profile": {
       "ariaLabel": "Hồ sơ dự án đang hoạt động",
@@ -51,7 +56,11 @@
       "noDescription": "Chưa có logline cấu hình",
       "stateAndAssets": "Trạng thái & Asset",
       "revisionNum": "Revision #{{number}}",
-      "assetCount": "{{count}} asset media đã đăng ký"
+      "assetCount": "{{count}} asset media đã đăng ký",
+      "edit": "Sửa cài đặt",
+      "save": "Lưu cài đặt",
+      "cancel": "Huỷ",
+      "shapeChangeNote": "Take, khung đầu và ảnh tham chiếu đã tạo vẫn giữ tỉ lệ, fps và phong cách cũ. Cài đặt mới chỉ áp dụng cho những gì tạo và xuất từ giờ."
     },
     "revisions": {
       "ariaLabel": "Lịch sử revision",
@@ -69,6 +78,7 @@
   },
   "actions": {
     "createProject": "tạo dự án",
-    "duplicateProject": "nhân bản dự án"
+    "duplicateProject": "nhân bản dự án",
+    "updateProject": "sửa cài đặt dự án"
   }
 }

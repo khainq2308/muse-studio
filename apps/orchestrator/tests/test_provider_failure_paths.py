@@ -1,6 +1,6 @@
 """TEST-001: queue failure paths with a non-mock (muse2api) provider.
 
-The mock provider skips ``_verify_downloaded_artifact`` and boundary-frame extraction, so
+The mock provider skips ``verify_downloaded_artifact`` and boundary-frame extraction, so
 these tests drive the real ``Muse2ApiAdapter`` through ``httpx.MockTransport`` (no network)
 against a ``provider_type="muse2api"`` connection, plus a small stub provider for the
 artifacts the adapter itself would already reject. They assert task/shot state, error
@@ -54,7 +54,7 @@ MEDIA_URL = f"{BASE_URL}/v1/media/{EXTERNAL_ID}.mp4"
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 JPEG_BYTES = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 # Valid MP4 box header ("ftyp") followed by garbage: passes the adapter's magic-byte check,
-# so only the FFprobe decode in _verify_downloaded_artifact can reject it.
+# so only the FFprobe decode in verify_downloaded_artifact can reject it.
 UNDECODABLE_MP4 = b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2" + b"\xde\xad\xbe\xef" * 256
 
 
@@ -340,7 +340,7 @@ async def test_download_valid_mp4_succeeds_with_take_and_real_boundary_frames(en
     assert env.script.count("GET", f"/v1/media/{EXTERNAL_ID}.mp4") == 1
 
 
-# --- _verify_downloaded_artifact with artifacts the adapter would not produce -----------------
+# --- verify_downloaded_artifact with artifacts the adapter would not produce -----------------
 
 
 class _StubDownloadProvider:

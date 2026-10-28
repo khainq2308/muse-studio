@@ -8,6 +8,10 @@ import {
   mapScriptImportError,
   parseListText,
   referenceUploadErrorMessage,
+  SCRIPT_SOURCE_FORMATS,
+  normalizeScriptSourceFormat,
+  scriptRevisionFormatLabel,
+  scriptSourceFormatLabel,
   shotExportErrorMessage,
   sortStoryBibleEntries,
   summarizeMutableAttributes,
@@ -226,6 +230,23 @@ describe("Script Studio state helpers", () => {
       auto_apply_proposal: false,
       replace_existing: false,
     });
+  });
+
+  it("offers only the format the backend parses: MuseFlow, which accepts Markdown markers", () => {
+    expect(SCRIPT_SOURCE_FORMATS).toEqual(["museflow"]);
+    expect(scriptSourceFormatLabel("museflow")).toBe("MuseFlow (hỗ trợ Markdown)");
+  });
+
+  it("maps legacy stored formats onto MuseFlow and labels them honestly", () => {
+    expect(normalizeScriptSourceFormat("museflow")).toBe("museflow");
+    // Revisions saved before the enum may hold these; they were parsed as MuseFlow.
+    expect(normalizeScriptSourceFormat("markdown")).toBe("museflow");
+    expect(normalizeScriptSourceFormat("plaintext")).toBe("museflow");
+    expect(normalizeScriptSourceFormat("")).toBe("museflow");
+    expect(scriptRevisionFormatLabel("museflow")).toBe("MuseFlow (hỗ trợ Markdown)");
+    expect(scriptRevisionFormatLabel("plaintext")).toBe(
+      "plaintext (cũ) · đã phân tích bằng MuseFlow",
+    );
   });
 
   it("maps Story Bible 422 validation and 409 conflict errors to fields without duplicating formError", () => {

@@ -141,8 +141,10 @@
         "needsInput": "Cần bạn",
         "active": "Đang chạy",
         "failed": "Lỗi",
-        "done": "Xong gần đây"
+        "done": "Xong gần đây",
+        "images": "Tạo ảnh"
       },
+      "moreHidden": "và {{count}} tác vụ khác: xem trên trang hàng đợi",
       "empty": "Chưa có tác vụ nào trong dự án này.",
       "loading": "Đang tải hàng đợi…",
       "error": "Không tải được hàng đợi.",
@@ -160,13 +162,25 @@
         "failed": "Thất bại",
         "poll_timeout": "Hết thời gian",
         "canceled": "Đã hủy"
-      }
+      },
+      "imageQuestions_one": "Model ảnh đang hỏi bạn về {{count}} ảnh",
+      "imageQuestions_other": "Model ảnh đang hỏi bạn về {{count}} ảnh",
+      "imageQuestionsOnBoard": "Trả lời trong hộp thoại Tạo khung đầu ở Storyboard",
+      "imageQuestionsInBible": "Trả lời trong Story Bible ở stage Kịch bản",
+      "frameBatch": "Khung đầu: xong {{done}}/{{total}} · {{failed}} lỗi",
+      "frameSingles": "Đang tạo {{count}} khung đầu",
+      "drawing": "Đang vẽ: {{shot}}",
+      "waitingTurn": "Đang chờ tới lượt trên gateway",
+      "referenceJobs": "Đang tạo {{count}} ảnh tham chiếu",
+      "drawingRetry": "Đang vẽ lại {{shot}}: muse.ai đã hỏi lại một lần, Studio tự gửi lại trong cuộc hội thoại mới"
     },
     "session": {
       "connected": "Phiên quản trị: đã kết nối",
       "disconnected": "Phiên quản trị: chưa có token",
       "title": "Phiên quản trị",
-      "description": "Token chỉ được giữ trong bộ nhớ của tab này, không lưu vào trình duyệt."
+      "description": "Token chỉ được giữ trong bộ nhớ của tab này, không lưu vào trình duyệt.",
+      "serverTitle": "Máy chủ studio",
+      "serverDescription": "Trạng thái kết nối tới máy chủ API của studio."
     },
     "close": "Đóng"
   },
@@ -220,5 +234,32 @@
       "escape": "Đóng hộp thoại hoặc thoát khỏi ô nhập",
       "rail": "Duyệt danh sách shot bên trái"
     }
+  },
+  "imageGeneration": {
+    "connection": "Kết nối",
+    "model": "Model ảnh",
+    "confirm": "Tạo ảnh",
+    "cost": "Sẽ tạo 1 ảnh trên nhà cung cấp thật (muse2api) và tốn 1 lượt ảnh của tài khoản. Thường mất 1–2 phút.",
+    "noConnection": "Cần một kết nối muse2api đang bật để tạo ảnh.",
+    "running": "Đang tạo ảnh… thường mất 1–2 phút.",
+    "succeeded": "Đã tạo ảnh xong.",
+    "failed": "Không tạo được ảnh: {{message}}",
+    "stale": "Worker không còn báo tiến độ cho lượt tạo ảnh này. Kiểm tra worker rồi tạo lại.",
+    "noteLabel": "Chỉ dẫn cho lần thử lại",
+    "notePlaceholder": "Ví dụ: dùng góc rộng ở hành lang thay vì cận cảnh",
+    "sendNote": "Thử lại với chỉ dẫn",
+    "retryAsIs": "Thử lại như cũ",
+    "declined": "Model ảnh không vẽ khung này mà hỏi lại:",
+    "replyLabel": "Trả lời model ảnh",
+    "sendReply": "Trả lời",
+    "skip": "Bỏ qua ảnh này",
+    "liveHint": "Trả lời ngay trong cuộc hội thoại đang mở, không tốn thêm lượt ảnh.",
+    "closedHint": "Cuộc hội thoại đã đóng: mỗi lựa chọn tạo một ảnh mới.",
+    "replyAction": "gửi câu trả lời",
+    "waiting": "Model ảnh đang hỏi bạn",
+    "retryingAfterQuestion": "muse.ai đã hỏi lại một lần thay vì vẽ; Studio tự gửi lại trong cuộc hội thoại mới. Nếu muse.ai hỏi tiếp, câu hỏi sẽ chờ bạn trả lời."
+  },
+  "infoHint": {
+    "open": "Giải thích: {{label}}"
   }
 }

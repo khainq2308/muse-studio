@@ -18,6 +18,7 @@ from muse_orchestrator.core.database import get_db  # noqa: E402
 from muse_orchestrator.core.security import verify_single_admin  # noqa: E402
 from muse_orchestrator.main import app  # noqa: E402
 from muse_orchestrator.models.domain import Base  # noqa: E402
+from tests.workflow_support import confirmed_run  # noqa: E402
 
 TOKEN = "unit-test-admin-token-0123456789"
 
@@ -164,11 +165,14 @@ async def test_partial_run_with_unknown_start_node_is_a_400(client: AsyncClient,
 @pytest.mark.parametrize("run_mode", ["from_here", "downstream"])
 async def test_partial_run_with_a_known_start_node_is_accepted(client: AsyncClient, run_mode: str) -> None:
     runs, nodes = await _runs_url(client)
-    response = await client.post(runs, json={"run_mode": run_mode, "start_node_id": nodes[0]})
+    unconfirmed = await client.post(runs, json={"run_mode": run_mode, "start_node_id": nodes[0]})
+    assert unconfirmed.status_code == 409, unconfirmed.text
+    assert unconfirmed.json()["category"] == "quota_confirmation_required"
+    response = await confirmed_run(client, runs, {"run_mode": run_mode, "start_node_id": nodes[0]})
     assert response.status_code == 201, response.text
 
 
 async def test_unknown_run_mode_is_rejected_and_full_needs_no_start_node(client: AsyncClient) -> None:
     runs, _ = await _runs_url(client)
     assert (await client.post(runs, json={"run_mode": "sideways"})).status_code == 422
-    assert (await client.post(runs, json={"run_mode": "full"})).status_code == 201
+    assert (await confirmed_run(client, runs, {"run_mode": "full"})).status_code == 201

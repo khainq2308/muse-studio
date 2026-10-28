@@ -25,7 +25,7 @@
     "pickTakes": {
       "title": "{{count}} shot cần chọn take",
       "detail": "Chưa có take nào được chọn và không có tác vụ nào đang sinh media. Hãy sinh take mới hoặc duyệt các take hiện có để chọn vào timeline.",
-      "action": "Mở Shot Board"
+      "action": "Mở stage Shot"
     },
     "waitGeneration": {
       "title": "{{count}} shot đang sinh media",
@@ -43,8 +43,8 @@
       "action": "Mở Timeline & Xuất video"
     },
     "answerQuestion": {
-      "title": "Trả lời {{count}} câu hỏi của provider",
-      "detail": "Provider đang chờ câu trả lời của bạn trước khi tiếp tục.",
+      "title": "Trả lời {{count}} câu hỏi của nhà cung cấp",
+      "detail": "Nhà cung cấp đang chờ câu trả lời của bạn trước khi tiếp tục.",
       "action": "Mở Hàng đợi sinh media"
     },
     "waitExport": {
@@ -113,6 +113,12 @@
       "detail": "Không cần bạn làm gì · theo dõi trong hàng đợi"
     },
     "needsTake": "Chưa chọn take · sinh take hoặc chọn một take",
+    "needsTakes": {
+      "title_one": "{{count}} shot chưa chọn take",
+      "title_other": "{{count}} shot chưa chọn take",
+      "detail": "Sinh hàng loạt từ storyboard, hoặc chọn take cho từng shot",
+      "action": "Sinh hàng loạt"
+    },
     "loading": "Đang tải việc cần làm...",
     "gap": {
       "shots": "Không tải được shot của dự án này.",
@@ -127,6 +133,13 @@
     "moreQuestions": {
       "title_one": "Thêm {{count}} câu hỏi trong hàng đợi",
       "title_other": "Thêm {{count}} câu hỏi trong hàng đợi"
+    },
+    "imageQuestions": {
+      "shot_first_frame_one": "Model ảnh đang hỏi về {{count}} khung đầu",
+      "shot_first_frame_other": "Model ảnh đang hỏi về {{count}} khung đầu",
+      "bible_entry_one": "Model ảnh đang hỏi về {{count}} ảnh tham chiếu",
+      "bible_entry_other": "Model ảnh đang hỏi về {{count}} ảnh tham chiếu",
+      "detail": "Trả lời để loạt ảnh chạy tiếp · không tốn thêm lượt ảnh"
     }
   },
   "projects": {

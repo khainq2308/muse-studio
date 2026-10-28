@@ -2,7 +2,9 @@ import { ChevronDown, Clapperboard, Film, ImageOff, Link2, Pencil } from "lucide
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { StateBadge } from "@/features/shot-board/components/shot-badges";
+import { FramePendingOverlay } from "@/features/shot-board/components/frame-pending-overlay";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
+import type { FramePending } from "@/features/shot-board/first-frame-activity";
 import { useMediaAspect } from "@/lib/media/aspect";
 import {
   groupShotsByScene,
@@ -35,6 +37,8 @@ interface ShotRailProps {
   selectedShotId: string | undefined;
   filter: ShotFilter;
   onSelect: (shotId: string) => void;
+  /** Shots whose first frame is being rendered or waits in a batch. */
+  pendingFrames?: ReadonlyMap<string, FramePending>;
 }
 
 const NAV_ITEM_SELECTOR = "[data-shot-nav]";
@@ -63,7 +67,14 @@ function prefersReducedMotion(): boolean {
  * (4 at a time), so a 100-shot project costs roughly 1.5k nodes. Real virtualization is worth
  * adding past about 300 shots.
  */
-export function ShotRail({ projectId, shots, selectedShotId, filter, onSelect }: ShotRailProps) {
+export function ShotRail({
+  projectId,
+  shots,
+  selectedShotId,
+  filter,
+  onSelect,
+  pendingFrames,
+}: ShotRailProps) {
   const { t } = useTranslation("shot-board");
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -236,6 +247,7 @@ export function ShotRail({ projectId, shots, selectedShotId, filter, onSelect }:
                           shot={shot}
                           selected={shot.id === selectedShotId}
                           tabbable={shot.id === tabStopId}
+                          pending={pendingFrames?.get(shot.id)}
                           onSelect={() => {
                             onSelect(shot.id);
                             setOpen(false);
@@ -260,19 +272,24 @@ function ShotRailItem({
   selected,
   tabbable,
   onSelect,
+  pending,
 }: {
   projectId: string;
   shot: ProjectShot;
   selected: boolean;
   tabbable: boolean;
   onSelect: () => void;
+  pending?: FramePending;
 }) {
   const { t } = useTranslation("shot-board");
   const statusId = useId();
   const label = shotLabel(shot);
   const lint = shotLintSummary(shot);
   const blocked = isShotBlocked(shot);
-  const hasSelectedFrame = Boolean(shot.selected_take_id && shot.last_frame_asset_id);
+  const takeFrame = shot.selected_take_id ? shot.last_frame_asset_id : null;
+  // Before any take, the generated first frame stands in as the thumbnail.
+  const poster = takeFrame ?? shot.first_frame_asset_id;
+  const hasSelectedFrame = Boolean(poster);
   const aspect = useMediaAspect();
   // A boolean selector: this item re-renders only when its own draft flips between dirty and
   // clean, not on every keystroke in the composer of another shot (or of this one).
@@ -321,8 +338,8 @@ function ShotRailItem({
       >
         {hasSelectedFrame && (
           <TakeMedia
-            assetId={shot.last_frame_asset_id}
-            label={t("rail.selectedFrame", { label })}
+            assetId={poster}
+            label={takeFrame ? t("rail.selectedFrame", { label }) : t("rail.firstFrame", { label })}
             maxBytes={FRAME_PREVIEW_MAX_BYTES}
             variant="cover"
           />
@@ -336,6 +353,7 @@ function ShotRailItem({
             )}
           </span>
         )}
+        {pending && <FramePendingOverlay state={pending} compact />}
         <span className="absolute top-1 left-1 rounded bg-black/55 px-1 font-mono text-xs font-semibold text-white">
           {shot.sequence_index}
         </span>

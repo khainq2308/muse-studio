@@ -65,7 +65,8 @@
     "selectedFrame": "{{label}} selected take last frame",
     "sceneNumber": "Scene {{number}}",
     "skipToWorkspace": "Skip to workspace",
-    "unsavedDraft": "Unsaved draft"
+    "unsavedDraft": "Unsaved draft",
+    "firstFrame": "First frame of {{label}}"
   },
   "storyboard": {
     "noMatch": "No shots match this filter.",
@@ -79,7 +80,9 @@
     "emptyRunning": "Generating…",
     "emptyBlockedRef": "Missing reference",
     "emptyBlockedFrame": "Waiting for last frame · {{shot}}",
-    "emptyBlockedFrameGeneric": "Waiting for last frame"
+    "emptyBlockedFrameGeneric": "Waiting for last frame",
+    "firstFrame": "First frame of {{label}}",
+    "hasFirstFrame": "First frame ready"
   },
   "frames": {
     "first": "First frame",
@@ -173,7 +176,12 @@
     "promptHash": "Prompt hash",
     "negativePrompt": "Negative prompt",
     "promptLinter": "Prompt Linter",
-    "linterFor": "Prompt Linter for {{label}}"
+    "linterFor": "Prompt Linter for {{label}}",
+    "actionStart": "Action start",
+    "actionEnd": "Action end",
+    "editActionBoundaries": "Edit action boundaries",
+    "editActionBoundariesFor": "Edit action boundaries of {{label}}",
+    "sentPrompt": "Prompt sent ({{count}} characters) · negative · hash"
   },
   "takes": {
     "takeLabel": "Take {{number}}",
@@ -220,7 +228,13 @@
     "info": "Take info",
     "infoNamed": "Info for {{label}}",
     "previewNamed": "Preview {{label}}",
-    "hideNamed": "Hide {{label}}"
+    "hideNamed": "Hide {{label}}",
+    "play": "Play",
+    "pause": "Pause",
+    "stop": "Stop, back to the still",
+    "playNamed": "Play {{label}}",
+    "pauseNamed": "Pause {{label}}",
+    "seek": "Seek {{label}}"
   },
   "selection": {
     "selected": "{{take}} selected.",
@@ -291,7 +305,9 @@
     "endedTask": "{{type}} task",
     "seeLatest": "See \"Latest generation\" for the reason.",
     "noNewGeneration": "No new generation was started.",
-    "startNew": "Start a new task"
+    "startNew": "Start a new task",
+    "referencesViaFrame": "References reach the video through the shot's first frame (the gateway takes no reference images directly).",
+    "referencesNoFrame": "This shot has no first frame: the video will rely on the text alone and characters may not match their references. Make the first frame first on the Prompt & lint tab."
   },
   "latestTask": {
     "title": "Latest generation",
@@ -409,7 +425,16 @@
     "reviewRegion": "Saved shot review",
     "saved": "Shot saved. Approval: {{approval}} · Generation: {{generation}}",
     "emptyPrompt": "The compiler returned an empty prompt.",
-    "linterAfterSave": "Prompt Linter after save"
+    "linterAfterSave": "Prompt Linter after save",
+    "actionStart": "Action start",
+    "actionEnd": "Action end",
+    "previousActionEnd": "{{label}} ends with: {{value}}",
+    "boundaryHint": "Describe the frame at the start and at the end of the shot so consecutive shots hand over cleanly. Specific text goes into the prompt; leave empty to skip.",
+    "subjects": "Characters in the shot",
+    "noCharacters": "The Story Bible has no characters yet.",
+    "subjectsHint": "Click to add or remove. Characters get their locked look in the prompt and their reference images for the first frame.",
+    "audioNotes": "Audio in the shot",
+    "negative": "Shot negative prompt"
   },
   "states": {
     "approval": {
@@ -448,7 +473,12 @@
     "cameraMotionNotBlank": "Camera motion must not be blank.",
     "cameraMotionMaxChars": "Camera motion must be at most {{max}} characters.",
     "compositionNotBlank": "Composition must not be blank.",
-    "compositionMaxChars": "Composition must be at most {{max}} characters."
+    "compositionMaxChars": "Composition must be at most {{max}} characters.",
+    "actionStartMaxChars": "Action start must be at most {{max}} characters.",
+    "actionEndMaxChars": "Action end must be at most {{max}} characters.",
+    "subjectsMax": "At most {{max}} characters.",
+    "audioNotesMaxChars": "At most {{max}} characters.",
+    "negativeMaxChars": "At most {{max}} characters."
   },
   "errors": {
     "unknownError": "unknown error",
@@ -490,7 +520,8 @@
       "duration": "Shot duration. Change it in the shot editor (Details tab).",
       "aspect": "Output format, set in the project settings.",
       "firstFrame": "Where this shot's first frame comes from."
-    }
+    },
+    "firstFrameSet": "First frame: set image"
   },
   "studio": {
     "scene": "Scene {{number}}",
@@ -506,7 +537,8 @@
     "intoShot": "into {{shot}}",
     "notChained": "not chained",
     "prompt": "Prompt",
-    "shotNumber": "Shot {{number}}"
+    "shotNumber": "Shot {{number}}",
+    "firstFrameSet": "first-frame image set"
   },
   "board": {
     "eyebrow_one": "Storyboard · {{count}} shot · {{seconds}}",
@@ -581,5 +613,58 @@
     "notRetried_other": "{{count}} failed shots were not retried.",
     "refusedShots": "Refused shots",
     "resultTitle": "Retry result"
+  },
+  "firstFrame": {
+    "generate": "Generate first frame",
+    "regenerate": "Regenerate first frame",
+    "title": "Generate the first frame of “{{title}}”",
+    "summary": "The image model draws the opening frame of the shot from its size, composition and start state, with the Story Bible references of its cast, location and props (at most 4). The next video of the shot starts from this image; muse.ai may treat it as a reference rather than match it pixel for pixel.",
+    "replaces": "The shot's current first frame is replaced by the new image.",
+    "chained": "A frame-chained shot takes its first frame from the last frame of the previous shot.",
+    "action": "generate a first frame"
+  },
+  "firstFrameBatch": {
+    "open": "First frames",
+    "title": "Generate first frames in bulk",
+    "intro": "The image model draws the opening frame of each shot from its size, composition, start state and the Story Bible references. The worker renders one image at a time because the gateway shares one account; each shot's next video starts from its image.",
+    "countMissing_one": "{{count}} shot without a first frame will be rendered.",
+    "countMissing_other": "{{count}} shots without a first frame will be rendered.",
+    "countWithFrame_one": "{{count}} shot already has a first frame (skipped).",
+    "countWithFrame_other": "{{count}} shots already have a first frame (skipped).",
+    "countChained_one": "{{count}} chained shot takes its first frame from the previous shot (skipped).",
+    "countChained_other": "{{count}} chained shots take their first frame from the previous shot (skipped).",
+    "regenerateExisting": "Also regenerate the {{count}} shots that have a first frame",
+    "connection": "Connection",
+    "model": "Image model",
+    "noConnection": "An enabled muse2api connection is required to generate images.",
+    "cost_one": "Renders {{count}} image on the live provider (muse2api), spends {{count}} image generation, about {{count}} minute.",
+    "cost_other": "Renders {{count}} images on the live provider (muse2api), spends {{count}} image generations, about {{count}} minutes.",
+    "start_one": "Generate {{count}} first frame",
+    "start_other": "Generate {{count}} first frames",
+    "action": "generate first frames in bulk",
+    "progress": "{{done}}/{{total}} images done · {{failed}} failed",
+    "skipped": "Skipped: {{chained}} chained shots, {{withFrame}} with a first frame, {{running}} with an image already rendering.",
+    "stale_one": "The worker stopped reporting progress for {{count}} image. Check the worker, then generate again.",
+    "stale_other": "The worker stopped reporting progress for {{count}} images. Check the worker, then generate again.",
+    "pollFailed": "The progress could not be loaded.",
+    "refresh": "Refresh",
+    "newBatch": "New batch",
+    "retryFailed_one": "Retry {{count}} failed image",
+    "retryFailed_other": "Retry {{count}} failed images",
+    "nothingToDo": "No shot needs a first frame ({{count}} skipped).",
+    "dockProgress": "First frames {{done}}/{{total}}",
+    "dockPending_one": "Rendering first frames · {{count}} left",
+    "dockPending_other": "Rendering first frames · {{count}} left",
+    "declined": "the image model asked instead of rendering",
+    "answered": "sent again; follow it in the dock.",
+    "asking": "the image model is asking you; the batch waits for your answer",
+    "dockAsking_one": "The image model is asking you",
+    "dockAsking_other": "The image model is asking you ({{count}})",
+    "retrying": "muse.ai asked once; Studio sent the request again in a new conversation (no answer needed yet)"
+  },
+  "framePending": {
+    "running": "Rendering first frame…",
+    "queued": "Queued",
+    "asking": "Asking you"
   }
 }

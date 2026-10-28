@@ -5,7 +5,7 @@ import {
   EXPORT_PREVIEW_MAX_BYTES,
 } from "@/features/timeline-editor/export-options";
 import { QUEUE_POLL_WINDOW_MS, getQueuePollIntervalMs } from "@/entities/task/state";
-import { apiGet, apiPost, downloadFile, saveBlobAsFile } from "@/lib/api/client";
+import { apiGet, apiPost, apiRequest, downloadFile, saveBlobAsFile } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
 import type { components } from "@/lib/api/schema";
 import { getCachedAssetMedia } from "@/lib/media/use-asset-media";
@@ -17,6 +17,74 @@ export type TimelineAssembleResponse = components["schemas"]["TimelineAssembleOu
 export type ExportLaunchRequest = components["schemas"]["ExportLaunchIn"];
 export type ExportLaunchResponse = components["schemas"]["ExportLaunchOut"];
 export type ExportJobStatus = components["schemas"]["ExportJobStatusOut"];
+export type ProjectAsset = components["schemas"]["AssetOut"];
+
+/** Largest page of `GET /projects/{id}/assets` (`limit` 1 – 200, newest first). */
+export const PROJECT_AUDIO_ASSETS_LIMIT = 200;
+
+/** The project's uploaded audio files, newest first, for the music track picker. */
+export function useProjectAudioAssets(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  return useQuery({
+    queryKey: queryKeys.projectAssets(sessionVersion, projectId, "audio"),
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/projects/{project_id}/assets", {
+        signal,
+        pathParams: { project_id: projectId },
+        query: { asset_type: "audio", limit: PROJECT_AUDIO_ASSETS_LIMIT },
+      }),
+  });
+}
+
+/**
+ * Upload one audio file (`POST /api/v1/assets/upload`, multipart, `asset_type=audio`). The server
+ * checks magic bytes and probes the stream with FFprobe; the caller has already normalized the
+ * MIME type (`normalizeAudioUpload`). The audio list is refreshed afterwards.
+ */
+export function useUploadAudioAsset(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationKey: queryKeys.timelineActions(sessionVersion, projectId),
+    mutationFn: ({
+      file,
+      projectId: scopeProjectId,
+    }: {
+      file: File;
+      projectId: string;
+      sessionVersion: number;
+    }) => {
+      const formData = new FormData();
+      formData.append("project_id", scopeProjectId);
+      formData.append("asset_type", "audio");
+      formData.append("file", file);
+      return apiRequest<ProjectAsset>("/api/v1/assets/upload", { method: "POST", body: formData });
+    },
+    onSettled: (_data, _error, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.projectAssets(variables.sessionVersion, variables.projectId, "audio"),
+      }),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (
+      file: File,
+      callbacks?: {
+        onSuccess?: (asset: ProjectAsset) => void;
+        onError?: (error: unknown) => void;
+      },
+    ) =>
+      rawMutate(
+        { file, projectId, sessionVersion },
+        {
+          onSuccess: (data) => callbacks?.onSuccess?.(data),
+          onError: (error) => callbacks?.onError?.(error),
+        },
+      ),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
+}
 
 export function useProjectTimeline(projectId: string) {
   const sessionVersion = useSessionStore((state) => state.sessionVersion);

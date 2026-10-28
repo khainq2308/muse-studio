@@ -260,7 +260,7 @@ describe("Shot Board take review", () => {
     expect(second).toHaveAttribute("data-testid", "take-detail-take-2");
     await waitFor(() => expect(revoke.mock.calls.map(([url]) => url)).toContain(videoUrl));
     expect(within(second).getByTestId("take-continuity-badge")).toHaveTextContent(
-      "Đã gắn cờ continuity",
+      "Đã gắn cờ nối cảnh",
     );
     expect(within(second).getByTestId("take-notes")).toHaveTextContent("Scarf switches shoulders.");
     expect(within(second).getByRole("button", { name: "Chọn Take 2" })).toBeEnabled();
@@ -492,25 +492,25 @@ describe("Shot Board take review", () => {
     await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     await within(panel).findAllByRole("listitem");
-    await user.click(within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" }));
+    await user.click(within(panel).getByRole("button", { name: "Gắn cờ nối cảnh cho Take 1" }));
 
     const form = within(panel).getByTestId("continuity-flag-form-take-1");
     const notes = within(form).getByLabelText("Ghi chú của đạo diễn");
     expect(notes).toHaveFocus();
-    await user.click(within(form).getByRole("button", { name: "Gắn cờ continuity" }));
-    expect(within(form).getByText(/Hãy mô tả vấn đề continuity/)).toBeInTheDocument();
+    await user.click(within(form).getByRole("button", { name: "Gắn cờ nối cảnh" }));
+    expect(within(form).getByText(/Hãy mô tả vấn đề nối cảnh/)).toBeInTheDocument();
 
     await user.type(notes, "Lamp is missing.");
     await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
     await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
 
     const confirm = screen.getByRole("alertdialog");
-    expect(confirm).toHaveTextContent("Provider mock (không tốn chi phí provider)");
+    expect(confirm).toHaveTextContent("Nhà cung cấp mock (không tốn chi phí nhà cung cấp)");
     expect(confirm).toHaveTextContent("muse-video-mock-v1");
     await user.click(within(confirm).getByRole("button", { name: "Xác nhận và sinh lại" }));
 
     expect(await within(form).findByRole("alert")).toHaveTextContent(
-      "Yêu cầu sinh lại bị từ chối: Shot has Prompt Linter blockers. Cờ continuity có thể đã được lưu",
+      "Yêu cầu sinh lại bị từ chối: Shot has Prompt Linter blockers. Cờ nối cảnh có thể đã được lưu",
     );
 
     await user.click(within(form).getByRole("button", { name: "Gắn cờ và sinh lại" }));
@@ -521,7 +521,7 @@ describe("Shot Board take review", () => {
     );
 
     const result = await within(panel).findByTestId("take-flag-result");
-    expect(result).toHaveTextContent("Đã lưu cờ continuity cho Take 1.");
+    expect(result).toHaveTextContent("Đã lưu cờ nối cảnh cho Take 1.");
     expect(within(result).getByTestId("regenerated-task-id")).toHaveTextContent("task-regen-1");
     expect(
       within(result).getByText("Theo dõi việc sinh lại trong Hàng đợi sinh media"),
@@ -554,7 +554,7 @@ describe("Shot Board take review", () => {
     const user = await openReview("Shot 1 · Hero enters");
 
     await focusTake(user, "Take 2");
-    await user.click(screen.getByRole("button", { name: "Sửa cờ continuity của Take 2" }));
+    await user.click(screen.getByRole("button", { name: "Sửa cờ nối cảnh của Take 2" }));
     const form = screen.getByTestId("continuity-flag-form-take-2");
     await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Hat changes colour.");
 
@@ -566,7 +566,7 @@ describe("Shot Board take review", () => {
 
     await user.click(within(form).getByRole("button", { name: "Hủy" }));
     expect(screen.getByRole("button", { name: "Xem Take 1" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Sửa cờ continuity của Take 2" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Sửa cờ nối cảnh của Take 2" })).toHaveFocus();
   });
 
   it("disables regenerate until Generation settings has a connection and flags without it", async () => {
@@ -601,13 +601,13 @@ describe("Shot Board take review", () => {
     const user = await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     await within(panel).findAllByRole("listitem");
-    await user.click(within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" }));
+    await user.click(within(panel).getByRole("button", { name: "Gắn cờ nối cảnh cho Take 1" }));
     const form = within(panel).getByTestId("continuity-flag-form-take-1");
     expect(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" })).toBeDisabled();
-    expect(form).toHaveTextContent("Chọn một kết nối provider để sinh take.");
+    expect(form).toHaveTextContent("Chọn một kết nối nhà cung cấp để sinh take.");
 
     await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Wrong prop.");
-    await user.click(within(form).getByRole("button", { name: "Gắn cờ continuity" }));
+    await user.click(within(form).getByRole("button", { name: "Gắn cờ nối cảnh" }));
 
     const result = await within(panel).findByTestId("take-flag-result");
     expect(result).not.toHaveTextContent("Đã đưa việc sinh lại vào hàng đợi");
@@ -621,9 +621,7 @@ describe("Shot Board take review", () => {
       },
     );
     // A saved flag closes the form and returns focus to the take's flag button.
-    expect(
-      within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" }),
-    ).toHaveFocus();
+    expect(within(panel).getByRole("button", { name: "Gắn cờ nối cảnh cho Take 1" })).toHaveFocus();
   });
 });
 
@@ -726,7 +724,7 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     await within(panel).findAllByRole("listitem");
-    await user.click(within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" }));
+    await user.click(within(panel).getByRole("button", { name: "Gắn cờ nối cảnh cho Take 1" }));
     const form = within(panel).getByTestId("continuity-flag-form-take-1");
     await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Lamp is missing.");
     await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
@@ -736,7 +734,7 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     const alert = await within(form).findByRole("alert");
     expect(alert).toHaveAttribute("data-outcome-unknown", "true");
     expect(alert).toHaveTextContent(
-      "Kết quả chưa xác định: cờ continuity và tác vụ sinh lại có thể đã được tạo.",
+      "Kết quả chưa xác định: cờ nối cảnh và tác vụ sinh lại có thể đã được tạo.",
     );
     expect(alert).not.toHaveTextContent(/chưa lưu/i);
     expect(within(alert).getByText("Kiểm tra Hàng đợi sinh media")).toBeInTheDocument();
@@ -765,7 +763,7 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     await within(panel).findAllByRole("listitem");
-    await user.click(within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" }));
+    await user.click(within(panel).getByRole("button", { name: "Gắn cờ nối cảnh cho Take 1" }));
     const form = within(panel).getByTestId("continuity-flag-form-take-1");
     await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Lamp is missing.");
     await user.click(within(form).getByRole("checkbox", { name: "Sinh lại shot này ngay" }));
@@ -837,7 +835,7 @@ describe("Take review: uncertain outcomes, focus and sessions", () => {
     await openReview("Shot 1 · Hero enters");
     const panel = await screen.findByTestId("shot-take-review-shot-1");
     await within(panel).findAllByRole("listitem");
-    const trigger = within(panel).getByRole("button", { name: "Gắn cờ continuity cho Take 1" });
+    const trigger = within(panel).getByRole("button", { name: "Gắn cờ nối cảnh cho Take 1" });
     await user.click(trigger);
     const form = within(panel).getByTestId("continuity-flag-form-take-1");
     await user.type(within(form).getByLabelText("Ghi chú của đạo diễn"), "Lamp.");

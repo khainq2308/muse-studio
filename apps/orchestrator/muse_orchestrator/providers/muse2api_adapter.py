@@ -147,6 +147,9 @@ async def _read_limited_error_body(resp: httpx.Response, limit: int = 4096) -> s
 
 
 _MAX_JSON_RESPONSE_BYTES = 2 * 1024 * 1024
+# A chat turn on the browser driver may take minutes (the gateway allows 300 s).
+CHAT_TIMEOUT_SECONDS = 360.0
+CHAT_MAX_RESPONSE_CHARS = 200_000
 
 
 async def _read_limited_success_body(resp: httpx.Response, limit: int = _MAX_JSON_RESPONSE_BYTES) -> bytes:
@@ -389,6 +392,24 @@ def _dispatch_outcome_unknown(detail: str) -> ProviderFailure:
     )
 
 
+def muse2api_video_references_supported(gateway_capability: str | None = None) -> bool:
+    """Whether video tasks send reference images under the active video payload profile.
+
+    compat and czg86389-hub always send ``reference_images``. www222fff's original schema has
+    no such field, so there it depends on the gateway: one that advertises
+    ``driver.capabilities.video_references`` in ``/readyz`` (recorded by "Test & probe" as
+    ``capabilities_snapshot.video_references == "supported"``) attaches them after the first
+    frame (ADR-020 follow-up).
+    """
+    if settings.video_payload_profile != "www222fff":
+        return True
+    return gateway_capability == "supported"
+
+
+# The gateway attaches at most 3 references next to the first frame (4 attachments).
+MAX_VIDEO_REFERENCE_IMAGES = 3
+
+
 class Muse2ApiAdapter(VideoProvider):
     def __init__(
         self,
@@ -398,6 +419,7 @@ class Muse2ApiAdapter(VideoProvider):
         transport: httpx.AsyncBaseTransport | None = None,
         proxy: str | None = None,
         dns_resolver: Callable[[str, int], Awaitable[list[tuple[Any, ...]]]] | None = None,
+        video_references: str | None = None,
     ):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
@@ -407,6 +429,9 @@ class Muse2ApiAdapter(VideoProvider):
         # Injectable for deterministic tests; production uses loop.getaddrinfo so DNS
         # resolution does not block the event loop.
         self._dns_resolver = dns_resolver
+        # The connection's probed ``video_references`` capability (see
+        # ``muse2api_video_references_supported``).
+        self._video_references = video_references
 
     def _headers(self, idempotency_key: str = "") -> dict[str, str]:
         headers = {"Accept": "application/json"}
@@ -432,6 +457,7 @@ class Muse2ApiAdapter(VideoProvider):
         headers: dict[str, str],
         json_body: dict[str, object] | None = None,
         dispatch: bool = False,
+        timeout: float | None = None,
     ) -> dict:
         """Send one provider API request with streamed, size-bounded body handling.
 
@@ -444,7 +470,7 @@ class Muse2ApiAdapter(VideoProvider):
         accepted the job, so it becomes non-retryable ``dispatch_outcome_unknown``.
         """
         secrets = [self.api_key or ""]
-        async with self._client(self.timeout) as client:
+        async with self._client(timeout or self.timeout) as client:
             try:
                 async with client.stream(method, url, headers=headers, json=json_body) as resp:
                     status_code = resp.status_code
@@ -466,6 +492,28 @@ class Muse2ApiAdapter(VideoProvider):
                 raise _dispatch_outcome_unknown(f"unreadable HTTP {status_code} response") from exc
         return _json_bytes_or_fail(body, status_code)
 
+    async def chat_completion(
+        self, messages: list[dict[str, str]], model: str, *, timeout: float = CHAT_TIMEOUT_SECONDS
+    ) -> str:
+        """One non-streaming ``/v1/chat/completions`` call; returns the assistant text.
+
+        Chat costs no media generation, so transient failures (including the gateway's
+        "no account available" while a video holds the account) are retryable.
+        """
+        data = await self._request_json(
+            "POST",
+            f"{self.base_url}/v1/chat/completions",
+            headers=self._headers(),
+            json_body={"model": model, "messages": messages, "stream": False},
+            timeout=timeout,
+        )
+        choices = data.get("choices")
+        message = choices[0].get("message") if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str) or not content.strip():
+            raise ProviderFailure(ErrorCategory.INVALID_REQUEST, "Chat response has no message content.", retryable=False)
+        return content[:CHAT_MAX_RESPONSE_CHARS]
+
     async def health(self) -> ProviderHealth:
         start = time.perf_counter()
         async with self._client(10.0) as client:
@@ -482,6 +530,18 @@ class Muse2ApiAdapter(VideoProvider):
                 safe_msg = SecretRedactor.redact_text(str(exc), [self.api_key or ""])
                 return ProviderHealth(healthy=False, ready=False, status_state="unavailable", latency_ms=round(latency, 2), details={"error": safe_msg})
 
+    async def video_references_capability(self) -> bool | None:
+        """Whether the gateway attaches reference images to a video request
+        (``/readyz`` ``driver.capabilities.video_references``); None if unknown."""
+        try:
+            data = await self._request_json("GET", f"{self.base_url}/readyz", headers=self._headers())
+        except ProviderFailure:
+            return None
+        driver = data.get("driver")
+        capabilities = driver.get("capabilities") if isinstance(driver, dict) else None
+        value = capabilities.get("video_references") if isinstance(capabilities, dict) else None
+        return value if isinstance(value, bool) else None
+
     async def first_frame_capability(self) -> bool | None:
         """Whether the gateway advertises real first-frame (image-to-video) conditioning.
 
@@ -497,6 +557,19 @@ class Muse2ApiAdapter(VideoProvider):
         capabilities = driver.get("capabilities") if isinstance(driver, dict) else None
         value = capabilities.get("video_first_frame") if isinstance(capabilities, dict) else None
         return value if isinstance(value, bool) else None
+
+    async def gateway_account_count(self) -> int | None:
+        """Accounts the gateway can render with (``/readyz`` ``accounts.total``); None if unknown.
+
+        A connection's ``max_concurrency`` above this only queues work inside the gateway.
+        """
+        try:
+            data = await self._request_json("GET", f"{self.base_url}/readyz", headers=self._headers())
+        except ProviderFailure:
+            return None
+        accounts = data.get("accounts")
+        total = accounts.get("total") if isinstance(accounts, dict) else None
+        return total if isinstance(total, int) and not isinstance(total, bool) and total >= 0 else None
 
     async def list_models(self) -> list[ModelCapability]:
         payload = await self._request_json("GET", f"{self.base_url}/v1/models", headers=self._headers())
@@ -590,8 +663,8 @@ class Muse2ApiAdapter(VideoProvider):
 
     @property
     def supports_video_references(self) -> bool:
-        """www222fff's video schema has no reference field (unknown fields are ignored)."""
-        return settings.video_payload_profile != "www222fff"
+        """See ``muse2api_video_references_supported`` (gateway capability under www222fff)."""
+        return muse2api_video_references_supported(self._video_references)
 
     async def generate_video(self, request: VideoGenerationRequest) -> ProviderTask:
         body = self._build_video_payload(request)

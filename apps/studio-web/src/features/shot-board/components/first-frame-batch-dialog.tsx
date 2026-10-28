@@ -1,0 +1,360 @@
+import { CheckCircle2, ImagePlus, LoaderCircle, RotateCcw, TriangleAlert } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import {
+  LiveQuestionReply,
+  ProviderQuestionReply,
+} from "@/components/shared/provider-question-reply";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useConnections } from "@/entities/connection/api";
+import { useStartShotFirstFrameImage } from "@/entities/reference-image/api";
+import {
+  isReferenceImageJobRetrying,
+  DEFAULT_IMAGE_MODEL,
+  withDirectorNote,
+  type ReferenceImageJob,
+} from "@/entities/reference-image/state";
+import { useStartFirstFrameBatch } from "@/features/shot-board/api";
+import type { FirstFrameBatchProgress } from "@/features/shot-board/first-frame-activity";
+import type { ProjectShot } from "@/features/shot-board/state";
+import { actionErrorMessage } from "@/lib/api/errors";
+import { queryKeys } from "@/lib/api/queryKeys";
+import { useSessionStore } from "@/lib/stores/session-store";
+
+interface FirstFrameBatchDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  projectId: string;
+  shots: readonly ProjectShot[];
+  /** The connection chosen in the generation settings, preselected when it can render images. */
+  preferredConnectionId: string;
+  /** The newest batch as the server reports it (survives a reload). */
+  batch: FirstFrameBatchProgress | null;
+  /** The jobs list could not be refreshed. */
+  progressError: boolean;
+  onRefreshProgress: () => void;
+}
+
+const fieldClass =
+  "block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+
+function isChained(shot: ProjectShot): boolean {
+  return shot.continuity_mode === "frame_chain" && Boolean(shot.previous_shot_id);
+}
+
+/**
+ * Generates the first frame of many shots (ADR-020): counts what will be rendered, confirms the
+ * image cost, then shows the newest batch the worker renders one image at a time. The progress
+ * comes from the server, so it is still there after closing the dialog or reloading the page.
+ */
+export function FirstFrameBatchDialog({
+  open,
+  onOpenChange,
+  projectId,
+  shots,
+  preferredConnectionId,
+  batch,
+  progressError,
+  onRefreshProgress,
+}: FirstFrameBatchDialogProps) {
+  const { t } = useTranslation("shot-board");
+  const idPrefix = useId();
+  const adminToken = useSessionStore((state) => state.adminToken);
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  // Answers to a declined image start a single job for that shot.
+  const answer = useStartShotFirstFrameImage(projectId);
+  const [answeredJobIds, setAnsweredJobIds] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!answer.data) return;
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.referenceImageJobs(sessionVersion, projectId, "shot_first_frame"),
+    });
+  }, [answer.data, projectId, queryClient, sessionVersion]);
+  const reply = (job: ReferenceImageJob, note: string | null) => {
+    setAnsweredJobIds((current) => new Set(current).add(job.id));
+    answer.mutate(job.target_id, {
+      connection_id: job.connection_id,
+      model_id: job.model_id,
+      prompt: note ? withDirectorNote(job.prompt, note) : null,
+    });
+  };
+  const connections = useConnections();
+  const start = useStartFirstFrameBatch(projectId);
+  const [connectionId, setConnectionId] = useState("");
+  const [modelId, setModelId] = useState(DEFAULT_IMAGE_MODEL);
+  const [regenerateExisting, setRegenerateExisting] = useState(false);
+  /** A finished batch the user put aside with "New batch". */
+  const [dismissedBatchId, setDismissedBatchId] = useState<string | null>(null);
+
+  const imageConnections = useMemo(
+    () => (connections.data ?? []).filter((c) => c.provider_type === "muse2api" && c.enabled),
+    [connections.data],
+  );
+  const selectedConnection =
+    (imageConnections.some((c) => c.id === connectionId) && connectionId) ||
+    (imageConnections.some((c) => c.id === preferredConnectionId) && preferredConnectionId) ||
+    imageConnections[0]?.id ||
+    "";
+
+  const counts = useMemo(() => {
+    const chained = shots.filter(isChained).length;
+    const withFrame = shots.filter((s) => !isChained(s) && s.first_frame_asset_id).length;
+    return { chained, withFrame, missing: shots.length - chained - withFrame };
+  }, [shots]);
+  const toRender = counts.missing + (regenerateExisting ? counts.withFrame : 0);
+
+  const shown = batch && (batch.active > 0 || batch.id !== dismissedBatchId) ? batch : null;
+  const running = Boolean(shown && shown.active > 0);
+  const skipped = start.data && start.data.batch_id === shown?.id ? start.data.skipped : [];
+  const nothingToDo = start.data && start.data.batch_id === null ? start.data.skipped : null;
+  const shotTitle = (shotId: string) => shots.find((s) => s.id === shotId)?.title ?? shotId;
+
+  const begin = () => {
+    start.mutate({
+      connection_id: selectedConnection,
+      model_id: modelId.trim() || DEFAULT_IMAGE_MODEL,
+      only_missing: !regenerateExisting,
+    });
+  };
+
+  // Only the shots whose image failed; each retry spends one image generation per shot.
+  const retryFailed = () => {
+    if (!shown) return;
+    start.mutate({
+      connection_id: shown.jobs[0]?.connection_id ?? selectedConnection,
+      model_id: shown.jobs[0]?.model_id ?? (modelId.trim() || DEFAULT_IMAGE_MODEL),
+      shot_ids: shown.failed.map((job) => job.target_id),
+      only_missing: true,
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
+        data-testid="first-frame-batch"
+      >
+        <DialogTitle className="flex items-center gap-2">
+          <ImagePlus className="size-4 text-primary" aria-hidden="true" />
+          {t("firstFrameBatch.title")}
+        </DialogTitle>
+        <DialogDescription className="text-xs">{t("firstFrameBatch.intro")}</DialogDescription>
+
+        {!shown ? (
+          <div className="space-y-4 text-sm">
+            <ul className="grid gap-1.5 text-xs" data-testid="first-frame-batch-counts">
+              <li>{t("firstFrameBatch.countMissing", { count: counts.missing })}</li>
+              <li className="text-muted-foreground">
+                {t("firstFrameBatch.countWithFrame", { count: counts.withFrame })}
+              </li>
+              <li className="text-muted-foreground">
+                {t("firstFrameBatch.countChained", { count: counts.chained })}
+              </li>
+            </ul>
+            {counts.withFrame > 0 && (
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={regenerateExisting}
+                  disabled={start.isPending}
+                  onChange={(event) => setRegenerateExisting(event.target.checked)}
+                />
+                {t("firstFrameBatch.regenerateExisting", { count: counts.withFrame })}
+              </label>
+            )}
+            {connections.isSuccess && imageConnections.length === 0 ? (
+              <p className="text-xs text-muted-foreground">{t("firstFrameBatch.noConnection")}</p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label htmlFor={`${idPrefix}-conn`} className="text-xs font-medium">
+                    {t("firstFrameBatch.connection")}
+                  </label>
+                  <select
+                    id={`${idPrefix}-conn`}
+                    className={fieldClass}
+                    value={selectedConnection}
+                    disabled={!connections.isSuccess || start.isPending}
+                    onChange={(event) => setConnectionId(event.target.value)}
+                  >
+                    {imageConnections.map((connection) => (
+                      <option key={connection.id} value={connection.id}>
+                        {connection.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor={`${idPrefix}-model`} className="text-xs font-medium">
+                    {t("firstFrameBatch.model")}
+                  </label>
+                  <input
+                    id={`${idPrefix}-model`}
+                    className={fieldClass}
+                    value={modelId}
+                    maxLength={128}
+                    disabled={start.isPending}
+                    onChange={(event) => setModelId(event.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+            <p className="flex items-start gap-2 rounded-md border border-border bg-secondary p-2.5 text-xs">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
+              {t("firstFrameBatch.cost", { count: toRender })}
+            </p>
+            {nothingToDo && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t("firstFrameBatch.nothingToDo", { count: nothingToDo.length })}
+              </p>
+            )}
+            {start.error && (
+              <p role="alert" className="text-xs text-destructive">
+                {actionErrorMessage(start.error, adminToken, t("firstFrameBatch.action"))}
+              </p>
+            )}
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                disabled={toRender === 0 || !selectedConnection || start.isPending}
+                onClick={begin}
+              >
+                {start.isPending ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ImagePlus className="size-4" aria-hidden="true" />
+                )}
+                {t("firstFrameBatch.start", { count: toRender })}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3 text-sm" data-testid="first-frame-batch-progress">
+            <p role="status" className="flex items-center gap-2">
+              {running ? (
+                <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
+              )}
+              {t("firstFrameBatch.progress", {
+                done: shown.done,
+                total: shown.jobs.length,
+                failed: shown.failed.length,
+              })}
+            </p>
+            {skipped.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t("firstFrameBatch.skipped", {
+                  chained: skipped.filter((s) => s.reason === "chained").length,
+                  withFrame: skipped.filter((s) => s.reason === "has_first_frame").length,
+                  running: skipped.filter((s) => s.reason === "job_running").length,
+                })}
+              </p>
+            )}
+            {shown.stale > 0 && (
+              <p role="alert" className="text-xs text-warning">
+                {t("firstFrameBatch.stale", { count: shown.stale })}
+              </p>
+            )}
+            {progressError && (
+              <p role="alert" className="text-xs text-destructive">
+                {t("firstFrameBatch.pollFailed")}{" "}
+                <Button type="button" size="sm" variant="ghost" onClick={onRefreshProgress}>
+                  {t("firstFrameBatch.refresh")}
+                </Button>
+              </p>
+            )}
+            {shown.jobs.some(isReferenceImageJobRetrying) && (
+              <ul className="space-y-1.5 text-xs" data-testid="first-frame-batch-retrying">
+                {shown.jobs.filter(isReferenceImageJobRetrying).map((job) => (
+                  <li key={job.id} className="space-y-0.5">
+                    <p className="font-medium">
+                      {shotTitle(job.target_id)} · {t("firstFrameBatch.retrying")}
+                    </p>
+                    <p className="line-clamp-3 text-muted-foreground">{job.question?.text}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {shown.waiting.length > 0 && (
+              <ul className="space-y-2 text-xs" data-testid="first-frame-batch-waiting">
+                {shown.waiting.map((job) => (
+                  <li key={job.id} className="space-y-1.5">
+                    <p className="font-medium">
+                      {shotTitle(job.target_id)} · {t("firstFrameBatch.asking")}
+                    </p>
+                    <LiveQuestionReply projectId={projectId} job={job} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {shown.failed.length > 0 && (
+              <ul className="space-y-1 text-xs" data-testid="first-frame-batch-failed">
+                {shown.failed.map((job) => (
+                  <li key={job.id} className="space-y-1.5">
+                    {job.question &&
+                    !answeredJobIds.has(job.id) &&
+                    !shots.find((shot) => shot.id === job.target_id)?.first_frame_asset_id ? (
+                      <>
+                        <p className="font-medium">
+                          {shotTitle(job.target_id)} · {t("firstFrameBatch.declined")}
+                        </p>
+                        <ProviderQuestionReply
+                          text={job.question.text}
+                          options={job.question.options}
+                          busy={answer.isPending}
+                          onAnswer={(value) =>
+                            reply(job, "choice" in value ? value.choice : value.text)
+                          }
+                          onSecondary={() => reply(job, null)}
+                        />
+                      </>
+                    ) : (
+                      <p className="text-destructive">
+                        <span className="font-medium">{shotTitle(job.target_id)}</span>:{" "}
+                        {answeredJobIds.has(job.id)
+                          ? t("firstFrameBatch.answered")
+                          : job.error_message}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!running && (
+              <div className="flex flex-wrap justify-end gap-2">
+                {shown.failed.length > 0 && (
+                  <Button
+                    type="button"
+                    disabled={start.isPending || !selectedConnection}
+                    onClick={retryFailed}
+                  >
+                    {start.isPending ? (
+                      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RotateCcw className="size-4" aria-hidden="true" />
+                    )}
+                    {t("firstFrameBatch.retryFailed", { count: shown.failed.length })}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setDismissedBatchId(shown.id);
+                    start.reset();
+                  }}
+                >
+                  {t("firstFrameBatch.newBatch")}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

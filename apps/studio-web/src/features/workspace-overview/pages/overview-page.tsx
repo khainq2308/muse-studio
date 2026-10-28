@@ -9,9 +9,12 @@ import { useConnections } from "@/entities/connection/api";
 import { useProjects, type Project } from "@/entities/project/api";
 import { projectShotsQueryOptions, type ProjectShot } from "@/entities/shot/api";
 import { groupShotsByScene } from "@/entities/shot/order";
+import { useReferenceImageJobList } from "@/entities/reference-image/api";
 import { useRecentProjectTasks } from "@/entities/task/api";
 import {
+  attentionCount,
   connectionAttention,
+  imageQuestionAttention,
   projectAttention,
   type AttentionItem,
 } from "@/features/workspace-overview/attention";
@@ -36,6 +39,7 @@ import {
 } from "@/features/workspace-overview/progress";
 import { authErrorMessage } from "@/lib/api/errors";
 import { useSessionStore } from "@/lib/stores/session-store";
+import { compareNewestFirst } from "@/lib/time";
 
 /**
  * Projects whose shot lists are loaded for progress. The API has no project summary endpoint,
@@ -51,7 +55,7 @@ export function OverviewPage() {
 
   const allProjects = projectQuery.data ?? [];
   const recentProjects = [...allProjects]
-    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .sort((a, b) => compareNewestFirst(a.updated_at, b.updated_at))
     .slice(0, RECENT_PROJECT_LIMIT);
 
   const shotQueries = useQueries({
@@ -214,6 +218,11 @@ function HeroAndInbox({
   children: (heroStep: NextStep | null) => ReactNode;
 }) {
   const tasksQuery = useRecentProjectTasks(project.id);
+  const imageJobs = useReferenceImageJobList(project.id);
+  const imageItems = useMemo(
+    () => imageQuestionAttention(imageJobs.data?.items ?? []),
+    [imageJobs.data],
+  );
   const shots = shotsQuery.data;
   const tasks = tasksQuery.data;
   const projectItems = useMemo(
@@ -267,7 +276,7 @@ function HeroAndInbox({
       : []),
   ];
   const loading = connections.loading || shotsQuery.isPending || tasksQuery.isPending;
-  const items = [...connections.items, ...(projectItems?.items ?? [])];
+  const items = [...connections.items, ...imageItems, ...(projectItems?.items ?? [])];
   const complete = gaps.length === 0 && !loading;
 
   return (
@@ -276,7 +285,7 @@ function HeroAndInbox({
         project={project}
         state={heroState}
         sceneCount={shots ? groupShotsByScene(shots).length : null}
-        attentionCount={complete ? items.length : null}
+        attentionCount={complete ? attentionCount(items) : null}
         generating={projectItems ? projectItems.generating : null}
       />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">

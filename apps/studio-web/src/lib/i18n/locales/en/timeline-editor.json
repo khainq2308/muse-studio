@@ -12,16 +12,11 @@
     "loading": "Loading shots…",
     "missing_one": "{{count}} shot without a selected take will not be in the timeline.",
     "missing_other": "{{count}} shots without a selected take will not be in the timeline.",
-    "frameLabel": "{{label}} selected take frame"
+    "frameLabel": "{{label}} selected take frame",
+    "firstFrameLabel": "First frame of {{label}}"
   },
   "viewer": {
-    "region": "Clip viewer",
-    "clip": "Clip #{{n}} · starts {{start}}",
-    "noClip": "Select a clip on the timeline to view it.",
-    "noFrame": "This clip's take is no longer the shot's selected take, so there is no preview frame.",
-    "play": "Play source video",
-    "showFrame": "Show frame",
-    "sourceNote": "Plays the clip's whole source video, before trims and transitions."
+    "noFrame": "This clip's take is no longer the shot's selected take, so there is no preview frame."
   },
   "tabs": {
     "label": "Inspector",
@@ -31,7 +26,10 @@
   "empty": {
     "title": "No timeline for this project yet",
     "description": "Assemble a timeline from the shots' selected takes. Change how it is assembled in the Sequence tab.",
-    "assemble": "Assemble timeline"
+    "assemble": "Assemble timeline",
+    "readyCount_one": "{{count}}/{{total}} shot with a selected take goes into the timeline.",
+    "readyCount_other": "{{count}}/{{total}} shots with a selected take go into the timeline.",
+    "openShots": "Open Shot to generate takes"
   },
   "timeline": {
     "lanes": {
@@ -39,12 +37,25 @@
       "music": "MUSIC",
       "subtitles": "SUBTITLES"
     },
-    "musicNote": "Metadata only, not rendered into the MP4",
     "noMusic": "No music track",
-    "noSubtitles": "No subtitles · metadata only, not burned in",
+    "noSubtitles": "No subtitles · paste SRT / VTT cues in the Sequence tab to embed them in the MP4",
+    "noReadableSubtitles": "No readable {{format}} cue in the subtitle text",
+    "subtitleLane_one": "Subtitles: {{count}} cue",
+    "subtitleLane_other": "Subtitles: {{count}} cues",
+    "subtitleCueAria": "Subtitle {{start}} → {{end}}: {{text}}",
+    "subtitleReadout": "{{start}} → {{end}} · {{text}}",
+    "subtitleReadoutHint": "Hover or focus a subtitle to read it; cues start after the title card, as in the MP4.",
+    "subtitlesSkipped_one": "{{count}} subtitle block could not be read and is not shown here.",
+    "subtitlesSkipped_other": "{{count}} subtitle blocks could not be read and are not shown here.",
+    "subtitlesAfterEnd_one": "{{count}} cue starts after the sequence ends.",
+    "subtitlesAfterEnd_other": "{{count}} cues start after the sequence ends.",
     "leaveTitle": "Leave Edit and discard changes?",
     "leaveBody": "Unsaved clip edits will be lost. Save first to keep them.",
-    "leaveConfirm": "Discard and leave"
+    "leaveConfirm": "Discard and leave",
+    "musicNoAsset": "no audio file, silent in the export",
+    "musicMuted": "muted",
+    "musicLoops": "loops ×{{count}}",
+    "musicSpan": "{{name}}: starts at 00:00 (with the title card), loops if shorter than the sequence and is cut at its end"
   },
   "deliver": {
     "eyebrow": "Deliver",
@@ -83,7 +94,9 @@
     "downloadCanceled": "Download canceled.",
     "downloadTooLarge": "The file is larger than the {{mb}} MB in-browser download limit.",
     "pollingStopped": "Auto-refresh stopped after 30 minutes. The status shown may be out of date.",
-    "pollingRefresh": "Refresh"
+    "pollingRefresh": "Refresh",
+    "letterboxNotice": "{{export}} differs from the timeline's aspect ratio ({{timeline}}): frames will get black bars (letterbox) to fit.",
+    "storyPoster": "Shot 1 · no timeline yet"
   },
   "sequence": {
     "assemble": "Assemble timeline",
@@ -95,7 +108,8 @@
   "resources": {
     "timeline": "project timeline",
     "shots": "shots",
-    "exportStatus": "export job status"
+    "exportStatus": "export job status",
+    "audioFiles": "project audio files"
   },
   "actions": {
     "assemble": "assemble the timeline",
@@ -117,14 +131,15 @@
     "discard": "Discard changes",
     "save": "Save clip edits",
     "saving": "Saving clip edits…",
-    "explain": "Saving creates a new version of this sequence from the clips below (order, trims, transitions, gaps) and keeps its name, aspect ratio, fps, title card and {{count}} audio track entries.",
+    "explain": "Saving creates a new version of this sequence from the clips below (order, trims, transitions, gaps, clip audio) and the music tracks, and keeps its name, aspect ratio, fps and title card.",
     "explainSubtitles": " This older sequence has subtitles but the server kept no subtitle text: paste it into Subtitle cues (Sequence tab) before saving to keep it.",
     "needsClip": "A sequence needs at least one clip. Discard changes to restore the removed clips.",
     "overlap": "Saved clip {{clips}} overlapped the previous clip without a matching cross dissolve, which the exporter refuses. The editor places it right after the previous clip; saving applies that.",
     "subtitleLossTitle": "Save clip edits and remove the saved subtitles?",
     "subtitleLossConfirm": "Save without subtitles",
     "subtitleLossBody": "This sequence has saved {{format}} subtitles, but their text cannot be loaded back into the editor. Saving replaces the sequence, so the saved subtitles will be removed unless you cancel and re-enter them in Subtitle cues.",
-    "selectClip": "Select clip #{{n}}"
+    "selectClip": "Select clip #{{n}}",
+    "titleInvalid": "Fix the title card in the Sequence tab before saving."
   },
   "track": {
     "region": "Timeline",
@@ -136,11 +151,7 @@
     "noClips": "No video clips in this sequence yet. Generate and select shot takes in the Shot stage, then re-assemble.",
     "allRemoved": "Every clip was removed from the draft.",
     "subtitles": "Subtitles saved ({{format}}) · embedded into MP4",
-    "audio": "Export audio: a silent AAC track. Shot audio is not included in the MP4.",
-    "audioTracks": "Audio track entries saved with this timeline (metadata only, not mixed into the MP4): {{tracks}}",
-    "audioTrack": "{{name}} ({{type}} · fade in {{fadeIn}}s · out {{fadeOut}}s · {{level}})",
-    "muted": "muted",
-    "volume": "volume {{percent}}%"
+    "audio": "Export audio: {{summary}}"
   },
   "settings": {
     "name": "Sequence name",
@@ -150,20 +161,18 @@
     "crossDissolve": "Cross dissolve",
     "transitionHint": "Hard cuts join clips back to back. Cross dissolve blends overlapping clips with an FFmpeg fade (0.2 – 3 s).",
     "allowMissing": "Allow assembling when some shots do not yet have a selected take",
-    "reserveBgm": "Reserve a background music track (metadata only)",
-    "bgmWarning": "No audio file can be attached yet, and MP4 export does not mix audio tracks. This only records a track entry in the timeline manifest.",
-    "bgmName": "BGM track name",
-    "bgmVolume": "BGM volume (0.0 – 1.0)",
     "subtitleFormat": "Subtitle format",
     "subtitleCues": "Subtitle cues (optional SRT / VTT content)",
     "subtitleNote": "Subtitles are saved with the timeline and embedded into the MP4 export (mov_text).",
-    "subtitlePlaceholderLine": "Opening scene dialogue..."
+    "subtitlePlaceholderLine": "Opening scene dialogue...",
+    "titleText": "Title card text",
+    "titleDuration": "Title card duration (s)",
+    "titleHint": "White text on black at the start of the video, rendered into the MP4. 0 s means no title card (at most {{max}} s). Applied when re-assembling or when saving clip edits.",
+    "hintTransition": "transitions",
+    "hintSubtitles": "embedded subtitles"
   },
   "features": {
-    "clip_audio": "clip audio (output carries a silent AAC track)",
-    "title_card": "title card",
-    "subtitles": "subtitles",
-    "audio_tracks": "audio tracks (background music)"
+    "audio_track_without_asset": "an unmuted music track without an audio file (it stays silent)"
   },
   "exportCancel": {
     "button": "Cancel export",
@@ -174,13 +183,13 @@
     "canceledNote": "Export canceled. No file was produced.",
     "alreadyFinished": "The export had already finished, so it could not be canceled. The final state is shown below.",
     "retry": "Try canceling again",
-    "action": "cancel the export"
+    "action": "cancel the export",
+    "historyButton": "Cancel export {{id}}"
   },
   "deliverMore": {
     "contentsClips_one": "{{count}} video clip in timeline order, with its trims and gaps (as black)",
     "contentsClips_other": "{{count}} video clips in timeline order, with their trims and gaps (as black); a cross dissolve is shortened if it is longer than a neighbouring clip",
     "contentsFormat": "{{resolution}} at {{fps}} fps",
-    "contentsAudio": "a silent audio track",
     "titleNote": "MP4 about {{seconds}}s (includes {{title}}s title card at the start)",
     "statusLoading": "Loading export job status…",
     "statusStale": " Status shown below may be out of date.",
@@ -231,7 +240,16 @@
     "removeConfirm": "Remove clip",
     "removeBody": "Shot {{shot}} is only removed from the timeline when you save clip edits. “Discard changes” restores every saved clip. The shot and its takes are not deleted.",
     "custom": "custom",
-    "moveNote": "Moving a clip places it right after its new neighbour; a gap you typed in this draft moves with it. No in-browser preview: export and download the verified MP4 to review the cut."
+    "moveNote": "Moving a clip places it right after its new neighbour; a gap you typed in this draft moves with it. The in-browser preview is approximate: the exported, verified MP4 is the reference.",
+    "startsAtHint": "On the sequence ruler, title card included",
+    "audio": "Clip audio",
+    "volume": "Volume",
+    "volumeValue": "{{percent}}%",
+    "fadeIn": "Fade in (s)",
+    "fadeOut": "Fade out (s)",
+    "fadeHint": "At most {{max}} (the trimmed clip); longer fades are shortened.",
+    "noSourceAudio": "Source has no audio",
+    "noSourceAudioHint": "This take's video has no audio stream; the export uses silence for it."
   },
   "clipValidation": {
     "source": "The saved source duration must be between {{min}} and {{max}} s; this clip cannot be re-saved.",
@@ -248,7 +266,10 @@
     "dissolveMax": "A cross dissolve can last at most {{max}} s.",
     "dissolveLimit": "The dissolve must be shorter than this clip and the previous clip (max {{limit}}).",
     "dissolveGap": "A cross dissolve needs the clip to follow the previous clip directly. Set the gap to 0 or use a hard cut.",
-    "serverRejected": "Rejected by the server."
+    "serverRejected": "Rejected by the server.",
+    "volumeNumber": "Enter a volume.",
+    "volumeRange": "Volume must be between 0 and {{max}}.",
+    "fadeRange": "A fade must be between 0 and {{max}} s."
   },
   "trackClip": {
     "label": "clip {{n}} (shot {{shot}})",
@@ -260,11 +281,90 @@
     "cancelled": "Reorder cancelled; {{clip}} stayed in place.",
     "instructions": "To reorder a clip, press Space or Enter on its grip, use the left and right arrow keys to move it, then press Space or Enter again to drop it, or Escape to cancel.",
     "frame": "Clip {{n}} frame",
-    "sourceVideo": "Clip {{n}} source video",
     "invalid": "has validation errors",
     "shot": "Shot: {{shot}}",
     "take": "Take: {{take}} · {{transition}}",
     "gap": " · gap {{gap}}",
     "reorder": "Reorder clip {{n}} (shot {{shot}})"
+  },
+  "titleValidation": {
+    "titleDurationNumber": "Enter a number of seconds (0 for no title card).",
+    "titleDurationRange": "The title card must last from 0 to {{max}} s.",
+    "titleDurationTooSmall": "Use 0 or at least 0.001 s.",
+    "titleTextRequired": "Enter title card text, or set the duration to 0.",
+    "titleTextTooLong": "Title card text can be at most {{max}} characters."
+  },
+  "player": {
+    "region": "Sequence preview",
+    "approx": "Approximate preview — the export is the reference",
+    "play": "Play",
+    "pause": "Pause",
+    "playClip": "Play trimmed clip",
+    "stop": "Show frame",
+    "stepBack": "Back one frame",
+    "stepForward": "Forward one frame",
+    "timecode": "{{time}} / {{total}}",
+    "loading": "Loading clip…",
+    "loadHint": "Video and music load only after you press Play (up to {{mb}} MB per clip, at most 2 clips plus one file per unmuted music track held in memory).",
+    "tooLarge": "Clip #{{n}} is larger than {{mb}} MB, so it cannot be previewed in the browser.",
+    "loadFailed": "Could not load the video of clip #{{n}}.",
+    "noMedia": "Clip #{{n}} has no source video.",
+    "gap": "Black gap",
+    "scrub": "Playhead",
+    "shortcuts": "Space play/pause · ← → one frame",
+    "soloing": "Playing clip #{{n}} (trimmed)",
+    "audioFailed": "Could not load music track “{{name}}”; the preview continues without it."
+  },
+  "music": {
+    "title": "Music",
+    "add": "Add music track",
+    "empty": "No music track. Add one to mix background music into the export.",
+    "trackLabel": "Track {{n}}",
+    "type": {
+      "music": "music",
+      "voice_over": "voice-over",
+      "audio": "audio"
+    },
+    "name": "Track name",
+    "file": "Audio file",
+    "noFile": "No file (silent)",
+    "loadingFiles": "Loading audio files…",
+    "retry": "Retry",
+    "upload": "Upload audio",
+    "uploading": "Uploading…",
+    "uploadHint": "MP3, WAV, M4A or AAC, up to {{mb}} MB.",
+    "licenseNote": "You are responsible for having the rights (licence) to use this music.",
+    "uploadType": "Only MP3, WAV, M4A or AAC files can be used.",
+    "uploadSize": "The file is larger than {{mb}} MB.",
+    "uploadEmpty": "The file is empty.",
+    "uploadAction": "upload the audio file",
+    "uploaded": "Uploaded {{name}}.",
+    "volume": "Volume",
+    "volumeValue": "{{percent}}%",
+    "boostNote": "Above 100% the preview plays at full level; the export applies the boost.",
+    "fadeIn": "Fade in (s)",
+    "fadeOut": "Fade out (s)",
+    "fadeHint": "A fade longer than the sequence ({{max}}) is shortened to it.",
+    "mute": "Mute track",
+    "mutedNote": "Muted: not in the export.",
+    "remove": "Remove track {{n}}",
+    "withoutAsset": "audio_track_without_asset: this track has no audio file, so it is silent in the export.",
+    "loopNote": "Tracks start at 00:00 (with the title card), loop if shorter than the sequence and are cut at its end.",
+    "saveNote": "Music changes are saved with “Save” (⌘S / Ctrl S) or applied when re-assembling.",
+    "limit": "At most {{max}} audio tracks.",
+    "validation": {
+      "number": "Enter a number.",
+      "volumeRange": "Volume must be between 0 and {{max}}.",
+      "fadeNegative": "A fade cannot be negative."
+    },
+    "hint": "background music"
+  },
+  "audioSummary": {
+    "silent": "a silent audio track (no music track and no clip with sound)",
+    "mixed": "mixed audio: {{parts}}",
+    "music_one": "{{count}} music track",
+    "music_other": "{{count}} music tracks",
+    "clipSome": "clip sound (clips whose source has audio)",
+    "clipUnknown": "clip sound where the source has an audio track (not measured for every clip)"
   }
 }

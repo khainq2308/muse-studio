@@ -98,6 +98,20 @@ MAX_EXPORT_CLIPS = int(settings.export_max_clips)
 # frame rounding, small enough to catch a dropped or duplicated clip.
 _VERIFY_MIN_TOLERANCE_SECONDS = 0.5
 _VERIFY_RELATIVE_TOLERANCE = 0.01
+# --- export audio -----------------------------------------------------------------------------
+# Same ceiling as the timeline API (MAX_TIMELINE_AUDIO_TRACKS); restored rows are re-checked here.
+MAX_EXPORT_AUDIO_TRACKS = 32
+_AUDIO_SAMPLE_RATE = 44100
+# Every audio segment is normalised to one format so concat/acrossfade/amix never see a mix.
+_AUDIO_FORMAT = f"aformat=sample_fmts=fltp:sample_rates={_AUDIO_SAMPLE_RATE}:channel_layouts=stereo"
+# Same ceiling as the API (volume le=2.0); larger restored values are clamped, not trusted.
+_MAX_AUDIO_VOLUME = 2.0
+# Peak ceiling of the final mix (linear, about -0.45 dBFS): summed tracks never clip in AAC.
+_LIMITER_CEILING = 0.95
+# An export that should carry sound but peaks at or below this is silent: digital silence
+# measures -91 dB, quiet but real program audio stays far above -60 dB.
+_AUDIBLE_MIN_MAX_VOLUME_DB = -60.0
+_MAX_VOLUME_RE = re.compile(r"max_volume:\s*(-?(?:\d+(?:\.\d+)?|inf)) dB")
 logger = logging.getLogger(__name__)
 _CANCEL_POLL_SECONDS = 0.25
 _TERMINATE_GRACE_SECONDS = 5.0
@@ -125,6 +139,22 @@ def _finite(value: Any, label: str, position: int) -> float:
     if not math.isfinite(number):
         raise ExportError(f"Clip #{position}: {label} must be a finite number.")
     return number
+
+
+def _clamp_volume(value: float) -> float:
+    return min(_MAX_AUDIO_VOLUME, max(0.0, float(value)))
+
+
+def _afade_filters(duration: float, fade_in: float, fade_out: float) -> list[str]:
+    """afade filters for one segment; fades are clamped to the segment, zero-length ones omitted."""
+    parts: list[str] = []
+    fade_in = round(min(max(0.0, float(fade_in)), duration), 3)
+    fade_out = round(min(max(0.0, float(fade_out)), duration), 3)
+    if fade_in > 0:
+        parts.append(f"afade=t=in:st=0:d={fade_in:.3f}")
+    if fade_out > 0:
+        parts.append(f"afade=t=out:st={max(0.0, duration - fade_out):.3f}:d={fade_out:.3f}")
+    return parts
 
 
 class ExportError(Exception):
@@ -184,6 +214,24 @@ class ExportClip:
     transition_type: str = "hard_cut"
     transition_duration: float = 0.0
     start_time: float | None = None
+    # Clip audio controls (TimelineClipRecord); defaults keep pre-audio job snapshots loadable.
+    volume: float = 1.0
+    fade_in: float = 0.0
+    fade_out: float = 0.0
+
+
+@dataclass
+class ExportAudioTrack:
+    """A music / voice-over track resolved to an audio file inside MEDIA_ROOT.
+
+    It starts at 0 s of the export (title card included), loops until the timeline ends and is
+    trimmed there. Names and other text never enter the filter graph.
+    """
+
+    path: str
+    volume: float = 1.0
+    fade_in: float = 0.0
+    fade_out: float = 0.0
 
 
 @dataclass
@@ -196,6 +244,12 @@ class ExportPlan:
     has_subtitles: bool = False
     has_title_card: bool = False
     notes: list[str] = field(default_factory=list)
+    # True when an unmuted music/voice track with volume > 0 is mixed (clip audio alone may be
+    # digitally silent and never sets it); verification then requires the output to measure
+    # louder than _AUDIBLE_MIN_MAX_VOLUME_DB.
+    expects_audible_audio: bool = False
+    # Per input clip: did FFprobe find an audio stream that is mixed into the bed?
+    clip_has_audio: list[bool] = field(default_factory=list)
 
 
 class TimelineValidationService:
@@ -282,6 +336,7 @@ class TimelineValidationService:
         title_card: dict[str, Any] | None = None,
         title_image_path: str | None = None,
         subtitle_path: str | None = None,
+        audio_tracks: list[ExportAudioTrack] | None = None,
     ) -> ExportPlan:
         """
         Build an FFmpeg argv (list[str], never a shell string) that assembles the real clips:
@@ -293,10 +348,18 @@ class TimelineValidationService:
 
         Title card (if present) is rendered as the intro segment at the start of the timeline.
         Subtitles (if provided) are embedded as a mov_text subtitle track.
-        Clip audio is not mixed: the output carries a silent AAC track. Callers must tell the
-        user about every timeline feature that is not rendered.
 
-        Source clips are probed with FFprobe under one overall deadline
+        Audio: an audio "bed" is built segment by segment in step with the video. A clip whose
+        source has an audio stream contributes that audio (trimmed like the video, volume,
+        fades, padded/cut to exactly the clip length); a clip without audio, a gap and the
+        title card contribute generated silence of the same length; a cross dissolve becomes
+        an ``acrossfade`` of the same duration as the ``xfade``. Each ``audio_tracks`` entry
+        (music / voice-over) starts at 0 s, loops (``-stream_loop -1``), is trimmed to the
+        timeline, gets its volume and fades, and is mixed with the bed by ``amix`` followed by
+        an ``alimiter``. Only validated numbers are interpolated into the filter graph; paths
+        stay separate argv elements.
+
+        Source clips and audio tracks are probed with FFprobe under one overall deadline
         (``probe_budget_seconds``, default ``_EXPORT_PROBE_BUDGET_SECONDS``); each probe gets
         at most the remaining budget and ExportError(504) is raised once it is exhausted.
         """
@@ -304,6 +367,11 @@ class TimelineValidationService:
             raise ExportError("Timeline không có clip video nào có asset hợp lệ để export.")
         if len(clips) > MAX_EXPORT_CLIPS:
             raise ExportError(f"Timeline có {len(clips)} clip, vượt giới hạn export {MAX_EXPORT_CLIPS} clip.")
+        audio_tracks = list(audio_tracks or [])
+        if len(audio_tracks) > MAX_EXPORT_AUDIO_TRACKS:
+            raise ExportError(
+                f"Timeline có {len(audio_tracks)} audio track, vượt giới hạn export {MAX_EXPORT_AUDIO_TRACKS}."
+            )
         # Reject NaN/Infinity before any arithmetic: restored rows bypass API validation.
         clips = [
             ExportClip(
@@ -315,8 +383,20 @@ class TimelineValidationService:
                 start_time=(
                     None if clip.start_time is None else _finite(clip.start_time, "start_time", position)
                 ),
+                volume=_finite(clip.volume, "volume", position),
+                fade_in=_finite(clip.fade_in, "fade_in", position),
+                fade_out=_finite(clip.fade_out, "fade_out", position),
             )
             for position, clip in enumerate(clips, start=1)
+        ]
+        audio_tracks = [
+            ExportAudioTrack(
+                path=track.path,
+                volume=_finite(track.volume, "audio track volume", position),
+                fade_in=_finite(track.fade_in, "audio track fade_in", position),
+                fade_out=_finite(track.fade_out, "audio track fade_out", position),
+            )
+            for position, track in enumerate(audio_tracks, start=1)
         ]
         max_duration = float(MAX_EXPORT_DURATION_SECONDS)
         probe_budget = _EXPORT_PROBE_BUDGET_SECONDS if probe_budget_seconds is None else float(probe_budget_seconds)
@@ -341,7 +421,9 @@ class TimelineValidationService:
 
         inputs: list[str] = []
         filters: list[str] = []
-        state: dict[str, Any] = {"inputs": 0, "labels": 0, "acc": None, "end": 0.0, "last": 0.0}
+        state: dict[str, Any] = {
+            "inputs": 0, "labels": 0, "acc": None, "aacc": None, "end": 0.0, "last": 0.0,
+        }
 
         def next_label(prefix: str) -> str:
             state["labels"] += 1
@@ -358,7 +440,7 @@ class TimelineValidationService:
             filters.append(f"[{idx}:v]setpts=PTS-STARTPTS,setsar=1,format=yuv420p[{label}]")
             return label
 
-        def add_clip(clip: ExportClip) -> str:
+        def add_clip(clip: ExportClip) -> tuple[str, int]:
             idx = state["inputs"]
             state["inputs"] += 1
             # Local files only: stops a crafted container from making ffmpeg open other protocols.
@@ -371,22 +453,55 @@ class TimelineValidationService:
                 f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
                 f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={safe_fps},format=yuv420p[{label}]"
             )
+            return label, idx
+
+        def add_silence(duration: float) -> str:
+            # Generated inside the graph (no extra input): exactly ``duration`` of stereo silence.
+            label = next_label("s")
+            filters.append(
+                f"anullsrc=r={_AUDIO_SAMPLE_RATE}:cl=stereo,atrim=duration={duration:.3f},"
+                f"asetpts=PTS-STARTPTS,{_AUDIO_FORMAT}[{label}]"
+            )
             return label
 
-        def append_segment(label: str, duration: float, dissolve: float) -> None:
+        def add_clip_audio(idx: int, clip: ExportClip, duration: float) -> str:
+            label = next_label("ca")
+            start = max(0.0, clip.trim_start)
+            chain = [
+                f"[{idx}:a:0]atrim=start={start:.3f}:end={start + duration:.3f}",
+                "asetpts=PTS-STARTPTS",
+                f"aresample={_AUDIO_SAMPLE_RATE}",
+                _AUDIO_FORMAT,
+                f"volume={_clamp_volume(clip.volume):.4f}",
+                *_afade_filters(duration, clip.fade_in, clip.fade_out),
+                # Pad a short source with silence and cut a long one: the audio segment is
+                # exactly as long as the video segment, so later segments stay in sync.
+                "apad",
+                f"atrim=end={duration:.3f}",
+            ]
+            filters.append(",".join(chain) + f"[{label}]")
+            return label
+
+        def append_segment(label: str, audio_label: str, duration: float, dissolve: float) -> None:
             if state["end"] + duration - dissolve > max_duration:
                 raise ExportError(
                     f"Timeline dài hơn giới hạn export {max_duration:.0f}s; hãy rút ngắn timeline."
                 )
             if state["acc"] is None:
-                state["acc"], state["end"], state["last"] = label, duration, duration
+                state["acc"], state["aacc"] = label, audio_label
+                state["end"], state["last"] = duration, duration
                 return
             out = next_label("c")
+            audio_out = next_label("ac")
             if dissolve > 0:
                 offset = round(state["end"] - dissolve, 3)
                 filters.append(
                     f"[{state['acc']}][{label}]xfade=transition=fade:"
                     f"duration={dissolve:.3f}:offset={offset:.3f}[{out}]"
+                )
+                # Same overlap as the xfade, so audio and video both shrink by ``dissolve``.
+                filters.append(
+                    f"[{state['aacc']}][{audio_label}]acrossfade=d={dissolve:.3f}:c1=tri:c2=tri[{audio_out}]"
                 )
                 state["end"] = round(state["end"] + duration - dissolve, 3)
             else:
@@ -398,10 +513,13 @@ class TimelineValidationService:
                     f"[{state['acc']}][{label}]concat=n=2:v=1:a=0,"
                     f"fps={safe_fps},settb=1/{safe_fps}[{out}]"
                 )
+                filters.append(f"[{state['aacc']}][{audio_label}]concat=n=2:v=0:a=1[{audio_out}]")
                 state["end"] = round(state["end"] + duration, 3)
-            state["acc"], state["last"] = out, duration
+            state["acc"], state["aacc"], state["last"] = out, audio_out, duration
 
         notes: list[str] = []
+        clip_has_audio: list[bool] = []
+        expects_audible = False
 
         try:
             title_config = normalize_title_card(title_card)
@@ -427,7 +545,7 @@ class TimelineValidationService:
                 f"[{idx}:v]setpts=PTS-STARTPTS,scale={width}:{height}:force_original_aspect_ratio=decrease,"
                 f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={safe_fps},format=yuv420p[{label}]"
             )
-            append_segment(label, title_dur, 0.0)
+            append_segment(label, add_silence(title_dur), title_dur, 0.0)
             has_title_card = True
             notes.append("title_card_rendered")
 
@@ -435,20 +553,26 @@ class TimelineValidationService:
             duration = max(0.1, round(float(clip.effective_duration), 3))
             if duration > max_duration or abs(clip.trim_start) > max_duration:
                 raise ExportError(f"Clip #{position} dài hơn giới hạn export {max_duration:.0f}s.")
+            source_has_audio = False
             if clip.path and os.path.isfile(clip.path) and shutil.which("ffprobe"):
                 req_span = round(max(0.0, float(clip.trim_start)) + duration, 3)
-                ok_probe, actual_v_dur = cls._probe_video_stream_duration(
+                # One probe per source: video duration and whether an audio stream exists.
+                ok_probe, actual_v_dur, source_has_audio = cls._probe_source_streams(
                     clip.path, timeout=probe_timeout(position)
                 )
                 if not ok_probe:
                     # A probe cut short by the overall budget must not be read as "duration
                     # unknown, carry on": fail the export instead of skipping the check.
                     probe_timeout(position)
+                    notes.append("clip_audio_probe_failed")
                 if ok_probe and actual_v_dur is not None and (actual_v_dur + 0.15) < req_span:
                     raise ExportError(
                         f"Source video stream for clip #{position} is shorter ({actual_v_dur:.2f}s) "
                         f"than required clip duration ({req_span:.2f}s)."
                     )
+            # Clip audio never sets expects_audible: a source's audio stream may legitimately be
+            # digitally silent (quiet take, muted camera track), so silence there is not an error.
+            clip_has_audio.append(source_has_audio)
             wants_dissolve = clip.transition_type == "cross_dissolve" and state["acc"] is not None
             requested = max(0.0, float(clip.transition_duration)) if wants_dissolve else 0.0
             dissolve = requested
@@ -464,7 +588,7 @@ class TimelineValidationService:
                         f"Clip #{position} bắt đầu sau giới hạn export {max_duration:.0f}s."
                     )
                 if lead > _GAP_TOLERANCE_SECONDS:
-                    append_segment(add_black(lead), lead, 0.0)
+                    append_segment(add_black(lead), add_silence(lead), lead, 0.0)
                     dissolve = 0.0
                     if requested > 0:
                         notes.append("cross_dissolve_dropped_across_gap")
@@ -501,11 +625,17 @@ class TimelineValidationService:
                     dissolve = max(0.0, round(limit, 3))
                     notes.append("cross_dissolve_clamped_to_clip_length")
 
-            append_segment(add_clip(ExportClip(
+            video_label, clip_input = add_clip(ExportClip(
                 path=clip.path,
                 effective_duration=duration,
                 trim_start=clip.trim_start,
-            )), duration, dissolve)
+            ))
+            audio_label = (
+                add_clip_audio(clip_input, clip, duration) if source_has_audio else add_silence(duration)
+            )
+            append_segment(video_label, audio_label, duration, dissolve)
+        if any(clip_has_audio):
+            notes.append("clip_audio_mixed")
 
         has_subtitles = False
         sub_idx: int | None = None
@@ -521,18 +651,60 @@ class TimelineValidationService:
         expected = round(float(state["end"]), 3)
         if expected > max_duration:
             raise ExportError(f"Timeline dài hơn giới hạn export {max_duration:.0f}s.")
-        audio_idx = state["inputs"]
-        inputs.extend([
-            "-f", "lavfi", "-t", f"{expected:.3f}",
-            "-i", "anullsrc=r=44100:cl=stereo",
-        ])
+
+        music_labels: list[str] = []
+        for position, track in enumerate(audio_tracks, start=1):
+            if track.path and os.path.isfile(track.path) and shutil.which("ffprobe"):
+                ok_probe, _video_duration, track_has_audio = cls._probe_source_streams(
+                    track.path, timeout=probe_timeout(len(clips) + position)
+                )
+                if not ok_probe:
+                    probe_timeout(len(clips) + position)
+                elif not track_has_audio:
+                    raise ExportError(
+                        f"Audio track #{position} has no audio stream; choose another audio asset."
+                    )
+            idx = state["inputs"]
+            state["inputs"] += 1
+            # Loop the file forever; atrim cuts it at the timeline end, so a short track
+            # repeats and a long one is trimmed.
+            inputs.extend(["-stream_loop", "-1", "-protocol_whitelist", "file,pipe", "-i", track.path])
+            label = next_label("m")
+            chain = [
+                f"[{idx}:a:0]atrim=end={expected:.3f}",
+                "asetpts=PTS-STARTPTS",
+                f"aresample={_AUDIO_SAMPLE_RATE}",
+                _AUDIO_FORMAT,
+                f"volume={_clamp_volume(track.volume):.4f}",
+                *_afade_filters(expected, track.fade_in, track.fade_out),
+            ]
+            filters.append(",".join(chain) + f"[{label}]")
+            music_labels.append(label)
+            if _clamp_volume(track.volume) > 0:
+                expects_audible = True
+        if music_labels:
+            notes.append("audio_tracks_mixed")
+
+        bed = state["aacc"]
+        limiter = f"alimiter=limit={_LIMITER_CEILING}:level=0:latency=1"
+        if music_labels:
+            # normalize=0: plain sum, so a track's volume means what the user set; the limiter
+            # catches the peaks that summing can produce. The bed is first and exactly as long
+            # as the timeline, so duration=first ends the mix with the video.
+            sources = "".join(f"[{label}]" for label in [bed, *music_labels])
+            filters.append(
+                f"{sources}amix=inputs={1 + len(music_labels)}:duration=first:"
+                f"dropout_transition=0:normalize=0,{limiter}[aout]"
+            )
+        else:
+            filters.append(f"[{bed}]{limiter}[aout]")
 
         args = [
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
             *inputs,
             "-filter_complex", ";".join(filters),
             "-map", f"[{state['acc']}]",
-            "-map", f"{audio_idx}:a",
+            "-map", "[aout]",
         ]
         if sub_idx is not None:
             args.extend(["-map", f"{sub_idx}:s", "-c:s", "mov_text"])
@@ -552,6 +724,8 @@ class TimelineValidationService:
             has_subtitles=has_subtitles,
             has_title_card=has_title_card,
             notes=notes,
+            expects_audible_audio=expects_audible,
+            clip_has_audio=clip_has_audio,
         )
 
     @staticmethod
@@ -617,13 +791,16 @@ class TimelineValidationService:
         streams = data.get("streams") or []
         if not streams:
             return True, None
-        st = streams[0]
+        return True, cls._stream_duration(streams[0], fallback_fps)
+
+    @classmethod
+    def _stream_duration(cls, st: dict[str, Any], fallback_fps: float) -> float | None:
         raw_dur = st.get("duration")
         if raw_dur not in (None, "", "N/A"):
             try:
                 d = float(raw_dur)
-                if d > 0:
-                    return True, d
+                if d > 0 and math.isfinite(d):
+                    return d
             except (TypeError, ValueError):
                 pass
         raw_frames = st.get("nb_frames")
@@ -632,14 +809,101 @@ class TimelineValidationService:
                 frames = float(raw_frames)
                 fps = cls._parse_fps(st.get("avg_frame_rate") or st.get("r_frame_rate"), fallback=fallback_fps)
                 if frames > 0 and fps > 0:
-                    return True, frames / fps
+                    return frames / fps
             except (TypeError, ValueError):
                 pass
-        return True, None
+        return None
+
+    @classmethod
+    def _probe_source_streams(
+        cls, file_path: str, fallback_fps: float = 24.0, *, timeout: float | None = None
+    ) -> tuple[bool, float | None, bool]:
+        """One FFprobe of a source: (probe ok, first video stream duration, has an audio stream)."""
+        if not shutil.which("ffprobe") or not os.path.isfile(file_path):
+            return False, None, False
+        cmd = [
+            "ffprobe", "-v", "error",
+            "-show_entries", "stream=codec_type,duration,nb_frames,avg_frame_rate,r_frame_rate",
+            "-of", "json", str(file_path),
+        ]
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=_FFPROBE_TIMEOUT_SECONDS if timeout is None else timeout,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return False, None, False
+        if proc.returncode != 0:
+            return False, None, False
+        try:
+            data = json.loads(proc.stdout or "{}")
+        except json.JSONDecodeError:
+            return False, None, False
+        streams = [s for s in (data.get("streams") or []) if isinstance(s, dict)]
+        video = next((s for s in streams if s.get("codec_type") == "video"), None)
+        has_audio = any(s.get("codec_type") == "audio" for s in streams)
+        duration = cls._stream_duration(video, fallback_fps) if video is not None else None
+        return True, duration, has_audio
+
+    @classmethod
+    def probe_sources_have_audio(
+        cls, paths: list[str], *, budget_seconds: float
+    ) -> dict[str, bool | None]:
+        """Map each source path to whether it carries an audio stream (None: unknown).
+
+        Blocking; bounded by one overall deadline so a long timeline cannot hold a request.
+        Paths not probed before the deadline (or failing to probe) map to None.
+        """
+        results: dict[str, bool | None] = {}
+        deadline = time.monotonic() + max(0.0, budget_seconds)
+        for path in paths:
+            if path in results:
+                continue
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                results[path] = None
+                continue
+            ok, _duration, has_audio = cls._probe_source_streams(
+                path, timeout=min(_FFPROBE_TIMEOUT_SECONDS, remaining)
+            )
+            results[path] = has_audio if ok else None
+        return results
+
+    @classmethod
+    def _measure_max_volume(cls, out_path: str, timeout: float) -> tuple[float | None, str | None]:
+        """Peak level of the first audio stream via FFmpeg volumedetect: (dB, problem)."""
+        cmd = [
+            "ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-v", "info",
+            "-protocol_whitelist", "file,pipe", "-i", out_path,
+            "-map", "0:a:0", "-vn", "-sn", "-af", "volumedetect", "-f", "null", "-",
+        ]
+        try:
+            result = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return None, f"volumedetect could not run: {type(exc).__name__}"
+        if result.returncode != 0:
+            return None, f"volumedetect failed: {cls._stderr_tail(result.stderr)}"
+        match = _MAX_VOLUME_RE.search(result.stderr or "")
+        if match is None:
+            return None, "volumedetect reported no max_volume."
+        value = match.group(1)
+        return (float("-inf") if value == "-inf" else float(value)), None
 
     @classmethod
     def verify_output(cls, out_path: str, plan: ExportPlan) -> dict[str, Any]:
-        """Probe the written file with ffprobe and compare it with what the plan promised."""
+        """Probe the written file with ffprobe and compare it with what the plan promised.
+
+        All verification subprocesses share one deadline (Settings.export_verify_budget_seconds),
+        which the export job timeout already accounts for.
+        """
+        deadline = time.monotonic() + float(settings.export_verify_budget_seconds)
+
+        def remaining_timeout() -> float:
+            return max(0.001, min(_FFPROBE_TIMEOUT_SECONDS, deadline - time.monotonic()))
+
         probe_cmd = [
             "ffprobe", "-v", "error",
             "-show_entries", "stream=codec_type,codec_name,width,height,duration",
@@ -652,12 +916,14 @@ class TimelineValidationService:
             "expected_duration_seconds": plan.expected_duration,
             "expected_width": plan.width,
             "expected_height": plan.height,
+            "expects_audible_audio": plan.expects_audible_audio,
+            "clip_has_audio": list(plan.clip_has_audio),
             "problems": [],
         }
         problems: list[str] = meta["problems"]
         try:
             result = subprocess.run(
-                probe_cmd, capture_output=True, text=True, check=False, timeout=_FFPROBE_TIMEOUT_SECONDS
+                probe_cmd, capture_output=True, text=True, check=False, timeout=remaining_timeout()
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             problems.append(f"ffprobe could not run: {type(exc).__name__}")
@@ -719,7 +985,9 @@ class TimelineValidationService:
                 f"Output is {duration:.2f}s long, expected about {plan.expected_duration:.2f}s."
             )
 
-        ok_v_probe, v_dur = cls._probe_video_stream_duration(out_path, fallback_fps=float(plan.fps))
+        ok_v_probe, v_dur = cls._probe_video_stream_duration(
+            out_path, fallback_fps=float(plan.fps), timeout=remaining_timeout()
+        )
         if ok_v_probe:
             if v_dur is None or abs(v_dur - plan.expected_duration) > tolerance:
                 problems.append(
@@ -727,6 +995,34 @@ class TimelineValidationService:
                 )
             else:
                 meta["video_duration_seconds"] = round(v_dur, 3)
+
+        if audio is not None:
+            a_dur = cls._stream_duration(audio, float(plan.fps))
+            if a_dur is None:
+                problems.append("Audio stream duration could not be read.")
+            else:
+                meta["audio_duration_seconds"] = round(a_dur, 3)
+                if abs(a_dur - plan.expected_duration) > tolerance:
+                    problems.append(
+                        f"Audio stream is {a_dur:.2f}s long, expected about {plan.expected_duration:.2f}s."
+                    )
+            if plan.expects_audible_audio:
+                if deadline - time.monotonic() <= 0:
+                    problems.append("Output verification budget exhausted before the loudness check.")
+                else:
+                    max_db, problem = cls._measure_max_volume(out_path, remaining_timeout())
+                    if problem:
+                        problems.append(problem)
+                    else:
+                        # JSON has no -inf: an infinitely quiet peak is stored as null.
+                        meta["audio_max_volume_db"] = (
+                            max_db if max_db is not None and math.isfinite(max_db) else None
+                        )
+                        if max_db is None or max_db <= _AUDIBLE_MIN_MAX_VOLUME_DB:
+                            problems.append(
+                                f"Output audio is silent (max_volume {max_db} dB) although the "
+                                "timeline mixes an unmuted music/voice track."
+                            )
 
         meta["valid"] = not problems
         return meta
@@ -849,6 +1145,7 @@ class TimelineValidationService:
         subtitle_format: str = "srt",
         cancel_event: threading.Event | None = None,
         timeout_seconds: float | None = None,
+        audio_tracks: list[ExportAudioTrack] | None = None,
     ) -> tuple[str, int, str, list[str], dict[str, Any]]:
         """
         Really render the timeline with FFmpeg and verify the result with FFprobe.
@@ -908,6 +1205,9 @@ class TimelineValidationService:
                 plan_kwargs["title_image_path"] = title_img_path
             if cls._accepts_kwarg(cls.build_export_plan, "subtitle_path") and sub_path:
                 plan_kwargs["subtitle_path"] = sub_path
+            if audio_tracks:
+                # Never dropped silently: a plan builder without audio support fails loudly.
+                plan_kwargs["audio_tracks"] = audio_tracks
 
             plan = cls.build_export_plan(
                 clips,

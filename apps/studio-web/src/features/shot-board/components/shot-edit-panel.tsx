@@ -44,9 +44,30 @@ function editableText(original: string, maxChars: number, field: EditableTextFie
     );
 }
 
+/** Action boundaries may be cleared: empty values stay out of the prompt (ADR-010). */
+function boundaryText(field: "actionStart" | "actionEnd") {
+  return z
+    .string()
+    .max(
+      SHOT_LIMITS.actionBoundaryMaxChars,
+      i18n.t(`shot-board:validation.${field}MaxChars`, { max: SHOT_LIMITS.actionBoundaryMaxChars }),
+    );
+}
+
+function notesText(field: "audioNotes" | "negative") {
+  return z
+    .string()
+    .max(
+      SHOT_LIMITS.notesMaxChars,
+      i18n.t(`shot-board:validation.${field}MaxChars`, { max: SHOT_LIMITS.notesMaxChars }),
+    );
+}
+
 function shotEditSchema(shot: ProjectShot) {
   return z.object({
     action: editableText(shot.action, SHOT_LIMITS.actionMaxChars, "action"),
+    action_start: boundaryText("actionStart"),
+    action_end: boundaryText("actionEnd"),
     duration_seconds: z
       .number({ error: i18n.t("shot-board:validation.durationInvalid") })
       .refine(Number.isFinite, i18n.t("shot-board:validation.durationInvalid"))
@@ -65,11 +86,27 @@ function shotEditSchema(shot: ProjectShot) {
     continuity_mode: z.enum(SHOT_CONTINUITY_MODES),
     previous_shot_id: z.string(),
     approval_state: z.enum(SHOT_APPROVAL_STATES),
+    subject_codes: z
+      .array(z.string())
+      .max(
+        SHOT_LIMITS.maxSubjects,
+        i18n.t("shot-board:validation.subjectsMax", { max: SHOT_LIMITS.maxSubjects }),
+      ),
+    audio_notes: notesText("audioNotes"),
+    shot_negative_prompt: notesText("negative"),
   }) satisfies z.ZodType<ShotEditValues>;
+}
+
+/** A Story Bible character the shot can include. */
+export interface ShotCharacterOption {
+  code: string;
+  name: string;
 }
 
 interface ShotEditPanelProps {
   shot: ProjectShot;
+  /** Story Bible characters, offered as the shot's subjects. */
+  characters?: readonly ShotCharacterOption[];
   /** All shots of the project, used for the previous-shot choices. */
   shots: readonly ProjectShot[];
   isSaving: boolean;
@@ -82,7 +119,13 @@ interface ShotEditPanelProps {
   onClose: () => void;
   /** Reports whether the form has unsaved edits (false again when it closes). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Field focused when the editor opens (the lint shortcut opens on the action start). */
+  focusField?: ShotEditFocusField;
+  /** Changing it focuses `focusField` again while the editor is already open. */
+  focusRequest?: number;
 }
+
+export type ShotEditFocusField = "action" | "action_start";
 
 const inputClass = cn(
   "block w-full rounded-md border border-input bg-background px-3 py-2 text-sm",
@@ -92,6 +135,7 @@ const inputClass = cn(
 
 export function ShotEditPanel({
   shot,
+  characters = [],
   shots,
   isSaving,
   fieldErrors,
@@ -100,6 +144,8 @@ export function ShotEditPanel({
   onSave,
   onClose,
   onDirtyChange,
+  focusField = "action",
+  focusRequest = 0,
 }: ShotEditPanelProps) {
   const { t, i18n: i18nInstance } = useTranslation("shot-board");
   // Rebuilt on a language change so validation messages follow the UI language.
@@ -125,8 +171,8 @@ export function ShotEditPanel({
   } = form;
 
   useEffect(() => {
-    setFocus("action");
-  }, [setFocus]);
+    setFocus(focusField);
+  }, [setFocus, focusField, focusRequest]);
 
   // The open editor is something a global shortcut must not close the workspace under.
   useRegisterOpenOverlay();
@@ -150,7 +196,27 @@ export function ShotEditPanel({
   }, [fieldErrors, setError]);
 
   const candidates = previousShotCandidates(shot, shots);
+  // The handoff lint compares this shot's start with the end of the shot right before it in
+  // the same scene, so show that end next to the start field.
+  const handoffPrevious = shots.find(
+    (candidate) =>
+      candidate.scene_id === shot.scene_id && candidate.sequence_index === shot.sequence_index - 1,
+  );
   const continuityMode = watch("continuity_mode");
+  const subjects = watch("subject_codes");
+  // Codes on the shot that the Story Bible does not list stay visible, so saving keeps them.
+  const subjectOptions = [
+    ...characters,
+    ...subjects
+      .filter((code) => !characters.some((character) => character.code === code))
+      .map((code) => ({ code, name: code })),
+  ];
+  const toggleSubject = (code: string) => {
+    const next = subjects.includes(code)
+      ? subjects.filter((value) => value !== code)
+      : [...subjects, code];
+    form.setValue("subject_codes", next, { shouldDirty: true });
+  };
   const previousShotId = watch("previous_shot_id");
   const chosenPrevious = previousShotId
     ? shots.find((candidate) => candidate.id === previousShotId)
@@ -228,6 +294,44 @@ export function ShotEditPanel({
           />
           {fieldError("action")}
         </div>
+
+        <div className="space-y-1">
+          <label htmlFor={fieldId("action_start")} className="text-sm font-medium">
+            {t("edit.actionStart")}
+          </label>
+          <textarea
+            rows={2}
+            maxLength={SHOT_LIMITS.actionBoundaryMaxChars}
+            className={inputClass}
+            {...fieldProps("action_start")}
+            {...register("action_start")}
+          />
+          {fieldError("action_start")}
+          {handoffPrevious && (
+            <p data-testid="edit-previous-action-end" className="text-xs text-muted-foreground">
+              {t("edit.previousActionEnd", {
+                label: shotLabel(handoffPrevious),
+                value: handoffPrevious.action_end.trim() || "—",
+              })}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor={fieldId("action_end")} className="text-sm font-medium">
+            {t("edit.actionEnd")}
+          </label>
+          <textarea
+            rows={2}
+            maxLength={SHOT_LIMITS.actionBoundaryMaxChars}
+            className={inputClass}
+            {...fieldProps("action_end")}
+            {...register("action_end")}
+          />
+          {fieldError("action_end")}
+        </div>
+
+        <p className="text-xs text-muted-foreground md:col-span-2">{t("edit.boundaryHint")}</p>
 
         <div className="space-y-1">
           <label htmlFor={fieldId("duration_seconds")} className="text-sm font-medium">
@@ -362,6 +466,65 @@ export function ShotEditPanel({
               })}
             </p>
           )}
+        </div>
+
+        <fieldset className="space-y-1.5 md:col-span-2" disabled={isSaving}>
+          <legend className="text-sm font-medium">{t("edit.subjects")}</legend>
+          {subjectOptions.length === 0 ? (
+            <p className="text-xs text-muted-foreground">{t("edit.noCharacters")}</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5" data-testid="edit-subjects">
+              {subjectOptions.map((option) => {
+                const on = subjects.includes(option.code);
+                return (
+                  <button
+                    key={option.code}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    onClick={() => toggleSubject(option.code)}
+                    title={option.code}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      on
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
+                    )}
+                  >
+                    {option.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">{t("edit.subjectsHint")}</p>
+          {fieldError("subject_codes")}
+        </fieldset>
+
+        <div className="space-y-1.5 md:col-span-2">
+          <label htmlFor={fieldId("audio_notes")} className="text-sm font-medium">
+            {t("edit.audioNotes")}
+          </label>
+          <textarea
+            rows={3}
+            className={inputClass}
+            {...fieldProps("audio_notes")}
+            {...register("audio_notes")}
+          />
+          {fieldError("audio_notes")}
+        </div>
+
+        <div className="space-y-1.5 md:col-span-2">
+          <label htmlFor={fieldId("shot_negative_prompt")} className="text-sm font-medium">
+            {t("edit.negative")}
+          </label>
+          <textarea
+            rows={3}
+            className={inputClass}
+            {...fieldProps("shot_negative_prompt")}
+            {...register("shot_negative_prompt")}
+          />
+          {fieldError("shot_negative_prompt")}
         </div>
 
         {continuityChanged && shot.first_frame_asset_id && (

@@ -10,6 +10,50 @@ export type ConnectionCreateRequest = components["schemas"]["ConnectionCreateIn"
 export type ConnectionAccount = components["schemas"]["AccountOut"];
 export type AccountCreateRequest = components["schemas"]["AccountCreateIn"];
 export type AccountUpdateRequest = components["schemas"]["AccountUpdateIn"];
+export type ConnectionUpdateRequest = components["schemas"]["ConnectionUpdateIn"];
+
+/**
+ * Accounts behind the gateway, recorded by the last "Test & probe"
+ * (`capabilities_snapshot.gateway_accounts`); null when unknown.
+ */
+export function gatewayAccounts(
+  connection: Pick<Connection, "capabilities_snapshot">,
+): number | null {
+  const value = connection.capabilities_snapshot?.gateway_accounts;
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/**
+ * Concurrency above the gateway's account count only queues work inside the gateway (and
+ * hides it from the Studio queue), so the Connections page warns about it.
+ */
+export function concurrencyExceedsAccounts(
+  connection: Pick<Connection, "capabilities_snapshot" | "max_concurrency">,
+): boolean {
+  const accounts = gatewayAccounts(connection);
+  return accounts !== null && accounts > 0 && connection.max_concurrency > accounts;
+}
+
+/** Change a connection's settings (`PATCH /api/v1/connections/{connection_id}`). */
+export function useUpdateConnection() {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: queryKeys.connectionActions(sessionVersion),
+    mutationFn: ({
+      connectionId,
+      update,
+    }: {
+      connectionId: string;
+      update: ConnectionUpdateRequest;
+    }) =>
+      apiPatch<Connection>("/api/v1/connections/{connection_id}", update, {
+        pathParams: { connection_id: connectionId },
+      }),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.connections(sessionVersion) }),
+  });
+}
 
 export function useConnections() {
   const sessionVersion = useSessionStore((state) => state.sessionVersion);

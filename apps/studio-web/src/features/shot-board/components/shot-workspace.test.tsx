@@ -207,9 +207,9 @@ describe("ShotWorkspace", () => {
   });
 
   it("explains why generating is disabled and offers the setup next to it", () => {
-    renderWorkspace("prompt", { disabledReason: "Chọn một kết nối provider để sinh take." });
+    renderWorkspace("prompt", { disabledReason: "Chọn một kết nối nhà cung cấp để sinh take." });
     expect(screen.getByRole("button", { name: "Sinh take Shot 2 · Terrace" })).toBeDisabled();
-    expect(screen.getByText("Chọn một kết nối provider để sinh take.")).toBeInTheDocument();
+    expect(screen.getByText("Chọn một kết nối nhà cung cấp để sinh take.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cài đặt sinh media" })).toBeInTheDocument();
   });
 
@@ -332,11 +332,26 @@ describe("ShotWorkspace labels and chips", () => {
     expect(panel).not.toHaveTextContent("close_up");
   });
 
+  it("names the real first-frame source: the previous shot only when frame-chained (ADR-020)", () => {
+    const chip = () =>
+      within(screen.getByTestId("shot-composer")).getByTitle(/Nguồn của khung hình đầu tiên/)
+        .textContent;
+    const { rerenderWith } = renderWorkspace("prompt", {
+      shot: { ...shot, continuity_mode: "frame_chain", first_frame_asset_id: null },
+    });
+    expect(chip()).toBe("Frame đầu: Shot 1");
+    rerenderWith({ ...shot, continuity_mode: "standard", first_frame_asset_id: "asset-frame" });
+    expect(chip()).toBe("Frame đầu: ảnh đã đặt");
+    rerenderWith({ ...shot, continuity_mode: "standard", first_frame_asset_id: null });
+    expect(chip()).not.toContain("Shot 1");
+  });
+
   it("marks the composer chips as information with a tooltip, not as buttons", () => {
     renderWorkspace("prompt");
     const duration = within(screen.getByTestId("shot-composer")).getByTitle(/Thời lượng shot/);
     expect(duration.tagName).toBe("SPAN");
-    expect(duration.className).not.toContain("border");
+    expect(duration).not.toHaveAttribute("role");
+    expect(duration.className).toContain("cursor-default");
     expect(screen.getByTestId("shot-composer")).toHaveClass("focus-ring-within");
   });
 });

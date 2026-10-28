@@ -377,8 +377,14 @@ describe("Overview: continue and needs you", () => {
   });
 
   it("shows five items and links the rest to the Shot stage", async () => {
+    // Failed shots are listed one by one (shots without a take would be grouped into one row).
     const many = Array.from({ length: 7 }, (_, index) =>
-      makeShot({ id: `shot-${index + 1}`, sequence_index: index + 1, title: `Beat ${index + 1}` }),
+      makeShot({
+        id: `shot-${index + 1}`,
+        sequence_index: index + 1,
+        title: `Beat ${index + 1}`,
+        generation_state: "failed",
+      }),
     );
     stubApi({ shots: { "project-1": many, "project-old": [] } });
     mount("/");

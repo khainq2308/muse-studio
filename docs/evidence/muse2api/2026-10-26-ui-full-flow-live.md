@@ -1,5 +1,16 @@
 # Real-browser full flow through the UI against a real muse.ai gateway - 2026-10-26
 
+> **Correction (2026-10-27).** The muse.ai account used for this run is region-blocked (HTTP 403)
+> for the real video model. On 2026-10-26 the operator saw the muse.ai agent state, in its own
+> thread, that "real video generation is still blocked (403), so this is a local fallback built
+> from 2 keyframes, not real AI video"; frame analysis of later clips from the same account shows
+> still images with a camera pan/zoom and a cut or cross-dissolve to a second still
+> (`docs/evidence/muse2api/2026-10-27-conan-film-and-normalizer-live.md`). The clips recorded
+> below were therefore most likely such fallbacks, not text-to-video output (not re-verified
+> frame by frame). What this run does prove is unchanged: the MuseStudio pipeline end to end
+> against the real gateway. The byte-identical clips noted below are consistent with the agent
+> reusing its own fallback output. Neither the gateway nor MuseStudio can detect the fallback yet.
+
 - **Probe date:** 2026-10-26 (local time UTC+7; reports 08:06Z, 08:12Z and 08:17Z).
 - **Test:** `apps/studio-web/e2e-real/real-flow.spec.ts`, started with
   `scripts/ui_e2e_real.sh live --yes-spend`. Playwright drives Chromium through the studio-web

@@ -9,6 +9,7 @@ def test_slugify_transliterates_vietnamese_diacritics() -> None:
         "SHOT 1: Nhân vật bước vào\n"
         "- Character: Đặng Thị Hà\n"
         "- Location: Phòng Khách\n"
+        "SHOT 2: Nhìn quanh quán\n"
     )
 
     assert proposal.scenes[0]["location_code"] == "loc_quan_ca_phe_poirot"

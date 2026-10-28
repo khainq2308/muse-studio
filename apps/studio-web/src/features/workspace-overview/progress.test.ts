@@ -245,7 +245,7 @@ describe("nextStepCopy", () => {
     );
     expect(nextStepCopy({ kind: "export_failed", module: "deliver" }).action).toBe("Mở stage Xuất");
     expect(nextStepCopy({ kind: "answer_question", module: "queue-monitor", count: 1 }).title).toBe(
-      "Trả lời 1 câu hỏi của provider",
+      "Trả lời 1 câu hỏi của nhà cung cấp",
     );
     expect(
       nextStepCopy({

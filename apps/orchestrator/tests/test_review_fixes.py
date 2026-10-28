@@ -27,17 +27,17 @@ def test_dispatch_lease_model_is_registered_with_metadata():
 @pytest.mark.asyncio
 async def test_artifact_verifier_rejects_mislabeled_or_undecodable_media(tmp_path):
     from muse_orchestrator.providers.base import ProviderFailure
-    from muse_orchestrator.services.generation_queue import _verify_downloaded_artifact
+    from muse_orchestrator.services.generation_queue import verify_downloaded_artifact
 
     bad_image = tmp_path / "bad.png"
     bad_image.write_bytes(b"<html>not an image</html>")
     with pytest.raises(ProviderFailure, match="image"):
-        await _verify_downloaded_artifact(str(bad_image), "image", "muse2api", "image/png")
+        await verify_downloaded_artifact(str(bad_image), "image", "muse2api", "image/png")
 
     bad_video = tmp_path / "bad.mp4"
     bad_video.write_bytes(b"\x00\x00\x00\x18ftypmp42not a decodable video")
     with pytest.raises(ProviderFailure):
-        await _verify_downloaded_artifact(str(bad_video), "video", "muse2api", "video/mp4")
+        await verify_downloaded_artifact(str(bad_video), "video", "muse2api", "video/mp4")
 
 def test_secret_redactor_descends_into_nested_mappings_lists_and_tuples():
     from muse_orchestrator.core.config import SecretRedactor

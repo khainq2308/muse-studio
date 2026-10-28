@@ -1,5 +1,5 @@
 {
-  "title": "Shot Board",
+  "title": "Shot",
   "batchLaunch": "Sinh media hàng loạt",
   "refresh": "Làm mới",
   "loading": "Đang tải danh sách shot...",
@@ -19,7 +19,7 @@
   "resources": {
     "shots": "danh sách shot",
     "takes": "danh sách take",
-    "connections": "kết nối provider",
+    "connections": "kết nối nhà cung cấp",
     "generationStatus": "trạng thái sinh media"
   },
   "actions": {
@@ -28,7 +28,7 @@
     "startGeneration": "bắt đầu sinh media",
     "launchBatch": "khởi tạo đợt sinh",
     "select": "chọn take",
-    "flag": "lưu cờ continuity",
+    "flag": "lưu cờ nối cảnh",
     "load": "tải danh sách take",
     "compare": "so sánh các take",
     "preview": "tải bản xem trước",
@@ -64,7 +64,8 @@
     "selectedFrame": "Frame cuối của take đã chọn – {{label}}",
     "sceneNumber": "Cảnh {{number}}",
     "skipToWorkspace": "Chuyển tới vùng làm việc",
-    "unsavedDraft": "Nháp chưa lưu"
+    "unsavedDraft": "Nháp chưa lưu",
+    "firstFrame": "Khung đầu của {{label}}"
   },
   "storyboard": {
     "noMatch": "Không có shot nào khớp bộ lọc này.",
@@ -78,7 +79,9 @@
     "emptyRunning": "Đang sinh…",
     "emptyBlockedRef": "Thiếu ảnh tham chiếu",
     "emptyBlockedFrame": "Chờ frame cuối · {{shot}}",
-    "emptyBlockedFrameGeneric": "Chờ frame cuối"
+    "emptyBlockedFrameGeneric": "Chờ frame cuối",
+    "firstFrame": "Khung đầu của {{label}}",
+    "hasFirstFrame": "Có khung đầu"
   },
   "frames": {
     "first": "Frame đầu",
@@ -109,26 +112,26 @@
     "nextShotNamed": "Shot sau: {{label}}",
     "predecessorOutOfOrder": "{{warning}}: {{previous}} là #{{previousIndex}}; shot này là #{{index}}.",
     "noPrompt": "Chưa có prompt hoàn chỉnh.",
-    "noProvider": "Chưa chọn provider",
+    "noProvider": "Chưa chọn nhà cung cấp",
     "generate": "Sinh take",
     "setUpGeneration": "Cài đặt sinh media",
     "sections": "Các mục của {{label}}",
     "tabs": {
       "prompt": "Prompt & lint",
       "details": "Chi tiết",
-      "continuity": "Continuity"
+      "continuity": "Nối cảnh"
     },
     "editShot": "Chỉnh sửa shot",
     "editShotNamed": "Chỉnh sửa {{label}}",
     "generationSummary": "{{model}} · {{connection}}",
     "noModel": "chưa có model",
-    "noConnectionReason": "Chọn một kết nối provider để sinh take.",
+    "noConnectionReason": "Chọn một kết nối nhà cung cấp để sinh take.",
     "noModelReason": "Nhập model ID để sinh take.",
     "requestInProgress": "Đang có một yêu cầu được xử lý.",
     "queueing": "Đang đưa vào hàng đợi sinh media..."
   },
   "continuity": {
-    "mode": "Continuity:",
+    "mode": "Nối cảnh:",
     "firstFrameFrom": "Frame đầu lấy từ",
     "lastFrameInto": "Frame cuối nối tiếp sang",
     "notChained": "Không nối frame",
@@ -156,7 +159,7 @@
     "generation": "Trạng thái sinh",
     "composition": "Bố cục",
     "dialogue": "Lời thoại",
-    "continuity": "Chế độ continuity",
+    "continuity": "Chế độ nối cảnh",
     "previousShot": "Shot trước",
     "nextShot": "Shot sau",
     "firstFrame": "Asset frame đầu",
@@ -170,7 +173,12 @@
     "promptHash": "Mã băm prompt",
     "negativePrompt": "Prompt phủ định",
     "promptLinter": "Prompt Linter",
-    "linterFor": "Prompt Linter cho {{label}}"
+    "linterFor": "Prompt Linter cho {{label}}",
+    "actionStart": "Bắt đầu hành động",
+    "actionEnd": "Kết thúc hành động",
+    "editActionBoundaries": "Sửa ranh giới hành động",
+    "editActionBoundariesFor": "Sửa ranh giới hành động của {{label}}",
+    "sentPrompt": "Prompt gửi đi ({{count}} ký tự) · negative · hash"
   },
   "takes": {
     "takeLabel": "Take {{number}}",
@@ -179,12 +187,12 @@
     "strip": "Các take",
     "heading": "Các take của {{label}}",
     "header": "Take",
-    "closeFormFirst": "Hãy đóng form continuity trước",
+    "closeFormFirst": "Hãy đóng form nối cảnh trước",
     "show": "Xem {{label}}",
     "compareToggle": "So sánh {{label}}",
     "selected": "Đã chọn",
     "selectedSuffix": " · đã chọn",
-    "flagged": "Đã gắn cờ continuity",
+    "flagged": "Đã gắn cờ nối cảnh",
     "created": "Thời điểm tạo",
     "model": "Model",
     "task": "Sinh bởi tác vụ",
@@ -198,11 +206,11 @@
     "selectNamed": "Chọn {{label}}",
     "isSelected": "Đã chọn {{label}}",
     "clearFlag": "Bỏ cờ",
-    "clearFlagNamed": "Bỏ cờ continuity của {{label}}",
-    "flag": "Gắn cờ continuity",
-    "flagNamed": "Gắn cờ continuity cho {{label}}",
+    "clearFlagNamed": "Bỏ cờ nối cảnh của {{label}}",
+    "flag": "Gắn cờ nối cảnh",
+    "flagNamed": "Gắn cờ nối cảnh cho {{label}}",
     "editFlag": "Sửa cờ",
-    "editFlagNamed": "Sửa cờ continuity của {{label}}",
+    "editFlagNamed": "Sửa cờ nối cảnh của {{label}}",
     "compareAB": "So sánh A/B",
     "refreshNamed": "Làm mới các take của {{label}}",
     "pair": "A: {{a}} · B: {{b}}",
@@ -217,7 +225,13 @@
     "info": "Thông tin take",
     "infoNamed": "Thông tin {{label}}",
     "previewNamed": "Xem trước {{label}}",
-    "hideNamed": "Ẩn {{label}}"
+    "hideNamed": "Ẩn {{label}}",
+    "play": "Phát",
+    "pause": "Tạm dừng",
+    "stop": "Dừng, về khung tĩnh",
+    "playNamed": "Phát {{label}}",
+    "pauseNamed": "Tạm dừng {{label}}",
+    "seek": "Tua {{label}}"
   },
   "selection": {
     "selected": "Đã chọn {{take}}.",
@@ -227,8 +241,8 @@
     "noDownstream": "Không có shot phía sau nào được trỏ lại."
   },
   "flagResult": {
-    "saved": "Đã lưu cờ continuity cho {{take}}.",
-    "cleared": "Đã bỏ cờ continuity của {{take}}.",
+    "saved": "Đã lưu cờ nối cảnh cho {{take}}.",
+    "cleared": "Đã bỏ cờ nối cảnh của {{take}}.",
     "regenQueued": "Đã đưa việc sinh lại vào hàng đợi với tác vụ",
     "followRegen": "Theo dõi việc sinh lại trong Hàng đợi sinh media"
   },
@@ -247,16 +261,16 @@
     "selecting": "Đang chọn..."
   },
   "flagForm": {
-    "title": "Gắn cờ continuity cho {{label}}",
-    "close": "Đóng form gắn cờ continuity của {{label}}",
+    "title": "Gắn cờ nối cảnh cho {{label}}",
+    "close": "Đóng form gắn cờ nối cảnh của {{label}}",
     "checkQueue": "Kiểm tra Hàng đợi sinh media",
     "refreshTakes": "Làm mới các take",
     "notes": "Ghi chú của đạo diễn",
-    "notesPlaceholder": "Điều gì làm hỏng continuity trong take này?",
-    "notesRequired": "Hãy mô tả vấn đề continuity trong ghi chú của đạo diễn.",
+    "notesPlaceholder": "Điều gì làm hỏng nối cảnh trong take này?",
+    "notesRequired": "Hãy mô tả vấn đề nối cảnh trong ghi chú của đạo diễn.",
     "regenerate": "Sinh lại shot này ngay",
     "regenerateHint": "Bắt đầu sinh video mới bằng kết nối và model trong Cài đặt sinh media.",
-    "submit": "Gắn cờ continuity",
+    "submit": "Gắn cờ nối cảnh",
     "submitRegen": "Gắn cờ và sinh lại",
     "confirmTitle": "Gắn cờ {{take}} và sinh lại {{shot}}?",
     "scopeVideo": "1 shot · video",
@@ -267,8 +281,8 @@
   "confirm": {
     "connection": "Kết nối:",
     "model": "Model:",
-    "mockCost": "Provider mock (không tốn chi phí provider)",
-    "liveCost": "Provider thật ({{provider}}): có thể tốn quota",
+    "mockCost": "Nhà cung cấp mock (không tốn chi phí nhà cung cấp)",
+    "liveCost": "Nhà cung cấp thật ({{provider}}): có thể tốn quota",
     "oneShot": "1 shot"
   },
   "taskTypes": {
@@ -278,7 +292,7 @@
   "generate": {
     "title": "Đưa yêu cầu sinh {{type}} cho {{shot}} vào hàng đợi?",
     "titleNew": "Bắt đầu tác vụ sinh {{type}} mới cho {{shot}}?",
-    "forceWarning": "Thao tác này luôn tạo tác vụ mới, kể cả khi một yêu cầu giống hệt đã chạy, và có thể tốn quota provider thêm lần nữa.",
+    "forceWarning": "Thao tác này luôn tạo tác vụ mới, kể cả khi một yêu cầu giống hệt đã chạy, và có thể tốn quota nhà cung cấp thêm lần nữa.",
     "dedupeNote": "Nếu đã có một yêu cầu giống hệt, máy chủ sẽ trả về tác vụ đó thay vì bắt đầu lượt sinh mới.",
     "confirm": "Xác nhận và đưa vào hàng đợi",
     "confirmNew": "Xác nhận tác vụ mới",
@@ -288,14 +302,16 @@
     "endedTask": "Tác vụ {{type}}",
     "seeLatest": "Xem lý do ở thẻ \"Lần sinh gần nhất\".",
     "noNewGeneration": "Không có lượt sinh mới nào được bắt đầu.",
-    "startNew": "Bắt đầu tác vụ mới"
+    "startNew": "Bắt đầu tác vụ mới",
+    "referencesViaFrame": "Ảnh tham chiếu đến video qua khung đầu của shot (gateway hiện không nhận ảnh tham chiếu trực tiếp).",
+    "referencesNoFrame": "Shot này chưa có khung đầu: video sẽ chỉ dựa vào mô tả chữ, nhân vật có thể không giống ảnh tham chiếu. Nên tạo khung đầu trước ở tab Prompt & lint."
   },
   "latestTask": {
     "title": "Lần sinh gần nhất",
     "on": "trên",
     "tries": "lần thử tự động {{attempt}}/{{max}}",
-    "awaiting": "Provider đang chờ phản hồi. Trả lời trong Hàng đợi sinh media để tiếp tục.",
-    "noErrorDetails": "Provider không báo chi tiết lỗi.",
+    "awaiting": "Nhà cung cấp đang chờ phản hồi. Trả lời trong Hàng đợi sinh media để tiếp tục.",
+    "noErrorDetails": "Nhà cung cấp không báo chi tiết lỗi.",
     "permanent": "Backend đánh dấu lỗi này là vĩnh viễn: thử lại mà không thay đổi gì nhiều khả năng sẽ lỗi tiếp. Hãy kiểm tra shot hoặc cài đặt sinh media trước.",
     "dedupeHint": "Khi shot, model và kết nối không đổi, Sinh take sẽ trả lại chính tác vụ này. Bắt đầu tác vụ mới luôn tạo tác vụ mới với cài đặt sinh media hiện tại.",
     "startNew": "Bắt đầu tác vụ mới"
@@ -310,14 +326,14 @@
   "setup": {
     "region": "Cài đặt sinh media",
     "generatingWith": "Đang sinh bằng",
-    "mockCost": "mock, không tốn chi phí provider",
+    "mockCost": "mock, không tốn chi phí nhà cung cấp",
     "liveCost": "live, có thể tốn quota",
     "video": "Video",
     "image": "Ảnh",
-    "loadingConnections": "Đang tải kết nối provider...",
-    "errorConnections": "Không thể tải kết nối provider. Mở cài đặt để thử lại.",
-    "noEnabledConnections": "Chưa có kết nối provider nào được bật: thêm hoặc bật kết nối tại trang Kết nối.",
-    "noConnection": "Chưa cài đặt sinh media: chọn một kết nối provider để sinh các shot.",
+    "loadingConnections": "Đang tải kết nối nhà cung cấp...",
+    "errorConnections": "Không thể tải kết nối nhà cung cấp. Mở cài đặt để thử lại.",
+    "noEnabledConnections": "Chưa có kết nối nhà cung cấp nào được bật: thêm hoặc bật kết nối tại trang Kết nối.",
+    "noConnection": "Chưa cài đặt sinh media: chọn một kết nối nhà cung cấp để sinh các shot.",
     "noModel": "Chưa cài đặt sinh media: nhập model ID để sinh các shot.",
     "done": "Xong",
     "change": "Thay đổi",
@@ -328,13 +344,13 @@
   "settings": {
     "title": "Cài đặt sinh media",
     "description": "Dùng khi bạn đưa một shot vào hàng đợi hoặc khởi chạy hàng loạt. Mỗi lần khởi chạy đều cần xác nhận.",
-    "emptyTitle": "Chưa có kết nối provider nào được bật",
-    "emptyDescription": "Thêm hoặc bật một kết nối provider trước khi sinh shot.",
+    "emptyTitle": "Chưa có kết nối nhà cung cấp nào được bật",
+    "emptyDescription": "Thêm hoặc bật một kết nối nhà cung cấp trước khi sinh shot.",
     "connection": "Kết nối",
     "selectConnection": "Chọn một kết nối",
     "mock": "mock",
-    "mockCost": "Provider mock: không tốn chi phí provider.",
-    "liveCost": "Provider thật ({{provider}}): việc sinh có thể tốn quota.",
+    "mockCost": "Nhà cung cấp mock: không tốn chi phí nhà cung cấp.",
+    "liveCost": "Nhà cung cấp thật ({{provider}}): việc sinh có thể tốn quota.",
     "health": "Tình trạng: {{state}}.",
     "output": "Đầu ra khi sinh một shot",
     "batchVideoOnly": "Sinh hàng loạt luôn xuất video.",
@@ -352,7 +368,7 @@
     "sceneOption": "Scene {{scene}} ({{count}})",
     "runAll": "Chạy tất cả, bất kể có thay đổi hay không",
     "runAllHint": "Render lại cả những shot có take đã chọn khớp với prompt hiện tại.",
-    "noConnection": "Chọn một kết nối provider trong Cài đặt sinh media để khởi chạy hàng loạt.",
+    "noConnection": "Chọn một kết nối nhà cung cấp trong Cài đặt sinh media để khởi chạy hàng loạt.",
     "notVideo": "Sinh hàng loạt chỉ xuất video. Hãy chuyển đầu ra sang Video và chọn một model video.",
     "noModel": "Nhập model ID trong Cài đặt sinh media.",
     "noShots": "Không có shot nào trong phạm vi này.",
@@ -364,14 +380,14 @@
     "scopeAll": "tất cả shot trong dự án",
     "runAllNote": "Toàn bộ {{count}} shot trong phạm vi sẽ được render lại, kể cả shot không thay đổi.",
     "skipNote": "Các shot không thay đổi kể từ take đã chọn sẽ được bỏ qua.",
-    "acknowledge": "Tôi hiểu rằng toàn bộ {{count}} shot sẽ được chạy lại và các take mới có thể tốn quota provider.",
+    "acknowledge": "Tôi hiểu rằng toàn bộ {{count}} shot sẽ được chạy lại và các take mới có thể tốn quota nhà cung cấp.",
     "confirm": "Xác nhận khởi chạy",
     "keepEditing": "Tiếp tục chỉnh sửa"
   },
   "batchResult": {
     "region": "Kết quả sinh hàng loạt",
     "summary": "Đợt {{id}}: {{queued}} vào hàng đợi, {{skipped}} bỏ qua, {{blocked}} bị chặn trên tổng {{count}} shot.",
-    "frameChainWarning": "Không đảm bảo continuity nối frame",
+    "frameChainWarning": "Không đảm bảo nối khung liền mạch",
     "affected": "Các shot bị ảnh hưởng",
     "blockedShots": "Shot bị chặn",
     "skipped": "Bỏ qua (không thay đổi hoặc đã có tác vụ xử lý):",
@@ -391,17 +407,26 @@
     "cameraMotion": "Chuyển động máy quay",
     "approval": "Duyệt",
     "composition": "Bố cục",
-    "continuityMode": "Chế độ continuity",
+    "continuityMode": "Chế độ nối cảnh",
     "previousShot": "Shot trước (cùng scene)",
     "noPrevious": "Không có shot trước",
     "notInScene": "{{id}} (không thuộc scene này)",
     "predecessorWarning": "{{warning}} ({{previous}} là #{{previousIndex}}; shot này là #{{index}}). Bạn vẫn có thể lưu.",
-    "continuityClears": "Đổi chế độ continuity hoặc shot trước sẽ xóa asset frame đầu của shot này.",
+    "continuityClears": "Đổi chế độ nối cảnh hoặc shot trước sẽ xóa asset frame đầu của shot này.",
     "save": "Lưu shot",
     "reviewRegion": "Kết quả lưu shot",
     "saved": "Đã lưu shot. Duyệt: {{approval}} · Sinh: {{generation}}",
     "emptyPrompt": "Trình tổng hợp trả về prompt rỗng.",
-    "linterAfterSave": "Prompt Linter sau khi lưu"
+    "linterAfterSave": "Prompt Linter sau khi lưu",
+    "actionStart": "Bắt đầu hành động",
+    "actionEnd": "Kết thúc hành động",
+    "previousActionEnd": "{{label}} kết thúc ở: {{value}}",
+    "boundaryHint": "Mô tả khung hình lúc shot bắt đầu và lúc kết thúc để các shot nối tiếp nhau mạch lạc. Nội dung cụ thể được đưa vào prompt; để trống thì bỏ qua.",
+    "subjects": "Nhân vật trong shot",
+    "noCharacters": "Story Bible chưa có nhân vật nào.",
+    "subjectsHint": "Bấm để thêm hoặc bỏ. Nhân vật được khoá ngoại hình trong prompt và lấy ảnh tham chiếu cho khung đầu.",
+    "audioNotes": "Âm thanh trong shot",
+    "negative": "Negative prompt riêng của shot"
   },
   "states": {
     "approval": {
@@ -440,7 +465,12 @@
     "cameraMotionNotBlank": "Chuyển động máy quay không được để trống.",
     "cameraMotionMaxChars": "Chuyển động máy quay tối đa {{max}} ký tự.",
     "compositionNotBlank": "Bố cục không được để trống.",
-    "compositionMaxChars": "Bố cục tối đa {{max}} ký tự."
+    "compositionMaxChars": "Bố cục tối đa {{max}} ký tự.",
+    "actionStartMaxChars": "Bắt đầu hành động tối đa {{max}} ký tự.",
+    "actionEndMaxChars": "Kết thúc hành động tối đa {{max}} ký tự.",
+    "subjectsMax": "Tối đa {{max}} nhân vật.",
+    "audioNotesMaxChars": "Tối đa {{max}} ký tự.",
+    "negativeMaxChars": "Tối đa {{max}} ký tự."
   },
   "errors": {
     "unknownError": "lỗi không xác định",
@@ -451,7 +481,7 @@
     "batchFailed": "Đợt sinh chưa được khởi tạo: {{message}}",
     "batchDispatchUnavailable": "Đợt sinh{{batch}} đã được lưu nhưng một số tác vụ chưa thể lên lịch: {{message}}",
     "takeSelectFailed": "Chưa chọn được take: {{message}}",
-    "takeFlagFailed": "Chưa lưu được cờ continuity: {{message}}",
+    "takeFlagFailed": "Chưa lưu được cờ nối cảnh: {{message}}",
     "loadTakesFailed": "Không thể tải danh sách take: {{message}}",
     "compareTakesFailed": "Không thể so sánh các take: {{message}}",
     "previewTakeFailed": "Không thể tải bản xem trước: {{message}}",
@@ -459,8 +489,8 @@
     "flagTargetMissing": "không tìm thấy shot, take hoặc kết nối ({{message}})",
     "takeTargetMissing": "không tìm thấy shot hoặc take ({{message}})",
     "refreshAndRetry": "{{reason}}. Hãy làm mới và thử lại.",
-    "flagOutcomeUnknown": "Kết quả chưa xác định: cờ continuity và tác vụ sinh lại có thể đã được tạo. Hãy kiểm tra Hàng đợi sinh media và làm mới danh sách take trước khi thử lại, nếu không có thể bắt đầu thêm một lượt sinh nữa.",
-    "flagRefusedRegen": "Yêu cầu sinh lại bị từ chối: {{message}}. Cờ continuity có thể đã được lưu; hãy làm mới danh sách take để kiểm tra trước khi thử lại.",
+    "flagOutcomeUnknown": "Kết quả chưa xác định: cờ nối cảnh và tác vụ sinh lại có thể đã được tạo. Hãy kiểm tra Hàng đợi sinh media và làm mới danh sách take trước khi thử lại, nếu không có thể bắt đầu thêm một lượt sinh nữa.",
+    "flagRefusedRegen": "Yêu cầu sinh lại bị từ chối: {{message}}. Cờ nối cảnh có thể đã được lưu; hãy làm mới danh sách take để kiểm tra trước khi thử lại.",
     "shotNotFound": "Shot này không còn tồn tại trong dự án. Hãy làm mới danh sách shot.",
     "retryFailedFailed": "Không thể thử lại các shot lỗi: {{message}}",
     "retryPreconditionFailed": "Chưa có tác vụ nào được tạo vì một số shot không thể đưa vào hàng đợi:",
@@ -482,7 +512,8 @@
       "duration": "Thời lượng shot. Đổi trong trình chỉnh sửa shot (thẻ Chi tiết).",
       "aspect": "Định dạng đầu ra, đặt trong cài đặt dự án.",
       "firstFrame": "Nguồn của khung hình đầu tiên của shot này."
-    }
+    },
+    "firstFrameSet": "Frame đầu: ảnh đã đặt"
   },
   "studio": {
     "scene": "Cảnh {{number}}",
@@ -498,7 +529,8 @@
     "intoShot": "nối sang {{shot}}",
     "notChained": "không nối",
     "prompt": "Prompt",
-    "shotNumber": "Shot {{number}}"
+    "shotNumber": "Shot {{number}}",
+    "firstFrameSet": "ảnh khung đầu đã đặt"
   },
   "board": {
     "eyebrow": "Storyboard · {{count}} shot · {{seconds}}",
@@ -558,7 +590,7 @@
     "modelNote": "áp dụng cho mọi shot thử lại, thay cho mô hình của lần sinh trước.",
     "notVideo": "Thử lại shot lỗi chỉ xuất video. Hãy chuyển đầu ra sang Video trong Cài đặt sinh media.",
     "noModel": "Nhập model ID trong Cài đặt sinh media trước khi thử lại.",
-    "quota": "Mỗi shot thử lại tạo một tác vụ mới và có thể tốn quota của provider. Các shot đã sinh thành công không bị ảnh hưởng.",
+    "quota": "Mỗi shot thử lại tạo một tác vụ mới và có thể tốn quota của nhà cung cấp. Các shot đã sinh thành công không bị ảnh hưởng.",
     "noConnection": "Hãy chọn một kết nối trong Cài đặt sinh media trước khi thử lại.",
     "confirm": "Xác nhận và thử lại",
     "cancel": "Hủy",
@@ -571,5 +603,58 @@
     "notRetried_other": "{{count}} shot lỗi không được thử lại.",
     "refusedShots": "Shot bị từ chối",
     "resultTitle": "Kết quả thử lại"
+  },
+  "firstFrame": {
+    "generate": "Tạo khung đầu",
+    "regenerate": "Tạo lại khung đầu",
+    "title": "Tạo ảnh khung đầu cho “{{title}}”",
+    "summary": "Model ảnh vẽ khung mở đầu của shot từ cỡ cảnh, bố cục, khung đầu, cùng ảnh tham chiếu của nhân vật, bối cảnh và đạo cụ trong Story Bible (tối đa 4). Video tiếp theo của shot sẽ bắt đầu từ ảnh này; muse.ai có thể dùng nó như tham chiếu thay vì khớp từng điểm ảnh.",
+    "replaces": "Ảnh khung đầu hiện tại của shot sẽ được thay bằng ảnh mới.",
+    "chained": "Shot nối khung lấy khung đầu từ khung cuối của shot trước.",
+    "action": "tạo ảnh khung đầu"
+  },
+  "firstFrameBatch": {
+    "open": "Tạo khung đầu",
+    "title": "Tạo ảnh khung đầu hàng loạt",
+    "intro": "Model ảnh vẽ khung mở đầu của từng shot từ cỡ cảnh, bố cục, khung đầu và ảnh tham chiếu trong Story Bible. Worker vẽ lần lượt từng ảnh vì gateway dùng chung một tài khoản; video tiếp theo của mỗi shot sẽ bắt đầu từ ảnh của nó.",
+    "countMissing_one": "{{count}} shot chưa có khung đầu sẽ được tạo.",
+    "countMissing_other": "{{count}} shot chưa có khung đầu sẽ được tạo.",
+    "countWithFrame_one": "{{count}} shot đã có khung đầu (bỏ qua).",
+    "countWithFrame_other": "{{count}} shot đã có khung đầu (bỏ qua).",
+    "countChained_one": "{{count}} shot nối khung lấy khung đầu từ shot trước (bỏ qua).",
+    "countChained_other": "{{count}} shot nối khung lấy khung đầu từ shot trước (bỏ qua).",
+    "regenerateExisting": "Tạo lại cả {{count}} shot đã có khung đầu",
+    "connection": "Kết nối",
+    "model": "Model ảnh",
+    "noConnection": "Cần một kết nối muse2api đang bật để tạo ảnh.",
+    "cost_one": "Sẽ tạo {{count}} ảnh trên nhà cung cấp thật (muse2api), tốn {{count}} lượt ảnh, khoảng {{count}} phút.",
+    "cost_other": "Sẽ tạo {{count}} ảnh trên nhà cung cấp thật (muse2api), tốn {{count}} lượt ảnh, khoảng {{count}} phút.",
+    "start_one": "Tạo {{count}} ảnh khung đầu",
+    "start_other": "Tạo {{count}} ảnh khung đầu",
+    "action": "tạo ảnh khung đầu hàng loạt",
+    "progress": "Đã xong {{done}}/{{total}} ảnh · {{failed}} lỗi",
+    "skipped": "Bỏ qua: {{chained}} shot nối khung, {{withFrame}} shot đã có khung đầu, {{running}} shot đang có lượt tạo ảnh.",
+    "stale_one": "{{count}} ảnh không còn được worker báo tiến độ. Kiểm tra worker rồi tạo lại.",
+    "stale_other": "{{count}} ảnh không còn được worker báo tiến độ. Kiểm tra worker rồi tạo lại.",
+    "pollFailed": "Không tải được tiến độ.",
+    "refresh": "Làm mới",
+    "newBatch": "Tạo loạt mới",
+    "retryFailed_one": "Thử lại {{count}} ảnh lỗi",
+    "retryFailed_other": "Thử lại {{count}} ảnh lỗi",
+    "nothingToDo": "Không còn shot nào cần tạo khung đầu ({{count}} shot được bỏ qua).",
+    "dockProgress": "Đang tạo khung đầu {{done}}/{{total}}",
+    "dockPending_one": "Đang tạo khung đầu · còn {{count}} ảnh",
+    "dockPending_other": "Đang tạo khung đầu · còn {{count}} ảnh",
+    "declined": "model ảnh hỏi lại thay vì vẽ",
+    "answered": "đã gửi lại, xem tiến độ ở thanh dưới.",
+    "asking": "model ảnh đang hỏi bạn, loạt ảnh chờ câu trả lời",
+    "dockAsking_one": "Model ảnh đang hỏi bạn",
+    "dockAsking_other": "Model ảnh đang hỏi bạn ({{count}})",
+    "retrying": "muse.ai đã hỏi lại một lần; Studio tự gửi lại trong cuộc hội thoại mới (chưa cần bạn trả lời)"
+  },
+  "framePending": {
+    "running": "Đang vẽ khung đầu…",
+    "queued": "Đang chờ vẽ",
+    "asking": "Đang hỏi bạn"
   }
 }

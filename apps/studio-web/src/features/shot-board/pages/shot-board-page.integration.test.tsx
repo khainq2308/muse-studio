@@ -224,7 +224,7 @@ describe("ShotBoardPage", () => {
     await user.type(duration, "9");
 
     await user.click(screen.getByRole("tab", { name: /^Prompt & lint/ }));
-    await user.click(screen.getByRole("tab", { name: "Continuity" }));
+    await user.click(screen.getByRole("tab", { name: "Nối cảnh" }));
     expect(
       within(screen.getByTestId("shot-edit-panel-shot-1")).getByLabelText("Thời lượng (giây)"),
     ).toHaveValue(9);
@@ -297,6 +297,97 @@ describe("ShotBoardPage", () => {
     });
   });
 
+  it("opens the editor on the action boundaries from a handoff warning and shows the new prompt", async () => {
+    const user = userEvent.setup();
+    const handoffWarning = {
+      code: "ACTION_HANDOFF_UNSPECIFIED",
+      severity: "warning" as const,
+      message: "The adjacent shots use a generic or empty action handoff.",
+      field: "action_start",
+    };
+    let current = makeShot({
+      id: "shot-2",
+      sequence_index: 2,
+      title: "Chase",
+      action_start: "in position",
+      action_end: "completes motion",
+      prompt_final: "Action: Hero runs",
+      lint_report: [handoffWarning],
+    });
+    let patchCount = 0;
+    const requests = stubApi(({ method, pathname, body }) => {
+      if (pathname === "/api/v1/projects/project-1/shots") {
+        return { status: 200, body: [shots[0], current] };
+      }
+      if (pathname === "/api/v1/connections") return { status: 200, body: [] };
+      if (method === "PATCH" && pathname === "/api/v1/projects/project-1/shots/shot-2") {
+        patchCount += 1;
+        if (patchCount === 1) {
+          return {
+            status: 422,
+            body: {
+              detail: [
+                {
+                  type: "string_too_long",
+                  loc: ["body", "action_end"],
+                  msg: "String should have at most 10000 characters",
+                },
+              ],
+              category: "validation",
+              retryable: false,
+            },
+          };
+        }
+        const update = body as { action_start: string; action_end: string };
+        const prompt = `Action: Hero runs. Starts: ${update.action_start}. Ends: ${update.action_end}.`;
+        current = { ...current, ...update, prompt_final: prompt, lint_report: [] };
+        return {
+          status: 200,
+          body: makeReview({ id: "shot-2", prompt_final: prompt, lint_report: [] }),
+        };
+      }
+      return undefined;
+    });
+    mount({ shot: "shot-2", tab: "prompt" });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Sửa ranh giới hành động của Shot 2 · Chase" }),
+    );
+    const panel = await screen.findByTestId("shot-edit-panel-shot-2");
+    const start = within(panel).getByLabelText("Bắt đầu hành động");
+    await waitFor(() => expect(start).toHaveFocus());
+    expect(start).toHaveValue("in position");
+    await user.clear(start);
+    await user.type(start, "Hero bursts through the door");
+    const end = within(panel).getByLabelText("Kết thúc hành động");
+    await user.clear(end);
+    await user.type(end, "Hero skids to a stop");
+    await user.click(within(panel).getByRole("button", { name: "Lưu shot" }));
+
+    expect(
+      await within(panel).findByText("String should have at most 10000 characters"),
+    ).toBeInTheDocument();
+    expect(end).toHaveAttribute("aria-invalid", "true");
+
+    await user.click(within(panel).getByRole("button", { name: "Lưu shot" }));
+    const patchBodies = () =>
+      requests.filter((request) => request.method === "PATCH").map((request) => request.body);
+    await waitFor(() => expect(patchBodies()).toHaveLength(2));
+    expect(patchBodies()).toEqual([
+      { action_start: "Hero bursts through the door", action_end: "Hero skids to a stop" },
+      { action_start: "Hero bursts through the door", action_end: "Hero skids to a stop" },
+    ]);
+    // The Prompt tab reads the refetched shot, so it shows the recompiled prompt.
+    await waitFor(() =>
+      expect(screen.getByTestId("shot-prompt-final")).toHaveTextContent(
+        "Starts: Hero bursts through the door. Ends: Hero skids to a stop.",
+      ),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Sửa ranh giới hành động của Shot 2 · Chase" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("confirms and enqueues one shot, reporting a deduplicated request honestly", async () => {
     const user = userEvent.setup();
     const base = boardHandler();
@@ -327,7 +418,7 @@ describe("ShotBoardPage", () => {
     await user.selectOptions(setup.getByLabelText("Kết nối"), "conn-mock");
     expect(setup.getByLabelText("Model")).toHaveValue("muse-video-mock-v1");
     expect(setup.getByTestId("connection-cost-label")).toHaveTextContent(
-      "Provider mock: không tốn chi phí provider.",
+      "Nhà cung cấp mock: không tốn chi phí nhà cung cấp.",
     );
     await closeGenerationSetup(user);
     expect(generate).toBeEnabled();
@@ -339,7 +430,7 @@ describe("ShotBoardPage", () => {
     expect(dialog).toHaveTextContent(
       "Đưa yêu cầu sinh video cho Shot 1 · Hero enters vào hàng đợi?",
     );
-    expect(dialog).toHaveTextContent("Provider mock (không tốn chi phí provider)");
+    expect(dialog).toHaveTextContent("Nhà cung cấp mock (không tốn chi phí nhà cung cấp)");
     await user.click(within(dialog).getByRole("button", { name: "Xác nhận và đưa vào hàng đợi" }));
 
     const result = await within(workspace).findByTestId("shot-enqueue-result");
@@ -616,7 +707,7 @@ describe("ShotBoardPage workspace navigation", () => {
     const details = await screen.findByRole("tab", { name: "Chi tiết" });
     details.focus();
     await user.keyboard("{ArrowRight}");
-    const continuity = screen.getByRole("tab", { name: "Continuity" });
+    const continuity = screen.getByRole("tab", { name: "Nối cảnh" });
     expect(continuity).toHaveFocus();
     expect(continuity).toHaveAttribute("aria-selected", "true");
     expect(onNavigate).toHaveBeenLastCalledWith(
@@ -834,10 +925,10 @@ describe("ShotBoardPage workspace navigation", () => {
     await user.click(open);
     const dialog = await screen.findByRole("alertdialog", { name: "Thử lại 2 shot lỗi?" });
     expect(dialog).toHaveTextContent("Live gateway");
-    expect(dialog).toHaveTextContent("Provider thật (muse2api)");
+    expect(dialog).toHaveTextContent("Nhà cung cấp thật (muse2api)");
     expect(within(dialog).getByTestId("retry-failed-model")).toHaveTextContent("veo-3");
     expect(within(dialog).getByTestId("retry-failed-quota")).toHaveTextContent(
-      "có thể tốn quota của provider",
+      "có thể tốn quota của nhà cung cấp",
     );
     // Cancelling sends nothing.
     await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
@@ -959,7 +1050,7 @@ describe("ShotBoardPage generation setup and queue status", () => {
     expect(screen.getByRole("dialog", { name: "Cấu hình sinh take" })).toBeInTheDocument();
     expect(setup.getByLabelText("Kết nối")).toHaveValue("conn-mock");
     expect(setup.getByTestId("connection-cost-label")).toHaveTextContent(
-      "Provider mock: không tốn chi phí provider.",
+      "Nhà cung cấp mock: không tốn chi phí nhà cung cấp.",
     );
     // A choice made by the user survives leaving and re-entering the module.
     await user.selectOptions(setup.getByLabelText("Đầu ra khi sinh một shot"), "image");
@@ -1016,7 +1107,7 @@ describe("ShotBoardPage generation setup and queue status", () => {
     );
     expect(waiting).toHaveTextContent("Chờ phản hồi");
     expect(waiting).toHaveTextContent(
-      "Provider đang chờ phản hồi. Trả lời trong Hàng đợi sinh media để tiếp tục.",
+      "Nhà cung cấp đang chờ phản hồi. Trả lời trong Hàng đợi sinh media để tiếp tục.",
     );
 
     await user.click(screen.getByTestId("shot-card-shot-3"));
@@ -1233,7 +1324,7 @@ describe("ShotBoardPage generation setup and queue status", () => {
     );
     mount();
 
-    await screen.findByText("Chọn một kết nối provider để sinh take.");
+    await screen.findByText("Chọn một kết nối nhà cung cấp để sinh take.");
     const shortcuts = screen.getAllByRole("button", { name: "Cài đặt sinh media" });
     // The last one sits next to the disabled Generate button.
     await user.click(shortcuts[shortcuts.length - 1]!);

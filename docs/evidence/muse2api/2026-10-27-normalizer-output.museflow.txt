@@ -1,0 +1,269 @@
+MUSEFLOW 2
+
+[STYLE]
+Chất liệu: 2D Japanese cinematic detective anime, cel-shading
+Chỉ đạo hình ảnh: clean linework, clear expressions, stable character proportions; precise camera rhythm, no excessive zoom; no text, subtitles or watermark; cold lightning contrasted against warm lamplight; mechanism reconstructions shown as simple, clear anime diagrams
+Bảng màu: navy, dark violet, rain gray at night; warm yellow and desk-lamp green interiors
+Khung hình: 16:9, 24fps
+Âm thanh trong video: có
+Giọng dẫn: calm adult narrator, clear voice, Vietnamese
+
+[CHAR]
+CONAN_EDOGAWA: Conan Edogawa
+Ngoại hình: small 7-year-old boy, spiky black hair, blue eyes, large black-rimmed glasses
+Trang phục: red bow tie, navy blazer, white shirt, gray shorts, red sneakers with white trim, silver watch on the left wrist
+Diễn xuất: observant, calm, restrained expressions
+Giọng: young boy, clear and composed, Vietnamese
+KOGORO_MORI: Kogoro Mori
+Ngoại hình: tall lean middle-aged detective, short slicked-back black hair, slightly messy, neat mustache
+Trang phục: light gray suit, white shirt, dark navy tie, black leather shoes
+Diễn xuất: overconfident, easily flustered; after being tranquilized sits motionless with eyes closed
+Giọng: middle-aged man, loud and overconfident, Vietnamese
+RAN_MORI: Ran Mori
+Ngoại hình: slender 17-year-old girl, long black hair with a pointed bang on the right of her forehead, dark violet eyes
+Trang phục: pastel pink hoodie, dark blue jeans, white sneakers
+Diễn xuất: brave, caring toward others
+Giọng: teenage girl, warm and caring, Vietnamese
+KENJI_YAMADA: Kenji Yamada
+Ngoại hình: 55-year-old butler, slightly hunched, graying hair parted to the side, long wrinkled face; red pressure marks on the right index and middle fingers from pulling a nylon line
+Trang phục: black vest, white shirt, black trousers
+Diễn xuất: always tries to hide his right hand
+Giọng: older man, calm and formal, Vietnamese
+YUKA_KOBAYASHI: Yuka Kobayashi
+Ngoại hình: petite 26-year-old woman, chestnut-brown bob, light brown eyes
+Trang phục: beige knit dress, moss-green cardigan, white lace handkerchief
+Diễn xuất: anxious but sincere
+Giọng: young woman, soft and anxious, Vietnamese
+DAIKI: Daiki
+Ngoại hình: clock collector about 60 years old, neatly combed silver hair
+Trang phục: black suit, white shirt, dark red tie
+Diễn xuất: drugged and unconscious, still breathing and receiving treatment, no fatal injuries
+INSPECTOR_MEGURE: Inspector Megure
+Ngoại hình: stocky middle-aged police inspector, serious expression
+Trang phục: tan-brown hat, tan-brown trench coat, white shirt
+Giọng: middle-aged man, stern and authoritative, Vietnamese
+
+[SET]
+BIET_THU_EXTERIOR: Manor exterior
+Bố cục: two-story Western gray stone manor with a steep black roof; clock tower at the LEFT corner; pine forest behind; gothic iron gate in front
+Ánh sáng: stormy night gradually clearing to post-rain dawn
+PHONG_KHACH_MAIN: Manor living room
+Bố cục: first-floor living room, wooden floor, red Persian rug; fireplace on the RIGHT wall; brown leather sofa in the center; oil painting and antique clocks on the back wall; rotary telephone on a shelf beside the staircase on the LEFT
+Ánh sáng: warm fireplace and lamp light, cold blue light from rain-streaked windows
+HANH_LANG_TANG_2: Upstairs hallway
+Bố cục: dark wooden hallway, burgundy-red wallpaper; library door at the far end of the hallway
+Ánh sáng: dim warm yellow wall sconces
+THU_VIEN_CLOSED_ROOM: Library closed room
+Bố cục: rectangular library, tall wooden bookshelves; large oak desk slightly LEFT of center with a green-shaded desk lamp; wooden door opening inward on the SOUTH wall; multi-pane window with a brass latch on the NORTH wall, locked from inside and not an escape route; stone fireplace and chimney in the NORTHEAST corner; sliding bolt on the inside of the door, initially unengaged, with a thin nylon line tied to it and routed through the gap under the door
+Ánh sáng: warm green desk-lamp light, cold blue light from the rain-streaked window
+
+[PROP]
+PENDULUM_CLOCK: large antique pendulum clock with a visible swinging pendulum
+NYLON_LINE: very thin, nearly transparent nylon fishing line
+SLIDING_BOLT: interior sliding door bolt with a pull loop
+CLOCKWORK_RELEASE: concealed clockwork release mechanism with a small counterweight hidden inside a clock case
+LACE_HANDKERCHIEF: white lace handkerchief with a small soot smudge
+
+[NEGATIVE]
+bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door or window positions, abnormally thick nylon line, unclear physical mechanism, jerky motion or flicker, unwanted camera shake, 3D CGI, live-action, garbled text, subtitles, logo, watermark
+
+[VIDEO SUFFIX]
+Sharp 2D cinematic anime, consistent cel-shading, natural motion with inertia; preserve exact faces, hair, costumes, anatomical proportions, prop positions, lighting direction and end state; the camera performs only the described movement, with no added actions or characters.
+
+CẢNH 1 (0:00–0:10): Người quản gia mở cửa
+Bối cảnh: PHONG_KHACH_MAIN | night, storm outside, warm interior
+Tóm tắt: Kenji cho biết Daiki đang làm việc trong thư viện.
+
+SHOT 1.1 (5s): Kenji chào khách
+Nhân vật: KENJI_YAMADA, KOGORO_MORI, RAN_MORI, CONAN_EDOGAWA
+Trang phục: KOGORO_MORI=light gray suit damp from the rain; RAN_MORI=pastel pink hoodie damp from the rain; CONAN_EDOGAWA=navy blazer damp from the rain
+Cỡ cảnh: medium_wide
+Góc máy: eye_level
+Chuyển động máy: static
+Bố cục: Kenji frame left beside the brown leather sofa bowing to Mori, Ran and Conan frame right; fireplace on the RIGHT wall behind them
+Khung đầu: Kenji bows beside the sofa to Mori, Ran and Conan, fireplace glowing behind
+Khung cuối: Kenji stands upright, gesturing politely toward the interior
+Hành động: 0–2s Kenji bows deeply; 2–5s he straightens and calmly explains where the master is
+Thoại: 1.0s KENJI_YAMADA (lịch sự): "Ông chủ Daiki đang ở thư viện trên lầu ạ."
+Âm thanh: crackling fireplace, ticking clocks, rain on the windows, rustling wet coats
+Nối khung: cắt
+
+SHOT 1.2 (5s): Conan chú ý đồng hồ quả lắc
+Nhân vật: KENJI_YAMADA, KOGORO_MORI, RAN_MORI, CONAN_EDOGAWA
+Trang phục: KOGORO_MORI=light gray suit damp from the rain; RAN_MORI=pastel pink hoodie damp from the rain; CONAN_EDOGAWA=navy blazer damp from the rain
+Đạo cụ: PENDULUM_CLOCK
+Cỡ cảnh: medium_wide
+Góc máy: eye_level
+Chuyển động máy: pan right, slow
+Bố cục: Mori frame left wiping his shoulder, Kenji mid-frame turning toward the staircase on the LEFT, Conan frame right looking up at the antique clocks on the back wall
+Khung đầu: Mori wipes rain from his shoulder and looks toward Kenji
+Khung cuối: Conan looks up at the large pendulum clock, studying its moving pendulum
+Hành động: 0–2s Mori wipes rain from his shoulder and asks about the master; 2–3s Kenji turns and gestures toward the staircase; 3–5s the pan settles on Conan looking up at the pendulum clock
+Thoại: 0.3s KOGORO_MORI: "Chủ nhà đâu rồi?"
+Âm thanh: crackling fireplace, ticking clocks, rain on the windows, rustling wet coats
+Negative: Conan holding any prop that has not appeared yet, fireplace in a changed position
+Nối khung: cắt
+
+CẢNH 2 (0:10–0:20): Giả thuyết của Mori
+Bối cảnh: THU_VIEN_CLOSED_ROOM | night, storm outside, warm desk-lamp light
+Tóm tắt: Mori nghi ngờ hung thủ đã trốn qua cửa sổ, nhưng Conan chưa tin vào giả thuyết ấy.
+
+SHOT 2.1 (5s): Mori chỉ về cửa sổ
+Nhân vật: KOGORO_MORI, CONAN_EDOGAWA
+Cỡ cảnh: medium
+Góc máy: eye_level
+Chuyển động máy: static
+Bố cục: Mori frame left with hands on hips pointing toward the closed window on the NORTH wall; Conan frame right watching skeptically
+Khung đầu: Mori stands with hands on hips, pointing at the tightly closed window
+Khung cuối: Mori holds his confident pointing pose toward the window
+Hành động: 0–5s Mori confidently states his escape theory while gesturing at the window; Conan watches without agreeing
+Thoại: 0.5s KOGORO_MORI (tự tin): "Hung thủ chắc chắn đã trốn qua cửa sổ này!"
+Âm thanh: Mori speaking loudly, wind whistling outside the glass
+Nhạc: light comedic touch, then settling down
+Negative: window opening, footprints outside the window
+Nối khung: cắt
+
+SHOT 2.2 (5s): Conan kiểm tra chốt cửa sổ
+Nhân vật: KOGORO_MORI, CONAN_EDOGAWA
+Cỡ cảnh: medium
+Góc máy: eye_level
+Chuyển động máy: pan right, slow
+Bố cục: the pan moves from Mori frame left to the locked window on the NORTH wall frame right, Conan stepping in beside it
+Khung đầu: Mori walks toward the window, still confident
+Khung cuối: Conan stands beside the window, looking seriously at the brass latch, his hand near it
+Hành động: 0–2s Mori steps toward the window; 2–5s Conan silently steps into frame and inspects the brass latch, finding it locked from inside
+Âm thanh: wind whistling outside the glass, rain on the window
+Nhạc: music settles into quiet tension
+Negative: window opening, footprints outside the window
+Nối khung: cắt
+
+CẢNH 3 (0:20–0:30): Vết hằn trên tay Kenji
+Bối cảnh: HANH_LANG_TANG_2 | night, dim warm sconce light
+Tóm tắt: Khi Kenji vô thức xoa hai ngón tay, Conan nhận ra những vết hằn đỏ như bị dây mảnh siết mạnh.
+
+SHOT 3.1 (6s): Conan đi ngang Kenji
+Nhân vật: CONAN_EDOGAWA, KENJI_YAMADA
+Cỡ cảnh: medium_wide
+Góc máy: low
+Chuyển động máy: tracking forward, slow
+Bố cục: Conan in the foreground passing through the hallway; Kenji behind him leaning by the railing, right hand hidden against his black vest
+Khung đầu: Conan in the foreground, Kenji behind with his right hand hidden against his vest
+Khung cuối: Conan glances back as Kenji unconsciously rubs his right index and middle fingers
+Hành động: 0–3s Conan walks past Kenji and glances at him; 3–6s Kenji unconsciously rubs his right index and middle fingers
+Thoại: 0.5s NARRATOR (ngoài khung): "Kenji vô thức xoa ngón tay. Conan nhận ra vết hằn đỏ."
+Âm thanh: soft footsteps, rustling vest fabric
+Nhạc: background music pauses for one beat
+Negative: pressure marks looking like blood or deep wounds
+Nối khung: cắt
+
+SHOT 3.2 (4s): Cận cảnh vết hằn đỏ
+Nhân vật: KENJI_YAMADA
+Cỡ cảnh: extreme_close_up
+Góc máy: eye_level
+Chuyển động máy: static
+Bố cục: Kenji's right index and middle fingers filling the frame against the black vest
+Khung đầu: two clear red pressure marks across the right index and middle fingers
+Khung cuối: Kenji pulls his right hand back and presses it against his vest
+Hành động: 0–3s the two fresh red pressure marks stay in sharp focus; 3–4s Kenji pulls his hand back against his vest
+Âm thanh: rustling vest fabric
+Negative: pressure marks looking like blood or deep wounds
+Nối khung: cắt
+
+CẢNH 4 (0:30–0:40): Tái hiện cơ chế
+Bối cảnh: PHONG_KHACH_MAIN | night, warm interior, diagram overlay
+Tóm tắt: Kenji buộc dây cước vào chốt trượt phía trong, luồn đầu dây qua khe dưới cửa trước khi khép cửa lại.
+
+SHOT 4.1 (5s): Sơ đồ thư viện xuất hiện
+Nhân vật: KOGORO_MORI
+Đạo cụ: NYLON_LINE, SLIDING_BOLT
+Cỡ cảnh: medium_wide
+Góc máy: eye_level
+Chuyển động máy: static
+Bố cục: split composition, sleeping Mori on the brown leather sofa frame left; a simple top-down diagram of the library frame right, showing the door on the SOUTH wall, the window on the NORTH wall and no other exit
+Khung đầu: Mori asleep on one side of the frame; the library diagram appears on the other side
+Khung cuối: the diagram shows the nylon line tied to the interior sliding bolt and routed through the gap under the door
+Hành động: 0–2s the top-down library diagram fades in beside sleeping Mori; 2–5s the line from the interior sliding bolt through the gap under the door is drawn clearly
+Thoại: 0.5s NARRATOR (ngoài khung): "Dây cước buộc vào chốt trong, luồn qua khe dưới cửa."
+Âm thanh: detective music rising slightly, subtle graphic tones
+Negative: extra side door, secret hole or escape route through the window
+Nối khung: cắt
+
+SHOT 4.2 (5s): Tô sáng từng đoạn dây
+Nhân vật: KOGORO_MORI
+Đạo cụ: NYLON_LINE, SLIDING_BOLT, CLOCKWORK_RELEASE
+Cỡ cảnh: medium_wide
+Góc máy: eye_level
+Chuyển động máy: static
+Bố cục: split composition, sleeping Mori frame left remaining motionless with eyes closed; the library diagram frame right with the line path fully visible
+Khung đầu: the diagram shows the full line from the sliding bolt, through the gap under the door, to the concealed clockwork release inside the clock case
+Khung cuối: the connection points at the door bolt and at the clockwork release are highlighted
+Hành động: 0–3s each segment of the line is highlighted in sequence from the bolt, through the door gap, along the route to the clock case; 3–5s the bolt connection and the counterweight release mechanism are highlighted
+Âm thanh: detective music rising slightly, subtle graphic tones as each line segment is highlighted
+Negative: extra side door, secret hole or escape route through the window, abnormally thick nylon line, unclear physical mechanism
+Nối khung: cắt
+
+CẢNH 5 (0:40–0:50): Chốt tự trượt vào khóa
+Bối cảnh: THU_VIEN_CLOSED_ROOM | mechanical reconstruction, earlier that night before the incident was discovered, storm outside
+Tóm tắt: Cơ cấu đồng hồ nhả quả nặng, dây cước kéo chốt trượt vào ổ khóa rồi tuột ra và rút qua khe dưới cửa.
+
+SHOT 5.1 (6s): Cơ cấu nhả và chốt trượt vào ổ
+Nhân vật: —
+Đạo cụ: SLIDING_BOLT, NYLON_LINE, CLOCKWORK_RELEASE
+Cỡ cảnh: extreme_close_up
+Góc máy: eye_level
+Chuyển động máy: static
+Bố cục: interior side of the library door filling the frame, the sliding bolt in the open position on frame left, its empty socket on frame right, the thin nylon line tied to the bolt pull loop and running down toward the gap under the door at the bottom of frame, the clockwork release mechanism with its raised counterweight at the upper right edge of frame
+Khung đầu: sliding bolt fully open on frame left, empty socket visible on frame right, nylon line tied securely to the pull loop, counterweight held high
+Khung cuối: sliding bolt slid fully into its socket on frame right, pull loop at the socket, nylon line still tied to the loop, counterweight dropped low
+Hành động: 0–2s the clockwork release clicks and frees the small counterweight, which drops a short distance; 2–6s the falling counterweight pulls the nylon line taut and the bolt slides steadily to frame right into its socket with a single metallic click
+Thoại: 0.5s NARRATOR (ngoài khung): "Khi cơ cấu nhả quả nặng, dây kéo chốt vào ổ khóa."
+Âm thanh: clockwork release clicks, short drop of the counterweight, faint hiss of the taut line, metallic click of the bolt seating
+Negative: no bolt moving on its own without a pulling force, no line passing through the wall, no melting ice or dry ice, no puddle
+Nối khung: cắt
+
+SHOT 5.2 (4s): Nút tuột và dây rút qua khe cửa
+Nhân vật: —
+Đạo cụ: SLIDING_BOLT, NYLON_LINE
+Cỡ cảnh: extreme_close_up
+Góc máy: eye_level
+Chuyển động máy: static
+Bố cục: same framing as the previous shot, the locked bolt and its pull loop in the center of frame, the nylon line running down from the loop to the gap under the door at the bottom of frame
+Khung đầu: bolt locked in its socket, nylon line still tied to the pull loop and beginning to go slack
+Khung cuối: bolt still locked in its socket, pull loop empty, the end of the nylon line withdrawn through the gap under the door and out of frame
+Hành động: 0–1s the line goes slack and the slip-knot loosens on the pull loop; 1–4s the knot slips off the loop and the line is withdrawn through the gap under the door until its end leaves the frame
+Thoại: 0.3s NARRATOR (ngoài khung): "Dây được thả lỏng và rút qua khe cửa."
+Âm thanh: soft sliding of the nylon line, faint scrape through the gap under the door
+Negative: no line passing through the wall or the solid door, no bolt unlocking or moving again, no melting ice or dry ice, no puddle
+Nối khung: nối tiếp
+
+CẢNH 6 (0:50–1:00): Cảnh sát tới nơi
+Bối cảnh: BIET_THU_EXTERIOR | night, rain easing after the storm, wet stone ground
+Tóm tắt: Xe cảnh sát đến nơi, Kenji được đưa ra xe đi thẩm vấn, Megure lên hiên gặp Mori đang đứng tự hào bên cửa.
+
+SHOT 6.1 (5s): Xe cảnh sát dừng trước biệt thự
+Nhân vật: KENJI_YAMADA
+Cỡ cảnh: wide
+Góc máy: eye_level
+Chuyển động máy: static
+Bố cục: two-story gray stone manor with the clock tower at the LEFT corner filling the background, gothic iron gate in front, wet stone steps and porch in the center foreground, patrol cars arriving from frame left
+Khung đầu: red and blue police lights reflecting on the wet road and stone steps in front of the manor, light rain still falling
+Khung cuối: patrol cars stopped before the steps, two police officers escorting Kenji calmly toward the patrol car on frame right
+Hành động: 0–3s patrol cars roll in through the easing rain and stop before the gate and steps, their lights reflecting on the wet stone; 3–5s two police officers escort Kenji calmly toward the patrol car on frame right
+Thoại: 0.5s NARRATOR (ngoài khung): "Cảnh sát đến khi bão dịu, tiếp quản hiện trường"
+Âm thanh: tires on the wet road, faint police radio chatter, light drizzle
+Negative: no unusually large crowd of police officers, Kenji does not walk away freely on his own
+Nối khung: cắt
+
+SHOT 6.2 (5s): Megure lên hiên gặp Mori
+Nhân vật: INSPECTOR_MEGURE, KOGORO_MORI, KENJI_YAMADA
+Cỡ cảnh: medium_wide
+Góc máy: eye_level
+Chuyển động máy: static
+Bố cục: manor entrance and porch in the center, Mori standing beside the door on frame right, Megure approaching from frame left foreground, the patrol car with Kenji and the two officers in the background on frame left
+Khung đầu: officers guiding Kenji into the patrol car in the background on frame left, Megure starting up the wet porch steps, Mori waiting proudly by the door on frame right
+Khung cuối: Megure standing on the porch facing Mori beside the entrance, Mori proud, the patrol car door closed in the background
+Hành động: 0–2s the officers guide Kenji into the patrol car and close the door; 2–5s Megure walks up the wet porch steps, stops in front of Mori and turns to face him
+Thoại: 0.5s NARRATOR (ngoài khung): "và đưa Kenji đi thẩm vấn."
+Âm thanh: patrol car door closing, footsteps on wet stone, light drizzle, faint police radio
+Negative: no unusually large crowd of police officers, Kenji does not leave the patrol car or walk away freely
+Nối khung: cắt

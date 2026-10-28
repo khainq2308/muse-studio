@@ -18,11 +18,39 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
 
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Naive values are UTC (the backend only writes UTC); aware values are converted to UTC."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """``DateTime(timezone=True)`` that always yields timezone-aware UTC values.
+
+    PostgreSQL already returns aware values, but SQLite stores no offset and returns naive
+    datetimes, which the API would then serialise without a timezone designator (browsers read
+    those as local time). Normalising here keeps every reader, API response, backup and
+    comparison on aware UTC regardless of the database backend. The column DDL is unchanged.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect | None) -> datetime | None:
+        return None if value is None else _as_utc(value)
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect | None) -> datetime | None:
+        return None if value is None else _as_utc(value)
 
 
 class Base(DeclarativeBase):
@@ -104,8 +132,8 @@ class Project(Base):
     language: Mapped[str] = mapped_column(String(16), default="vi")
     output_profile: Mapped[str] = mapped_column(String(64), default="1080p_h264")
     current_revision_num: Mapped[int] = mapped_column(Integer, default=1)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
 
 class ProjectRevision(Base):
@@ -118,7 +146,7 @@ class ProjectRevision(Base):
     revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
     commit_message: Mapped[str] = mapped_column(String(512), default="Initial project snapshot")
     snapshot_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class ProviderConnection(Base):
@@ -139,8 +167,8 @@ class ProviderConnection(Base):
     latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     capabilities_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     last_error_redacted: Mapped[str | None] = mapped_column(Text, nullable=True)
-    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class Asset(Base):
@@ -158,7 +186,7 @@ class Asset(Base):
     provider_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     model_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     is_locked_reference: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class AuditEvent(Base):
@@ -169,7 +197,7 @@ class AuditEvent(Base):
     target_type: Mapped[str] = mapped_column(String(64), nullable=False)
     target_id: Mapped[str] = mapped_column(String(64), nullable=False)
     details_redacted: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 # --- M2: SCRIPT STUDIO, STORY BIBLE & SHOT PIPELINE MODELS ---
@@ -182,12 +210,13 @@ class ScriptRevision(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
-    source_format: Mapped[str] = mapped_column(String(32), default="markdown")
+    # Python-side default only (no DDL change); must be one of SCRIPT_SOURCE_FORMATS.
+    source_format: Mapped[str] = mapped_column(String(32), default="museflow")
     raw_content: Mapped[str] = mapped_column(Text, nullable=False)
     structured_proposal_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     diff_summary: Mapped[str] = mapped_column(Text, default="")
     is_approved: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class StoryBibleEntry(Base):
@@ -204,8 +233,8 @@ class StoryBibleEntry(Base):
     mutable_attributes: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     reference_asset_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
     requires_reference_lock: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
 
 class SceneRecord(Base):
@@ -218,7 +247,7 @@ class SceneRecord(Base):
     time_of_day: Mapped[str] = mapped_column(String(64), default="day")
     lighting_mood: Mapped[str] = mapped_column(String(255), default="cinematic natural light")
     summary: Mapped[str] = mapped_column(Text, default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class ShotRecord(Base):
@@ -245,6 +274,14 @@ class ShotRecord(Base):
     dialogue: Mapped[str] = mapped_column(Text, default="")
     continuity_notes: Mapped[str] = mapped_column(Text, default="")
     continuity_mode: Mapped[str] = mapped_column(String(32), default="standard")
+    # MuseFlow Script v2 (docs/SCRIPT_FORMAT_V2.md, migration 0006).
+    shot_negative_prompt: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
+    audio_notes: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
+    first_frame_prompt: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
+    # [{"speaker", "at", "off_screen", "delivery", "text"}]; ``dialogue`` keeps the rendered text.
+    dialogue_lines: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default=text("'[]'"))
+    # {character code: outfit} for this shot only.
+    outfit_overrides: Mapped[dict[str, str]] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
 
     duration_seconds: Mapped[float] = mapped_column(Float, default=5.0)
     aspect_ratio: Mapped[str] = mapped_column(String(16), default="16:9")
@@ -268,8 +305,8 @@ class ShotRecord(Base):
         Enum(ShotGenerationState), default=ShotGenerationState.NOT_STARTED
     )
     selected_take_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
 
 # --- M3: WORKFLOW CANVAS & EXECUTION ENGINE MODELS ---
@@ -281,8 +318,8 @@ class WorkflowDefinition(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="")
     current_version: Mapped[int] = mapped_column(Integer, default=1)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
 
 class WorkflowVersion(Base):
@@ -297,11 +334,15 @@ class WorkflowVersion(Base):
     nodes_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     edges_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     ui_layout_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class WorkflowRun(Base):
     __tablename__ = "workflow_runs"
+    __table_args__ = (
+        # Run history: newest runs of one workflow first (migration 0005).
+        Index("ix_workflow_runs_workflow_created", "workflow_id", "created_at"),
+    )
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     workflow_id: Mapped[str] = mapped_column(ForeignKey("workflows.id", ondelete="CASCADE"), index=True)
@@ -309,8 +350,23 @@ class WorkflowRun(Base):
     run_mode: Mapped[str] = mapped_column(String(32), default="full")
     status: Mapped[str] = mapped_column(String(32), default="running")
     execution_plan_order: Mapped[list[str]] = mapped_column(JSON, default=list)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # --- 0005: real execution, run history and cancellation ---
+    # Redacted reason of a failed/canceled run.
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The quota confirmation (preflight token + spending summary) the run was started with.
+    confirmation_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Number of deferred advance jobs scheduled so far (backoff and ARQ job id).
+    poll_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    # Advance lease: exactly one advancer (HTTP request, approve, ARQ job) runs nodes at a time.
+    lease_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # Set by a cancel with cancel_tasks=true so an advancer that loses the race cancels the
+    # generation tasks it had just launched.
+    cancel_tasks_requested: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
 
 
 class NodeExecution(Base):
@@ -328,8 +384,8 @@ class NodeExecution(Base):
     output_refs: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     logs: Mapped[list[str]] = mapped_column(JSON, default=list)
     error_category: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class WorkflowCacheEntry(Base):
@@ -338,7 +394,7 @@ class WorkflowCacheEntry(Base):
     project_id: Mapped[str] = mapped_column(String(64), index=True)
     node_type: Mapped[str] = mapped_column(String(64), nullable=False)
     output_refs: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 # --- M4 & M5: ASYNC GENERATION QUEUE, TAKES & BATCH RENDER MODELS ---
@@ -420,9 +476,9 @@ class GenerationTaskRecord(Base):
     result_asset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     take_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class GenerationDispatchLeaseRecord(Base):
@@ -435,8 +491,8 @@ class GenerationDispatchLeaseRecord(Base):
     connection_id: Mapped[str] = mapped_column(
         ForeignKey("provider_connections.id", ondelete="CASCADE"), index=True
     )
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     # Random token of the holder (worker step or operator reply); a holder releases the
     # lease only while the token still matches. NULL for leases written before 0004.
     owner_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -462,7 +518,7 @@ class ShotTakeRecord(Base):
     continuity_flagged: Mapped[bool] = mapped_column(Boolean, default=False)
     director_notes: Mapped[str] = mapped_column(Text, default="")
     is_selected: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class BatchRenderJobRecord(Base):
@@ -480,8 +536,8 @@ class BatchRenderJobRecord(Base):
     task_ids_json: Mapped[list[str]] = mapped_column(JSON, default=list)
     skipped_shot_ids_json: Mapped[list[str]] = mapped_column(JSON, default=list)
     blocked_shot_ids_json: Mapped[list[str]] = mapped_column(JSON, default=list)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 # --- M6: TIMELINE EDITOR & FFMPEG EXPORT MODELS ---
@@ -500,8 +556,8 @@ class TimelineSequenceRecord(Base):
     subtitle_content: Mapped[str] = mapped_column(Text, default="")
     warnings_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     manifest_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
 
 class TimelineTrackRecord(Base):
@@ -555,8 +611,67 @@ class ExportJobRecord(Base):
     output_asset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     ffprobe_verification_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     error_message_redacted: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class ScriptNormalizationJob(Base):
+    """A chat-model conversion of a script into MuseFlow v2 text, for the operator to review.
+
+    ``state``: queued -> running -> succeeded | failed. The result is never applied here; the
+    operator edits and imports it like any script (docs/SCRIPT_FORMAT_V2.md, layer 3).
+    """
+
+    __tablename__ = "script_normalization_jobs"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    connection_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    model_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    state: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    source_content: Mapped[str] = mapped_column(Text, nullable=False)
+    result_content: Mapped[str] = mapped_column(Text, default="")
+    issues_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    valid: Mapped[bool] = mapped_column(Boolean, default=False)
+    progress_done: Mapped[int] = mapped_column(Integer, default=0)
+    progress_total: Mapped[int] = mapped_column(Integer, default=0)
+    requests: Mapped[int] = mapped_column(Integer, default=0)
+    error_message_redacted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class ReferenceImageJob(Base):
+    """One generated still image for a Story Bible entry or a shot's first frame (ADR-020).
+
+    ``target_kind``: ``bible_entry`` (``target_id`` = entry id; the image is appended to the
+    entry's ``reference_asset_ids``) or ``shot_first_frame`` (``target_id`` = shot id; the image
+    becomes the shot's ``first_frame_asset_id``). ``state``: queued -> running -> succeeded |
+    failed. The job never creates a take, so a shot's video take selection is untouched.
+    """
+
+    __tablename__ = "reference_image_jobs"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    target_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    # Jobs staged together by one bulk request; null for a single job.
+    batch_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    connection_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    model_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    aspect_ratio: Mapped[str] = mapped_column(String(16), nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    reference_asset_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    state: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    external_task_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    result_asset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error_message_redacted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The provider's question when it answered with one instead of an image
+    # ({"kind", "text", "options", "asked_at"}); the job failed and the operator may pick an option.
+    question_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class BackupRecord(Base):
@@ -571,7 +686,7 @@ class BackupRecord(Base):
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     manifest_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 
@@ -603,9 +718,9 @@ class ConnectionAccount(Base):
     )
     latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     last_error_redacted: Mapped[str | None] = mapped_column(Text, nullable=True)
-    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 
@@ -622,5 +737,5 @@ class StructuredLogRecord(Base):
     project_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     task_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     payload_redacted: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 

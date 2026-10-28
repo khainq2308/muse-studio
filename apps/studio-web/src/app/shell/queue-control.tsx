@@ -2,7 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ListChecks, LoaderCircle, MessageCircleQuestion } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { digestQueueTasks, queuePillStatus, type QueueDigest } from "@/entities/task/digest";
+import { useReferenceImageJobList } from "@/entities/reference-image/api";
+import {
+  isReferenceImageJobFinished,
+  isReferenceImageJobRetrying,
+  isReferenceImageJobWaiting,
+  type ReferenceImageJob,
+} from "@/entities/reference-image/state";
+import { digestQueueTasks, queuePillStatus, type QueueDigestGroup } from "@/entities/task/digest";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -15,6 +22,7 @@ import {
 import { useProjectShots } from "@/entities/shot/api";
 import { useRecentProjectTasks } from "@/entities/task/api";
 import type { QueueTask } from "@/entities/task/state";
+import { summarizeFirstFrameJobs } from "@/features/shot-board/first-frame-activity";
 import { shotLabel } from "@/features/shot-board/state";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +44,21 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const tasksQuery = useRecentProjectTasks(projectId);
-  const status = queuePillStatus(tasksQuery.data);
+  const imageJobs = useReferenceImageJobList(projectId);
+  // Image jobs (first frames, Story Bible references) render on the same gateway account, so
+  // they count as running work too; one whose model asked a question needs the operator (a
+  // batch of first frames waits on it).
+  const images = imageJobs.data?.items ?? [];
+  const imageQuestions = images.filter(isReferenceImageJobWaiting);
+  const imagesRunning =
+    images.filter((job) => !isReferenceImageJobFinished(job)).length - imageQuestions.length;
+  const frameQuestions = imageQuestions.filter((job) => job.target_kind === "shot_first_frame");
+  const videoStatus = queuePillStatus(tasksQuery.data);
+  const status = {
+    ...videoStatus,
+    running: videoStatus.running + imagesRunning,
+    needsInput: videoStatus.needsInput + imageQuestions.length,
+  };
 
   const counts = [
     status.needsInput > 0 && t("shell.queue.needsInput", { count: status.needsInput }),
@@ -80,6 +102,32 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
           <SheetDescription>{t("shell.queue.description")}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {imageQuestions.length > 0 && (
+            <Link
+              to="/projects/$projectId/$module"
+              params={{
+                projectId,
+                module: frameQuestions.length > 0 ? "shot-board" : "script-studio",
+              }}
+              search={frameQuestions.length > 0 ? { layout: "board" } : { view: "script" }}
+              onClick={() => setOpen(false)}
+              data-testid="queue-image-questions"
+              className="mb-3 flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm text-foreground transition-colors hover:bg-warning/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <MessageCircleQuestion className="size-4 shrink-0 text-warning" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="block font-medium">
+                  {t("shell.queue.imageQuestions", { count: imageQuestions.length })}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {frameQuestions.length > 0
+                    ? t("shell.queue.imageQuestionsOnBoard")
+                    : t("shell.queue.imageQuestionsInBible")}
+                </span>
+              </span>
+            </Link>
+          )}
+          <ImageWork projectId={projectId} jobs={images} onNavigate={() => setOpen(false)} />
           {tasksQuery.isPending ? (
             <p role="status" className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
@@ -97,6 +145,7 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
               projectId={projectId}
               tasks={tasksQuery.data.items}
               onNavigate={() => setOpen(false)}
+              hasImageWork={images.some((job) => !isReferenceImageJobFinished(job))}
             />
           )}
         </div>
@@ -117,14 +166,113 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
   );
 }
 
+/**
+ * Image jobs in the drawer (first frames, Story Bible references): they hold the same gateway
+ * account as videos, so the pill counts them and the drawer must show them. The newest
+ * first-frame batch shows its progress and the shot being drawn; answers stay on the
+ * storyboard.
+ */
+function ImageWork({
+  projectId,
+  jobs,
+  onNavigate,
+}: {
+  projectId: string;
+  jobs: readonly ReferenceImageJob[];
+  onNavigate: () => void;
+}) {
+  const { t } = useTranslation();
+  const shotsQuery = useProjectShots(projectId);
+  const frames = summarizeFirstFrameJobs(
+    jobs.filter((job) => job.target_kind === "shot_first_frame"),
+  );
+  const references = jobs.filter(
+    (job) => job.target_kind === "bible_entry" && !isReferenceImageJobFinished(job),
+  );
+  const batch = frames.batch && frames.batch.active > 0 ? frames.batch : null;
+  const singles = frames.pendingByShot.size - (batch ? batch.active : 0);
+  if (!batch && singles <= 0 && references.length === 0) return null;
+  const drawing = jobs.find(
+    (job) => job.target_kind === "shot_first_frame" && job.state === "running" && !job.stale,
+  );
+  const drawingShot = drawing
+    ? (shotsQuery.data ?? []).find((shot) => shot.id === drawing.target_id)
+    : undefined;
+  const row =
+    "flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  return (
+    <section aria-labelledby="queue-group-images" className="mb-4" data-testid="queue-image-work">
+      <h3
+        id="queue-group-images"
+        className="flex justify-between px-2 pb-1 font-mono text-xs tracking-wider text-muted-foreground uppercase"
+      >
+        <span>{t("shell.queue.groups.images")}</span>
+        <span>{(batch?.active ?? 0) + Math.max(0, singles) + references.length}</span>
+      </h3>
+      {(batch || singles > 0) && (
+        <Link
+          to="/projects/$projectId/$module"
+          params={{ projectId, module: "shot-board" }}
+          search={{ layout: "board" }}
+          onClick={onNavigate}
+          className={row}
+        >
+          <LoaderCircle
+            className="mt-0.5 size-4 shrink-0 animate-spin text-info"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-foreground">
+              {batch
+                ? t("shell.queue.frameBatch", {
+                    done: batch.done,
+                    total: batch.jobs.length,
+                    failed: batch.failed.length,
+                  })
+                : t("shell.queue.frameSingles", { count: singles })}
+            </span>
+            <span className="block truncate font-mono text-xs text-muted-foreground">
+              {drawingShot && drawing && isReferenceImageJobRetrying(drawing)
+                ? t("shell.queue.drawingRetry", { shot: shotLabel(drawingShot) })
+                : drawingShot
+                  ? t("shell.queue.drawing", { shot: shotLabel(drawingShot) })
+                  : t("shell.queue.waitingTurn")}
+            </span>
+          </span>
+        </Link>
+      )}
+      {references.length > 0 && (
+        <Link
+          to="/projects/$projectId/$module"
+          params={{ projectId, module: "script-studio" }}
+          search={{ view: "script" }}
+          onClick={onNavigate}
+          className={row}
+        >
+          <LoaderCircle
+            className="mt-0.5 size-4 shrink-0 animate-spin text-info"
+            aria-hidden="true"
+          />
+          <span className="block truncate text-sm font-medium text-foreground">
+            {t("shell.queue.referenceJobs", { count: references.length })}
+          </span>
+        </Link>
+      )}
+    </section>
+  );
+}
+
 function QueueDigestList({
   projectId,
   tasks,
   onNavigate,
+  hasImageWork = false,
 }: {
   projectId: string;
   tasks: readonly QueueTask[];
   onNavigate: () => void;
+  /** Image jobs are listed above; the list then does not claim the queue is empty. */
+  hasImageWork?: boolean;
 }) {
   const { t } = useTranslation();
   const digest = useMemo(() => digestQueueTasks(tasks), [tasks]);
@@ -134,14 +282,15 @@ function QueueDigestList({
     [shotsQuery.data],
   );
 
-  const groups: Array<{ key: keyof QueueDigest; tasks: QueueTask[] }> = [
-    { key: "needsInput", tasks: digest.needsInput },
-    { key: "active", tasks: digest.active },
-    { key: "failed", tasks: digest.failed },
-    { key: "done", tasks: digest.done },
+  const groups: Array<{ key: QueueDigestGroup; tasks: QueueTask[]; total: number }> = [
+    { key: "needsInput", tasks: digest.needsInput, total: digest.needsInput.length },
+    { key: "active", tasks: digest.active, total: digest.active.length },
+    { key: "failed", tasks: digest.failed, total: digest.failed.length },
+    { key: "done", tasks: digest.done, total: digest.doneTotal },
   ];
 
   if (groups.every((group) => group.tasks.length === 0)) {
+    if (hasImageWork) return null;
     return <p className="p-3 text-sm text-muted-foreground">{t("shell.queue.empty")}</p>;
   }
 
@@ -156,7 +305,7 @@ function QueueDigestList({
               className="flex justify-between px-2 pb-1 font-mono text-xs tracking-wider text-muted-foreground uppercase"
             >
               <span>{t(`shell.queue.groups.${group.key}`)}</span>
-              <span>{group.tasks.length}</span>
+              <span>{group.total}</span>
             </h3>
             <ul className="space-y-0.5">
               {group.tasks.map((task) => (
@@ -170,6 +319,11 @@ function QueueDigestList({
                 </li>
               ))}
             </ul>
+            {group.total > group.tasks.length && (
+              <p className="px-2 pt-1 text-xs text-muted-foreground">
+                {t("shell.queue.moreHidden", { count: group.total - group.tasks.length })}
+              </p>
+            )}
           </section>
         ))}
     </div>

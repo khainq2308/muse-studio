@@ -7,6 +7,7 @@ import type { QueueTask } from "@/entities/task/state";
 const mocks = vi.hoisted(() => ({
   tasks: vi.fn(),
   shots: vi.fn(),
+  images: vi.fn(() => ({ data: undefined as unknown })),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -35,6 +36,9 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/entities/task/api", () => ({ useRecentProjectTasks: mocks.tasks }));
 vi.mock("@/entities/shot/api", () => ({ useProjectShots: mocks.shots }));
+vi.mock("@/entities/reference-image/api", () => ({
+  useReferenceImageJobList: mocks.images,
+}));
 
 import { QueueControl } from "@/app/shell/queue-control";
 
@@ -110,6 +114,21 @@ describe("QueueControl", () => {
     expect(screen.getByTestId("queue-pill")).toHaveAccessibleName(/Hàng đợi/);
   });
 
+  it("counts every success in the done heading and says how many are not listed", async () => {
+    mocks.tasks.mockReturnValue(
+      tasksResult({
+        data: page(Array.from({ length: 6 }, (_, i) => task(`t${i}`, "succeeded", `shot-${i}`))),
+      }),
+    );
+    render(<QueueControl projectId="p1" current={false} />);
+    const { drawer } = await openDrawer();
+    expect(within(drawer).getByRole("heading", { name: "Xong gần đây 6" })).toBeInTheDocument();
+    expect(within(drawer).getAllByRole("listitem")).toHaveLength(5);
+    expect(
+      within(drawer).getByText("và 1 tác vụ khác: xem trên trang hàng đợi"),
+    ).toBeInTheDocument();
+  });
+
   it("lists active tasks by group, links rows and summarises the pill", async () => {
     mocks.tasks.mockReturnValue(
       tasksResult({
@@ -150,5 +169,69 @@ describe("QueueControl", () => {
     expect(screen.getByTestId("queue-pill")).toHaveAttribute("aria-current", "page");
     rerender(<QueueControl projectId="p1" current={false} />);
     expect(screen.getByTestId("queue-pill")).not.toHaveAttribute("aria-current");
+  });
+
+  it("counts an image model's question as needing the operator and links to the storyboard", async () => {
+    mocks.tasks.mockReturnValue(tasksResult({}));
+    mocks.images.mockReturnValue({
+      data: {
+        items: [
+          {
+            id: "rij_1",
+            target_kind: "shot_first_frame",
+            state: "awaiting_input",
+            stale: false,
+            question: { kind: "question", text: "Wider?", options: [] },
+          },
+          { id: "rij_2", target_kind: "shot_first_frame", state: "queued", stale: false },
+        ],
+      },
+    });
+    render(<QueueControl projectId="p1" current={false} />);
+    expect(screen.getByTestId("queue-pill")).toHaveAccessibleName(
+      "Mở hàng đợi sinh media: 1 cần phản hồi, 1 đang chạy",
+    );
+    const { drawer } = await openDrawer();
+    const link = within(drawer).getByTestId("queue-image-questions");
+    expect(link).toHaveTextContent("Model ảnh đang hỏi bạn về 1 ảnh");
+    expect(link).toHaveAttribute("href", "/projects/p1/shot-board");
+    expect(link).toHaveAttribute("data-search", JSON.stringify({ layout: "board" }));
+    mocks.images.mockReturnValue({ data: undefined });
+  });
+
+  it("lists the running first-frame batch in the drawer, with the shot being drawn", async () => {
+    mocks.tasks.mockReturnValue(tasksResult({}));
+    mocks.shots.mockReturnValue({ data: [{ id: "shot-a", sequence_index: 14, title: "Arrival" }] });
+    const frame = (id: string, state: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      target_kind: "shot_first_frame",
+      target_id: `t-${id}`,
+      batch_id: "rib_1",
+      state,
+      stale: false,
+      question: null,
+      ...extra,
+    });
+    mocks.images.mockReturnValue({
+      data: {
+        items: [
+          frame("j3", "queued"),
+          frame("j2", "running", { target_id: "shot-a" }),
+          frame("j1", "succeeded"),
+        ],
+      },
+    });
+    render(<QueueControl projectId="p1" current={false} />);
+    const { drawer } = await openDrawer();
+    const section = within(drawer).getByTestId("queue-image-work");
+    expect(section).toHaveTextContent("Khung đầu: xong 1/3 · 0 lỗi");
+    expect(section).toHaveTextContent("Đang vẽ: Shot 14 · Arrival");
+    expect(within(section).getByRole("link")).toHaveAttribute(
+      "data-search",
+      JSON.stringify({ layout: "board" }),
+    );
+    // No video task: the drawer must not claim the queue is empty.
+    expect(within(drawer).queryByText("Chưa có tác vụ nào trong dự án này.")).toBeNull();
+    mocks.images.mockReturnValue({ data: undefined });
   });
 });

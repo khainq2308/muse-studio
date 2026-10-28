@@ -46,7 +46,9 @@ describe("digestQueueTasks", () => {
     const tasks = Array.from({ length: QUEUE_DIGEST_DONE_LIMIT + 3 }, (_, index) =>
       task(`t${index}`, "succeeded", `shot-${index}`),
     );
-    expect(digestQueueTasks(tasks).done).toHaveLength(QUEUE_DIGEST_DONE_LIMIT);
+    const digest = digestQueueTasks(tasks);
+    expect(digest.done).toHaveLength(QUEUE_DIGEST_DONE_LIMIT);
+    expect(digest.doneTotal).toBe(QUEUE_DIGEST_DONE_LIMIT + 3);
   });
 });
 

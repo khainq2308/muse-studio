@@ -22,13 +22,18 @@ export type Connection = components["schemas"]["ConnectionOut"];
 /** Editable `ShotUpdateIn` fields offered by the shot board edit panel. */
 export type ShotEditField =
   | "action"
+  | "action_start"
+  | "action_end"
   | "duration_seconds"
   | "shot_size"
   | "camera_motion"
   | "composition"
   | "continuity_mode"
   | "previous_shot_id"
-  | "approval_state";
+  | "approval_state"
+  | "subject_codes"
+  | "audio_notes"
+  | "shot_negative_prompt";
 
 export const SHOT_APPROVAL_STATES = [
   "draft",
@@ -139,11 +144,31 @@ export const SHOT_LIMITS = {
   cameraMotionMaxChars: 64,
   compositionMaxChars: 2_000,
   actionMaxChars: 4_000,
+  /** `action_start`/`action_end`: the longest value the script parser stores (one line). */
+  actionBoundaryMaxChars: 10_000,
+  /** `subject_codes`: characters in the shot. */
+  maxSubjects: 32,
+  /** `audio_notes`, `shot_negative_prompt` (MuseFlow v2 fields). */
+  notesMaxChars: 10_000,
 } as const;
+
+/** Lint codes about the action handoff between adjacent shots (ADR-010 boundaries). */
+const ACTION_HANDOFF_LINT_CODES: ReadonlySet<string> = new Set([
+  "ACTION_HANDOFF_UNSPECIFIED",
+  "ACTION_HANDOFF_CONFLICT",
+]);
+
+/** Whether a lint issue is fixed by editing the shot's action start/end. */
+export function isActionHandoffIssue(issue: Pick<ShotLintIssue, "code">): boolean {
+  return ACTION_HANDOFF_LINT_CODES.has(issue.code);
+}
 
 /** Values held by the edit form; mapped to a `ShotUpdateIn` patch containing changes only. */
 export interface ShotEditValues {
   action: string;
+  /** May be empty: an empty or generic boundary stays out of the prompt (ADR-010). */
+  action_start: string;
+  action_end: string;
   duration_seconds: number;
   shot_size: string;
   camera_motion: string;
@@ -152,11 +177,17 @@ export interface ShotEditValues {
   /** Empty string means "no previous shot" (sent as null). */
   previous_shot_id: string;
   approval_state: ShotApprovalState;
+  /** Story Bible character codes in the shot, in the order they were picked. */
+  subject_codes: string[];
+  audio_notes: string;
+  shot_negative_prompt: string;
 }
 
 export function shotEditDefaults(shot: ProjectShot): ShotEditValues {
   return {
     action: shot.action,
+    action_start: shot.action_start,
+    action_end: shot.action_end,
     duration_seconds: shot.duration_seconds,
     shot_size: shot.shot_size,
     camera_motion: shot.camera_motion,
@@ -166,6 +197,9 @@ export function shotEditDefaults(shot: ProjectShot): ShotEditValues {
       : "standard",
     previous_shot_id: shot.previous_shot_id ?? "",
     approval_state: shot.approval_state,
+    subject_codes: [...(shot.subject_codes ?? [])],
+    audio_notes: shot.audio_notes ?? "",
+    shot_negative_prompt: shot.shot_negative_prompt ?? "",
   };
 }
 
@@ -177,6 +211,10 @@ export function buildShotUpdate(shot: ProjectShot, values: ShotEditValues): Shot
   const update: ShotUpdate = {};
   const action = values.action.trim();
   if (action !== shot.action.trim()) update.action = action;
+  const actionStart = values.action_start.trim();
+  if (actionStart !== shot.action_start.trim()) update.action_start = actionStart;
+  const actionEnd = values.action_end.trim();
+  if (actionEnd !== shot.action_end.trim()) update.action_end = actionEnd;
   if (values.duration_seconds !== shot.duration_seconds) {
     update.duration_seconds = values.duration_seconds;
   }
@@ -192,6 +230,14 @@ export function buildShotUpdate(shot: ProjectShot, values: ShotEditValues): Shot
   const previousShotId = values.previous_shot_id || null;
   if (previousShotId !== shot.previous_shot_id) update.previous_shot_id = previousShotId;
   if (values.approval_state !== shot.approval_state) update.approval_state = values.approval_state;
+  const subjects = values.subject_codes;
+  if (subjects.join("\n") !== (shot.subject_codes ?? []).join("\n")) {
+    update.subject_codes = subjects;
+  }
+  const audioNotes = values.audio_notes.trim();
+  if (audioNotes !== (shot.audio_notes ?? "").trim()) update.audio_notes = audioNotes;
+  const negative = values.shot_negative_prompt.trim();
+  if (negative !== (shot.shot_negative_prompt ?? "").trim()) update.shot_negative_prompt = negative;
   return update;
 }
 
@@ -211,6 +257,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const SHOT_EDIT_FIELDS: readonly ShotEditField[] = [
   "action",
+  "action_start",
+  "action_end",
   "duration_seconds",
   "shot_size",
   "camera_motion",
@@ -218,6 +266,9 @@ const SHOT_EDIT_FIELDS: readonly ShotEditField[] = [
   "continuity_mode",
   "previous_shot_id",
   "approval_state",
+  "subject_codes",
+  "audio_notes",
+  "shot_negative_prompt",
 ];
 
 function isShotEditField(value: unknown): value is ShotEditField {

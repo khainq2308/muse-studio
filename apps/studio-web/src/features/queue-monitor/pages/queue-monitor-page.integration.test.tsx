@@ -88,9 +88,18 @@ afterEach(() => {
 describe("QueueMonitorPage with the real query client", () => {
   it("times out a hung refresh, keeps Refresh usable and keeps the loaded tasks", async () => {
     let calls = 0;
-    const fetchMock = vi.fn<typeof fetch>(() =>
-      ++calls === 1 ? Promise.resolve(json(page)) : new Promise<Response>(() => undefined),
-    );
+    // Only the queue request hangs; the page's other lists (shots, Story Bible, image jobs)
+    // answer at once so they do not shift the queue calls under test.
+    const isQueue = (input: unknown) => String(input).includes("/queue/tasks");
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      if (!isQueue(input)) {
+        return Promise.resolve(
+          json(String(input).includes("reference-image-jobs") ? { items: [] } : []),
+        );
+      }
+      return ++calls === 1 ? Promise.resolve(json(page)) : new Promise<Response>(() => undefined);
+    });
+    const queueCalls = () => fetchMock.mock.calls.filter(([input]) => isQueue(input));
     vi.stubGlobal("fetch", fetchMock);
     const queryClient = mount();
     await advance(0);
@@ -102,9 +111,9 @@ describe("QueueMonitorPage with the real query client", () => {
     expect(screen.getByRole("button", { name: "Làm mới" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Làm mới" }));
     await advance(100);
-    const callsAfterSecondClick = fetchMock.mock.calls.length;
+    const callsAfterSecondClick = queueCalls().length;
     expect(callsAfterSecondClick).toBeGreaterThanOrEqual(3);
-    expect(fetchMock.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
+    expect(queueCalls()[1]?.[1]?.signal?.aborted).toBe(true);
 
     // Timeout, one bounded retry, then a second timeout surface a retryable error.
     await advance(DEFAULT_REQUEST_TIMEOUT_MS);

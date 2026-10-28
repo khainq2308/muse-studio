@@ -36,11 +36,16 @@
   },
   "settings": {
     "title": "Project settings",
-    "description": "The project profile and its revision history. Duplicating copies these settings into a new, empty project.",
+    "description": "Project profile and revision history. Duplicate settings creates a new, empty project with this configuration; Duplicate with content also copies the Story Bible, script revisions, scenes and shots (no takes or generated media).",
     "duplicate": "Duplicate settings",
+    "duplicateWithContent": "Duplicate with content",
     "duplicating": "Duplicating...",
     "duplicatedNotice": "Duplicated project settings as {{name}} ({{projectId}}). {{scopeNote}}",
     "scopeNote": "Only project settings are copied; Story Bible, shots and assets are not copied.",
+    "duplicatedWithContentNotice": "Duplicated the project with its content as {{name}} ({{projectId}}): {{entries}} Story Bible entries, {{revisions}} script revisions, {{scenes}} scenes, {{shots}} shots, {{references}} reference images.",
+    "contentScopeNote": "Takes, generated media, tasks, exports, timelines and workflows are not copied.",
+    "referencesDropped_one": "{{count}} reference image could not be copied (outside the project, missing file or not an image); the copy no longer references it.",
+    "referencesDropped_other": "{{count}} reference images could not be copied (outside the project, missing file or not an image); the copy no longer references them.",
     "openCopyInScript": "Open the copy in Script & Story Bible →",
     "profile": {
       "ariaLabel": "Active project profile",
@@ -52,7 +57,11 @@
       "stateAndAssets": "State & Assets",
       "revisionNum": "Revision #{{number}}",
       "assetCount_one": "{{count}} registered media asset",
-      "assetCount_other": "{{count}} registered media assets"
+      "assetCount_other": "{{count}} registered media assets",
+      "edit": "Edit settings",
+      "save": "Save settings",
+      "cancel": "Cancel",
+      "shapeChangeNote": "Takes, first frames and reference images already made keep their old ratio, frame rate and style. The new settings apply to what is generated and exported from now on."
     },
     "revisions": {
       "ariaLabel": "Revision history",
@@ -71,6 +80,7 @@
   },
   "actions": {
     "createProject": "create project",
-    "duplicateProject": "duplicate project"
+    "duplicateProject": "duplicate project",
+    "updateProject": "update the project settings"
   }
 }

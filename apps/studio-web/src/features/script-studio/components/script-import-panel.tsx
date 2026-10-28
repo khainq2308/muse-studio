@@ -5,7 +5,9 @@ import {
   BookOpen,
   BookOpenText,
   CheckCircle2,
+  CircleCheckBig,
   Clapperboard,
+  FileCode2,
   FileUp,
   LayoutGrid,
   LoaderCircle,
@@ -17,21 +19,28 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { useScriptV2Template, useValidateScript } from "@/features/script-studio/api";
+import { NormalizeDialog } from "@/features/script-studio/components/normalize-dialog";
+import { ScriptIssueList } from "@/features/script-studio/components/script-issue-list";
+import { selectTextareaLine } from "@/features/script-studio/components/select-line";
 import {
   SCRIPT_IMPORT_LIMITS,
   SCRIPT_SOURCE_FORMATS,
   buildScriptImportRequest,
   scriptSourceFormatLabel,
+  normalizeScriptSourceFormat,
+  scriptRevisionFormatLabel,
   type ScriptImportField,
   type ScriptImportFormValues,
   type ScriptImportRequest,
   type ScriptImportResult,
+  type ScriptIssue,
   type ScriptRevision,
 } from "@/features/script-studio/state";
 import { formatNumber } from "@/lib/i18n/formatters";
@@ -111,7 +120,7 @@ function extractLocalSceneOutline(rawContent: string): LocalOutlineGroup[] {
     const line = rawLine.trim();
     if (!line) continue;
 
-    if (/^(?:SCENE\s+\d+|INT\.|EXT\.|#\s*SCENE)/i.test(line)) {
+    if (/^(?:SCENE\s+\d+|CẢNH\s+\d+|INT\.|EXT\.|#\s*SCENE)/i.test(line)) {
       if (current) groups.push(current);
       sceneCount += 1;
       current = {
@@ -137,7 +146,8 @@ function extractLocalSceneOutline(rawContent: string): LocalOutlineGroup[] {
       }
       current.shotCount += 1;
       if (!current.preview) {
-        current.preview = line.replace(/^SHOT\s+\d+:\s*/i, "");
+        // "SHOT 1: Title" (v1) or "SHOT 1.2 (4s): Title" (MuseFlow v2).
+        current.preview = line.replace(/^SHOT\s+[\d.]+\s*(?:\([^)]*\))?\s*:\s*/i, "");
       }
       continue;
     }
@@ -168,16 +178,9 @@ function buildScriptImportSchema(t: TFunction<"script-studio">) {
           max: formatNumber(SCRIPT_IMPORT_LIMITS.maxScriptChars),
         }),
       ),
-    source_format: z
-      .string()
-      .trim()
-      .min(1, t("validation.sourceFormatRequired"))
-      .max(
-        SCRIPT_IMPORT_LIMITS.sourceFormatMaxChars,
-        t("validation.sourceFormatMaxChars", {
-          max: SCRIPT_IMPORT_LIMITS.sourceFormatMaxChars,
-        }),
-      ),
+    source_format: z.enum(SCRIPT_SOURCE_FORMATS, {
+      error: () => t("validation.sourceFormatRequired"),
+    }),
     auto_apply_proposal: z.boolean(),
     replace_existing: z.boolean(),
   }) satisfies z.ZodType<ScriptImportFormValues>;
@@ -201,6 +204,8 @@ interface ScriptImportPanelProps {
   applyingRevisionId?: string | null;
   fieldErrors: Partial<Record<ScriptImportField, string>>;
   formError: string | null;
+  /** Line-level issues of a MuseFlow v2 script the import rejected. */
+  importIssues?: readonly ScriptIssue[];
   requiresReplaceConfirmation: boolean;
   result: ScriptImportResult | null;
   onImport: (request: ScriptImportRequest) => void;
@@ -223,6 +228,7 @@ export function ScriptImportPanel({
   applyingRevisionId = null,
   fieldErrors,
   formError,
+  importIssues,
   requiresReplaceConfirmation,
   result,
   onImport,
@@ -237,6 +243,10 @@ export function ScriptImportPanel({
   const outlineHeadingId = useId();
   const idPrefix = useId();
   const [activeFormatTag, setActiveFormatTag] = useState("action");
+  const [normalizeSource, setNormalizeSource] = useState<string | null>(null);
+  const editorRef = useRef<HTMLTextAreaElement | null>(null);
+  const template = useScriptV2Template(projectId);
+  const validation = useValidateScript(projectId);
 
   const form = useForm<ScriptImportFormValues>({
     resolver: zodResolver(scriptImportSchema),
@@ -311,6 +321,19 @@ export function ScriptImportPanel({
     clearErrors("raw_content");
   };
 
+  const insertV2Template = async () => {
+    const loaded = template.data ?? (await template.refetch()).data;
+    if (!loaded) return;
+    setValue("raw_content", loaded.content, { shouldDirty: true });
+    clearErrors("raw_content");
+  };
+
+  // A check result belongs to the text it was run on; editing the script hides it.
+  const checked =
+    validation.data && validation.variables?.rawContent === rawContent ? validation.data : null;
+  const checkedErrors = checked?.issues.filter((issue) => issue.level === "error").length ?? 0;
+  const { ref: registerEditorRef, ...rawContentField } = register("raw_content");
+
   const appendSnippet = (id: string, snippet: string) => {
     setActiveFormatTag(id);
     const next = rawContent ? `${rawContent.trimEnd()}\n${snippet.trimStart()}` : snippet.trim();
@@ -382,6 +405,41 @@ export function ScriptImportPanel({
           >
             <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
             {t("import.insertSample")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={isImporting || template.isFetching}
+            onClick={() => void insertV2Template()}
+            className="bg-background shadow-2xs"
+          >
+            <FileCode2 className="size-3.5 text-primary" aria-hidden="true" />
+            {t("v2.insertTemplate")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={isImporting || validation.isPending || rawContent.trim().length < 5}
+            onClick={() => validation.mutate(rawContent)}
+            className="bg-background shadow-2xs"
+          >
+            {validation.isPending ? (
+              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <CircleCheckBig className="size-3.5 text-primary" aria-hidden="true" />
+            )}
+            {validation.isPending ? t("v2.validating") : t("v2.validate")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={isImporting}
+            onClick={() => setNormalizeSource(rawContent)}
+          >
+            <Wand2 className="size-3.5" aria-hidden="true" />
+            {t("v2.normalize.open")}
           </Button>
         </div>
       </div>
@@ -669,10 +727,67 @@ export function ScriptImportPanel({
                   "border-0 bg-transparent font-mono text-xs leading-relaxed shadow-none focus-visible:ring-1",
                 )}
                 {...fieldProps("raw_content")}
-                {...register("raw_content")}
+                {...rawContentField}
+                ref={(element) => {
+                  registerEditorRef(element);
+                  editorRef.current = element;
+                }}
               />
             </div>
             {renderFieldError("raw_content")}
+            {template.isError && (
+              <p role="alert" className="text-xs text-destructive">
+                {t("v2.templateFailed", { message: template.error.message })}
+              </p>
+            )}
+            {validation.isError && validation.variables?.rawContent === rawContent && (
+              <p role="alert" className="text-xs text-destructive">
+                {t("v2.validateFailed", { message: validation.error.message })}
+              </p>
+            )}
+            {checked && (
+              <div
+                role="status"
+                data-testid="script-check-result"
+                className={cn(
+                  "space-y-2 rounded-lg border p-2.5 text-xs",
+                  checked.format === "museflow_v2" && checkedErrors > 0
+                    ? "border-destructive/30 bg-destructive/5"
+                    : checked.format === "museflow_v2"
+                      ? "border-success/30 bg-success/10"
+                      : "border-warning/40 bg-warning/10",
+                )}
+              >
+                <p className="font-medium text-foreground">
+                  {checked.format === "museflow_v1"
+                    ? t("v2.legacy", {
+                        scenes: checked.detected_scenes,
+                        shots: checked.detected_shots,
+                      })
+                    : checkedErrors > 0
+                      ? t("v2.invalidV2", { count: checkedErrors })
+                      : t("v2.validV2", {
+                          scenes: checked.detected_scenes,
+                          shots: checked.detected_shots,
+                          characters: checked.detected_characters,
+                          locations: checked.detected_locations,
+                        })}
+                </p>
+                {checked.issues.length > 0 && (
+                  <ScriptIssueList
+                    issues={checked.issues}
+                    onSelectLine={(line) => selectTextareaLine(editorRef.current, line)}
+                  />
+                )}
+              </div>
+            )}
+            {importIssues && importIssues.length > 0 && !checked && (
+              <ScriptIssueList
+                issues={importIssues}
+                onSelectLine={(line) => selectTextareaLine(editorRef.current, line)}
+                className="rounded-lg border border-destructive/30 bg-destructive/5 p-1.5"
+              />
+            )}
           </div>
         </div>
 
@@ -863,7 +978,7 @@ export function ScriptImportPanel({
                               : t("import.desk.revisionDraft")}
                           </span>
                           <span className="font-mono text-xs text-muted-foreground">
-                            {rev.source_format}
+                            {scriptRevisionFormatLabel(rev.source_format)}
                           </span>
                         </div>
                         <div className="flex items-center gap-1">
@@ -878,7 +993,13 @@ export function ScriptImportPanel({
                             })}
                             onClick={() => {
                               setValue("raw_content", rev.raw_content, { shouldDirty: true });
-                              setValue("source_format", rev.source_format, { shouldDirty: true });
+                              setValue(
+                                "source_format",
+                                normalizeScriptSourceFormat(rev.source_format),
+                                {
+                                  shouldDirty: true,
+                                },
+                              );
                               clearErrors("raw_content");
                             }}
                           >
@@ -912,6 +1033,18 @@ export function ScriptImportPanel({
           </div>
         </div>
       </form>
+      {normalizeSource !== null && (
+        <NormalizeDialog
+          projectId={projectId}
+          sourceContent={normalizeSource}
+          onClose={() => setNormalizeSource(null)}
+          onUseDraft={(content) => {
+            setValue("raw_content", content, { shouldDirty: true });
+            clearErrors("raw_content");
+            setNormalizeSource(null);
+          }}
+        />
+      )}
     </section>
   );
 }

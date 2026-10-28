@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShotEditPanel } from "@/features/shot-board/components/shot-edit-panel";
@@ -40,7 +40,7 @@ describe("ShotEditPanel", () => {
     const duration = screen.getByLabelText("Thời lượng (giây)");
     await user.clear(duration);
     await user.type(duration, "6.5");
-    await user.selectOptions(screen.getByLabelText("Chế độ continuity"), "frame_chain");
+    await user.selectOptions(screen.getByLabelText("Chế độ nối cảnh"), "frame_chain");
     const previous = screen.getByLabelText("Shot trước (cùng scene)");
     expect(
       Array.from((previous as HTMLSelectElement).options).map((option) => option.value),
@@ -53,6 +53,34 @@ describe("ShotEditPanel", () => {
       duration_seconds: 6.5,
       continuity_mode: "frame_chain",
       previous_shot_id: "shot-1",
+    });
+  });
+
+  it("picks the shot's characters from the Story Bible and saves audio and negative notes", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderPanel({
+      shot: makeShot({ subject_codes: ["char_conan", "char_unlisted"] }),
+      characters: [
+        { code: "char_conan", name: "Conan Edogawa" },
+        { code: "char_ran", name: "Ran Mori" },
+      ],
+    });
+    const subjects = screen.getByTestId("edit-subjects");
+    expect(within(subjects).getByRole("checkbox", { name: "Conan Edogawa" })).toBeChecked();
+    // A code the Story Bible does not list stays on the shot.
+    expect(within(subjects).getByRole("checkbox", { name: "char_unlisted" })).toBeChecked();
+
+    await user.click(within(subjects).getByRole("checkbox", { name: "Conan Edogawa" }));
+    await user.click(within(subjects).getByRole("checkbox", { name: "Ran Mori" }));
+    await user.type(screen.getByLabelText("Âm thanh trong shot"), "Tiếng mưa");
+    await user.type(screen.getByLabelText("Negative prompt riêng của shot"), "extra fingers");
+    await user.click(screen.getByRole("button", { name: "Lưu shot" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith({
+      subject_codes: ["char_unlisted", "char_ran"],
+      audio_notes: "Tiếng mưa",
+      shot_negative_prompt: "extra fingers",
     });
   });
 
@@ -108,6 +136,55 @@ describe("ShotEditPanel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("reference_asset_ids: Too many items");
   });
 
+  it("prefills the action boundaries from the shot and saves only the changed ones", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderPanel({
+      shot: { ...shot, action_start: "in position", action_end: "Hero vaults the fence" },
+    });
+
+    const start = screen.getByLabelText("Bắt đầu hành động");
+    const end = screen.getByLabelText("Kết thúc hành động");
+    expect(start).toHaveValue("in position");
+    expect(end).toHaveValue("Hero vaults the fence");
+    await user.clear(start);
+    await user.type(start, "  Hero crouches behind the fence ");
+    await user.click(screen.getByRole("button", { name: "Lưu shot" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith({ action_start: "Hero crouches behind the fence" });
+  });
+
+  it("lets an action boundary be cleared", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderPanel({ shot: { ...shot, action_end: "Hero sits down" } });
+
+    await user.clear(screen.getByLabelText("Kết thúc hành động"));
+    await user.click(screen.getByRole("button", { name: "Lưu shot" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ action_end: "" }));
+  });
+
+  it("shows a 422 on an action boundary inline on that field", async () => {
+    renderPanel({
+      fieldErrors: { action_start: "String should have at most 10000 characters" },
+    });
+
+    expect(
+      await screen.findByText("String should have at most 10000 characters"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Bắt đầu hành động")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Kết thúc hành động")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("focuses the requested field when it opens", async () => {
+    renderPanel({ focusField: "action_start" });
+    await waitFor(() => expect(screen.getByLabelText("Bắt đầu hành động")).toHaveFocus());
+    cleanup();
+
+    renderPanel();
+    await waitFor(() => expect(screen.getByLabelText("Hành động")).toHaveFocus());
+  });
+
   it("shows the recompiled prompt as read-only text with the new lint report", () => {
     renderPanel({
       review: makeReview({
@@ -146,7 +223,7 @@ describe("ShotEditPanel", () => {
     );
 
     expect(screen.queryByRole("note")).toBeNull();
-    await user.selectOptions(screen.getByLabelText("Chế độ continuity"), "frame_chain");
+    await user.selectOptions(screen.getByLabelText("Chế độ nối cảnh"), "frame_chain");
     expect(screen.getByRole("note")).toHaveTextContent("sẽ xóa asset frame đầu của shot này");
   });
 });

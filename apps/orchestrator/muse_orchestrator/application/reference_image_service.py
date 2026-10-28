@@ -1,0 +1,633 @@
+"""Reference image jobs: generated Story Bible references and shot first frames (ADR-020).
+
+A job renders one still with the connection's image model and attaches it to its target:
+appended to a Story Bible entry's ``reference_asset_ids``, or set as a shot's
+``first_frame_asset_id`` (the conditioning input of the shot's next video). No take is created.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import uuid
+from collections.abc import Awaitable, Callable, Iterable
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from typing import Any
+
+from muse_orchestrator.application.services import ApplicationError
+from muse_orchestrator.core.config import SecretRedactor, settings
+from muse_orchestrator.core.security import vault
+from muse_orchestrator.infrastructure.repositories import StudioRepository
+from muse_orchestrator.models.domain import Asset, ReferenceImageJob, ShotRecord, StoryBibleEntry
+from muse_orchestrator.providers.base import ErrorCategory, ImageGenerationRequest, ProviderFailure
+from muse_orchestrator.providers.muse2api_adapter import CANCELLED_ERROR_CODE, Muse2ApiAdapter
+from muse_orchestrator.services.asset_storage import AssetStorageError, media_rel_path
+from muse_orchestrator.services.generation_queue import GenerationQueueService, verify_downloaded_artifact
+from muse_orchestrator.services.reference_prompts import (
+    MAX_REFERENCE_IMAGES,
+    REFERENCE_ENTRY_TYPES,
+    bible_reference_prompt,
+    shot_first_frame_prompt,
+    shot_reference_asset_ids,
+)
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_IMAGE_MODEL = "muse-image"
+TARGET_BIBLE_ENTRY = "bible_entry"
+TARGET_SHOT_FIRST_FRAME = "shot_first_frame"
+MAX_PROMPT_CHARS = 8000
+MAX_BATCH_JOBS = 100
+# Same cap as the Story Bible API (api/pipeline.py MAX_REFERENCE_ASSETS).
+MAX_ENTRY_REFERENCE_ASSETS = 32
+# Waits between dispatch attempts while the gateway account is busy (a video or chat holds it).
+BUSY_RETRY_DELAYS_SECONDS = (15, 30, 60, 90, 120, 150, 150)
+# The gateway accepted the job but had no free account, so nothing was generated.
+NO_ACCOUNT_ERROR_CODE = "no_account_available"
+MAX_DISPATCHES = 3
+# Fresh dispatches after the provider answered with a question instead of an image.
+QUESTION_RETRIES = 1
+# How long a job keeps the provider's conversation open for the operator's answer. The gateway
+# gives up after 30 min (muse2api DEFAULT_INPUT_TIMEOUT); this is the worker's own bound.
+INPUT_WAIT_SECONDS = 35 * 60
+# States in which a job is still in flight (the worker owns it).
+ACTIVE_STATES = frozenset({"queued", "running", "awaiting_input"})
+POLL_INTERVAL_SECONDS = 5.0
+POLL_TIMEOUT_SECONDS = 15 * 60
+# A running job that has not reported progress for this long is shown as stale (worker gone).
+STALE_AFTER = timedelta(minutes=5)
+_REFERENCE_TOTAL_MAX_BYTES = 20 * 1024 * 1024
+
+ImageProviderFactory = Callable[[Any], Any]
+Sleep = Callable[[float], Awaitable[None]]
+
+
+def _image_provider(connection: Any) -> Muse2ApiAdapter:
+    return Muse2ApiAdapter(
+        base_url=connection.base_url,
+        api_key=vault.decrypt(connection.encrypted_api_key),
+        timeout=connection.timeout_seconds,
+    )
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def stale_job_ids(jobs: Iterable[ReferenceImageJob], now: datetime | None = None) -> set[str]:
+    """Queued/running/awaiting-input jobs whose worker is gone.
+
+    A running or awaiting-input job is stale once it has been silent for ``STALE_AFTER`` (the
+    worker touches a job it waits on every poll). A queued job waits its
+    turn (a batch renders one image at a time), so it is stale only when the project's queue
+    shows no life: no running job reported within ``STALE_AFTER`` and no job finished within it.
+    ``jobs`` should be the project's jobs of one target kind.
+    """
+    now = now or datetime.now(timezone.utc)
+    jobs = list(jobs)
+
+    def silent(job: ReferenceImageJob) -> bool:
+        return now - _aware(job.updated_at) > STALE_AFTER
+
+    queue_alive = any(
+        (job.state in ("running", "awaiting_input") and not silent(job))
+        or (job.finished_at is not None and now - _aware(job.finished_at) <= STALE_AFTER)
+        for job in jobs
+    )
+    stale: set[str] = set()
+    for job in jobs:
+        if job.state in ("running", "awaiting_input") and silent(job):
+            stale.add(job.id)
+        elif job.state == "queued" and silent(job) and not queue_alive:
+            stale.add(job.id)
+    return stale
+
+
+def _redacted_question(question: dict[str, Any] | None, secrets: list[str]) -> dict[str, Any] | None:
+    if not question:
+        return None
+    return {
+        "kind": question.get("kind") or "question",
+        "text": SecretRedactor.redact_text(str(question.get("text") or ""), secrets),
+        "options": [SecretRedactor.redact_text(str(option), secrets) for option in question.get("options") or []],
+    }
+
+
+class _JobFailed(Exception):
+    def __init__(self, message: str, question: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.question = question
+
+
+class ReferenceImageService:
+    def __init__(
+        self,
+        repository: StudioRepository,
+        *,
+        provider_factory: ImageProviderFactory = _image_provider,
+        sleep: Sleep = asyncio.sleep,
+    ) -> None:
+        self.repository = repository
+        self.provider_factory = provider_factory
+        self.sleep = sleep
+
+    # --- create -------------------------------------------------------------------------
+
+    async def create_bible_job(
+        self,
+        project_id: str,
+        code_name: str,
+        *,
+        connection_id: str,
+        model_id: str | None,
+        prompt: str | None,
+        reference_asset_ids: list[str] | None,
+    ) -> ReferenceImageJob:
+        project = await self._project(project_id)
+        connection = await self._connection(connection_id)
+        entry = await self.repository.get_story_bible_entry(project_id, code_name)
+        if entry is None:
+            raise ApplicationError(404, "Không tìm thấy mục Story Bible.")
+        if entry.entry_type not in REFERENCE_ENTRY_TYPES:
+            raise ApplicationError(
+                422,
+                "Chỉ tạo được ảnh tham chiếu cho nhân vật, bối cảnh hoặc đạo cụ.",
+                category="reference_target_unsupported",
+                retryable=False,
+            )
+        if len(entry.reference_asset_ids or []) >= MAX_ENTRY_REFERENCE_ASSETS:
+            raise ApplicationError(
+                422,
+                f"Mục Story Bible đã có {MAX_ENTRY_REFERENCE_ASSETS} ảnh tham chiếu; xóa bớt trước khi tạo thêm.",
+                category="too_many_reference_images",
+                retryable=False,
+            )
+        refs = list(dict.fromkeys(a for a in (reference_asset_ids or []) if a))
+        await self._validate_references(project_id, refs)
+        text = (prompt or "").strip() or bible_reference_prompt(entry, await self._style(project_id))
+        return await self._stage(project, connection, model_id, TARGET_BIBLE_ENTRY, entry.id, text, refs)
+
+    async def create_shot_first_frame_job(
+        self,
+        project_id: str,
+        shot_id: str,
+        *,
+        connection_id: str,
+        model_id: str | None,
+        prompt: str | None,
+    ) -> ReferenceImageJob:
+        project = await self._project(project_id)
+        connection = await self._connection(connection_id)
+        shot = await self.repository.get_shot(shot_id)
+        if shot is None or shot.project_id != project_id:
+            raise ApplicationError(404, "Shot không tồn tại.")
+        if shot.continuity_mode == "frame_chain" and shot.previous_shot_id:
+            raise ApplicationError(
+                422,
+                "Shot nối khung lấy khung đầu từ khung cuối của shot trước; không tạo ảnh khung đầu riêng.",
+                category="first_frame_from_upstream",
+                retryable=False,
+            )
+        entries, style = await self._bible(project_id)
+        return await self._stage_first_frame(project, connection, model_id, shot, entries, style, prompt)
+
+    async def create_first_frame_batch(
+        self,
+        project_id: str,
+        *,
+        connection_id: str,
+        model_id: str | None,
+        shot_ids: list[str] | None,
+        only_missing: bool,
+    ) -> tuple[list[ReferenceImageJob], list[dict[str, str]]]:
+        """Stage one first-frame job per eligible shot, in shot order; return (jobs, skipped).
+
+        Skipped: chained shots (their first frame comes from the previous shot), shots that
+        already have a first frame when ``only_missing``, and shots with a job still running.
+        The worker renders the batch one image at a time (see ``run_batch``).
+        """
+        project = await self._project(project_id)
+        connection = await self._connection(connection_id)
+        shots = sorted(await self.repository.list_project_shots(project_id) or [], key=lambda s: s.sequence_index)
+        if shot_ids is not None:
+            wanted = set(shot_ids)
+            if not wanted <= {s.id for s in shots}:
+                raise ApplicationError(422, "Mọi shot_ids phải thuộc project đang thao tác.")
+            shots = [s for s in shots if s.id in wanted]
+        existing = await self.repository.list_reference_image_jobs(
+            project_id, target_kind=TARGET_SHOT_FIRST_FRAME, limit=1000
+        )
+        stale = stale_job_ids(existing)
+        busy = {job.target_id for job in existing if job.state in ("queued", "running") and job.id not in stale}
+        entries, style = await self._bible(project_id)
+        eligible: list[ShotRecord] = []
+        skipped: list[dict[str, str]] = []
+        for shot in shots:
+            if shot.continuity_mode == "frame_chain" and shot.previous_shot_id:
+                skipped.append({"shot_id": shot.id, "reason": "chained"})
+            elif only_missing and shot.first_frame_asset_id:
+                skipped.append({"shot_id": shot.id, "reason": "has_first_frame"})
+            elif shot.id in busy:
+                skipped.append({"shot_id": shot.id, "reason": "job_running"})
+            else:
+                eligible.append(shot)
+        if len(eligible) > MAX_BATCH_JOBS:
+            raise ApplicationError(
+                422, f"Tối đa {MAX_BATCH_JOBS} ảnh khung đầu trong một lượt; chọn bớt shot.",
+                category="batch_too_large", retryable=False,
+            )
+        batch_id = f"rib_{uuid.uuid4().hex[:10]}"
+        staged = [
+            await self._stage_first_frame(
+                project, connection, model_id, shot, entries, style, None, commit=False, batch_id=batch_id
+            )
+            for shot in eligible
+        ]
+        await self.repository.commit_pipeline_changes()
+        return staged, skipped
+
+    async def _bible(self, project_id: str) -> tuple[dict[str, StoryBibleEntry], StoryBibleEntry | None]:
+        entries = {e.code_name: e for e in await self.repository.list_story_bible_entries(project_id)}
+        return entries, next((e for e in entries.values() if e.entry_type == "style"), None)
+
+    async def _stage_first_frame(
+        self, project: Any, connection: Any, model_id: str | None, shot: Any,
+        entries: dict[str, StoryBibleEntry], style: StoryBibleEntry | None, prompt: str | None,
+        *, commit: bool = True, batch_id: str | None = None,
+    ) -> ReferenceImageJob:
+        refs = shot_reference_asset_ids(shot, entries)
+        await self._validate_references(project.id, refs)
+        text = (prompt or "").strip() or shot_first_frame_prompt(shot, entries, style)
+        return await self._stage(
+            project, connection, model_id, TARGET_SHOT_FIRST_FRAME, shot.id, text, refs,
+            commit=commit, batch_id=batch_id,
+        )
+
+    async def list_jobs(self, project_id: str, *, target_kind: str | None, limit: int) -> list[ReferenceImageJob]:
+        await self._project(project_id)
+        return await self.repository.list_reference_image_jobs(project_id, target_kind=target_kind, limit=limit)
+
+    async def stale_ids_for(self, project_id: str, target_kind: str) -> set[str]:
+        """Stale jobs of a project's queue (see ``stale_job_ids``)."""
+        return stale_job_ids(
+            await self.repository.list_reference_image_jobs(project_id, target_kind=target_kind, limit=1000)
+        )
+
+    async def get_job(self, project_id: str, job_id: str) -> ReferenceImageJob:
+        job = await self.repository.session.get(ReferenceImageJob, job_id)
+        if job is None or job.project_id != project_id:
+            raise ApplicationError(404, "Không tìm thấy lượt tạo ảnh tham chiếu.")
+        return job
+
+    # --- operator answer ------------------------------------------------------------------
+
+    async def _waiting_job(self, project_id: str, job_id: str) -> tuple[ReferenceImageJob, Any]:
+        job = await self.get_job(project_id, job_id)
+        if job.state != "awaiting_input" or not job.external_task_id:
+            raise ApplicationError(
+                409,
+                "Lượt tạo ảnh này không còn chờ câu trả lời.",
+                category=ErrorCategory.INPUT_NOT_PENDING.value,
+                retryable=False,
+            )
+        connection = await self.repository.get_connection(job.connection_id)
+        if connection is None:
+            raise ApplicationError(404, "Connection không tồn tại.")
+        return job, self.provider_factory(connection)
+
+    async def reply_job(
+        self, project_id: str, job_id: str, *, text: str | None = None, choice: str | None = None
+    ) -> ReferenceImageJob:
+        """Answer the image model's question in the same conversation (the worker keeps polling).
+
+        409 when the job is not waiting (or the provider no longer is); 422 for a ``choice`` the
+        question did not offer.
+        """
+        job, provider = await self._waiting_job(project_id, job_id)
+        options = (job.question_json or {}).get("options") or []
+        if choice is not None and choice not in options:
+            raise ApplicationError(422, "Lựa chọn không có trong câu hỏi.", category="invalid_choice", retryable=False)
+        await provider.reply(job.external_task_id, {"text": text} if text is not None else {"choice": choice})
+        job.state = "running"
+        job.question_json = None
+        job.updated_at = datetime.now(timezone.utc)
+        await self.repository.session.commit()
+        return job
+
+    async def cancel_waiting_job(self, project_id: str, job_id: str) -> ReferenceImageJob:
+        """Skip a job waiting on a question: cancel the provider task; the worker then fails it
+        and moves on to the batch's next image."""
+        job, provider = await self._waiting_job(project_id, job_id)
+        await provider.cancel(job.external_task_id)
+        return job
+
+    async def _project(self, project_id: str) -> Any:
+        project = await self.repository.get_project(project_id)
+        if project is None:
+            raise ApplicationError(404, "Project không tồn tại.")
+        return project
+
+    async def _connection(self, connection_id: str) -> Any:
+        connection = await self.repository.get_connection(connection_id)
+        if connection is None:
+            raise ApplicationError(404, "Connection không tồn tại.")
+        if connection.provider_type != "muse2api":
+            raise ApplicationError(
+                422,
+                "Tạo ảnh tham chiếu cần một connection muse2api (model ảnh).",
+                category="reference_connection_unsupported",
+                retryable=False,
+            )
+        if not connection.enabled:
+            raise ApplicationError(422, "Connection đang bị tắt.", category="connection_disabled", retryable=False)
+        return connection
+
+    async def _style(self, project_id: str) -> StoryBibleEntry | None:
+        entries = await self.repository.list_story_bible_entries(project_id)
+        return next((e for e in entries if e.entry_type == "style"), None)
+
+    async def _validate_references(self, project_id: str, asset_ids: list[str]) -> None:
+        if len(asset_ids) > MAX_REFERENCE_IMAGES:
+            raise ApplicationError(
+                422, f"Tối đa {MAX_REFERENCE_IMAGES} ảnh tham chiếu cho một lượt tạo ảnh.",
+                category="too_many_reference_images", retryable=False,
+            )
+        if asset_ids and not set(asset_ids) <= set(await self.repository.list_project_asset_ids(project_id)):
+            raise ApplicationError(422, "Mọi ảnh tham chiếu phải thuộc project đang thao tác.")
+
+    async def _stage(
+        self, project: Any, connection: Any, model_id: str | None, kind: str, target_id: str,
+        prompt: str, refs: list[str], *, commit: bool = True, batch_id: str | None = None,
+    ) -> ReferenceImageJob:
+        if len(prompt) > MAX_PROMPT_CHARS:
+            raise ApplicationError(422, f"Prompt ảnh tối đa {MAX_PROMPT_CHARS} ký tự.")
+        job = ReferenceImageJob(
+            id=f"rij_{uuid.uuid4().hex[:10]}",
+            project_id=project.id,
+            target_kind=kind,
+            target_id=target_id,
+            batch_id=batch_id,
+            connection_id=connection.id,
+            model_id=(model_id or DEFAULT_IMAGE_MODEL).strip()[:128],
+            aspect_ratio=project.aspect_ratio,
+            prompt=prompt,
+            reference_asset_ids=refs,
+            state="queued",
+        )
+        self.repository.stage_pipeline_entity(job)
+        if commit:
+            await self.repository.commit_pipeline_changes()
+        return job
+
+    # --- run (worker) -------------------------------------------------------------------
+
+    async def run_job(self, job_id: str) -> str:
+        """Worker entry point: run one queued job to succeeded/failed; return the final state."""
+        session = self.repository.session
+        job = await session.get(ReferenceImageJob, job_id)
+        if job is None:
+            return "missing"
+        if job.state != "queued":
+            return job.state
+        connection = await self.repository.get_connection(job.connection_id)
+        if connection is None or not connection.enabled:
+            return await self._fail(job, "Connection không còn dùng được.")
+        job.state = "running"
+        await session.commit()
+
+        provider = self.provider_factory(connection)
+        secrets = [vault.decrypt(connection.encrypted_api_key) or ""]
+        try:
+            request = ImageGenerationRequest(
+                shot_id=job.target_id,
+                prompt=job.prompt,
+                model_id=job.model_id,
+                aspect_ratio=job.aspect_ratio,
+                reference_image_urls=await self._reference_uris(job),
+                idempotency_key=job.id,
+            )
+            result_ref = await self._generate(job, provider, request, secrets)
+            asset = await self._store(job, provider, connection, result_ref)
+            try:
+                await self._attach(job, asset)
+            except BaseException:
+                # The rollback in _fail drops the asset row; do not leave its file behind.
+                _unlink_quietly(os.path.join(settings.media_root, asset.storage_rel_path))
+                raise
+        except _JobFailed as exc:
+            return await self._fail(
+                job, SecretRedactor.redact_text(exc.message, secrets), _redacted_question(exc.question, secrets)
+            )
+        except ProviderFailure as exc:
+            return await self._fail(job, SecretRedactor.redact_text(f"[{exc.category.value}] {exc.message}", secrets))
+        except Exception as exc:  # noqa: BLE001 - recorded on the job, never leaves it running
+            logger.exception("Reference image job %s failed", job.id)
+            return await self._fail(job, f"Unexpected reference image error ({type(exc).__name__}).")
+        job.result_asset_id = asset.id
+        job.question_json = None
+        job.state = "succeeded"
+        job.finished_at = datetime.now(timezone.utc)
+        await session.commit()
+        return job.state
+
+    async def run_batch(self, job_ids: list[str]) -> dict[str, str]:
+        """Worker entry point for a batch: run the jobs one after another (one gateway account)."""
+        return {job_id: await self.run_job(job_id) for job_id in job_ids}
+
+    async def _reference_uris(self, job: ReferenceImageJob) -> list[str]:
+        owner = SimpleNamespace(project_id=job.project_id)
+        uris: list[str] = []
+        total = 0
+        for asset_id in job.reference_asset_ids or []:
+            try:
+                uri = await GenerationQueueService.load_first_frame_data_uri(
+                    self.repository.session, owner, asset_id=asset_id
+                )
+            except ProviderFailure as exc:
+                raise _JobFailed(
+                    f"Reference image {asset_id} cannot be sent: " + exc.message.replace("First-frame asset", "the asset")
+                ) from exc
+            if uri is None:
+                continue
+            total += (len(uri) * 3) // 4
+            if total > _REFERENCE_TOTAL_MAX_BYTES:
+                raise _JobFailed("Reference images exceed the 20 MiB provider handoff limit in total.")
+            uris.append(uri)
+        return uris
+
+    async def _touch(self, job: ReferenceImageJob) -> None:
+        job.updated_at = datetime.now(timezone.utc)
+        await self.repository.session.commit()
+
+    async def _dispatch(self, job: ReferenceImageJob, provider: Any, request: ImageGenerationRequest) -> str:
+        for attempt, delay in enumerate((*BUSY_RETRY_DELAYS_SECONDS, None)):
+            try:
+                task = await provider.generate_image(request)
+            except ProviderFailure as exc:
+                # Only failures before the request was sent are retryable; an unknown outcome
+                # (dispatch_outcome_unknown) is never re-sent, to avoid a second paid image.
+                if not exc.retryable or delay is None:
+                    raise
+                logger.info("Image provider busy for %s (attempt %d); retrying", job.id, attempt + 1)
+                await self._touch(job)
+                await self.sleep(delay)
+                continue
+            job.external_task_id = task.external_task_id
+            await self._touch(job)
+            return task.external_task_id
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    async def _generate(
+        self, job: ReferenceImageJob, provider: Any, request: ImageGenerationRequest, secrets: list[str]
+    ) -> str:
+        """Dispatch and poll until the provider has an image; return its result reference."""
+        questions = 0
+        for dispatch in range(1, MAX_DISPATCHES + 1):
+            task_id = await self._dispatch(job, provider, request)
+            waited = 0.0
+            input_waited = 0.0
+            while True:
+                await self.sleep(POLL_INTERVAL_SECONDS)
+                try:
+                    status = await provider.get_task(task_id)
+                except ProviderFailure as exc:
+                    waited += POLL_INTERVAL_SECONDS
+                    if exc.retryable and waited < POLL_TIMEOUT_SECONDS:
+                        await self._touch(job)
+                        continue
+                    raise
+                if status.status == "needs_input" and (
+                    questions >= QUESTION_RETRIES or dispatch >= MAX_DISPATCHES
+                ):
+                    # Keep the conversation open: the operator's answer goes to this same task
+                    # (reply_job), so muse.ai keeps the context of its own question. A new
+                    # conversation would only ask again.
+                    input_waited += POLL_INTERVAL_SECONDS
+                    if input_waited > INPUT_WAIT_SECONDS:
+                        await self._cancel_quietly(provider, task_id)
+                        raise _JobFailed(
+                            f"No answer within {INPUT_WAIT_SECONDS // 60} min; the task was cancelled.",
+                            question=status.question,
+                        )
+                    await self._mirror(job, "awaiting_input", _redacted_question(status.question, secrets))
+                    continue
+                waited += POLL_INTERVAL_SECONDS
+                if status.status in ("queued", "running") and job.state != "running":
+                    await self._mirror(job, "running", None)
+                if status.status == "succeeded":
+                    return status.result_media_url or task_id
+                if status.status == "failed":
+                    if status.error_code == CANCELLED_ERROR_CODE and job.question_json is not None:
+                        raise _JobFailed("Skipped by the operator; the task was cancelled.", question=job.question_json)
+                    if status.error_code == NO_ACCOUNT_ERROR_CODE and dispatch < MAX_DISPATCHES:
+                        # Nothing was generated upstream; send the request again.
+                        await self._touch(job)
+                        break
+                    raise _JobFailed(f"Provider failed the image: {status.error_message or status.error_code or 'no reason given'}")
+                if status.status == "needs_input":
+                    # The muse.ai agent sometimes declines a frame and offers alternatives instead
+                    # of rendering; nothing was generated. A fresh conversation usually renders it,
+                    # so the first question is dropped and the request sent once more. A later
+                    # question waits for the operator (above). Never answer it for the operator.
+                    await self._cancel_quietly(provider, task_id)
+                    questions += 1
+                    logger.info("Image job %s got a question instead of an image; retrying once", job.id)
+                    # Kept on the still-running job so Studio can say muse.ai asked and the
+                    # request went out again, instead of the question vanishing.
+                    await self._mirror(job, "running", _redacted_question(status.question, secrets))
+                    break
+                if waited >= POLL_TIMEOUT_SECONDS:
+                    await self._cancel_quietly(provider, task_id)
+                    raise _JobFailed(f"No image after {int(POLL_TIMEOUT_SECONDS)} s; the task was cancelled.")
+                await self._touch(job)
+        raise _JobFailed("The gateway had no free account after several attempts.")
+
+    async def _mirror(self, job: ReferenceImageJob, state: str, question: dict[str, Any] | None) -> None:
+        """Mirror the provider: ``awaiting_input`` with its question, or ``running`` again.
+
+        The row is re-read first, because ``reply_job`` (an API request) also moves a job back
+        to ``running``; a follow-up question must still be shown.
+        """
+        await self.repository.session.refresh(job)
+        if job.state != state or job.question_json != question:
+            job.state = state
+            job.question_json = question
+        await self._touch(job)
+
+    @staticmethod
+    async def _cancel_quietly(provider: Any, task_id: str) -> None:
+        try:
+            await provider.cancel(task_id)
+        except Exception:  # noqa: BLE001 - best effort; the job fails either way
+            logger.info("Could not cancel image task %s", task_id)
+
+    async def _store(self, job: ReferenceImageJob, provider: Any, connection: Any, result_ref: str) -> Asset:
+        dest_dir = os.path.join(settings.media_root, job.project_id, "generated")
+        stored = None
+        try:
+            stored = await provider.download_result(result_ref, dest_dir)
+            await verify_downloaded_artifact(stored.local_path, "image", connection.provider_type, stored.mime_type)
+            rel_path = media_rel_path(stored.local_path, settings.media_root)
+        except (ProviderFailure, AssetStorageError):
+            if stored is not None:
+                _unlink_quietly(stored.local_path)
+            raise
+        shot = None
+        if job.target_kind == TARGET_SHOT_FIRST_FRAME:
+            shot = await self.repository.session.get(ShotRecord, job.target_id)
+        asset = Asset(
+            id=f"ast_{uuid.uuid4().hex[:10]}",
+            project_id=job.project_id,
+            scene_id=shot.scene_id if shot is not None else None,
+            shot_id=shot.id if shot is not None else None,
+            asset_type="reference",
+            filename=os.path.basename(stored.local_path),
+            storage_rel_path=rel_path,
+            mime_type=stored.mime_type,
+            size_bytes=stored.size_bytes,
+            sha256=stored.sha256,
+            provider_id=connection.id,
+            model_id=job.model_id,
+            is_locked_reference=job.target_kind == TARGET_BIBLE_ENTRY,
+        )
+        self.repository.session.add(asset)
+        return asset
+
+    async def _attach(self, job: ReferenceImageJob, asset: Asset) -> None:
+        session = self.repository.session
+        if job.target_kind == TARGET_BIBLE_ENTRY:
+            entry = await session.get(StoryBibleEntry, job.target_id)
+            if entry is None:
+                raise _JobFailed("The Story Bible entry was deleted while the image was rendering.")
+            entry.reference_asset_ids = [*(entry.reference_asset_ids or []), asset.id]
+            return
+        shot = await session.get(ShotRecord, job.target_id)
+        if shot is None:
+            raise _JobFailed("The shot was deleted while the image was rendering.")
+        if shot.continuity_mode == "frame_chain" and shot.previous_shot_id:
+            raise _JobFailed("The shot now takes its first frame from the previous shot; the image was not applied.")
+        shot.first_frame_asset_id = asset.id
+
+    async def _fail(
+        self, job: ReferenceImageJob, message: str, question: dict[str, Any] | None = None
+    ) -> str:
+        # Drop a half-attached asset/target change; the job row itself was committed earlier.
+        job_id = job.id
+        await self.repository.session.rollback()
+        job = await self.repository.session.get(ReferenceImageJob, job_id) or job
+        job.state = "failed"
+        job.error_message_redacted = message[:2000]
+        job.question_json = question
+        job.finished_at = datetime.now(timezone.utc)
+        await self.repository.session.commit()
+        return job.state
+
+
+def _unlink_quietly(path: str | None) -> None:
+    if path:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass

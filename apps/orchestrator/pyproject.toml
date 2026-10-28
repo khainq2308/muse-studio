@@ -8,7 +8,7 @@ include = ["muse_orchestrator*"]
 exclude = ["migrations*"]
 
 [tool.setuptools.package-data]
-"muse_orchestrator" = ["assets/fonts/*"]
+"muse_orchestrator" = ["assets/fonts/*", "resources/*.txt"]
 
 [project]
 name = "muse-orchestrator"

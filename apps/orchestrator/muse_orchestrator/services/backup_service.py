@@ -17,10 +17,13 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, select
+from sqlalchemy.types import TypeDecorator
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.exc import IntegrityError
 
-from muse_orchestrator.application.services import ApplicationError
+from muse_media.probe import MediaProcessingError, probe_audio
+
+from muse_orchestrator.application.services import MIN_AUDIO_DURATION_SECONDS, ApplicationError
 from muse_orchestrator.application.system_service import write_audit
 from muse_orchestrator.core.config import settings
 from muse_orchestrator.infrastructure.repositories import StudioRepository
@@ -49,6 +52,8 @@ from muse_orchestrator.models.domain import (
     WorkflowVersion,
 )
 from muse_orchestrator.services.asset_storage import (
+    AUDIO_ALLOWED_CODECS,
+    AUDIO_MIME_TYPES,
     AssetStorageError,
     LocalAssetStorage,
     SavedAssetFile,
@@ -85,7 +90,11 @@ RESTORE_MAX_SKIPPED_ROWS_REPORTED = 200
 _MAX_JSON_VALUE_DEPTH = 64
 _INT32_MIN, _INT32_MAX = -(2**31), 2**31 - 1
 
-RESTORE_ALLOWED_MIME_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "video/mp4"})
+# Audio (music / voice-over) is restored like an upload: magic bytes, then one bounded FFprobe
+# (audio stream, codec allowed for the MIME type, playable duration); anything else is dropped.
+RESTORE_ALLOWED_MIME_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "video/mp4"}) | AUDIO_MIME_TYPES
+# Bytes kept for the signature check: an M4A ftyp box lists its brands after byte 16.
+_RESTORE_SIGNATURE_PREFIX_BYTES = 64
 RESTORED_PLACEHOLDER_CONNECTION_ID = "conn_restored_unavailable"
 _RESTORED_PLACEHOLDER_CONNECTION_NAME = "[restored] unavailable provider connection"
 _TERMINAL_TASK_STATES = frozenset({
@@ -109,7 +118,9 @@ _RESTORED_EXPORT_MESSAGE = (
     "Start a new export to retry."
 )
 # Keys inside export snapshots that carry filesystem paths or render commands.
-_UNTRUSTED_SNAPSHOT_KEYS = frozenset({"resolved_clips", "ffmpeg_args", "output_path"})
+_UNTRUSTED_SNAPSHOT_KEYS = frozenset(
+    {"resolved_clips", "resolved_audio_tracks", "ffmpeg_args", "output_path"}
+)
 
 _SAFE_SEGMENT_RE = re.compile(r"[^A-Za-z0-9_-]+")
 
@@ -280,6 +291,12 @@ _PATTERNS: dict[str, dict[str, re.Pattern[str]]] = {
 }
 
 
+def _storage_type(column: Any) -> Any:
+    """The column's underlying SQL type (unwraps TypeDecorators such as ``UTCDateTime``)."""
+    col_type = column.type
+    return col_type.impl_instance if isinstance(col_type, TypeDecorator) else col_type
+
+
 def _row_to_dict(obj: Any) -> dict[str, Any]:
     data: dict[str, Any] = {}
     for column in obj.__table__.columns:
@@ -301,10 +318,10 @@ def _dict_to_row(model: Any, data: dict[str, Any]) -> Any:
         if value is None:
             kwargs[column.key] = None
             continue
-        col_type = column.type
+        col_type = _storage_type(column)
         if isinstance(col_type, SAEnum) and isinstance(value, str):
             value = col_type.enum_class(value)
-        elif str(col_type).upper().startswith("DATETIME") and isinstance(value, str):
+        elif isinstance(col_type, DateTime) and isinstance(value, str):
             value = datetime.fromisoformat(value)
         kwargs[column.key] = value
     return model(**kwargs)
@@ -331,7 +348,7 @@ def _invalid_value(table: str, column: str) -> ApplicationError:
 
 
 def _column_value_ok(column: Any, value: Any) -> bool:
-    col_type = column.type
+    col_type = _storage_type(column)
     if isinstance(col_type, SAEnum):
         return isinstance(value, str) and value in {member.value for member in col_type.enum_class}
     if isinstance(col_type, String):
@@ -756,11 +773,13 @@ def _extract_asset_media(
                     raise AssetStorageError("Media entry exceeds the restore size limit.")
                 if budget is not None:
                     budget.consume(len(chunk))
-                if len(prefix) < 12:
-                    prefix.extend(chunk[: 12 - len(prefix)])
+                if len(prefix) < _RESTORE_SIGNATURE_PREFIX_BYTES:
+                    prefix.extend(chunk[: _RESTORE_SIGNATURE_PREFIX_BYTES - len(prefix)])
                 digest.update(chunk)
                 output.write(chunk)
         verified_mime = storage.verify_mime_signature(bytes(prefix), declared_mime)
+        if verified_mime in AUDIO_MIME_TYPES:
+            _verify_restored_audio(temp_path, verified_mime)
         digest_hex = digest.hexdigest()
         relative_directory = Path(_SAFE_SEGMENT_RE.sub("_", project_id)) / digest_hex[:2]
         target_directory = (storage.root_path / relative_directory).resolve()
@@ -785,6 +804,21 @@ def _extract_asset_media(
         sha256=digest_hex,
         detected_mime=verified_mime,
     )
+
+
+def _verify_restored_audio(path: Path, mime: str) -> None:
+    """Same FFprobe policy as an audio upload (AssetService._verify_audio_file), blocking.
+
+    Raises AssetStorageError with a fixed message; FFprobe output is never surfaced.
+    """
+    try:
+        probe = probe_audio(path, timeout_seconds=float(settings.export_ffprobe_timeout_seconds))
+    except MediaProcessingError as exc:
+        raise AssetStorageError("Restored audio has no readable audio stream.") from exc
+    if probe.codec_name not in AUDIO_ALLOWED_CODECS.get(mime, frozenset()):
+        raise AssetStorageError("Restored audio codec is not allowed for its MIME type.")
+    if not MIN_AUDIO_DURATION_SECONDS <= probe.duration_seconds <= float(settings.export_max_duration_seconds):
+        raise AssetStorageError("Restored audio duration is outside the allowed range.")
 
 
 def _unlink_files(paths: list[str]) -> None:
@@ -1208,6 +1242,8 @@ class BackupService:
                     row["size_bytes"] = saved.size_bytes
                     row["sha256"] = saved.sha256
                     row["mime_type"] = saved.detected_mime
+                    if saved.detected_mime in AUDIO_MIME_TYPES:
+                        row["asset_type"] = "audio"  # as an upload does; the UI lists by type
                     report["media_restored"] += 1
 
                 old_id = original_row.get("id")

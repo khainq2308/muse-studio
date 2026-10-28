@@ -325,6 +325,43 @@ def test_enqueue_is_dispatched_polled_and_completed_by_worker_mock_provider(stac
     stack.wait_for(lambda: not stack.step_jobs(task["id"]), 10, "no pending step jobs")
 
 
+def test_workflow_run_is_advanced_to_completion_by_the_worker(stack: ArqStack) -> None:
+    """A workflow run waiting on generation tasks is finished by the deferred
+    ``advance_workflow_run`` ARQ job in the worker process (no HTTP polling, no patching)."""
+    project_id, connection_id, _shots = stack.setup_project(provider_type="mock")
+    graph = {
+        "use_default_m3_template": False,
+        "nodes": [
+            {"node_id": "vid", "node_type": "VideoGenerate", "config": {"connection_id": connection_id}},
+            {"node_id": "wait", "node_type": "WaitForTask", "config": {}},
+        ],
+        "edges": [
+            {"edge_id": "e1", "source_node_id": "vid", "source_port": "task", "target_node_id": "wait", "target_port": "task"},
+        ],
+    }
+    created = stack.api.post(f"/api/v1/projects/{project_id}/workflows", json=graph)
+    assert created.status_code == 201, created.text
+    runs = f"/api/v1/projects/{project_id}/workflows/{created.json()['id']}/runs"
+    preflight = stack.api.post(f"{runs}/preflight", json={"run_mode": "full"})
+    assert preflight.status_code == 200, preflight.text
+    started = stack.api.post(
+        runs, json={"run_mode": "full", "quota_confirmation": preflight.json()["quota_confirmation"]}
+    )
+    assert started.status_code == 201, started.text
+    run = started.json()
+    assert run["status"] == "running"
+
+    def finished() -> bool:
+        detail = stack.api.get(f"{runs}/{run['run_id']}")
+        return detail.status_code == 200 and detail.json()["status"] in ("succeeded", "failed")
+
+    stack.wait_for(finished, 120, "workflow run finished by the worker")
+    detail = stack.api.get(f"{runs}/{run['run_id']}").json()
+    assert detail["status"] == "succeeded", detail
+    wait = next(n for n in detail["node_executions"] if n["node_id"] == "wait")
+    assert len(wait["output_refs"]["take_ids"]) == 2
+
+
 def test_muse2api_adapter_task_completes_through_worker(stack: ArqStack) -> None:
     """The real Muse2ApiAdapter, driven by the worker, dispatches once, polls and downloads."""
     project_id, connection_id, shots = stack.setup_project(provider_type="muse2api")

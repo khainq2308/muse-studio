@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, LoaderCircle, Plus, Save, Trash2, Upload, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { BibleReferenceGenerator } from "@/features/script-studio/components/bible-reference-generator";
 import { ReferenceAssetPreview } from "@/features/script-studio/components/reference-asset-preview";
 import {
   BIBLE_ENTRY_LIMITS,
@@ -28,6 +29,7 @@ import {
   type StoryBibleUpsertResult,
   type UploadedAsset,
 } from "@/features/script-studio/state";
+import { REFERENCE_IMAGE_ENTRY_TYPES } from "@/entities/reference-image/state";
 import { formatNumber } from "@/lib/i18n/formatters";
 import { cn } from "@/lib/utils";
 
@@ -147,6 +149,7 @@ const inputClass = cn(
 );
 
 interface StoryBibleEditorProps {
+  projectId: string;
   /** Existing entry when editing; null when creating a new entry. */
   entry: StoryBibleEntry | null;
   isSaving: boolean;
@@ -162,7 +165,25 @@ interface StoryBibleEditorProps {
   onDirtyChange?: (isDirty: boolean) => void;
 }
 
+function scrollPanelToTop(element: HTMLElement | null) {
+  let scroller = element?.parentElement ?? null;
+  while (scroller && scroller !== document.body) {
+    const overflow = getComputedStyle(scroller).overflowY;
+    if (
+      (overflow === "auto" || overflow === "scroll") &&
+      scroller.scrollHeight > scroller.clientHeight
+    ) {
+      break;
+    }
+    scroller = scroller.parentElement;
+  }
+  if (!element || !scroller || scroller === document.body) return;
+  const offset = element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  scroller.scrollTop += offset - 8;
+}
+
 export function StoryBibleEditor({
+  projectId,
   entry,
   isSaving,
   fieldErrors,
@@ -209,8 +230,12 @@ export function StoryBibleEditor({
   const lastAttachedUploadId = useRef<string | null>(null);
   const lastHandledUpsertResult = useRef<StoryBibleUpsertResult | null>(null);
 
+  const rootRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     setFocus(initialEntryRef.current ? "display_name" : "code_name");
+    // Focusing the field scrolls the panel down to it; bring the editor's top (the reference
+    // images) back into view by scrolling only its scrolling panel, never the page.
+    scrollPanelToTop(rootRef.current);
   }, [setFocus]);
 
   const isEffectivelyDirty = isDirty || manualAssetId.trim().length > 0 || selectedFile !== null;
@@ -269,6 +294,23 @@ export function StoryBibleEditor({
 
   const entryType = watch("entry_type");
   const referenceAssetIds = watch("reference_asset_ids");
+
+  // A generated reference was already appended on the server. Mirror it in the form so a later
+  // save keeps it: a clean form takes it as its new baseline, a form with unsaved edits keeps
+  // those edits and gains the asset.
+  const attachGeneratedReference = useCallback(
+    (assetId: string) => {
+      const current = getValues("reference_asset_ids");
+      if (current.includes(assetId)) return;
+      const next = [...current, assetId];
+      if (isDirty) {
+        setValue("reference_asset_ids", next, { shouldDirty: true });
+      } else {
+        reset({ ...getValues(), reference_asset_ids: next });
+      }
+    },
+    [getValues, isDirty, reset, setValue],
+  );
   const busy = isSaving || isUploadingAsset;
 
   const fieldId = (name: string) => `${idPrefix}-${name}`;
@@ -356,6 +398,7 @@ export function StoryBibleEditor({
 
   return (
     <section
+      ref={rootRef}
       aria-labelledby={headingId}
       data-testid={entry ? `story-bible-editor-${entry.code_name}` : "story-bible-editor-new"}
       className="mt-4 rounded-lg border border-primary/40 bg-background/60 p-4"
@@ -412,40 +455,231 @@ export function StoryBibleEditor({
       )}
 
       <form className="mt-4 grid gap-4 md:grid-cols-2" onSubmit={submit} noValidate>
-        <div className="space-y-1">
-          <label htmlFor={fieldId("entry_type")} className="text-sm font-medium">
-            {t("bible.editor.entryType")}
-          </label>
-          <select
-            className={inputClass}
-            {...fieldProps("entry_type")}
-            disabled={busy || Boolean(entry)}
-            {...register("entry_type")}
-          >
-            {STORY_BIBLE_ENTRY_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {storyBibleEntryLabel(type)}
-              </option>
+        {/* References first: the image is what the Story Bible is for (ADR-020). */}
+        <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3 md:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium">
+                {t("bible.editor.referenceAssetsCount", {
+                  count: referenceAssetIds.length,
+                  max: BIBLE_ENTRY_LIMITS.maxReferenceAssets,
+                })}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t("bible.editor.referenceAssetsHelp")}
+              </p>
+            </div>
+          </div>
+
+          {REFERENCE_IMAGE_ENTRY_TYPES.includes(entryType) &&
+            (entry ? (
+              <BibleReferenceGenerator
+                projectId={projectId}
+                codeName={entry.code_name}
+                displayName={entry.display_name}
+                onGenerated={attachGeneratedReference}
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t("bible.editor.generateReferenceUnsaved")}
+              </p>
             ))}
-          </select>
-          {renderFieldError("entry_type")}
+
+          {referenceAssetIds.length > 0 && (
+            <ul className="grid grid-cols-2 gap-2" data-testid="editor-reference-assets">
+              {referenceAssetIds.map((assetId) => (
+                <li
+                  key={assetId}
+                  title={assetId}
+                  className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-media-well"
+                >
+                  <ReferenceAssetPreview
+                    assetId={assetId}
+                    label={t("bible.editor.referenceAssetLabel", { id: assetId })}
+                    variant="cover"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => removeAssetId(assetId)}
+                    aria-label={t("bible.editor.removeAssetAria", { id: assetId })}
+                    className="absolute top-1.5 right-1.5 size-7 rounded-full bg-black/55 p-0 text-white hover:bg-black/75"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor={fieldId("upload-file")} className="text-xs font-medium">
+                {t("bible.editor.uploadButton")}
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  id={fieldId("upload-file")}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={busy}
+                  aria-invalid={errors.reference_asset_ids ? true : undefined}
+                  aria-describedby={
+                    errors.reference_asset_ids ? errorId("reference_asset_ids") : undefined
+                  }
+                  onChange={(event) => handleFileChange(event.target.files?.[0] ?? null)}
+                  className="block w-full text-xs text-muted-foreground file:mr-2 file:rounded-md file:border file:border-border file:bg-background file:px-2.5 file:py-1 file:text-xs file:font-medium"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || !selectedFile}
+                  onClick={handleUploadClick}
+                >
+                  {isUploadingAsset ? (
+                    <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Upload className="size-3.5" aria-hidden="true" />
+                  )}
+                  {t("bible.editor.uploadAndAttach")}
+                </Button>
+              </div>
+              {(clientUploadError ?? uploadError) && (
+                <p role="alert" className="text-xs text-destructive">
+                  {clientUploadError ?? uploadError}
+                </p>
+              )}
+              {uploadedAsset && (
+                <p role="status" className="text-xs text-success">
+                  {t("bible.editor.attachedSuccess", {
+                    id: uploadedAsset.id,
+                    filename: uploadedAsset.filename,
+                  })}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor={fieldId("manual-asset-id")} className="text-xs font-medium">
+                {t("bible.editor.attachExistingAsset")}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id={fieldId("manual-asset-id")}
+                  type="text"
+                  value={manualAssetId}
+                  onChange={(event) => setManualAssetId(event.target.value)}
+                  placeholder="ast_..."
+                  maxLength={BIBLE_ENTRY_LIMITS.referenceAssetIdMaxChars}
+                  disabled={busy}
+                  aria-invalid={errors.reference_asset_ids ? true : undefined}
+                  aria-describedby={
+                    errors.reference_asset_ids ? errorId("reference_asset_ids") : undefined
+                  }
+                  className={cn(inputClass, "font-mono")}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || !manualAssetId.trim()}
+                  onClick={addAssetId}
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  {t("bible.editor.addId")}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {renderFieldError("reference_asset_ids")}
         </div>
 
-        <div className="space-y-1">
-          <label htmlFor={fieldId("code_name")} className="text-sm font-medium">
-            {t("bible.editor.codeName")}
-          </label>
-          <input
-            type="text"
-            placeholder={t("bible.editor.codeNamePlaceholder")}
-            maxLength={BIBLE_ENTRY_LIMITS.codeNameMaxChars}
-            className={cn(inputClass, "font-mono")}
-            {...fieldProps("code_name")}
-            disabled={busy || Boolean(entry)}
-            {...register("code_name")}
-          />
-          {renderFieldError("code_name")}
-        </div>
+        {entry ? (
+          // Fixed once the entry exists (the code is its key), so they fold away.
+          <details className="text-sm md:col-span-2" data-testid="editor-advanced">
+            <summary className="cursor-pointer text-xs text-muted-foreground select-none">
+              {t("bible.editor.advanced")}
+            </summary>
+            <div className="mt-3 grid gap-4 md:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor={fieldId("entry_type")} className="text-sm font-medium">
+                  {t("bible.editor.entryType")}
+                </label>
+                <select
+                  className={inputClass}
+                  {...fieldProps("entry_type")}
+                  disabled={busy || Boolean(entry)}
+                  {...register("entry_type")}
+                >
+                  {STORY_BIBLE_ENTRY_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {storyBibleEntryLabel(type)}
+                    </option>
+                  ))}
+                </select>
+                {renderFieldError("entry_type")}
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor={fieldId("code_name")} className="text-sm font-medium">
+                  {t("bible.editor.codeName")}
+                </label>
+                <input
+                  type="text"
+                  placeholder={t("bible.editor.codeNamePlaceholder")}
+                  maxLength={BIBLE_ENTRY_LIMITS.codeNameMaxChars}
+                  className={cn(inputClass, "font-mono")}
+                  {...fieldProps("code_name")}
+                  disabled={busy || Boolean(entry)}
+                  {...register("code_name")}
+                />
+                {renderFieldError("code_name")}
+              </div>
+            </div>
+          </details>
+        ) : (
+          <>
+            <div className="space-y-1">
+              <label htmlFor={fieldId("entry_type")} className="text-sm font-medium">
+                {t("bible.editor.entryType")}
+              </label>
+              <select
+                className={inputClass}
+                {...fieldProps("entry_type")}
+                disabled={busy || Boolean(entry)}
+                {...register("entry_type")}
+              >
+                {STORY_BIBLE_ENTRY_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {storyBibleEntryLabel(type)}
+                  </option>
+                ))}
+              </select>
+              {renderFieldError("entry_type")}
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor={fieldId("code_name")} className="text-sm font-medium">
+                {t("bible.editor.codeName")}
+              </label>
+              <input
+                type="text"
+                placeholder={t("bible.editor.codeNamePlaceholder")}
+                maxLength={BIBLE_ENTRY_LIMITS.codeNameMaxChars}
+                className={cn(inputClass, "font-mono")}
+                {...fieldProps("code_name")}
+                disabled={busy || Boolean(entry)}
+                {...register("code_name")}
+              />
+              {renderFieldError("code_name")}
+            </div>
+          </>
+        )}
 
         <div className="space-y-1 md:col-span-2">
           <label htmlFor={fieldId("display_name")} className="text-sm font-medium">
@@ -588,137 +822,6 @@ export function StoryBibleEditor({
             </p>
           </div>
         )}
-
-        <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3 md:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium">
-                {t("bible.editor.referenceAssetsCount", {
-                  count: referenceAssetIds.length,
-                  max: BIBLE_ENTRY_LIMITS.maxReferenceAssets,
-                })}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t("bible.editor.referenceAssetsHelp")}
-              </p>
-            </div>
-          </div>
-
-          {referenceAssetIds.length > 0 && (
-            <ul className="flex flex-wrap gap-3" data-testid="editor-reference-assets">
-              {referenceAssetIds.map((assetId) => (
-                <li
-                  key={assetId}
-                  className="flex flex-col items-start gap-1.5 rounded-md border border-border bg-background p-2"
-                >
-                  <ReferenceAssetPreview
-                    assetId={assetId}
-                    label={t("bible.editor.referenceAssetLabel", { id: assetId })}
-                  />
-                  <div className="flex w-28 items-center justify-between gap-1">
-                    <span className="truncate font-mono text-xs text-muted-foreground">
-                      {assetId}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => removeAssetId(assetId)}
-                      aria-label={t("bible.editor.removeAssetAria", { id: assetId })}
-                    >
-                      <Trash2 className="size-3 text-destructive" aria-hidden="true" />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label htmlFor={fieldId("upload-file")} className="text-xs font-medium">
-                {t("bible.editor.uploadButton")}
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={fileInputRef}
-                  id={fieldId("upload-file")}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  disabled={busy}
-                  aria-invalid={errors.reference_asset_ids ? true : undefined}
-                  aria-describedby={
-                    errors.reference_asset_ids ? errorId("reference_asset_ids") : undefined
-                  }
-                  onChange={(event) => handleFileChange(event.target.files?.[0] ?? null)}
-                  className="block w-full text-xs text-muted-foreground file:mr-2 file:rounded-md file:border file:border-border file:bg-background file:px-2.5 file:py-1 file:text-xs file:font-medium"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy || !selectedFile}
-                  onClick={handleUploadClick}
-                >
-                  {isUploadingAsset ? (
-                    <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Upload className="size-3.5" aria-hidden="true" />
-                  )}
-                  {t("bible.editor.uploadAndAttach")}
-                </Button>
-              </div>
-              {(clientUploadError ?? uploadError) && (
-                <p role="alert" className="text-xs text-destructive">
-                  {clientUploadError ?? uploadError}
-                </p>
-              )}
-              {uploadedAsset && (
-                <p role="status" className="text-xs text-success">
-                  {t("bible.editor.attachedSuccess", {
-                    id: uploadedAsset.id,
-                    filename: uploadedAsset.filename,
-                  })}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor={fieldId("manual-asset-id")} className="text-xs font-medium">
-                {t("bible.editor.attachExistingAsset")}
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  id={fieldId("manual-asset-id")}
-                  type="text"
-                  value={manualAssetId}
-                  onChange={(event) => setManualAssetId(event.target.value)}
-                  placeholder="ast_..."
-                  maxLength={BIBLE_ENTRY_LIMITS.referenceAssetIdMaxChars}
-                  disabled={busy}
-                  aria-invalid={errors.reference_asset_ids ? true : undefined}
-                  aria-describedby={
-                    errors.reference_asset_ids ? errorId("reference_asset_ids") : undefined
-                  }
-                  className={cn(inputClass, "font-mono")}
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy || !manualAssetId.trim()}
-                  onClick={addAssetId}
-                >
-                  <Plus className="size-3.5" aria-hidden="true" />
-                  {t("bible.editor.addId")}
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {renderFieldError("reference_asset_ids")}
-        </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 md:col-span-2">
           <Button type="button" variant="outline" onClick={handleCancel} disabled={busy}>

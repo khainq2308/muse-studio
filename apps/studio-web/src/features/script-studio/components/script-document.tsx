@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { ProjectShot } from "@/entities/shot/api";
 import {
+  mentionNames,
   mentionSegments,
   revisionStatus,
   scriptScenes,
@@ -54,13 +55,7 @@ export function ScriptDocument({
   const scenes = useMemo(() => scriptScenes(shots, entries), [entries, shots]);
   const status = useMemo(() => revisionStatus(revisions ?? []), [revisions]);
   const namesByShot = useMemo(
-    () =>
-      new Map(
-        shots.map((shot) => [
-          shot.id,
-          shotEntries(shot, entries).map((entry) => entry.display_name),
-        ]),
-      ),
+    () => new Map(shots.map((shot) => [shot.id, shotEntries(shot, entries).flatMap(mentionNames)])),
     [entries, shots],
   );
 
@@ -99,9 +94,16 @@ export function ScriptDocument({
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {revisions && revisions.length > 0 && <RevisionHistory revisions={revisions} />}
-          <Button type="button" size="sm" className="rounded-full" onClick={onReimport}>
+          <Button
+            type="button"
+            size="sm"
+            className="rounded-full"
+            onClick={onReimport}
+            aria-label={shots.length > 0 ? t("document.reimport") : t("document.import")}
+          >
             <FilePenLine aria-hidden="true" />
-            {shots.length > 0 ? t("document.reimport") : t("document.import")}
+            {/* Short label so the toolbar stays on one line next to the status chips. */}
+            {shots.length > 0 ? t("document.reimportShort") : t("document.import")}
           </Button>
           {actions}
         </div>

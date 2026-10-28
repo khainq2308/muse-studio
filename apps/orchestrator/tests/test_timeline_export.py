@@ -77,7 +77,9 @@ def test_plan_hard_cut_trims_and_concatenates_the_real_clips() -> None:
     assert "concat=n=2:v=1:a=0" in graph
     assert "xfade" not in graph
     assert "color=c=black" not in " ".join(plan.args)  # no placeholder black video
-    assert plan.args.count("-i") == 3  # two clips + the silent audio source
+    # Only the two clips are inputs: silence for clips without audio is generated in-graph.
+    assert plan.args.count("-i") == 2
+    assert "anullsrc" not in plan.args
 
 
 def test_plan_cross_dissolve_uses_xfade_with_the_right_offset() -> None:
@@ -92,7 +94,7 @@ def test_plan_fills_timeline_gaps_with_black() -> None:
 
     assert plan.expected_duration == 9.0  # 3.0 + 2.0 gap + 4.0
     assert "color=c=black:s=1080x1920:r=30" in plan.args
-    assert plan.args.count("-i") == 4  # two clips + gap + silent audio
+    assert plan.args.count("-i") == 3  # two clips + the black gap (its silence is in-graph)
 
 
 def test_plan_rejects_a_hard_cut_that_overlaps_the_previous_clip() -> None:

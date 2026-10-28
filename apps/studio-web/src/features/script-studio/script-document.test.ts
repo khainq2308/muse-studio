@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  mentionNames,
   entryUsage,
   mentionSegments,
   revisionStatus,
@@ -190,5 +191,19 @@ describe("scriptScenes and shotEntries", () => {
         entries,
       ).map((item) => item.code_name),
     ).toEqual(["char_linh", "loc_dock"]);
+  });
+});
+
+describe("mentionNames", () => {
+  it("lets a character be named by a part of their name, but not a location", () => {
+    expect(mentionNames({ entry_type: "character", display_name: "Kogoro Mori" })).toEqual([
+      "Kogoro Mori",
+      "Kogoro",
+      "Mori",
+    ]);
+    expect(mentionNames({ entry_type: "character", display_name: "Lý An" })).toEqual(["Lý An"]);
+    expect(mentionNames({ entry_type: "location", display_name: "Main living room" })).toEqual([
+      "Main living room",
+    ]);
   });
 });

@@ -1,4 +1,8 @@
 import type { Connection } from "@/entities/connection/api";
+import {
+  isReferenceImageJobWaiting,
+  type ReferenceImageJob,
+} from "@/entities/reference-image/state";
 import type { ProjectShot } from "@/entities/shot/api";
 import { navigatorOrder } from "@/entities/shot/order";
 import { isShotBlocked } from "@/entities/shot/status";
@@ -15,6 +19,7 @@ export type AttentionShot = Pick<
   | "lint_report"
   | "selected_take_id"
   | "last_frame_asset_id"
+  | "first_frame_asset_id"
 >;
 
 /** Why a blocked shot cannot generate; the Shot stage tab that explains it follows from this. */
@@ -35,7 +40,14 @@ export type AttentionItem =
   | { kind: "more_questions"; count: number }
   | { kind: "failed"; shot: AttentionShot }
   | { kind: "blocked"; shot: AttentionShot; reason: BlockReason }
-  | { kind: "needs_take"; shot: AttentionShot };
+  | { kind: "needs_take"; shot: AttentionShot }
+  /**
+   * Image jobs whose model asked a question and keeps its conversation open (ADR-020); a batch
+   * of first frames waits until it is answered. Answered where the image is used.
+   */
+  | { kind: "image_questions"; count: number; target: "shot_first_frame" | "bible_entry" }
+  /** Several shots without a take: one row, resolved by a batch launch on the storyboard. */
+  | { kind: "needs_takes"; shots: AttentionShot[] };
 
 function isConnectionProblem(state: Connection["health_state"]): state is ConnectionProblem {
   return state === "degraded" || state === "auth_error" || state === "unavailable";
@@ -79,11 +91,41 @@ export function connectionAttention(
  * beats a block, which beats a missing take), in Shot stage order:
  * - provider questions (`awaiting_input`), then a count of questions outside the task window;
  * - shots whose last generation failed, blocked shots, then shots with no selected take that
- *   have no active task and are not generating.
+ *   have no active task and are not generating (one grouped row when there are several: they
+ *   are all resolved the same way, so 59 identical rows would only bury the rest).
  *
  * `generating` (queued or running tasks) is information, not work for the user, and is
  * returned apart from the items. Paused tasks are neither.
  */
+/** How many things the items stand for: a grouped row counts each of its shots. */
+export function attentionCount(items: readonly AttentionItem[]): number {
+  return items.reduce(
+    (sum, item) =>
+      sum +
+      (item.kind === "needs_takes"
+        ? item.shots.length
+        : item.kind === "image_questions"
+          ? item.count
+          : 1),
+    0,
+  );
+}
+
+/**
+ * Image jobs waiting on the operator, one row per place they are answered: first frames on the
+ * storyboard, Story Bible references in the Story Bible. Shown before the shot rows.
+ */
+export function imageQuestionAttention(jobs: readonly ReferenceImageJob[]): AttentionItem[] {
+  const items: AttentionItem[] = [];
+  for (const target of ["shot_first_frame", "bible_entry"] as const) {
+    const count = jobs.filter(
+      (job) => job.target_kind === target && isReferenceImageJobWaiting(job),
+    ).length;
+    if (count > 0) items.push({ kind: "image_questions", count, target });
+  }
+  return items;
+}
+
 export function projectAttention(
   shots: readonly AttentionShot[],
   tasks: Pick<QueueTaskPage, "items" | "summary">,
@@ -118,8 +160,9 @@ export function projectAttention(
   items.push(
     ...failed.map((shot) => ({ kind: "failed" as const, shot })),
     ...blocked.map((shot) => ({ kind: "blocked" as const, shot, reason: blockReason(shot) })),
-    ...needsTake.map((shot) => ({ kind: "needs_take" as const, shot })),
   );
+  if (needsTake.length === 1) items.push({ kind: "needs_take", shot: needsTake[0]! });
+  if (needsTake.length > 1) items.push({ kind: "needs_takes", shots: needsTake });
 
   const generating = digest.active.filter(
     (task) => task.state === "queued" || task.state === "running",

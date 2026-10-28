@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -47,6 +48,15 @@ export function ShotGenerateConfirm({
 }: ShotGenerateConfirmProps) {
   const { t } = useTranslation("shot-board");
   const keepButton = useRef<HTMLButtonElement | null>(null);
+  // Mirrors dispatch: a video on such a connection carries no reference images, so the Story
+  // Bible look reaches it only through the first frame (own or chained from the shot before).
+  const usesReferences =
+    shot.reference_asset_ids.length > 0 || (shot.subject_codes ?? []).length > 0;
+  const referencesViaFrameOnly =
+    taskType === "video" && usesReferences && connection.video_references_supported === false;
+  const hasFrame =
+    Boolean(shot.first_frame_asset_id) ||
+    (shot.continuity_mode === "frame_chain" && Boolean(shot.previous_shot_id));
 
   return (
     <Dialog
@@ -82,6 +92,17 @@ export function ShotGenerateConfirm({
                 {t("confirm.model")} <span className="break-all font-medium">{modelId.trim()}</span>{" "}
                 · {t("confirm.oneShot")}
               </p>
+              {referencesViaFrameOnly && (
+                <p
+                  data-testid="generate-references-not-sent"
+                  className={cn(
+                    "text-xs",
+                    hasFrame ? "text-muted-foreground" : "font-medium text-warning",
+                  )}
+                >
+                  {hasFrame ? t("generate.referencesViaFrame") : t("generate.referencesNoFrame")}
+                </p>
+              )}
               {forceRetry ? (
                 <p className="text-xs font-medium text-warning">{t("generate.forceWarning")}</p>
               ) : (

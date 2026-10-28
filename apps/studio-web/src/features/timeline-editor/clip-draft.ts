@@ -1,4 +1,9 @@
 import type { components } from "@/lib/api/schema";
+import {
+  MAX_AUDIO_VOLUME,
+  MAX_CLIP_FADE_SECONDS,
+  clampFade,
+} from "@/features/timeline-editor/audio-tracks";
 import { ApiError } from "@/lib/api/client";
 import i18n from "@/lib/i18n";
 import { formatSeconds } from "@/lib/i18n/formatters";
@@ -15,9 +20,7 @@ import { formatSeconds } from "@/lib/i18n/formatters";
  */
 
 type TimelineClip = components["schemas"]["TimelineClipOut"];
-type TimelineAudioTrack = components["schemas"]["TimelineAudioTrackOut"];
 export type ClipEditItem = components["schemas"]["ClipEditItemIn"];
-export type AudioTrackItem = components["schemas"]["AudioTrackItemIn"];
 export type ClipTransition = TimelineClip["transition_type"];
 
 /** Backend `_GAP_TOLERANCE_SECONDS`: smaller start differences are treated as touching clips. */
@@ -55,6 +58,15 @@ export interface DraftClip {
   gapBeforeSeconds: number;
   /** True once the user typed a gap in this draft; such a gap moves with the clip on reorder. */
   gapSetByUser: boolean;
+  /**
+   * Clip audio: volume (0 – 2) and fades, applied by the exporter only when the source has an
+   * audio stream. Fades are sent clamped to the trimmed clip, as the exporter clamps them.
+   */
+  volume: number;
+  fadeInSeconds: number;
+  fadeOutSeconds: number;
+  /** Measured by FFprobe at assemble time; null when unknown (older sequence, unreadable source). */
+  sourceHasAudio: boolean | null;
 }
 
 export interface ClipDraft {
@@ -125,6 +137,10 @@ export function draftFromClips(saved: readonly TimelineClip[]): ClipDraft {
           : clip.transition_duration_seconds,
       gapBeforeSeconds: 0,
       gapSetByUser: false,
+      volume: clip.volume,
+      fadeInSeconds: clip.fade_in_seconds,
+      fadeOutSeconds: clip.fade_out_seconds,
+      sourceHasAudio: typeof clip.source_has_audio === "boolean" ? clip.source_has_audio : null,
     };
     const sequentialStart =
       index === 0 ? 0 : Math.max(0, round3(total - dissolveFor(draft, index)));
@@ -179,6 +195,9 @@ export interface ClipFieldErrors {
   transition?: string;
   gap?: string;
   source?: string;
+  volume?: string;
+  fadeIn?: string;
+  fadeOut?: string;
 }
 
 function hasNumber(value: number): boolean {
@@ -245,6 +264,25 @@ export function validateClip(
     });
   }
 
+  if (!hasNumber(clip.volume)) {
+    errors.volume = i18n.t("timeline-editor:clipValidation.volumeNumber");
+  } else if (clip.volume < 0 || clip.volume > MAX_AUDIO_VOLUME) {
+    errors.volume = i18n.t("timeline-editor:clipValidation.volumeRange", {
+      max: MAX_AUDIO_VOLUME,
+    });
+  }
+  const fadeError = (value: number): string | undefined => {
+    if (!hasNumber(value)) return i18n.t("timeline-editor:clipValidation.enterSeconds");
+    if (value < 0 || value > MAX_CLIP_FADE_SECONDS) {
+      return i18n.t("timeline-editor:clipValidation.fadeRange", { max: MAX_CLIP_FADE_SECONDS });
+    }
+    return undefined;
+  };
+  const fadeInError = fadeError(clip.fadeInSeconds);
+  if (fadeInError) errors.fadeIn = fadeInError;
+  const fadeOutError = fadeError(clip.fadeOutSeconds);
+  if (fadeOutError) errors.fadeOut = fadeOutError;
+
   if (index > 0 && clip.transitionType === "cross_dissolve") {
     const duration = clip.transitionDurationSeconds;
     const previous = clips[index - 1];
@@ -284,7 +322,8 @@ export function errorCount(errors: ClipFieldErrors): number {
 /**
  * Serializes the draft as `custom_clips`, renumbering `order_index` 1..n in draft order. Clips
  * without a gap are sent with `start_time_seconds: null` so the backend places them right after
- * the previous clip. Clip audio is not rendered by the exporter, so volume/fades are the defaults.
+ * the previous clip. Each clip's volume travels as set; fades are clamped to the trimmed clip
+ * (the exporter's `_afade_filters` clamp), so a later trim never saves a fade longer than the clip.
  */
 export function toCustomClips(clips: readonly DraftClip[]): ClipEditItem[] {
   const { layouts } = layoutClips(clips);
@@ -302,11 +341,17 @@ export function toCustomClips(clips: readonly DraftClip[]): ClipEditItem[] {
       transition_type: transition,
       transition_duration_seconds:
         transition === "cross_dissolve" ? clip.transitionDurationSeconds : 0,
-      volume: 1,
-      fade_in_seconds: 0,
-      fade_out_seconds: 0,
+      volume: clip.volume,
+      fade_in_seconds: clampFadeForSave(clip.fadeInSeconds, clip),
+      fade_out_seconds: clampFadeForSave(clip.fadeOutSeconds, clip),
     };
   });
+}
+
+/** A valid fade shortened to the trimmed clip; an invalid value is sent as typed (the API refuses it). */
+function clampFadeForSave(value: number, clip: DraftClip): number {
+  if (!hasNumber(value) || value < 0 || value > MAX_CLIP_FADE_SECONDS) return value;
+  return clampFade(value, effectiveDuration(clip));
 }
 
 export function isDraftDirty(saved: readonly DraftClip[], draft: readonly DraftClip[]): boolean {
@@ -323,6 +368,9 @@ export type ClipPatch = Partial<
     | "transitionType"
     | "transitionDurationSeconds"
     | "gapBeforeSeconds"
+    | "volume"
+    | "fadeInSeconds"
+    | "fadeOutSeconds"
   >
 >;
 
@@ -366,19 +414,6 @@ export function moveClip(clips: readonly DraftClip[], from: number, to: number):
 
 export function removeClip(clips: readonly DraftClip[], key: string): DraftClip[] {
   return clips.filter((clip) => clip.key !== key);
-}
-
-/** Saved audio track entries, re-sent unchanged so saving clip edits does not drop them. */
-export function carryOverAudioTracks(tracks: readonly TimelineAudioTrack[]): AudioTrackItem[] {
-  return tracks.map((track) => ({
-    track_type: track.track_type,
-    name: track.name,
-    asset_id: track.asset_id ?? null,
-    volume: track.volume,
-    fade_in_seconds: track.fade_in_seconds,
-    fade_out_seconds: track.fade_out_seconds,
-    muted: track.muted,
-  }));
 }
 
 const CUSTOM_CLIP_DETAIL = /^custom_clips\[(\d+)\]:\s*(.*)$/s;

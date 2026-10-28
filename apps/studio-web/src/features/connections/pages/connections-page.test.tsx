@@ -29,6 +29,7 @@ const connection: ConnectionOut = {
   capabilities_snapshot: {},
   last_error_redacted: null,
   last_checked_at: null,
+  video_references_supported: true,
 };
 
 function makeAccount(overrides: Partial<AccountOut> = {}): AccountOut {
@@ -77,6 +78,9 @@ function installFetch(accounts: AccountOut[], connections: ConnectionOut[] = [co
       }
       if (method === "POST" && url.endsWith("/accounts")) {
         return json(makeAccount({ id: "acct-new", label: "New account" }), 201);
+      }
+      if (method === "PATCH" && url.endsWith("/api/v1/connections/conn-1")) {
+        return json({ ...connection, ...(body as object) });
       }
       if (method === "PATCH") return json(makeAccount({ enabled: false }));
       if (method === "DELETE") return new Response(null, { status: 204 });
@@ -272,5 +276,74 @@ describe("ConnectionsPage", () => {
 
     const timeout = within(form).getByLabelText("Thời gian chờ (giây)");
     expect(timeout).toHaveAttribute("max", "120");
+  });
+
+  it("creates muse2api connections only and never offers the mock provider", async () => {
+    const user = userEvent.setup();
+    installFetch([], []);
+    renderPage();
+
+    expect(await screen.findByText(/Chưa cấu hình kết nối nào/)).toBeInTheDocument();
+    expect(screen.queryByText(/mock/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Kết nối mới/i }));
+    const form = screen.getByRole("form", { name: "Tạo kết nối nhà cung cấp" });
+    expect(within(form).queryByRole("option", { name: /mock/i })).not.toBeInTheDocument();
+    expect(within(form).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(form).not.toHaveTextContent(/mock/i);
+    expect(within(form).getByText("muse2api")).toBeInTheDocument();
+
+    await user.type(within(form).getByLabelText("Tên kết nối"), "Gateway");
+    await user.type(within(form).getByLabelText("Base URL"), "https://gateway.example.test");
+    await user.click(within(form).getByRole("button", { name: "Tạo kết nối" }));
+
+    await waitFor(() =>
+      expect(
+        mutations("POST").find((request) => request.url.endsWith("/api/v1/connections")),
+      ).toBeDefined(),
+    );
+    const created = mutations("POST").find((request) =>
+      request.url.endsWith("/api/v1/connections"),
+    );
+    expect(created?.body).toMatchObject({ provider_type: "muse2api", name: "Gateway" });
+  });
+
+  it("still lists an existing mock connection, labelled as mock", async () => {
+    const legacyMock: ConnectionOut = {
+      ...connection,
+      id: "conn-mock",
+      name: "Local mock",
+      provider_type: "mock",
+    };
+    installFetch([], [legacyMock]);
+    renderPage();
+
+    const card = await screen.findByTestId("connection-card-conn-mock");
+    expect(within(card).getByText("Local mock")).toBeInTheDocument();
+    expect(within(card).getByText("mock")).toBeInTheDocument();
+  });
+
+  it("edits a connection, keeps the key when left empty and warns above the gateway's accounts", async () => {
+    installFetch([], [{ ...connection, capabilities_snapshot: { gateway_accounts: 1 } }]);
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByTestId("connection-over-accounts-conn-1")).toHaveTextContent(
+      "Đồng thời 2 > 1 tài khoản gateway",
+    );
+    await user.click(screen.getByRole("button", { name: "Sửa kết nối Studio gateway" }));
+    const form = screen.getByTestId("connection-edit-conn-1");
+    const concurrency = within(form).getByLabelText("Số tác vụ đồng thời tối đa");
+    await user.clear(concurrency);
+    await user.type(concurrency, "1");
+    await user.click(within(form).getByRole("button", { name: "Lưu" }));
+    await waitFor(() =>
+      expect(mutations("PATCH")).toEqual([
+        {
+          method: "PATCH",
+          url: expect.stringMatching(/\/api\/v1\/connections\/conn-1$/),
+          body: { max_concurrency: 1 },
+        },
+      ]),
+    );
   });
 });

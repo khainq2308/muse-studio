@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Pause, Play, XCircle } from "lucide-react";
+import { Film, Pause, Play, XCircle } from "lucide-react";
+import { TakeMedia } from "@/components/shared/take-media";
 import { Button } from "@/components/ui/button";
 import { QueueTaskQuestion } from "@/features/queue-monitor/components/queue-task-question";
 import {
@@ -11,6 +12,7 @@ import {
   type QueueTaskReply,
 } from "@/features/queue-monitor/state";
 import { useTranslation } from "react-i18next";
+import type { ProjectShot } from "@/entities/shot/api";
 import { cn } from "@/lib/utils";
 
 interface QueueTaskListProps {
@@ -21,7 +23,17 @@ interface QueueTaskListProps {
   /** Latest failed reply, shown next to that task's question while it is still pending. */
   replyError?: { taskId: string; message: string } | null;
   onReply: (taskId: string, reply: QueueTaskReply, onSuccess: () => void) => void;
+  /** The project's shots by id, to name each task by its shot and show its frame. */
+  shots?: ReadonlyMap<string, ProjectShot>;
 }
+
+function shotFrame(shot: ProjectShot | undefined): string | null {
+  if (!shot) return null;
+  return (shot.selected_take_id ? shot.last_frame_asset_id : null) ?? shot.first_frame_asset_id;
+}
+
+/** Frames are small stills; 20 MB is the shared frame bound. */
+const FRAME_MAX_BYTES = 20 * 1024 * 1024;
 
 export function QueueTaskList({
   tasks,
@@ -29,6 +41,7 @@ export function QueueTaskList({
   onAction,
   replyError = null,
   onReply,
+  shots,
 }: QueueTaskListProps) {
   const { t } = useTranslation("queue-monitor");
   const [cancelConfirmationId, setCancelConfirmationId] = useState<string | null>(null);
@@ -91,6 +104,10 @@ export function QueueTaskList({
         const pendingInput = task.state === "awaiting_input" ? task.pending_input : null;
         const canResume = task.state === "paused";
         const canCancel = !QUEUE_TERMINAL_TASK_STATES.includes(task.state);
+        const shot = task.shot_id ? shots?.get(task.shot_id) : undefined;
+        const shotTitle = shot
+          ? t("task.shotTitle", { number: shot.sequence_index, title: shot.title || shot.id })
+          : t("task.shotUnknown", { id: task.shot_id ?? "—" });
 
         return (
           <article
@@ -103,27 +120,52 @@ export function QueueTaskList({
             )}
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-mono text-sm font-semibold break-all">{task.id}</h3>
-                  <span
-                    data-testid="queue-task-state"
-                    className={cn(
-                      "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium",
-                      queueTaskStateTone(task.state),
-                    )}
-                  >
-                    {queueTaskStateLabel(task.state)}
-                  </span>
+              <div className="flex min-w-0 items-start gap-3">
+                {/* The shot, as people know it: its frame and its title, not its id. */}
+                <span className="relative flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-media-well">
+                  {shotFrame(shot) ? (
+                    <TakeMedia
+                      assetId={shotFrame(shot)}
+                      label={shotTitle}
+                      maxBytes={FRAME_MAX_BYTES}
+                      variant="cover"
+                    />
+                  ) : (
+                    <Film className="size-4 text-muted-foreground" aria-hidden="true" />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="min-w-0 truncate text-sm font-semibold" title={shotTitle}>
+                      {shotTitle}
+                    </h3>
+                    <span
+                      data-testid="queue-task-state"
+                      className={cn(
+                        "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium",
+                        queueTaskStateTone(task.state),
+                      )}
+                    >
+                      {queueTaskStateLabel(task.state)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("task.generation", { type: task.task_type })}
+                    <span className="mx-1.5" aria-hidden="true">
+                      ·
+                    </span>
+                    {task.model_id}
+                    <span className="mx-1.5" aria-hidden="true">
+                      ·
+                    </span>
+                    <span className="tabular-nums">
+                      {t("task.attemptShort", {
+                        attempt: task.attempt_count,
+                        max: task.max_attempts,
+                      })}
+                    </span>
+                  </p>
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t("task.shot")}{" "}
-                  <span className="break-all font-medium text-foreground">{task.shot_id}</span>
-                  <span className="mx-2" aria-hidden="true">
-                    ·
-                  </span>
-                  {t("task.generation", { type: task.task_type })}
-                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -177,45 +219,61 @@ export function QueueTaskList({
               </div>
             </div>
 
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-              <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{t("task.connection")}</dt>
-                <dd className="break-all font-medium">{task.connection_id}</dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{t("task.model")}</dt>
-                <dd className="break-all font-medium">{task.model_id}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">{t("task.attemptsPolls")}</dt>
-                <dd className="font-medium tabular-nums">
-                  {t("task.attemptsPollsValue", {
-                    attempts: task.attempt_count,
-                    maxAttempts: task.max_attempts,
-                    polls: task.poll_count,
-                    maxPolls: task.max_polls,
+            <details className="group mt-3 text-xs">
+              <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
+                {t("task.technicalDetails")}
+              </summary>
+              <dl className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="min-w-0">
+                  <dt className="text-muted-foreground">{t("task.taskId")}</dt>
+                  <dd className="font-mono break-all">{task.id}</dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-muted-foreground">{t("task.shot")}</dt>
+                  <dd className="font-mono break-all">{task.shot_id}</dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-muted-foreground">{t("task.connection")}</dt>
+                  <dd className="font-mono break-all">{task.connection_id}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t("task.attemptsPolls")}</dt>
+                  <dd className="tabular-nums">
+                    {t("task.attemptsPollsValue", {
+                      attempts: task.attempt_count,
+                      maxAttempts: task.max_attempts,
+                      polls: task.poll_count,
+                      maxPolls: task.max_polls,
+                    })}
+                  </dd>
+                </div>
+                {task.external_task_id && (
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground">{t("task.providerTask")}</dt>
+                    <dd className="font-mono break-all">{task.external_task_id}</dd>
+                  </div>
+                )}
+                {task.account_used && (
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground">{t("task.account")}</dt>
+                    <dd className="font-mono break-all">{task.account_used}</dd>
+                  </div>
+                )}
+                {task.result_asset_id && (
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground">{t("task.resultAsset")}</dt>
+                    <dd className="font-mono break-all">{task.result_asset_id}</dd>
+                  </div>
+                )}
+              </dl>
+              {task.history_log.length > 0 && (
+                <p className="mt-2 break-words text-muted-foreground">
+                  {t("task.latestEvent", {
+                    event: task.history_log[task.history_log.length - 1],
                   })}
-                </dd>
-              </div>
-              {task.external_task_id && (
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{t("task.providerTask")}</dt>
-                  <dd className="break-all font-medium">{task.external_task_id}</dd>
-                </div>
+                </p>
               )}
-              {task.account_used && (
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{t("task.account")}</dt>
-                  <dd className="break-all font-medium">{task.account_used}</dd>
-                </div>
-              )}
-              {task.result_asset_id && (
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{t("task.resultAsset")}</dt>
-                  <dd className="break-all font-medium">{task.result_asset_id}</dd>
-                </div>
-              )}
-            </dl>
+            </details>
 
             {task.state === "awaiting_input" &&
               (pendingInput ? (
@@ -242,14 +300,6 @@ export function QueueTaskList({
               >
                 <span className="font-semibold">{t("task.lastError")}</span>{" "}
                 {task.error_message_redacted}
-              </p>
-            )}
-
-            {task.history_log.length > 0 && (
-              <p className="mt-3 text-xs text-muted-foreground">
-                {t("task.latestEvent", {
-                  event: task.history_log[task.history_log.length - 1],
-                })}
               </p>
             )}
 

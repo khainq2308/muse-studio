@@ -14,6 +14,7 @@ from muse_orchestrator.application import queue_service
 from muse_orchestrator.application import services as app_services
 from muse_orchestrator.core.config import SecretRedactor
 from muse_orchestrator.main import app
+from tests.workflow_support import confirmed_run
 from muse_orchestrator.models.domain import (
     Asset,
     ExportJobRecord,
@@ -488,7 +489,7 @@ async def test_approving_a_missing_or_finished_node_is_404_or_409(client: AsyncC
     wf = (await client.post(f"/api/v1/projects/{pid}/workflows",
                             json={"use_default_m3_template": False, "nodes": nodes, "edges": edges})).json()
     runs = f"/api/v1/projects/{pid}/workflows/{wf['id']}/runs"
-    run = (await client.post(runs, json={"run_mode": "full"})).json()
+    run = (await confirmed_run(client, runs, {"run_mode": "full"})).json()
     assert (await client.post(f"{runs}/{run['run_id']}/nodes/gate/approve")).status_code == 200
 
     assert (await client.post(f"{runs}/{run['run_id']}/nodes/nope/approve")).status_code == 404

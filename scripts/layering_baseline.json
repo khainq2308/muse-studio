@@ -20,7 +20,7 @@
     "arq_dispatch.py": 0,
     "assets.py": 0,
     "backups.py": 0,
-    "batch.py": 7,
+    "batch.py": 5,
     "connection_accounts.py": 0,
     "connections.py": 0,
     "maintenance.py": 2,

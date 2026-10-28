@@ -1,16 +1,13 @@
 import { expect, test } from "@playwright/test";
 import {
   PROJECT_ID,
-  approvalResult,
   assembledFromCustomClips,
   backups,
-  createdWorkflow,
   exportLaunched,
   exportStatus,
   mockStudioApi,
   orphanCleanup,
   testProject,
-  waitingApprovalRun,
 } from "./support/studio-mocks";
 
 const ASPECT_RATIO_PATTERN = /^(16:9|9:16|1:1|21:9)$/;
@@ -42,6 +39,15 @@ test.describe("Projects and project settings", () => {
             name: "Test project (copy)",
             asset_count: 0,
             current_revision_num: 1,
+            include_content: false,
+            copied: {
+              story_bible_entries: 0,
+              script_revisions: 0,
+              scenes: 0,
+              shots: 0,
+              reference_assets: 0,
+              references_dropped: 0,
+            },
           },
         };
       }
@@ -164,93 +170,7 @@ test.describe("Connections module", () => {
   });
 });
 
-test.describe("Workflow Canvas module", () => {
-  test("creates a workflow rendered as React Flow nodes and approving a gate requires confirmation", async ({
-    page,
-  }) => {
-    const base = `/api/v1/projects/${PROJECT_ID}/workflows`;
-    const requests = await mockStudioApi(page, ({ method, pathname }) => {
-      if (method === "POST" && pathname === base) return { status: 201, body: createdWorkflow };
-      if (method === "POST" && pathname === `${base}/wf_e2e01/runs`) {
-        return { status: 201, body: waitingApprovalRun };
-      }
-      if (
-        method === "POST" &&
-        pathname === `${base}/wf_e2e01/runs/run_e2e01/nodes/n_approval/approve`
-      ) {
-        return { status: 200, body: approvalResult };
-      }
-      return undefined;
-    });
-
-    await page.goto(`/projects/${PROJECT_ID}/workflow-canvas`);
-    await expect(
-      page.getByRole("heading", { name: /^(?:Workflow Automation|Tự động hóa workflow)$/i }),
-    ).toBeVisible();
-
-    await page
-      .getByRole("button", { name: /^(?:Create pipeline workflow|Tạo workflow pipeline)$/i })
-      .click();
-    const canvas = page.getByRole("region", {
-      name: /^(?:Workflow DAG canvas|Canvas DAG của workflow)$/i,
-    });
-    await expect(canvas.locator(".react-flow__node")).toHaveCount(7);
-    await expect(canvas.getByTestId("workflow-node-n_approval")).toContainText("ManualApproval");
-    await expect(page.getByText(/^(?:7 nodes · 6 edges|7 nút · 6 cạnh)$/)).toBeVisible();
-    expect(
-      requests.filter((r) => r.method === "POST" && r.pathname === base).map((r) => r.body),
-    ).toEqual([
-      {
-        name: "Script to Batch Film Pipeline",
-        description:
-          "Typed DAG pipeline with Merkle cache keys and human-in-the-loop approval gates",
-        use_default_m3_template: true,
-      },
-    ]);
-
-    await page.getByLabel(/^(?:Run mode|Chế độ chạy)$/i).selectOption("full");
-    const execute = page.getByRole("button", { name: /^(?:Execute|Thực thi) \(full\)$/ });
-    await expect(execute).toBeDisabled();
-    await page
-      .getByRole("checkbox", {
-        name: /Confirm full DAG execution across all 7 nodes|Xác nhận chạy toàn bộ DAG trên cả 7 nút/,
-      })
-      .check();
-    await execute.click();
-    await expect(
-      page.getByRole("region", { name: /^(?:Execution run summary|Tóm tắt lần chạy)$/i }),
-    ).toContainText(/waiting approval|Chờ duyệt/);
-    expect(requests.filter((r) => r.pathname.endsWith("/runs")).map((r) => r.body)).toEqual([
-      { run_mode: "full", force_rerun: false, start_node_id: null },
-    ]);
-
-    const approvals = () => requests.filter((r) => r.pathname.endsWith("/approve"));
-    await page.getByRole("button", { name: /^(?:Review gate|Xem xét cổng) n_approval$/ }).click();
-    const dialog = page.getByRole("alertdialog");
-    await expect(dialog).toContainText(
-      /Approve manual gate n_approval\?|Duyệt cổng thủ công n_approval\?/,
-    );
-    await expect(dialog).toContainText(
-      /Approval cannot be undone\.|Không thể hoàn tác việc duyệt\./,
-    );
-    await dialog.getByRole("button", { name: /^(?:Cancel|Hủy)$/i }).click();
-    await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    expect(approvals()).toEqual([]);
-
-    await page.getByRole("button", { name: /^(?:Review gate|Xem xét cổng) n_approval$/ }).click();
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: /^(?:Approve & resume|Duyệt & tiếp tục)$/i })
-      .click();
-    await expect(canvas.getByTestId("workflow-node-n_approval")).toHaveAttribute(
-      "data-state",
-      "succeeded",
-    );
-    expect(approvals().map((r) => r.pathname)).toEqual([
-      `${base}/wf_e2e01/runs/run_e2e01/nodes/n_approval/approve`,
-    ]);
-  });
-});
+// The Workflow Canvas flow (preflight, quota confirmation, run history) is in workflow-canvas.spec.ts.
 
 test.describe("Timeline Editor module", () => {
   test("renders clips, restricts resolutions to the aspect ratio and exports a matching pair", async ({
@@ -306,16 +226,16 @@ test.describe("Timeline Editor module", () => {
     const skipped = page.getByTestId("export-skipped-features");
     await expect(skipped).toBeVisible();
     await expect(skipped).toContainText(/Không có|Will not include/);
+    // Mirrors the backend: only the unmuted music track without a file is reported.
     await expect(skipped.getByRole("listitem")).toHaveText([
-      "âm thanh của clip (MP4 mang một track AAC câm)",
-      "track âm thanh (nhạc nền)",
+      "track nhạc không tắt tiếng nhưng chưa có file âm thanh (sẽ im lặng)",
     ]);
 
     await page.getByRole("button", { name: /^(?:Xuất MP4|Export MP4)$/ }).click();
     const status = page.getByTestId("export-job-status");
     await expect(status).toHaveAttribute("data-state", "succeeded");
     await expect(status).toContainText("Thành công");
-    await expect(status).toContainText("audio_tracks");
+    await expect(status).toContainText("audio_track_without_asset");
 
     const launches = requests.filter((r) => r.method === "POST" && r.pathname === base);
     expect(launches.map((r) => r.body)).toEqual([

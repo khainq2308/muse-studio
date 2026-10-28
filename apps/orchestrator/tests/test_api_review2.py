@@ -22,6 +22,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
 os.environ.setdefault("MEDIA_ROOT", tempfile.mkdtemp(prefix="muse_review2_api_"))
 
 from muse_orchestrator.application.services import ProjectService  # noqa: E402 -- env first
+from tests.workflow_support import confirmed_run, mock_connection  # noqa: E402
 from muse_orchestrator.core.config import SecretRedactor, Settings, settings  # noqa: E402
 from muse_orchestrator.core.database import get_db  # noqa: E402
 from muse_orchestrator.main import app  # noqa: E402
@@ -372,7 +373,6 @@ def test_owned_input_max_lengths_match_column_lengths() -> None:
         (ShotUpdateIn, "camera_motion", d.ShotRecord, "camera_motion"),
         (ShotUpdateIn, "previous_shot_id", d.ShotRecord, "previous_shot_id"),
         (ShotUpdateIn, "first_frame_asset_id", d.ShotRecord, "first_frame_asset_id"),
-        (ScriptImportIn, "source_format", d.ScriptRevision, "source_format"),
         (BibleEntryCreateIn, "code_name", d.StoryBibleEntry, "code_name"),
         (BibleEntryCreateIn, "display_name", d.StoryBibleEntry, "display_name"),
         (WorkflowCreateIn, "name", d.WorkflowDefinition, "name"),
@@ -392,6 +392,13 @@ def test_owned_input_max_lengths_match_column_lengths() -> None:
         column_length = table.__table__.c[column].type.length
         assert max_len(model, field) is not None, f"{model.__name__}.{field} is unbounded"
         assert max_len(model, field) <= column_length, f"{model.__name__}.{field} > {table.__name__}.{column}"
+
+    # source_format is an enum: every accepted value must fit the column.
+    source_formats = [item.value for item in ScriptImportIn.model_fields["source_format"].annotation]
+    assert source_formats
+    assert all(
+        len(value) <= d.ScriptRevision.__table__.c["source_format"].type.length for value in source_formats
+    )
 
     form_params = {p.name: p.default for p in __import__("inspect").signature(upload_asset).parameters.values()}
     asset_type_meta = [m for m in form_params["asset_type"].metadata if getattr(m, "max_length", None)]
@@ -424,7 +431,7 @@ async def test_partial_run_requires_upstream_manual_approval(client: AsyncClient
     nodes = [
         {"node_id": "p", "node_type": "PromptRefine", "config": {}},
         {"node_id": "gate", "node_type": "ManualApproval", "config": {}},
-        {"node_id": "vid", "node_type": "VideoGenerate", "config": {}},
+        {"node_id": "vid", "node_type": "VideoGenerate", "config": {"connection_id": await mock_connection(client)}},
     ]
     edges = [
         {"edge_id": "e1", "source_node_id": "p", "source_port": "prompts", "target_node_id": "gate", "target_port": "in"},
@@ -436,12 +443,14 @@ async def test_partial_run_requires_upstream_manual_approval(client: AsyncClient
     assert r.status_code == 409, r.text
     assert "gate" in r.json()["detail"]
 
-    full = (await client.post(runs, json={"run_mode": "full"})).json()
+    full = (await confirmed_run(client, runs, {"run_mode": "full"})).json()
     assert full["status"] == "waiting_approval"
     assert (await client.post(f"{runs}/{full['run_id']}/nodes/gate/approve")).status_code == 200
-    r = await client.post(runs, json={"run_mode": "from_here", "start_node_id": "vid"})
+    r = await confirmed_run(client, runs, {"run_mode": "from_here", "start_node_id": "vid"})
     assert r.status_code == 201, r.text
     assert r.json()["execution_plan_order"] == ["vid"]
+    # The real VideoGenerate never runs on the simulated PromptRefine output upstream.
+    assert r.json()["node_executions"][0]["error_category"] == "upstream_simulated"
 
 
 async def test_cache_keys_include_node_identity_and_external_inputs(client: AsyncClient) -> None:
@@ -455,7 +464,7 @@ async def test_cache_keys_include_node_identity_and_external_inputs(client: Asyn
     wf = (await client.post(f"/api/v1/projects/{pid}/workflows", json={"use_default_m3_template": False, "nodes": nodes, "edges": []})).json()
     assert wf["cache_keys"]["img_a"] != wf["cache_keys"]["img_b"]
     for _ in range(2):  # identical deterministic nodes must not collide on the cache PK
-        r = await client.post(f"/api/v1/projects/{pid}/workflows/{wf['id']}/runs", json={"run_mode": "full"})
+        r = await confirmed_run(client, f"/api/v1/projects/{pid}/workflows/{wf['id']}/runs", {"run_mode": "full"})
         assert r.status_code == 201, r.text
         assert r.json()["status"] == "succeeded"
 

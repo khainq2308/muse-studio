@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.util import identity_key
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,14 +28,16 @@ from muse_orchestrator.core.security import vault
 from muse_orchestrator.models.domain import (
     ShotRecord, ShotGenerationState, ProviderConnection, ConnectionHealthState,
     GenerationTaskRecord, GenerationDispatchLeaseRecord, QueueTaskState, Asset, ShotTakeRecord,
-    ConnectionAccount, PROVIDER_SLOT_TASK_STATES,
+    ConnectionAccount, PROVIDER_SLOT_TASK_STATES, StoryBibleEntry,
 )
+from muse_orchestrator.providers.muse2api_adapter import MAX_VIDEO_REFERENCE_IMAGES
 from muse_orchestrator.providers.base import (
     VideoProvider, ImageGenerationRequest, VideoGenerationRequest,
     ProviderFailure, ErrorCategory, StoredMedia, ProviderTaskStatus, InteractiveProvider,
     CancellableProvider, CancelOutcome,
 )
 from muse_orchestrator.services.arq_dispatch import generation_step_token
+from muse_orchestrator.services.reference_prompts import shot_reference_asset_ids
 from muse_orchestrator.services.asset_storage import (
     AssetStorageError,
     LocalAssetStorage,
@@ -95,6 +97,9 @@ _UPSTREAM_FAILURE_CATEGORIES = {
     _GATEWAY_INPUT_TIMEOUT_CODE: ErrorCategory.INPUT_TIMEOUT.value,
     _GATEWAY_CANCELLED_CODE: ErrorCategory.UPSTREAM_CANCELLED.value,
 }
+# The gateway accepted the task but no pool account became free before it gave up
+# (progress 0, nothing generated): re-dispatching is safe and costs no extra generation.
+_GATEWAY_NO_ACCOUNT_CODE = "no_account_available"
 
 # Operator cancel is propagated to the provider best effort, after the local cancel is
 # committed, and only for tasks that own a live provider job.
@@ -177,6 +182,30 @@ def conditioning_first_frame_of(task: GenerationTaskRecord) -> str | None:
             value = entry.split(_LEGACY_ENQUEUE_FRAME_PREFIX, 1)[1].rstrip(").").strip()
             return None if value in ("None", "") else value
     return None
+
+
+DISPATCH_ORDER_STALE_SECONDS = 300
+
+
+def _dispatches_before(task: GenerationTaskRecord, shot: ShotRecord) -> Any:
+    """SQL condition: a queued task that gets a free connection slot before ``task``."""
+    task_cols = GenerationTaskRecord
+    return or_(
+        task_cols.priority > task.priority,
+        and_(
+            task_cols.priority == task.priority,
+            or_(
+                ShotRecord.sequence_index < shot.sequence_index,
+                and_(
+                    ShotRecord.sequence_index == shot.sequence_index,
+                    or_(
+                        task_cols.created_at < task.created_at,
+                        and_(task_cols.created_at == task.created_at, task_cols.id < task.id),
+                    ),
+                ),
+            ),
+        ),
+    )
 
 
 def compute_backoff_seconds(step_count: int, base: float = 5.0, max_delay: float = 60.0) -> float:
@@ -340,7 +369,7 @@ async def _extract_video_boundary_frames(
 
 
 
-async def _verify_downloaded_artifact(path: str, task_type: str, provider_type: str, mime_type: str) -> None:
+async def verify_downloaded_artifact(path: str, task_type: str, provider_type: str, mime_type: str) -> None:
     """Reject empty, mislabeled, or undecodable media before the task can succeed."""
     if provider_type == "mock":
         # Mock provider artifacts are deliberately synthetic and used only in tests/demo flows.
@@ -559,13 +588,20 @@ class GenerationQueueService:
         return f"data:{asset.mime_type};base64,{encoded}"
 
     @staticmethod
-    async def load_reference_data_uris(db: AsyncSession, shot: Any) -> list[str]:
+    async def _story_bible_by_code(db: AsyncSession, project_id: str) -> dict[str, StoryBibleEntry]:
+        rows = await db.execute(select(StoryBibleEntry).where(StoryBibleEntry.project_id == project_id))
+        return {entry.code_name: entry for entry in rows.scalars().all()}
+
+    @staticmethod
+    async def load_reference_data_uris(
+        db: AsyncSession, shot: Any, asset_ids: list[str] | None = None
+    ) -> list[str]:
         """Load the shot's reference images as validated data URIs (same checks as frames).
 
         At most ``_MAX_REFERENCE_IMAGES`` images and ``_FIRST_FRAME_MAX_BYTES`` in total;
         a missing, foreign, non-image or corrupt reference fails the dispatch closed.
         """
-        asset_ids = [a for a in (shot.reference_asset_ids or []) if a]
+        asset_ids = [a for a in (asset_ids if asset_ids is not None else shot.reference_asset_ids or []) if a]
         if not asset_ids:
             return []
         if len(asset_ids) > _MAX_REFERENCE_IMAGES:
@@ -1526,6 +1562,15 @@ class GenerationQueueService:
         lease_state: dict[str, Any],
     ) -> GenerationTaskRecord:
         # Reserve the slot in a short transaction, then release DB locks before network I/O.
+        # The no-op write takes the connection row lock before counting: SELECT ... FOR UPDATE
+        # is a no-op on SQLite, whose driver also reads outside a transaction, so concurrent
+        # workers could otherwise all count a free slot and exceed max_concurrency.
+        await db.execute(
+            update(ProviderConnection)
+            .where(ProviderConnection.id == conn.id)
+            .values(id=ProviderConnection.id)
+            .execution_options(synchronize_session=False)
+        )
         now = datetime.now(timezone.utc)
         running_count = (
             await db.execute(
@@ -1538,14 +1583,38 @@ class GenerationQueueService:
                 )
             )
         ).scalar_one()
+        # Free slots go to waiting tasks in a total order (priority, then shot order, then age),
+        # so a project renders from its first shot instead of whichever retry timer fires first.
+        ahead_count = (
+            await db.execute(
+                select(func.count(GenerationTaskRecord.id))
+                .join(ShotRecord, ShotRecord.id == GenerationTaskRecord.shot_id)
+                .where(
+                    GenerationTaskRecord.connection_id == conn.id,
+                    GenerationTaskRecord.state == QueueTaskState.QUEUED,
+                    GenerationTaskRecord.external_task_id.is_(None),
+                    GenerationTaskRecord.id != task.id,
+                    # A waiting task re-checks every few seconds; one that stopped (lost job)
+                    # must not hold the slot for everyone behind it.
+                    GenerationTaskRecord.updated_at >= now - timedelta(seconds=DISPATCH_ORDER_STALE_SECONDS),
+                    _dispatches_before(task, shot),
+                )
+            )
+        ).scalar_one()
 
-        if running_count >= conn.max_concurrency:
+        if running_count + ahead_count >= conn.max_concurrency:
             task.state = QueueTaskState.QUEUED
             shot.generation_state = ShotGenerationState.QUEUED
             task.next_poll_delay_seconds = compute_backoff_seconds(1)
-            task.history_log = list(task.history_log or []) + [
+            task.updated_at = now
+            message = (
                 f"Waiting for connection concurrency slot ({running_count}/{conn.max_concurrency} busy)."
-            ]
+                if running_count >= conn.max_concurrency
+                else f"Waiting for {ahead_count} earlier queued task(s) on this connection."
+            )
+            # Waiting re-checks every few seconds; record a state change once, not every check.
+            if not task.history_log or task.history_log[-1] != message:
+                task.history_log = list(task.history_log or []) + [message]
             await db.commit()
             await db.refresh(task)
             return task
@@ -1579,13 +1648,27 @@ class GenerationQueueService:
             # Reference images are sent only where the provider has a field for them;
             # otherwise the history says so instead of implying they were applied.
             references: list[str] = []
-            if shot.reference_asset_ids:
+            if task.task_type == "video":
+                # A video takes the same references as its first frame (the shot's own, then
+                # the cast, location and props from the Story Bible), minus the frame itself.
+                reference_ids = [
+                    asset_id
+                    for asset_id in shot_reference_asset_ids(
+                        shot, await GenerationQueueService._story_bible_by_code(db, shot.project_id)
+                    )
+                    if asset_id != planned_frame
+                ][:MAX_VIDEO_REFERENCE_IMAGES]
+            else:
+                reference_ids = [a for a in (shot.reference_asset_ids or []) if a]
+            if reference_ids:
                 if task.task_type == "video" and not getattr(provider, "supports_video_references", True):
                     dispatch_markers.append(
                         "Reference images not sent: this provider payload has no video reference field."
                     )
                 else:
-                    references = await GenerationQueueService.load_reference_data_uris(db, shot)
+                    references = await GenerationQueueService.load_reference_data_uris(
+                        db, shot, asset_ids=reference_ids
+                    )
                     dispatch_markers.append(f"Reference images sent: {len(references)}.")
             if task.task_type == "image":
                 lease_state["dispatch_in_flight"] = True
@@ -1817,6 +1900,23 @@ class GenerationQueueService:
 
         if p_status.status == "failed":
             await release_owned_lease(db, task.id, lease_token)
+            if (
+                p_status.error_code == _GATEWAY_NO_ACCOUNT_CODE
+                and task.attempt_count < task.max_attempts
+            ):
+                delay = compute_backoff_seconds(task.attempt_count + 1)
+                task.history_log = list(task.history_log or []) + [
+                    f"Upstream had no free account (task {task.external_task_id}, nothing generated); "
+                    f"re-dispatching after attempt {task.attempt_count} in {delay}s."
+                ]
+                task.external_task_id = None
+                task.poll_count = 0
+                task.state = QueueTaskState.QUEUED
+                shot.generation_state = ShotGenerationState.QUEUED
+                task.next_poll_delay_seconds = delay
+                await db.commit()
+                await db.refresh(task)
+                return task
             task.state = QueueTaskState.FAILED
             task.error_category = _UPSTREAM_FAILURE_CATEGORIES.get(
                 p_status.error_code or "", "upstream_generation_failed"
@@ -1836,7 +1936,7 @@ class GenerationQueueService:
         stored: StoredMedia | None = None
         try:
             stored = await provider.download_result(p_status.result_media_url or task.external_task_id, dest_dir)
-            await _verify_downloaded_artifact(
+            await verify_downloaded_artifact(
                 stored.local_path, task.task_type, conn.provider_type, stored.mime_type
             )
         except ProviderFailure as exc:

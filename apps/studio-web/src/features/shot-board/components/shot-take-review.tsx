@@ -1,5 +1,13 @@
 import { Columns2, LoaderCircle, Plus, RefreshCw } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { AspectStage } from "@/components/shared/aspect-stage";
 import { QueryState } from "@/components/shared/query-state";
@@ -32,7 +40,7 @@ import {
 } from "@/features/shot-board/takes";
 import { authErrorMessage, isAuthError } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
-import { useMediaAspect } from "@/lib/media/aspect";
+import { aspectRatioValue, useMediaAspect } from "@/lib/media/aspect";
 import { useSessionStore } from "@/lib/stores/session-store";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +61,8 @@ interface ShotTakeReviewProps {
   hasActiveTask?: boolean;
   /** Navigates to another shot (e.g. predecessor when blocked by frame chain). */
   onSelectShot?: (shotId: string) => void;
+  /** Project frame rate, for the transport timecode. */
+  fps?: number;
 }
 
 /**
@@ -70,6 +80,7 @@ export function ShotTakeReview({
   onNewTake = null,
   hasActiveTask = false,
   onSelectShot,
+  fps,
 }: ShotTakeReviewProps) {
   const { t } = useTranslation("shot-board");
   const headingId = useId();
@@ -147,6 +158,8 @@ export function ShotTakeReview({
     takes[0] ??
     null;
   const playing = focusedTake !== null && previewTakeId === focusedTake.id;
+  /** The playing video element, driven by the transport under the viewer. */
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const focusTake = (takeId: string) => {
     setFocusedTakeId(takeId);
     // Choosing another take returns the viewer to a still; nothing plays on its own.
@@ -263,7 +276,17 @@ export function ShotTakeReview({
 
       {/* The stage fits the largest frame of the project's ratio (16:9, 9:16, 1:1, 21:9) into this
           box; below lg the box has its own height because the section is content-sized. */}
-      <AspectStage ratio={aspect.ratio} className="h-[min(52dvh,26rem)] w-full lg:h-auto lg:flex-1">
+      {/* Below lg the stage is as tall as the frame needs at the page width (no empty band above
+          and below a wide frame on a phone), capped at 52dvh / 26rem. */}
+      <AspectStage
+        ratio={aspect.ratio}
+        className="h-(--viewer-h) w-full lg:h-auto lg:flex-1"
+        style={
+          {
+            "--viewer-h": `min(52dvh, 26rem, calc((100vw - 2rem) / ${aspectRatioValue(aspect.ratio)}))`,
+          } as CSSProperties
+        }
+      >
         <div
           data-testid="shot-viewer"
           className={cn(
@@ -279,6 +302,7 @@ export function ShotTakeReview({
               variant="hero"
               fill
               still={false}
+              onVideo={setVideo}
             />
           ) : focusedTake ? (
             <TakeMedia
@@ -362,6 +386,7 @@ export function ShotTakeReview({
         <TakeDetail
           take={focusedTake}
           previewOpen={playing}
+          video={video}
           busy={busyTakeId === focusedTake.id}
           actionsEnabled={!actionPending}
           onTogglePreview={() =>
@@ -370,6 +395,8 @@ export function ShotTakeReview({
           onSelect={() => select(focusedTake.id)}
           onFlag={() => openFlag(focusedTake.id)}
           onClearFlag={() => clearFlag(focusedTake)}
+          durationSeconds={shot.duration_seconds}
+          fps={fps}
         >
           {flagTakeId === focusedTake.id && (
             <div className="glass mx-auto max-w-2xl rounded-2xl p-4">

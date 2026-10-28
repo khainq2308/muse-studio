@@ -208,3 +208,71 @@ describe("clipErrorFromApi", () => {
     );
   });
 });
+
+describe("clip audio round-trip", () => {
+  it("sends each clip's saved volume and fades back unchanged, through edits and reorders", () => {
+    const saved = [
+      clip(0, 0, 4, { volume: 0.4, fade_in_seconds: 0.5, fade_out_seconds: 1.25 }),
+      clip(1, 4, 5, { volume: 1.6, fade_in_seconds: 0, fade_out_seconds: 2 }),
+      clip(2, 9, 4),
+    ];
+    const { clips } = draftFromClips(saved);
+    const audio = (items: ReturnType<typeof toCustomClips>) =>
+      items.map((c) => [c.shot_id, c.volume, c.fade_in_seconds, c.fade_out_seconds]);
+
+    expect(audio(toCustomClips(clips))).toEqual([
+      ["shot-1", 0.4, 0.5, 1.25],
+      ["shot-2", 1.6, 0, 2],
+      ["shot-3", 1, 0, 0],
+    ]);
+
+    const edited = moveClip(updateClip(clips, clips[0]!.key, { trimStartSeconds: 1 }), 0, 2);
+    expect(audio(toCustomClips(edited))).toEqual([
+      ["shot-2", 1.6, 0, 2],
+      ["shot-3", 1, 0, 0],
+      ["shot-1", 0.4, 0.5, 1.25],
+    ]);
+    // Loading the saved clips again is not an edit.
+    expect(isDraftDirty(clips, draftFromClips(saved).clips)).toBe(false);
+  });
+});
+
+describe("clip audio (volume and fades)", () => {
+  it("keeps the measured source_has_audio on the draft (null when unknown)", () => {
+    const { clips } = draftFromClips([
+      clip(0, 0, 4, { source_has_audio: true }),
+      clip(1, 4, 4, { source_has_audio: false }),
+      clip(2, 8, 4),
+    ]);
+    expect(clips.map((c) => c.sourceHasAudio)).toEqual([true, false, null]);
+  });
+
+  it("edits volume and fades and sends them, fades clamped to the trimmed clip like the exporter", () => {
+    const { clips } = draftFromClips([clip(0, 0, 4)]);
+    const key = clips[0]!.key;
+    const edited = updateClip(clips, key, { volume: 1.5, fadeInSeconds: 1, fadeOutSeconds: 3 });
+    expect(isDraftDirty(clips, edited)).toBe(true);
+    expect(toCustomClips(edited)[0]).toMatchObject({
+      volume: 1.5,
+      fade_in_seconds: 1,
+      fade_out_seconds: 3,
+    });
+    // Trimming to 2 s shortens a 3 s fade-out to the clip length, as afade would.
+    const trimmed = updateClip(edited, key, { trimEndSeconds: 2 });
+    expect(toCustomClips(trimmed)[0]).toMatchObject({ fade_in_seconds: 1, fade_out_seconds: 2 });
+    expect(validateClip(trimmed, 0)).toEqual({});
+  });
+
+  it("flags values the API refuses", () => {
+    const { clips } = draftFromClips([clip(0, 0, 20)]);
+    const key = clips[0]!.key;
+    expect(validateClip(updateClip(clips, key, { volume: 2.5 }), 0).volume).toBeTruthy();
+    expect(validateClip(updateClip(clips, key, { volume: Number.NaN }), 0).volume).toBeTruthy();
+    expect(validateClip(updateClip(clips, key, { fadeInSeconds: -1 }), 0).fadeIn).toBeTruthy();
+    expect(validateClip(updateClip(clips, key, { fadeOutSeconds: 11 }), 0).fadeOut).toBeTruthy();
+    expect(
+      validateClip(updateClip(clips, key, { fadeOutSeconds: Number.NaN }), 0).fadeOut,
+    ).toBeTruthy();
+    expect(validateClip(updateClip(clips, key, { volume: 0, fadeInSeconds: 10 }), 0)).toEqual({});
+  });
+});

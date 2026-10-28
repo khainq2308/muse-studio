@@ -77,6 +77,7 @@ export const connections = [
     },
     last_error_redacted: null,
     last_checked_at: "2026-01-01T00:00:00Z",
+    video_references_supported: true,
   },
   {
     id: "conn-mock",
@@ -93,6 +94,7 @@ export const connections = [
     capabilities_snapshot: {},
     last_error_redacted: "Upstream returned HTTP 503",
     last_checked_at: null,
+    video_references_supported: true,
   },
 ];
 
@@ -272,6 +274,9 @@ interface ClipEditRequest {
   trim_end_seconds: number;
   transition_type: "hard_cut" | "cross_dissolve";
   transition_duration_seconds: number;
+  volume?: number;
+  fade_in_seconds?: number;
+  fade_out_seconds?: number;
 }
 
 /**
@@ -280,7 +285,12 @@ interface ClipEditRequest {
  */
 export function assembledFromCustomClips(
   sequenceId: string,
-  request: { name: string; custom_clips: ClipEditRequest[]; subtitle_content: string },
+  request: {
+    name: string;
+    custom_clips: ClipEditRequest[];
+    subtitle_content: string;
+    audio_tracks?: unknown[];
+  },
 ) {
   let total = 0;
   const videoClips = [...request.custom_clips]
@@ -300,11 +310,13 @@ export function assembledFromCustomClips(
         ...item,
         start_time_seconds: start,
         effective_duration_seconds: effective,
-        volume: 1,
-        fade_in_seconds: 0,
-        fade_out_seconds: 0,
+        volume: item.volume ?? 1,
+        fade_in_seconds: item.fade_in_seconds ?? 0,
+        fade_out_seconds: item.fade_out_seconds ?? 0,
       };
     });
+  // Like the backend, the saved sequence keeps the request's music tracks.
+  const audioTracks = request.audio_tracks ?? timeline.manifest.audio_tracks;
   const hasSubtitles = request.subtitle_content.trim().length > 0;
   return {
     sequence_id: sequenceId,
@@ -314,7 +326,7 @@ export function assembledFromCustomClips(
     resolution: timeline.resolution,
     total_duration_seconds: total,
     clip_count: videoClips.length,
-    audio_track_count: timeline.manifest.audio_tracks.length,
+    audio_track_count: audioTracks.length,
     has_subtitles: hasSubtitles,
     warnings: [],
     manifest: {
@@ -323,6 +335,7 @@ export function assembledFromCustomClips(
       total_duration_seconds: total,
       has_subtitles: hasSubtitles,
       video_clips: videoClips,
+      audio_tracks: audioTracks,
     },
   };
 }
@@ -336,7 +349,8 @@ export function exportLaunched(request: { resolution: string; aspect_ratio: stri
     aspect_ratio: request.aspect_ratio,
     fps: request.fps,
     resolution: request.resolution,
-    unsupported_features: ["audio_tracks"],
+    // The mock timeline's music track has no file: the backend reports exactly this.
+    unsupported_features: ["audio_track_without_asset"],
   };
 }
 
@@ -467,6 +481,8 @@ function makeShot(overrides: Record<string, unknown>) {
     camera_motion: "static",
     composition: "Hero framed in the doorway",
     action: "The hero walks into the hall.",
+    action_start: "",
+    action_end: "",
     dialogue: "",
     duration_seconds: 4,
     requires_reference_lock: false,
@@ -483,6 +499,13 @@ function makeShot(overrides: Record<string, unknown>) {
     selected_take_id: null,
     approval_state: "draft",
     generation_state: "not_started",
+    camera_angle: "eye_level",
+    prop_codes: [],
+    shot_negative_prompt: "",
+    audio_notes: "",
+    first_frame_prompt: "",
+    dialogue_lines: [],
+    outfit_overrides: {},
     ...overrides,
   };
 }
@@ -701,6 +724,8 @@ function defaultResponse(
     "/api/v1/connections/conn-mock/accounts": [],
     [`${P}/timeline`]: sequence,
     [`${P}/timeline/exports`]: [],
+    // Audio files for the music picker (GET .../assets?asset_type=audio); none by default.
+    [`${P}/assets`]: [],
     [`${P}/backups`]: backups,
     "/api/v1/metrics/summary": metricsSummary,
     "/api/v1/system/logs": systemLogs,

@@ -21,7 +21,7 @@
   "list": {
     "loading": "Loading provider connections...",
     "emptyTitle": "No provider connections configured",
-    "emptyDescription": "Create a muse2api or mock provider connection above to begin queuing shot generations.",
+    "emptyDescription": "Create a muse2api connection above to begin queuing shot generations.",
     "selectAria": "Select connection {{name}}",
     "specs": "max {{max}} concurrent · timeout {{timeout}}s · key {{key}}",
     "checked": "Checked {{time}}",
@@ -85,6 +85,18 @@
     "enableAccount": "enable account",
     "disableAccount": "disable account",
     "testAccount": "test account",
-    "removeAccount": "remove account"
+    "removeAccount": "remove account",
+    "updateConnection": "update the connection"
+  },
+  "edit": {
+    "edit": "Edit",
+    "apiKeyKeep": "Leave empty to keep the current key ({{masked}})",
+    "enabled": "Enabled",
+    "overAccounts": "Concurrency ({{max}}) is higher than the gateway's accounts ({{accounts}}). The extra tasks only queue inside the gateway, where the Studio queue cannot see or order them.",
+    "retestNote": "A new URL or key resets the health to 'unknown'. Test it again after saving.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "overAccountsShort": "Concurrency {{max}} > {{accounts}} gateway accounts",
+    "editNamed": "Edit connection {{name}}"
   }
 }

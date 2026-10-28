@@ -1,10 +1,12 @@
-import { Box, Lock, MapPin, Palette, Plus, UserRound } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Box, CheckCircle2, ImageOff, Lock, MapPin, Palette, Plus, UserRound } from "lucide-react";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import type { ProjectShot } from "@/entities/shot/api";
 import {
+  firstFrameCoverage,
   isBlockingMissingReference,
   type BibleAttentionItem,
 } from "@/features/script-studio/attention";
@@ -36,6 +38,13 @@ interface StoryBiblePanelProps {
   onNew: () => void;
   onEdit: (entry: StoryBibleEntry) => void;
   onAddReference: (entry: StoryBibleEntry) => void;
+  /**
+   * Enabled connections whose video requests carry no reference images under the current
+   * server configuration (`ConnectionOut.video_references_supported === false`).
+   */
+  referencesNotSentBy?: readonly string[];
+  /** For the link to the storyboard's first-frame batch. */
+  projectId?: string;
 }
 
 const TYPE_ICONS = { character: UserRound, location: MapPin, style: Palette, prop: Box } as const;
@@ -54,10 +63,17 @@ export function StoryBiblePanel({
   onNew,
   onEdit,
   onAddReference,
+  referencesNotSentBy = [],
+  projectId,
 }: StoryBiblePanelProps) {
   const { t } = useTranslation("script-studio");
+  const usesReferences = entries.some(
+    (entry) => entry.requires_reference_lock || entry.reference_asset_ids.length > 0,
+  );
   const [filter, setFilter] = useState<StoryBibleFilterType>("all");
   const usage = useMemo(() => entryUsage(entries, shots), [entries, shots]);
+  const coverage = useMemo(() => firstFrameCoverage(entries, shots), [entries, shots]);
+  const missingFrames = coverage.needing - coverage.covered;
   const visible = useMemo(() => filterStoryBibleEntries(entries, filter), [entries, filter]);
   const counts = useMemo(() => {
     const map: Record<StoryBibleFilterType, number> = {
@@ -96,6 +112,48 @@ export function StoryBiblePanel({
           {t("storyBible.newEntry")}
         </Button>
       </div>
+
+      {usesReferences && referencesNotSentBy.length > 0 && coverage.needing > 0 && (
+        // References reach the video only through first frames on these connections: say how
+        // many shots have one, and offer to make the missing ones instead of a bare warning.
+        <div
+          role="note"
+          data-testid="story-bible-references-not-sent"
+          className={cn(
+            "flex gap-2 rounded-xl border p-3 text-xs text-foreground",
+            missingFrames > 0 ? "border-warning/40 bg-warning/10" : "border-border bg-secondary/40",
+          )}
+        >
+          {missingFrames > 0 ? (
+            <ImageOff className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
+          )}
+          <span className="space-y-1.5">
+            <span className="block">
+              {t("storyBible.referencesViaFirstFrame", {
+                covered: coverage.covered,
+                total: coverage.needing,
+              })}
+            </span>
+            {missingFrames > 0 && (
+              <span className="block">
+                {t("storyBible.referencesMissingFrames", { count: missingFrames })}{" "}
+                {projectId && (
+                  <Link
+                    to="/projects/$projectId/$module"
+                    params={{ projectId, module: "shot-board" }}
+                    search={{ layout: "board" }}
+                    className="font-medium text-foreground underline underline-offset-4"
+                  >
+                    {t("storyBible.makeFirstFrames")}
+                  </Link>
+                )}
+              </span>
+            )}
+          </span>
+        </div>
+      )}
 
       {editor ?? (
         <>

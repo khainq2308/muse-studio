@@ -70,7 +70,7 @@ describe("flagErrorFeedback", () => {
     expect(feedback).toEqual({
       outcomeUnknown: true,
       message:
-        "Yêu cầu sinh lại bị từ chối: Shot has blockers. Cờ continuity có thể đã được " +
+        "Yêu cầu sinh lại bị từ chối: Shot has blockers. Cờ nối cảnh có thể đã được " +
         "lưu; hãy làm mới danh sách take để kiểm tra trước khi thử lại.",
     });
   });
@@ -80,13 +80,13 @@ describe("flagErrorFeedback", () => {
       flagErrorFeedback(new ApiError({ status: 0, detail: "t", category: "timeout" }), false),
     ).toEqual({
       outcomeUnknown: false,
-      message: "Chưa lưu được cờ continuity: yêu cầu đã quá thời gian. Hãy thử lại.",
+      message: "Chưa lưu được cờ nối cảnh: yêu cầu đã quá thời gian. Hãy thử lại.",
     });
     expect(
       flagErrorFeedback(new ApiError({ status: 400, detail: "Connection disabled" }), true),
     ).toEqual({
       outcomeUnknown: false,
-      message: "Chưa lưu được cờ continuity: Connection disabled",
+      message: "Chưa lưu được cờ nối cảnh: Connection disabled",
     });
   });
 });
@@ -143,14 +143,14 @@ describe("take helpers", () => {
     [new ApiError({ status: 401, detail: "no" }), "select", /token quản trị/i],
     [new ApiError({ status: 403, detail: "no" }), "flag", /không có quyền/i],
     [
-      new ApiError({ status: 404, detail: "Connection không tồn tại." }),
+      new ApiError({ status: 404, detail: "Kết nối không tồn tại." }),
       "flag",
-      /^Chưa lưu được cờ continuity: không tìm thấy shot, take hoặc kết nối \(Connection không tồn tại\.\)\. Hãy làm mới và thử lại\.$/,
+      /^Chưa lưu được cờ nối cảnh: không tìm thấy shot, take hoặc kết nối \(Kết nối không tồn tại\.\)\. Hãy làm mới và thử lại\.$/,
     ],
     [
       new ApiError({ status: 422, detail: "Shot has lint blockers" }),
       "flag",
-      /^Chưa lưu được cờ continuity: Shot has lint blockers$/,
+      /^Chưa lưu được cờ nối cảnh: Shot has lint blockers$/,
     ],
     [
       new ApiError({ status: 409, detail: "Conflict detail" }),

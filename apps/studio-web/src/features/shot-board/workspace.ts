@@ -17,6 +17,18 @@ export function formatSeconds(value: number): string {
   return formatSecondsShared(value) || MISSING;
 }
 
+/** `HH:MM:SS:FF` at the project frame rate, as editors show it (24 fps when unknown). */
+export function formatTimecode(seconds: number, fps: number | undefined): string {
+  const rate = fps && fps > 0 ? Math.round(fps) : 24;
+  const total = Math.max(0, Math.round((Number.isFinite(seconds) ? seconds : 0) * rate));
+  const frames = total % rate;
+  const wholeSeconds = Math.floor(total / rate);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(Math.floor(wholeSeconds / 3600))}:${pad(Math.floor(wholeSeconds / 60) % 60)}:${pad(
+    wholeSeconds % 60,
+  )}:${pad(frames)}`;
+}
+
 /** A non-empty trimmed string, or the missing-value dash. */
 export function textOrMissing(value: string | null | undefined): string {
   return value && value.trim() ? value : MISSING;
@@ -123,4 +135,31 @@ export function shotLintSummary(shot: Pick<ProjectShot, "lint_report">): ShotLin
     label: i18n.t("shot-board:lint.clear"),
     tone: "border border-success/30 bg-success/10 text-success",
   };
+}
+
+/** Gap between scenes (gap-x-10) and the connector between two cards (w-6 + mx-2), in px. */
+const SCENE_GAP_PX = 40;
+const CONNECTOR_PX = 40;
+/** Cards grow up to this factor of their base width to fill the row. */
+const MAX_GROWTH = 1.5;
+
+/**
+ * Card width that fills the row: as many scenes of the usual size as fit at the base width,
+ * then the cards widened to use the rest (up to MAX_GROWTH). Null until the width is known.
+ */
+export function fittedCardWidth(
+  containerPx: number,
+  basePx: number,
+  shotsPerScene: number,
+): number | null {
+  if (containerPx <= 0 || basePx <= 0) return null;
+  const n = Math.max(1, shotsPerScene);
+  const sceneAt = (card: number) => n * card + (n - 1) * CONNECTOR_PX;
+  const scenes = Math.max(
+    1,
+    Math.floor((containerPx + SCENE_GAP_PX) / (sceneAt(basePx) + SCENE_GAP_PX)),
+  );
+  const free = containerPx - (scenes - 1) * SCENE_GAP_PX - scenes * (n - 1) * CONNECTOR_PX;
+  const card = Math.floor(free / (scenes * n));
+  return Math.max(Math.min(card, Math.round(basePx * MAX_GROWTH)), Math.min(basePx, containerPx));
 }

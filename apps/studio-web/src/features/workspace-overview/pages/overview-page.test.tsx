@@ -210,7 +210,7 @@ describe("OverviewPage", () => {
 
     const hero = await screen.findByTestId("overview-hero");
     await waitFor(() =>
-      expect(hero).toHaveTextContent("Bước tiếp theo: Trả lời 1 câu hỏi của provider"),
+      expect(hero).toHaveTextContent("Bước tiếp theo: Trả lời 1 câu hỏi của nhà cung cấp"),
     );
   });
 

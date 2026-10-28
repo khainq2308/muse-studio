@@ -8,15 +8,15 @@
   "leaveBody": "Nội dung kịch bản hoặc chỉnh sửa Story Bible chưa lưu sẽ bị mất. Lưu trước nếu muốn giữ chúng.",
   "leaveConfirm": "Bỏ thay đổi và rời đi",
   "nextStep": {
-    "title": "Tiếp theo: Shot Board.",
+    "title": "Tiếp theo: stage Shot.",
     "blockedByBible": "{{count}} shot bị chặn đang cần các ảnh tham chiếu ở trên; có thể còn các nguyên nhân chặn khác.",
-    "blockedTotal": "{{count}} shot đang bị chặn; xem chi tiết nguyên nhân trên Shot Board.",
+    "blockedTotal": "{{count}} shot đang bị chặn; xem chi tiết nguyên nhân trên stage Shot.",
     "ready": "{{count}} shot sẵn sàng để duyệt và sinh media.",
-    "action": "Chuyển tới Shot Board"
+    "action": "Chuyển tới stage Shot"
   },
   "import": {
     "title": "Nhập kịch bản",
-    "description": "Dán kịch bản định dạng MuseFlow, Markdown hoặc văn bản thuần. Hệ thống sẽ phân tích thành các scene, shot và đề xuất mục Story Bible.",
+    "description": "Dán kịch bản MuseFlow (khối SCENE / SHOT; chấp nhận tiêu đề # và chữ đậm ** kiểu Markdown). Hệ thống sẽ phân tích thành các scene, shot và đề xuất mục Story Bible.",
     "sourceFormat": "Định dạng nguồn",
     "snippets": {
       "label": "Chèn đoạn mẫu nhanh:",
@@ -41,7 +41,7 @@
     "confirmReplace": "Xác nhận thay thế các shot hiện tại và take đã sinh",
     "applyRevision": "Áp dụng revision vào Story Bible & shot",
     "reviewStoryBible": "Xem lại Story Bible",
-    "openShotBoard": "Mở Shot Board",
+    "openShotBoard": "Mở stage Shot",
     "importedRevision": "Đã nhập revision kịch bản v{{version}} ({{id}})",
     "charactersDetected": "Nhân vật phát hiện",
     "locationsDetected": "Bối cảnh phát hiện",
@@ -71,7 +71,7 @@
     },
     "desk": {
       "title": "Bàn nhập kịch bản",
-      "subtitle": "Phân tách kịch bản trên 3 khung · phân tích MuseFlow, Markdown và văn bản thuần",
+      "subtitle": "Phân tách kịch bản trên 3 khung · phân tích MuseFlow (hỗ trợ Markdown)",
       "localSceneCountHint": "Đếm cục bộ từ các tiêu đề cảnh trong ô nhập; trình phân tích trên máy chủ có thể nhận ra số khác.",
       "localSceneCount": "Xem trước cục bộ: {{count}} cảnh",
       "activeShotsChecking": "Đang kiểm tra các shot hiện có...",
@@ -181,7 +181,13 @@
       "discardTitle": "Bỏ thay đổi chưa lưu?",
       "discardBody": "Mục Story Bible này có các thay đổi chưa được lưu. Nếu hủy, các chỉnh sửa sẽ bị mất.",
       "discardConfirm": "Bỏ thay đổi",
-      "keepEditing": "Tiếp tục chỉnh sửa"
+      "keepEditing": "Tiếp tục chỉnh sửa",
+      "generateReference": "Tạo ảnh tham chiếu",
+      "generateReferenceTitle": "Tạo ảnh tham chiếu cho {{name}}",
+      "generateReferenceSummary": "Model ảnh vẽ {{name}} từ ngoại hình, trang phục và style đã khóa trong Story Bible. Ảnh được gắn ngay vào mục này; video của các shot có {{name}} sẽ dùng nó qua ảnh khung đầu.",
+      "generateReferenceAction": "tạo ảnh tham chiếu",
+      "generateReferenceUnsaved": "Lưu mục này trước khi tạo ảnh tham chiếu.",
+      "advanced": "Nâng cao: loại mục và mã định danh"
     }
   },
   "validation": {
@@ -196,7 +202,6 @@
     "assetIdEmpty": "ID asset không được để trống.",
     "styleMaxItems": "{{label}} được chứa tối đa {{max}} mục.",
     "styleItemMaxChars": "Mỗi mục trong {{label}} tối đa {{max}} ký tự.",
-    "sourceFormatMaxChars": "Định dạng nguồn tối đa {{max}} ký tự.",
     "fieldMaxChars": "{{label}} tối đa {{max}} ký tự.",
     "assetIdMaxChars": "ID asset tối đa {{max}} ký tự.",
     "maxReferenceAssets": "Chỉ gắn được tối đa {{max}} ảnh tham chiếu.",
@@ -242,7 +247,8 @@
     "emptyDescription": "Nhập kịch bản để tách thành cảnh, shot và các mục Story Bible.",
     "emptyWithDraft": "Bản nháp v{{version}} đã được lưu nhưng chưa áp dụng. Mở màn nhập kịch bản để áp dụng.",
     "scriptApplied": "Kịch bản đã áp dụng",
-    "everApplied": "Đã từng áp dụng"
+    "everApplied": "Đã từng áp dụng",
+    "reimportShort": "Nhập lại"
   },
   "storyBible": {
     "title": "Story Bible",
@@ -254,7 +260,11 @@
     "missingReference": "Chưa có ảnh tham chiếu bắt buộc",
     "missingReferenceUsed_one": "Chưa có ảnh tham chiếu · {{count}} shot đang dùng thực thể này",
     "missingReferenceUsed_other": "Chưa có ảnh tham chiếu · {{count}} shot đang dùng thực thể này",
-    "noReference": "Chưa có ảnh tham chiếu"
+    "noReference": "Chưa có ảnh tham chiếu",
+    "referencesViaFirstFrame": "Video không nhận ảnh tham chiếu trực tiếp với cấu hình gateway hiện tại. Ảnh tham chiếu đến video qua khung đầu: {{covered}}/{{total}} shot đã có khung đầu.",
+    "referencesMissingFrames_one": "{{count}} shot chưa có khung đầu nên video của shot đó chỉ dựa vào mô tả chữ.",
+    "referencesMissingFrames_other": "{{count}} shot chưa có khung đầu nên video của các shot đó chỉ dựa vào mô tả chữ.",
+    "makeFirstFrames": "Tạo khung đầu ở Storyboard"
   },
   "entryTypes": {
     "character": "Nhân vật",
@@ -274,9 +284,8 @@
     "unknownType": "không rõ"
   },
   "sourceFormats": {
-    "museflow": "MuseFlow (khối SCENE / SHOT)",
-    "markdown": "Kịch bản Markdown",
-    "plaintext": "Văn xuôi thuần"
+    "museflow": "MuseFlow (hỗ trợ Markdown)",
+    "legacy": "{{format}} (cũ) · đã phân tích bằng MuseFlow"
   },
   "attributes": {
     "current_outfit": "Trang phục hiện tại",
@@ -289,5 +298,52 @@
   "resources": {
     "shots": "danh sách shot",
     "storyBible": "Story Bible"
+  },
+  "v2": {
+    "insertTemplate": "Mẫu MuseFlow v2",
+    "templateFailed": "Không tải được mẫu v2: {{message}}",
+    "validate": "Kiểm tra",
+    "validating": "Đang kiểm tra…",
+    "validateFailed": "Không kiểm tra được: {{message}}",
+    "validV2": "Kịch bản MuseFlow v2 hợp lệ: {{scenes}} cảnh, {{shots}} shot, {{characters}} nhân vật, {{locations}} bối cảnh.",
+    "invalidV2": "Kịch bản MuseFlow v2 có {{count}} lỗi cần sửa trước khi nhập.",
+    "legacy": "Kịch bản không bắt đầu bằng dòng MUSEFLOW 2 nên chỉ được đọc ở chế độ lỏng (không kiểm tra chặt): {{scenes}} cảnh, {{shots}} shot.",
+    "invalidOnImport": "Kịch bản MuseFlow v2 có {{count}} lỗi nên chưa nhập được. Xem danh sách lỗi bên dưới.",
+    "issues": {
+      "listLabel": "Lỗi và cảnh báo của kịch bản",
+      "error": "Lỗi",
+      "warning": "Cảnh báo",
+      "line": "Dòng {{line}}",
+      "shot": "SHOT {{shot}}",
+      "jump": "Đến dòng {{line}}: {{message}}"
+    },
+    "normalize": {
+      "open": "Chuẩn hóa sang v2",
+      "title": "Chuẩn hóa kịch bản sang MuseFlow v2",
+      "intro": "Model chat của kết nối soạn bản MuseFlow v2 từ kịch bản đang có trong trình soạn. Không có gì được áp dụng: bạn duyệt và sửa bản nháp trước khi nhập.",
+      "cost": "Chỉ dùng model chat, không sinh video. Chat dùng chung tài khoản gateway với việc sinh video, nên có thể phải chờ khi đang sinh video.",
+      "connection": "Kết nối",
+      "noConnection": "Chưa có kết nối muse2api nào đang bật. Thêm kết nối ở màn Kết nối.",
+      "model": "Model chat",
+      "start": "Bắt đầu chuẩn hóa",
+      "starting": "Đang gửi…",
+      "startFailed": "Không bắt đầu được: {{message}}",
+      "emptyScript": "Nhập hoặc dán kịch bản vào trình soạn trước khi chuẩn hóa.",
+      "queued": "Đang chờ worker nhận việc…",
+      "running": "Đang soạn: {{done}}/{{total}} lượt",
+      "runningUnknown": "Đang soạn…",
+      "requests": "{{count}} lượt gọi model",
+      "stale": "Lượt chuẩn hóa không còn tiến triển (worker có thể đã dừng). Hãy chạy lại.",
+      "failed": "Chuẩn hóa thất bại: {{message}}",
+      "pollFailed": "Không đọc được tiến độ: {{message}}",
+      "reviewValid": "Bản nháp hợp lệ, sẵn sàng để nhập.",
+      "reviewInvalid": "Bản nháp còn {{count}} lỗi. Sửa ở khung bên phải rồi kiểm tra lại, hoặc đưa vào trình soạn để sửa tiếp.",
+      "original": "Kịch bản gốc",
+      "draft": "Bản MuseFlow v2 (sửa được)",
+      "recheck": "Kiểm tra lại bản nháp",
+      "use": "Dùng bản v2",
+      "useHint": "Bản v2 thay nội dung trình soạn. Bấm Nhập sau đó để lưu hoặc áp dụng như mọi kịch bản.",
+      "restart": "Chuẩn hóa lại"
+    }
   }
 }

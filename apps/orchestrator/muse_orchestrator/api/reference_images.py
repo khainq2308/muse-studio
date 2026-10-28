@@ -1,0 +1,270 @@
+"""Generated reference images: Story Bible references and shot first frames (ADR-020)."""
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, Query, Request, status
+from pydantic import BaseModel, ConfigDict, Field
+
+from muse_orchestrator.api.arq_dispatch import schedule_reference_image_batch, schedule_reference_image_job
+from muse_orchestrator.api.dependencies import get_reference_image_service
+from muse_orchestrator.application.reference_image_service import (
+    MAX_PROMPT_CHARS,
+    ReferenceImageService,
+    stale_job_ids,
+)
+from muse_orchestrator.api.queue import TaskReplyIn
+from muse_orchestrator.core.security import verify_single_admin
+from muse_orchestrator.services.reference_prompts import MAX_REFERENCE_IMAGES
+
+router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["Reference Images"])
+
+
+class ReferenceImageGenerateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    connection_id: str = Field(..., min_length=1, max_length=64)
+    # Image model of the connection; the gateway's image model by default.
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
+    # Replaces the prompt built from the Story Bible / shot fields.
+    prompt: str | None = Field(default=None, min_length=1, max_length=MAX_PROMPT_CHARS)
+
+
+class BibleReferenceGenerateIn(ReferenceImageGenerateIn):
+    # Existing project images sent as references (e.g. a character sheet for a new pose).
+    reference_asset_ids: list[str] = Field(default_factory=list, max_length=MAX_REFERENCE_IMAGES)
+
+
+class FirstFrameBatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    connection_id: str = Field(..., min_length=1, max_length=64)
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
+    # Default: every shot of the project.
+    shot_ids: list[str] | None = Field(default=None, max_length=1000)
+    # Skip shots that already have a first frame.
+    only_missing: bool = True
+
+
+class SkippedShotOut(BaseModel):
+    shot_id: str
+    reason: Literal["chained", "has_first_frame", "job_running"]
+
+
+class ProviderQuestionOut(BaseModel):
+    """What the provider answered instead of an image; the operator can retry with an option."""
+
+    kind: Literal["question", "approval", "stalled"]
+    text: str
+    options: list[str]
+
+
+class ReferenceImageJobOut(BaseModel):
+    id: str
+    target_kind: Literal["bible_entry", "shot_first_frame"]
+    target_id: str
+    # The bulk request the job belongs to; null for a single job.
+    batch_id: str | None
+    # awaiting_input: the image model asked a question and keeps the conversation open for the
+    # operator's answer (POST .../reply) or a skip (POST .../cancel).
+    state: Literal["queued", "running", "awaiting_input", "succeeded", "failed"]
+    connection_id: str
+    model_id: str
+    aspect_ratio: str
+    prompt: str
+    reference_asset_ids: list[str]
+    external_task_id: str | None
+    result_asset_id: str | None
+    error_message: str | None
+    # The provider's question: pending while awaiting_input; on a running job, a first question
+    # that was dropped and the request sent again in a new conversation; on a failed job, the
+    # last question before it failed (its conversation is gone, only a new job can follow it).
+    question: ProviderQuestionOut | None
+    # Queued/running but silent for a while: the worker is gone; start a new job.
+    stale: bool
+    created_at: str
+    finished_at: str | None
+
+
+def _serialize(job: Any, stale: set[str] | frozenset[str] = frozenset()) -> ReferenceImageJobOut:
+    return ReferenceImageJobOut(
+        id=job.id,
+        target_kind=job.target_kind,
+        target_id=job.target_id,
+        batch_id=job.batch_id,
+        state=job.state,
+        connection_id=job.connection_id,
+        model_id=job.model_id,
+        aspect_ratio=job.aspect_ratio,
+        prompt=job.prompt,
+        reference_asset_ids=list(job.reference_asset_ids or []),
+        external_task_id=job.external_task_id,
+        result_asset_id=job.result_asset_id,
+        error_message=job.error_message_redacted,
+        question=ProviderQuestionOut(**job.question_json) if job.question_json else None,
+        stale=job.id in stale,
+        created_at=job.created_at.isoformat(),
+        finished_at=job.finished_at.isoformat() if job.finished_at else None,
+    )
+
+
+@router.post(
+    "/story-bible/{code_name}/reference-images",
+    response_model=ReferenceImageJobOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def generate_bible_reference_image(
+    project_id: str,
+    code_name: str,
+    payload: BibleReferenceGenerateIn,
+    request: Request,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> ReferenceImageJobOut:
+    """Render one reference image of a character, location or prop with the image model.
+
+    On success the image is appended to the entry's ``reference_asset_ids``. Spends one
+    image generation on the provider.
+    """
+    job = await service.create_bible_job(
+        project_id,
+        code_name,
+        connection_id=payload.connection_id,
+        model_id=payload.model_id,
+        prompt=payload.prompt,
+        reference_asset_ids=payload.reference_asset_ids,
+    )
+    await schedule_reference_image_job(request, job.id)
+    return _serialize(job)
+
+
+@router.post(
+    "/shots/{shot_id}/first-frame-image",
+    response_model=ReferenceImageJobOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def generate_shot_first_frame_image(
+    project_id: str,
+    shot_id: str,
+    payload: ReferenceImageGenerateIn,
+    request: Request,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> ReferenceImageJobOut:
+    """Render the opening still of a shot from its fields and the Story Bible references.
+
+    On success the image becomes the shot's ``first_frame_asset_id``, so the next video of the
+    shot starts from it. Not available for a shot chained to the previous one. Spends one image
+    generation on the provider.
+    """
+    job = await service.create_shot_first_frame_job(
+        project_id,
+        shot_id,
+        connection_id=payload.connection_id,
+        model_id=payload.model_id,
+        prompt=payload.prompt,
+    )
+    await schedule_reference_image_job(request, job.id)
+    return _serialize(job)
+
+
+@router.get("/reference-image-jobs/{job_id}", response_model=ReferenceImageJobOut)
+async def get_reference_image_job(
+    project_id: str,
+    job_id: str,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> ReferenceImageJobOut:
+    job = await service.get_job(project_id, job_id)
+    return _serialize(job, await service.stale_ids_for(project_id, job.target_kind))
+
+
+@router.post("/reference-image-jobs/{job_id}/reply", response_model=ReferenceImageJobOut)
+async def reply_to_reference_image_job(
+    project_id: str,
+    job_id: str,
+    payload: TaskReplyIn,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> ReferenceImageJobOut:
+    """Answer the image model's question in its own conversation (``awaiting_input`` jobs).
+
+    409 when the job (or the provider task) is not waiting; 422 for a ``choice`` outside the
+    question's options. The job is ``running`` again; the worker keeps polling the same task.
+    """
+    job = await service.reply_job(project_id, job_id, text=payload.text, choice=payload.choice)
+    return _serialize(job)
+
+
+@router.post("/reference-image-jobs/{job_id}/cancel", response_model=ReferenceImageJobOut)
+async def cancel_reference_image_job(
+    project_id: str,
+    job_id: str,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> ReferenceImageJobOut:
+    """Skip an ``awaiting_input`` job: its provider task is cancelled and the worker fails the
+    job, then moves on to the next image of its batch. 409 when it is not waiting."""
+    job = await service.cancel_waiting_job(project_id, job_id)
+    return _serialize(job)
+
+
+class FirstFrameBatchOut(BaseModel):
+    # Null when every shot was skipped.
+    batch_id: str | None
+    jobs: list[ReferenceImageJobOut]
+    skipped: list[SkippedShotOut]
+
+
+class ReferenceImageJobListOut(BaseModel):
+    items: list[ReferenceImageJobOut]
+
+
+@router.post(
+    "/first-frame-images",
+    response_model=FirstFrameBatchOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def generate_first_frame_images(
+    project_id: str,
+    payload: FirstFrameBatchIn,
+    request: Request,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> FirstFrameBatchOut:
+    """Render the first frame of many shots, one image at a time (ADR-020).
+
+    Chained shots, shots that already have a first frame (``only_missing``) and shots with a job
+    still running are skipped and listed. At most 100 images per request; each spends
+    one image generation on the provider.
+    """
+    jobs, skipped = await service.create_first_frame_batch(
+        project_id,
+        connection_id=payload.connection_id,
+        model_id=payload.model_id,
+        shot_ids=payload.shot_ids,
+        only_missing=payload.only_missing,
+    )
+    await schedule_reference_image_batch(request, [job.id for job in jobs])
+    return FirstFrameBatchOut(
+        batch_id=jobs[0].batch_id if jobs else None,
+        jobs=[_serialize(job) for job in jobs],
+        skipped=[SkippedShotOut(**item) for item in skipped],
+    )
+
+
+@router.get("/reference-image-jobs", response_model=ReferenceImageJobListOut)
+async def list_reference_image_jobs(
+    project_id: str,
+    target_kind: Literal["bible_entry", "shot_first_frame"] | None = None,
+    limit: int = Query(default=100, ge=1, le=200),
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> ReferenceImageJobListOut:
+    """The project's reference image jobs, newest first."""
+    jobs = await service.list_jobs(project_id, target_kind=target_kind, limit=limit)
+    stale = stale_job_ids(jobs) if target_kind else set()
+    if not target_kind:
+        for kind in {job.target_kind for job in jobs}:
+            stale |= stale_job_ids(job for job in jobs if job.target_kind == kind)
+    return ReferenceImageJobListOut(items=[_serialize(job, stale) for job in jobs])

@@ -59,6 +59,26 @@ describe("buildShotUpdate", () => {
     });
   });
 
+  it("sends changed action boundaries trimmed, allows clearing them and omits unchanged ones", () => {
+    const shot = makeShot({ action_start: "in position", action_end: "Hero sits down" });
+    expect(buildShotUpdate(shot, shotEditDefaults(shot))).toEqual({});
+    expect(shotEditDefaults(shot)).toMatchObject({
+      action_start: "in position",
+      action_end: "Hero sits down",
+    });
+
+    expect(
+      buildShotUpdate(shot, {
+        ...shotEditDefaults(shot),
+        action_start: "  Hero crouches at the ledge  ",
+        action_end: "",
+      }),
+    ).toEqual({ action_start: "Hero crouches at the ledge", action_end: "" });
+    expect(
+      buildShotUpdate(shot, { ...shotEditDefaults(shot), action_end: " Hero sits down " }),
+    ).toEqual({});
+  });
+
   it("offers only other shots of the same scene as previous shots", () => {
     const shot = makeShot({ id: "s2", scene_id: "scene-a", sequence_index: 2 });
     const candidates = previousShotCandidates(shot, [
@@ -87,6 +107,23 @@ describe("mapShotUpdateError", () => {
     expect(mapping.fieldErrors).toEqual({
       duration_seconds: "Input should be > 0",
       action: "Value error, must not be blank",
+    });
+    expect(mapping.formError).toBeNull();
+  });
+
+  it("maps action boundary validation items to their inline fields", () => {
+    const mapping = mapShotUpdateError(
+      new ApiError({
+        status: 422,
+        detail: [
+          { loc: ["body", "action_start"], msg: "String should have at most 10000 characters" },
+          { loc: ["body", "action_end"], msg: "Input should be a valid string" },
+        ],
+      }),
+    );
+    expect(mapping.fieldErrors).toEqual({
+      action_start: "String should have at most 10000 characters",
+      action_end: "Input should be a valid string",
     });
     expect(mapping.formError).toBeNull();
   });

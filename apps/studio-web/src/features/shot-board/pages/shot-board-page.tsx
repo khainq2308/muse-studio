@@ -1,7 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Focus, LayoutGrid, RotateCcw, Rocket } from "lucide-react";
+import {
+  Focus,
+  ImagePlus,
+  LayoutGrid,
+  LoaderCircle,
+  MessageCircleQuestion,
+  RotateCcw,
+  Rocket,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { FrameAmbient } from "@/components/shared/ambient-backdrop";
 import { LeaveGuardDialog } from "@/components/shared/leave-guard-dialog";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
@@ -13,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useConnections } from "@/entities/connection/api";
+import { useStoryBible } from "@/entities/story-bible/api";
 import { useProjects } from "@/entities/project/api";
 import { useRecentProjectTasks } from "@/entities/task/api";
 import { isShotFailed } from "@/entities/shot/status";
@@ -24,6 +34,7 @@ import {
   useProjectShots,
   useShotTakes,
   useUpdateShot,
+  useFirstFrameJobs,
 } from "@/features/shot-board/api";
 import { BatchLaunchPanel } from "@/features/shot-board/components/batch-launch-panel";
 import { RetryFailedDialog } from "@/features/shot-board/components/retry-failed-dialog";
@@ -44,16 +55,21 @@ import {
 } from "@/features/shot-board/composer-draft-store";
 import { useEscapeToCloseWorkspace } from "@/features/shot-board/use-escape-to-close-workspace";
 import { latestTaskByShot, summarizeGenerationActivity } from "@/features/shot-board/queue-status";
-import { ShotEditPanel } from "@/features/shot-board/components/shot-edit-panel";
+import {
+  ShotEditPanel,
+  type ShotEditFocusField,
+} from "@/features/shot-board/components/shot-edit-panel";
 import {
   ShotEnqueueResult,
   ShotGenerateConfirm,
 } from "@/features/shot-board/components/shot-generate-confirm";
-import { ShotAmbient } from "@/features/shot-board/components/shot-ambient";
 import { ShotFilterBar } from "@/features/shot-board/components/shot-filter-bar";
 import { ShotRail } from "@/features/shot-board/components/shot-rail";
 import { ShotStoryboard } from "@/features/shot-board/components/shot-storyboard";
 import { ShotTakeReview } from "@/features/shot-board/components/shot-take-review";
+import { FirstFrameBatchDialog } from "@/features/shot-board/components/first-frame-batch-dialog";
+import { summarizeFirstFrameJobs } from "@/features/shot-board/first-frame-activity";
+import { ShotFirstFrameGenerator } from "@/features/shot-board/components/shot-first-frame-generator";
 import { ShotWorkspace } from "@/features/shot-board/components/shot-workspace";
 import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 import {
@@ -148,6 +164,10 @@ export function ShotBoardPage({
   const setSettings = (value: GenerationSettingsValue) => setStoredSettings(projectId, value);
   const [setupOpen, setSetupOpen] = useState(false);
   const [editingShotId, setEditingShotId] = useState<string | null>(null);
+  const [editFocus, setEditFocus] = useState<{ field: ShotEditFocusField; request: number }>({
+    field: "action",
+    request: 0,
+  });
   /** The shot whose generate confirmation is open; `forceRetry` for a new attempt. */
   const [generateRequest, setGenerateRequest] = useState<{
     shotId: string;
@@ -160,9 +180,46 @@ export function ShotBoardPage({
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [filter, setFilter] = useState<ShotFilter>("all");
   const [batchOpen, setBatchOpen] = useState(false);
+  const [firstFrameBatchOpen, setFirstFrameBatchOpen] = useState(false);
   const [retryFailedOpen, setRetryFailedOpen] = useState(false);
 
   const shots = useMemo(() => shotsQuery.data ?? [], [shotsQuery.data]);
+  const storyBible = useStoryBible(projectId);
+  const entities = useMemo(
+    () => new Map((storyBible.data ?? []).map((entry) => [entry.code_name, entry])),
+    [storyBible.data],
+  );
+  const characterOptions = useMemo(
+    () =>
+      (storyBible.data ?? [])
+        .filter((entry) => entry.entry_type === "character")
+        .map((entry) => ({ code: entry.code_name, name: entry.display_name || entry.code_name })),
+    [storyBible.data],
+  );
+  const locationNames = useMemo(
+    () =>
+      new Map(
+        (storyBible.data ?? [])
+          .filter((entry) => entry.entry_type === "location")
+          .map((entry) => [entry.code_name, entry.display_name]),
+      ),
+    [storyBible.data],
+  );
+  const firstFrameJobs = useFirstFrameJobs(projectId);
+  const frameActivity = useMemo(
+    () => summarizeFirstFrameJobs(firstFrameJobs.data?.items ?? []),
+    [firstFrameJobs.data],
+  );
+  // Each first frame that lands refreshes the shots, so thumbnails follow a running batch.
+  const framesDone = frameActivity.batch?.done ?? 0;
+  const lastFramesDone = useRef(framesDone);
+  useEffect(() => {
+    if (framesDone === lastFramesDone.current) return;
+    lastFramesDone.current = framesDone;
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.projectShots(sessionVersion, projectId),
+    });
+  }, [framesDone, projectId, queryClient, sessionVersion]);
   const sceneIds = useMemo(() => groupShotsByScene(shots).map((group) => group.sceneId), [shots]);
   const navigatorOrder = useMemo(() => orderedShots(shots), [shots]);
   const selectedShot = useMemo(() => resolveSelectedShot(shots, search.shot), [shots, search.shot]);
@@ -172,9 +229,8 @@ export function ShotBoardPage({
   // Frame wells follow the project's output shape (the project list is already cached by the
   // app shell and the module route).
   const projectsQuery = useProjects();
-  const projectAspectRatio = projectsQuery.data?.find(
-    (project) => project.id === projectId,
-  )?.aspect_ratio;
+  const currentProject = projectsQuery.data?.find((project) => project.id === projectId);
+  const projectAspectRatio = currentProject?.aspect_ratio;
   const mediaAspect = useMemo(() => parseMediaAspect(projectAspectRatio), [projectAspectRatio]);
 
   // Loaded for the selected shot only; shares its cache entry with the take stage.
@@ -328,11 +384,13 @@ export function ShotBoardPage({
     onSearchChange({ shot: selectedShot.id, tab: next }, { replace: true });
   };
 
-  const openEditor = (shotId: string) => {
+  const openEditor = (shotId: string, focusField: ShotEditFocusField = "action") => {
     resetUpdate();
     setComposerShotId(null);
     setGenerateRequest(null);
     setEditingShotId(shotId);
+    // A new request re-focuses the field even when the editor is already open.
+    setEditFocus((current) => ({ field: focusField, request: current.request + 1 }));
   };
   const closeEditor = () => {
     resetUpdate();
@@ -461,6 +519,7 @@ export function ShotBoardPage({
       <ShotEditPanel
         key={shot.id}
         shot={shot}
+        characters={characterOptions}
         shots={shots}
         isSaving={updateMutation.isPending && updateShotId === shot.id}
         fieldErrors={
@@ -471,6 +530,8 @@ export function ShotBoardPage({
         onSave={(update) => saveShot(shot.id, update)}
         onClose={closeEditor}
         onDirtyChange={setEditDirty}
+        focusField={editFocus.field}
+        focusRequest={editFocus.request}
       />
     ) : null;
 
@@ -538,8 +599,13 @@ export function ShotBoardPage({
         aria-labelledby="shot-board-heading"
         className="relative isolate"
       >
-        <ShotAmbient
-          assetId={selectedShot?.selected_take_id ? selectedShot.last_frame_asset_id : null}
+        {/* The selected take's last frame, else the shot's first frame, so a shot with no
+            take yet still lights the stage. */}
+        <FrameAmbient
+          assetId={
+            (selectedShot?.selected_take_id ? selectedShot.last_frame_asset_id : null) ??
+            selectedShot?.first_frame_asset_id
+          }
         />
         {/* The storyboard shows its own visible heading once shots are listed. */}
         {(layout === "focus" || shots.length === 0) && (
@@ -617,6 +683,17 @@ export function ShotBoardPage({
             />
           </DialogContent>
         </Dialog>
+
+        <FirstFrameBatchDialog
+          open={firstFrameBatchOpen}
+          onOpenChange={setFirstFrameBatchOpen}
+          projectId={projectId}
+          shots={shots}
+          preferredConnectionId={settings.connectionId}
+          batch={frameActivity.batch}
+          progressError={firstFrameJobs.isError}
+          onRefreshProgress={() => void firstFrameJobs.refetch()}
+        />
 
         <RetryFailedDialog
           open={retryFailedOpen}
@@ -708,8 +785,12 @@ export function ShotBoardPage({
                   filter={filter}
                   selectedShotId={selectedShot?.id}
                   onOpen={openShotAndFocus}
+                  pendingFrames={frameActivity.pendingByShot}
+                  locationNames={locationNames}
                 />
-                <div className="glass fixed bottom-5 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl py-2.5 pr-2.5 pl-5">
+                {/* Room for the floating dock, so it never covers the last row of cards. */}
+                <div aria-hidden="true" className="h-28 sm:h-20" />
+                <div className="glass fixed bottom-5 left-1/2 z-20 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl py-2.5 pr-2.5 pl-5">
                   <span className="text-sm text-muted-foreground">
                     {t("board.dock", { count: withoutTake, blocked: blockedCount })}
                   </span>
@@ -729,6 +810,63 @@ export function ShotBoardPage({
                       {t("retryFailed.open", { count: failedShots.length })}
                     </Button>
                   )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={cn(
+                      "rounded-full",
+                      (frameActivity.batch?.waiting.length ?? 0) > 0 &&
+                        "border-warning/50 text-warning",
+                    )}
+                    aria-haspopup="dialog"
+                    onClick={() => setFirstFrameBatchOpen(true)}
+                    data-testid="first-frame-batch-open"
+                  >
+                    {(frameActivity.batch?.waiting.length ?? 0) > 0 ? (
+                      <>
+                        <MessageCircleQuestion aria-hidden="true" />
+                        {t("firstFrameBatch.dockAsking", {
+                          count: frameActivity.batch!.waiting.length,
+                        })}
+                      </>
+                    ) : frameActivity.anyActive &&
+                      !(frameActivity.batch && frameActivity.batch.active > 0) ? (
+                      <>
+                        <LoaderCircle className="animate-spin" aria-hidden="true" />
+                        {t("firstFrameBatch.dockPending", {
+                          count: frameActivity.pendingByShot.size,
+                        })}
+                      </>
+                    ) : frameActivity.batch && frameActivity.batch.active > 0 ? (
+                      <>
+                        <LoaderCircle className="animate-spin" aria-hidden="true" />
+                        {t("firstFrameBatch.dockProgress", {
+                          done: frameActivity.batch.done,
+                          total: frameActivity.batch.jobs.length,
+                        })}
+                        <span
+                          aria-hidden="true"
+                          className="relative ml-1 h-1 w-16 overflow-hidden rounded-full bg-white/15"
+                        >
+                          <span
+                            className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-500"
+                            style={{
+                              width: `${Math.round(
+                                ((frameActivity.batch.done + frameActivity.batch.failed.length) /
+                                  Math.max(1, frameActivity.batch.jobs.length)) *
+                                  100,
+                              )}%`,
+                            }}
+                          />
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <ImagePlus aria-hidden="true" />
+                        {t("firstFrameBatch.open")}
+                      </>
+                    )}
+                  </Button>
                   <Button
                     type="button"
                     className="rounded-full"
@@ -751,6 +889,7 @@ export function ShotBoardPage({
                   selectedShotId={selectedShot?.id}
                   filter="all"
                   onSelect={selectShot}
+                  pendingFrames={frameActivity.pendingByShot}
                 />
                 <div className="min-w-0 space-y-3 lg:min-h-0">
                   {missingShotId && (
@@ -790,15 +929,28 @@ export function ShotBoardPage({
                         openEditor(selectedShot.id);
                         if (tab !== "details") changeTab("details");
                       }}
+                      onEditActionBoundaries={() => openEditor(selectedShot.id, "action_start")}
                       editPanel={renderEditPanel(selectedShot)}
                       actions={renderShotActions(selectedShot)}
                       latestTask={renderLatestTask(selectedShot)}
+                      firstFrameAction={
+                        <ShotFirstFrameGenerator
+                          key={selectedShot.id}
+                          projectId={projectId}
+                          shot={selectedShot}
+                          preferredConnectionId={settings.connectionId}
+                          serverJob={frameActivity.latestByShot.get(selectedShot.id)}
+                        />
+                      }
+                      firstFramePending={frameActivity.pendingByShot.get(selectedShot.id)}
+                      entities={entities}
                       stage={(composer) => (
                         <ShotTakeReview
                           key={selectedShot.id}
                           projectId={projectId}
                           shot={selectedShot}
                           shots={shots}
+                          fps={currentProject?.fps}
                           connection={connection}
                           modelId={settings.modelId}
                           regenerateDisabledReason={generateDisabledReason}

@@ -1,4 +1,10 @@
 import { MarkerType, type Edge, type Node, type XYPosition } from "@xyflow/react";
+import {
+  nodePorts,
+  type NodePorts,
+  type NodeTypeCatalog,
+  type WorkflowExecutorKind,
+} from "@/features/workflow-canvas/graph-edit";
 import type { components } from "@/lib/api/schema";
 
 export type WorkflowNodeOut = components["schemas"]["WorkflowNodeOut"];
@@ -19,16 +25,24 @@ export type WorkflowNodeData = {
   cacheKey: string;
   execution: NodeExecutionSummary | null;
   isSelected: boolean;
+  /** One React Flow handle per port; edges attach by port name. */
+  ports: NodePorts;
+  /** Executor kind from the node type catalog; undefined until the catalog loads. */
+  executor: WorkflowExecutorKind | undefined;
+  spendsQuota: boolean;
 };
 
 export type WorkflowFlowNode = Node<WorkflowNodeData, "workflowNode">;
 export type WorkflowFlowEdge = Edge;
 
-/** Rendered card size (`w-56` ≈ 224px wide; ~112px tall with the cache line). */
+/**
+ * Rendered card size (`w-56` ≈ 224px wide; ~150px tall with the executor badge, one port row
+ * and the cache line; a node with more ports is taller).
+ */
 export const NODE_WIDTH = 224;
-export const NODE_HEIGHT = 112;
+export const NODE_HEIGHT = 150;
 const GRID_X_SPACING = 280;
-const GRID_Y_SPACING = 160;
+const GRID_Y_SPACING = 200;
 const DEFAULT_GRID_COLUMNS = 3;
 const MAX_GRID_COLUMNS = 4;
 /**
@@ -172,6 +186,7 @@ export function viewportForNodes(
 export function buildFlowNodes(
   workflow: WorkflowCreateOut,
   columns: number = DEFAULT_GRID_COLUMNS,
+  catalog: NodeTypeCatalog = new Map(),
 ): WorkflowFlowNode[] {
   const orderIndexById = new Map(workflow.execution_order.map((id, index) => [id, index]));
   const useSaved = hasCustomLayout(workflow);
@@ -188,6 +203,9 @@ export function buildFlowNodes(
         cacheKey: workflow.cache_keys[node.node_id] ?? "",
         execution: null,
         isSelected: false,
+        ports: nodePorts(node, catalog, workflow.edges),
+        executor: catalog.get(node.node_type)?.executor,
+        spendsQuota: catalog.get(node.node_type)?.spends_quota ?? false,
       },
     };
   });
@@ -198,13 +216,19 @@ export function regridFlowNodes(nodes: WorkflowFlowNode[], columns: number): Wor
   return nodes.map((node) => ({ ...node, position: gridPosition(node.data.orderIndex, columns) }));
 }
 
-export function buildFlowEdges(edges: WorkflowEdgeOut[]): WorkflowFlowEdge[] {
+export function buildFlowEdges(
+  edges: WorkflowEdgeOut[],
+  selectedEdgeId: string | null = null,
+): WorkflowFlowEdge[] {
   return edges.map((edge) => ({
     id: edge.edge_id,
     source: edge.source_node_id,
     target: edge.target_node_id,
+    sourceHandle: edge.source_port,
+    targetHandle: edge.target_port,
     label: `${edge.source_port} → ${edge.target_port}`,
     markerEnd: { type: MarkerType.ArrowClosed },
+    selected: edge.edge_id === selectedEdgeId,
   }));
 }
 

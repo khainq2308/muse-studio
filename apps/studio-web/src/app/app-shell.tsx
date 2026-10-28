@@ -12,6 +12,7 @@ import { useShellContext } from "@/app/shell/use-shell-context";
 import { WorkspaceNav } from "@/app/shell/workspace-nav";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { ThemeSwitcher } from "@/components/shared/theme-switcher";
+import { cn } from "@/lib/utils";
 
 /**
  * App chrome: one floating glass island. Outside a project it carries the workspace pages;
@@ -27,12 +28,18 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-40 px-3 pt-(--app-header-pt)">
-        <div className="glass mx-auto flex max-w-(--app-max-w) flex-wrap items-center gap-2 rounded-2xl p-2 md:h-(--app-header-h) md:flex-nowrap md:py-0">
+      {/* The fade behind the island keeps scrolled content from showing above and around it. */}
+      <header className="sticky top-0 z-40 -mb-3 bg-gradient-to-b from-background via-background/85 to-transparent px-3 pt-(--app-header-pt) pb-3">
+        <div className="glass mx-auto flex max-w-(--app-max-w) flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl p-1.5 sm:p-2 md:h-(--app-header-h) md:flex-nowrap md:py-0">
           <Link
             to="/"
             aria-label={t("shell.home")}
-            className="flex shrink-0 items-center gap-2.5 rounded-xl px-1.5 py-1 focus-ring"
+            className={cn(
+              "shrink-0 items-center gap-2.5 rounded-xl px-1.5 py-1 focus-ring",
+              // Inside a project the switcher already says where you are; on a phone the logo
+              // would push the tools onto a row of their own.
+              projectId ? "hidden sm:flex" : "flex",
+            )}
           >
             <span
               aria-hidden="true"

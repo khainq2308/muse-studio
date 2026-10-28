@@ -1,7 +1,9 @@
 import { ArrowRight, Dot } from "lucide-react";
-import { useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { FramePendingOverlay } from "@/features/shot-board/components/frame-pending-overlay";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
+import type { FramePending } from "@/features/shot-board/first-frame-activity";
 import {
   groupShotsByScene,
   shotGenerationLabel,
@@ -11,6 +13,7 @@ import {
 import { FRAME_PREVIEW_MAX_BYTES } from "@/features/shot-board/takes";
 import {
   filterSceneGroups,
+  fittedCardWidth,
   formatSeconds,
   isShotBlocked,
   type ShotFilter,
@@ -24,6 +27,10 @@ interface ShotStoryboardProps {
   selectedShotId?: string;
   filter: ShotFilter;
   onOpen: (shotId: string) => void;
+  /** Shots whose first frame is being rendered or waits in a batch. */
+  pendingFrames?: ReadonlyMap<string, FramePending>;
+  /** Display names of Story Bible locations by code, for scene headings. */
+  locationNames?: ReadonlyMap<string, string>;
 }
 
 function statusDotClass(state: ProjectShot["generation_state"]): string {
@@ -60,14 +67,33 @@ function cardLayout(aspect: { ratio: string; portrait: boolean }): CardLayout {
   if (aspect.portrait) return { widthClass: "w-40", widthRem: 10, compactCaption: false, ratio };
   if (ratio < 1.3) return { widthClass: "w-56", widthRem: 14, compactCaption: false, ratio };
   if (ratio > 2) return { widthClass: "w-96", widthRem: 24, compactCaption: true, ratio };
-  return { widthClass: "w-72", widthRem: 18, compactCaption: false, ratio };
+  // 15rem: two-shot scenes sit side by side from a 1280 px window.
+  return { widthClass: "w-60", widthRem: 15, compactCaption: false, ratio };
+}
+
+function useElementWidth(element: HTMLElement | null): number {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return width;
 }
 
 /**
  * Every shot as a storyboard, scene by scene: the selected take's last frame large, and an arrow
  * where a shot's first frame is chained from the shot before it.
  */
-export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotStoryboardProps) {
+export function ShotStoryboard({
+  shots,
+  selectedShotId,
+  filter,
+  onOpen,
+  pendingFrames,
+  locationNames,
+}: ShotStoryboardProps) {
   const { t } = useTranslation("shot-board");
   const aspect = useMediaAspect();
   const groups = useMemo(() => filterSceneGroups(shots, filter), [shots, filter]);
@@ -77,9 +103,24 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
     [shots],
   );
   const layout = cardLayout(aspect);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const containerWidth = useElementWidth(container);
+  // The usual scene length (most scenes of a MuseFlow v2 script have two shots).
+  const shotsPerScene = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const group of groups)
+      counts.set(group.shots.length, (counts.get(group.shots.length) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 1;
+  }, [groups]);
+  const rootPx =
+    typeof document === "undefined"
+      ? 16
+      : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const cardPx = fittedCardWidth(containerWidth, layout.widthRem * rootPx, shotsPerScene);
+  const cardWidthRem = cardPx ? cardPx / rootPx : layout.widthRem;
   const itemStyle = {
-    "--cv-w": `${layout.widthRem + 4.5}rem`,
-    "--cv-h": `${(layout.widthRem / layout.ratio + 1).toFixed(2)}rem`,
+    "--cv-w": `${cardWidthRem + 4.5}rem`,
+    "--cv-h": `${(cardWidthRem / layout.ratio + 1).toFixed(2)}rem`,
   } as CSSProperties;
 
   if (groups.length === 0) {
@@ -91,24 +132,38 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
   }
 
   return (
-    <div className="space-y-8" data-testid="shot-storyboard">
+    // Scenes flow side by side and wrap, so short scenes (two shots each in a MuseFlow v2
+    // script) fill the row instead of leaving most of it empty.
+    <div
+      ref={setContainer}
+      className="flex flex-wrap items-start gap-x-10 gap-y-8"
+      data-testid="shot-storyboard"
+    >
       {groups.map((group) => {
         const sceneNumber = sceneNumbers.get(group.sceneId) ?? 1;
         const sceneLocation = group.shots
           .find((shot) => shot.location_code.trim().length > 0)
           ?.location_code.trim();
+        const sceneName = sceneLocation
+          ? (locationNames?.get(sceneLocation) ?? sceneLocation)
+          : undefined;
         const seconds = group.shots.reduce(
           (sum, shot) => sum + (Number.isFinite(shot.duration_seconds) ? shot.duration_seconds : 0),
           0,
         );
         return (
-          <section key={group.sceneId} aria-label={t("rail.sceneNumber", { number: sceneNumber })}>
-            <h3 className="mb-3 flex flex-wrap items-baseline gap-3">
-              <span className="text-base font-semibold break-all">
+          <section
+            key={group.sceneId}
+            aria-label={t("rail.sceneNumber", { number: sceneNumber })}
+            className="max-w-full min-w-0"
+          >
+            {/* w-0 min-w-full: the heading takes the width of the cards, never widens them. */}
+            <h3 className="mb-3 flex w-0 min-w-full items-baseline gap-3">
+              <span className="min-w-0 truncate text-base font-semibold" title={sceneName}>
                 {t("rail.sceneNumber", { number: sceneNumber })}
-                {sceneLocation ? ` · ${sceneLocation}` : ""}
+                {sceneName ? ` · ${sceneName}` : ""}
               </span>
-              <span className="font-mono text-xs text-muted-foreground">
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">
                 {t("shotCount", { count: group.shots.length })} · {formatSeconds(seconds)}
               </span>
             </h3>
@@ -117,7 +172,11 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                 const next = group.shots[index + 1];
                 const chained =
                   next?.previous_shot_id === shot.id && next.continuity_mode === "frame_chain";
-                const hasFrame = Boolean(shot.selected_take_id && shot.last_frame_asset_id);
+                const takeFrame = shot.selected_take_id ? shot.last_frame_asset_id : null;
+                // Before any take, the generated first frame stands in as the storyboard image.
+                const poster = takeFrame ?? shot.first_frame_asset_id;
+                const hasFrame = Boolean(poster);
+                const pending = pendingFrames?.get(shot.id);
                 const isDanger = isShotBlocked(shot) || shot.generation_state === "failed";
                 const previousShot = shot.previous_shot_id
                   ? shotsById.get(shot.previous_shot_id)
@@ -135,7 +194,10 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                           ? t("storyboard.emptyRunning")
                           : t("storyboard.emptyNotStarted");
 
-                const statusLabel = shotGenerationLabel(shot.generation_state);
+                const statusLabel =
+                  !takeFrame && shot.first_frame_asset_id && shot.generation_state === "not_started"
+                    ? t("storyboard.hasFirstFrame")
+                    : shotGenerationLabel(shot.generation_state);
 
                 return (
                   <li
@@ -150,19 +212,23 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                       className={cn(
                         "group focus-ring interactive-card relative block overflow-hidden rounded-2xl border bg-media-well text-left",
                         shot.id === selectedShotId && "shot-selected",
-                        layout.widthClass,
+                        !cardPx && layout.widthClass,
                         hasFrame
                           ? "border-white/10"
                           : isDanger
                             ? "border-destructive/45 hatch"
                             : "border-dashed border-border hatch",
                       )}
-                      style={{ aspectRatio: aspect.ratio }}
+                      style={{ aspectRatio: aspect.ratio, width: cardPx ?? undefined }}
                     >
                       {hasFrame ? (
                         <TakeMedia
-                          assetId={shot.last_frame_asset_id}
-                          label={t("storyboard.frame", { label: shotLabel(shot) })}
+                          assetId={poster}
+                          label={
+                            takeFrame
+                              ? t("storyboard.frame", { label: shotLabel(shot) })
+                              : t("storyboard.firstFrame", { label: shotLabel(shot) })
+                          }
                           maxBytes={FRAME_PREVIEW_MAX_BYTES}
                           variant="cover"
                         />
@@ -182,6 +248,7 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                           {emptyReason}
                         </span>
                       )}
+                      {pending && <FramePendingOverlay state={pending} />}
                       <span className="absolute top-2 left-2 rounded-md bg-black/55 px-1.5 font-mono text-xs font-semibold text-white">
                         <span className="sr-only">{t("storyboard.shotPrefix")}</span>
                         {String(shot.sequence_index).padStart(2, "0")}
@@ -200,7 +267,7 @@ export function ShotStoryboard({ shots, selectedShotId, filter, onOpen }: ShotSt
                         >
                           {shot.title.trim() || shotLabel(shot)}
                         </span>
-                        <span className="mt-1 flex min-w-0 items-center font-mono text-xs text-white/70">
+                        <span className="mt-1 flex min-w-0 items-center text-xs text-white/75 tabular-nums">
                           <span
                             aria-hidden="true"
                             className={cn(

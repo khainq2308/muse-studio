@@ -41,7 +41,7 @@
   --glass-strong: rgb(30 32 36 / 0.8);
   --glass-border: rgb(255 255 255 / 0.08);
   --media-well: #000000;
-  --ambient-opacity: 0.4;
+  --ambient-opacity: 0.6;
   --shadow-float: 0 24px 70px rgb(0 0 0 / 0.55);
   --shadow-viewer: 0 40px 100px rgb(0 0 0 / 0.55);
   --overlay-scrim: rgb(0 0 0 / 0.5);
@@ -108,7 +108,7 @@
   --glass-strong: rgb(255 255 255 / 0.88);
   --glass-border: rgb(12 14 18 / 0.08);
   --media-well: #000000;
-  --ambient-opacity: 0.22;
+  --ambient-opacity: 0.3;
   --shadow-float: 0 24px 60px rgb(20 24 32 / 0.16);
   --shadow-viewer: 0 32px 80px rgb(20 24 32 / 0.3);
   --overlay-scrim: rgb(12 14 18 / 0.45);
@@ -342,6 +342,20 @@
   [data-slot="popover-content"][data-state="closed"],
   [data-slot="dropdown-menu-content"][data-state="closed"] {
     animation: muse-pop-out var(--duration-fast) var(--ease-in-soft) both;
+  }
+
+  /* A light sweep across a shot thumbnail whose first frame is being rendered. */
+  .frame-sweep {
+    animation: muse-frame-sweep 1.6s linear infinite;
+  }
+
+  @keyframes muse-frame-sweep {
+    from {
+      background-position: 125% 0;
+    }
+    to {
+      background-position: -125% 0;
+    }
   }
 
   @keyframes muse-overlay-in {

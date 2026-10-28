@@ -1,12 +1,34 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { apiGet, apiPost } from "@/lib/api/client";
+import { apiGet, apiPatch, apiPost, type ApiJsonResponse } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
 import type { components } from "@/lib/api/schema";
 import { useSessionStore } from "@/lib/stores/session-store";
 
 export type Project = components["schemas"]["ProjectOut"];
 export type ProjectCreateRequest = components["schemas"]["ProjectCreateIn"];
+export type ProjectDuplicate = components["schemas"]["ProjectDuplicateOut"];
+export type ProjectUpdateRequest = components["schemas"]["ProjectUpdateIn"];
+
+const PROJECT_PATCH_PATH = "/api/v1/projects/{project_id}";
+
+/**
+ * Change a project's settings (`PATCH /api/v1/projects/{project_id}`, changed fields only).
+ * Refreshes the project list, which every page reads the project from.
+ */
+export function useUpdateProject(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: queryKeys.projectActions(sessionVersion),
+    mutationFn: (request: ProjectUpdateRequest) =>
+      apiPatch<ApiJsonResponse<typeof PROJECT_PATCH_PATH, "patch">>(PROJECT_PATCH_PATH, request, {
+        pathParams: { project_id: projectId },
+      }),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects(sessionVersion) }),
+  });
+}
 
 export function useProjects() {
   const sessionVersion = useSessionStore((state) => state.sessionVersion);
@@ -62,10 +84,20 @@ export function useDuplicateProject() {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationKey: queryKeys.projectActions(sessionVersion),
-    mutationFn: ({ projectId }: { projectId: string; sessionVersion: number }) =>
-      apiPost("/api/v1/projects/{project_id}/duplicate", undefined, {
-        pathParams: { project_id: projectId },
-      }),
+    mutationFn: ({
+      projectId,
+      includeContent,
+    }: {
+      projectId: string;
+      includeContent: boolean;
+      sessionVersion: number;
+    }) =>
+      apiPost(
+        "/api/v1/projects/{project_id}/duplicate",
+        // Settings only stays body-less (the backend default); content is opted into explicitly.
+        includeContent ? { include_content: true } : undefined,
+        { pathParams: { project_id: projectId } },
+      ),
     onSettled: (_data, _error, variables) =>
       Promise.all([
         queryClient.invalidateQueries({
@@ -84,12 +116,13 @@ export function useDuplicateProject() {
     (
       projectId: string,
       callbacks?: {
-        onSuccess?: (project: Project) => void;
+        onSuccess?: (project: ProjectDuplicate) => void;
         onError?: (error: unknown) => void;
       },
+      options?: { includeContent?: boolean },
     ) =>
       rawMutate(
-        { projectId, sessionVersion },
+        { projectId, includeContent: options?.includeContent ?? false, sessionVersion },
         {
           onSuccess: (data) => callbacks?.onSuccess?.(data),
           onError: (error) => callbacks?.onError?.(error),

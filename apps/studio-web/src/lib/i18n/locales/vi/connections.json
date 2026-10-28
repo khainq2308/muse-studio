@@ -21,7 +21,7 @@
   "list": {
     "loading": "Đang tải danh sách kết nối...",
     "emptyTitle": "Chưa cấu hình kết nối nào",
-    "emptyDescription": "Tạo kết nối muse2api hoặc mock ở trên để bắt đầu đưa các lượt sinh shot vào hàng đợi.",
+    "emptyDescription": "Tạo kết nối muse2api ở trên để bắt đầu đưa các lượt sinh shot vào hàng đợi.",
     "selectAria": "Chọn kết nối {{name}}",
     "specs": "tối đa {{max}} đồng thời · timeout {{timeout}}s · key {{key}}",
     "checked": "Đã kiểm tra {{time}}",
@@ -84,6 +84,18 @@
     "enableAccount": "kích hoạt tài khoản",
     "disableAccount": "vô hiệu hóa tài khoản",
     "testAccount": "kiểm tra tài khoản",
-    "removeAccount": "xóa tài khoản"
+    "removeAccount": "xóa tài khoản",
+    "updateConnection": "sửa kết nối"
+  },
+  "edit": {
+    "edit": "Sửa",
+    "apiKeyKeep": "Để trống để giữ khoá hiện tại ({{masked}})",
+    "enabled": "Đang bật",
+    "overAccounts": "Số tác vụ đồng thời ({{max}}) lớn hơn số tài khoản của gateway ({{accounts}}). Các tác vụ dư chỉ xếp hàng bên trong gateway, nên hàng đợi của Studio không thấy và không sắp xếp được chúng.",
+    "retestNote": "Đổi URL hoặc khoá sẽ đưa trạng thái về 'chưa kiểm tra'. Hãy bấm Kiểm tra sau khi lưu.",
+    "save": "Lưu",
+    "cancel": "Huỷ",
+    "overAccountsShort": "Đồng thời {{max}} > {{accounts}} tài khoản gateway",
+    "editNamed": "Sửa kết nối {{name}}"
   }
 }

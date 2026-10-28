@@ -80,14 +80,14 @@ test("a failed shot explains why and starts a new task only after confirmation",
   await expect(retry).toBeDisabled();
   const composer = page.getByTestId("shot-composer");
   await composer
-    .getByRole("button", { name: /^(?:No provider chosen|Chưa chọn provider)$/ })
+    .getByRole("button", { name: /^(?:No provider chosen|Chưa chọn nhà cung cấp)$/ })
     .click();
   const setup = page.getByRole("dialog", { name: /^(?:Generation setup|Cấu hình sinh take)$/ });
   await expect(setup.getByTestId("generation-setup")).toBeVisible();
   await setup.getByLabel(/^(?:Connection|Kết nối)$/).selectOption("conn-mock");
   await setup.getByLabel("Model").fill("muse-video-mock-v1");
   await expect(setup.getByTestId("connection-cost-label")).toContainText(
-    /Mock provider: no provider cost\.|Provider mock: không tốn chi phí provider\./,
+    /Mock provider: no provider cost\.|Nhà cung cấp mock: không tốn chi phí nhà cung cấp\./,
   );
   await setup.getByRole("button", { name: /^(?:Done|Xong)$/ }).click();
   await expect(setup).toBeHidden();

@@ -1,0 +1,76 @@
+MUSEFLOW 2
+
+[STYLE]
+Chất liệu: 2D Japanese detective anime, cel-shading
+Chỉ đạo hình ảnh: clean linework, clear expressions, stable character proportions; cold lightning against warm lamplight; precise camera rhythm; no text, subtitles or watermark
+Bảng màu: navy, dark violet, rain gray; warm yellow and desk-lamp green interiors
+Khung hình: 16:9, 24fps
+Âm thanh trong video: có
+Giọng dẫn: calm adult male narrator, low warm voice, Vietnamese
+
+[CHAR]
+CONAN_EDOGAWA: Conan Edogawa
+  Ngoại hình: small 7-year-old boy, spiky black hair, blue eyes, large black-rimmed glasses
+  Trang phục: red bow tie, navy blazer, white shirt, gray shorts, red sneakers, silver watch on the left wrist
+  Diễn xuất: observant, calm, restrained expressions
+  Giọng: young boy, clear and composed, Vietnamese
+KOGORO_MORI: Kogoro Mori
+  Ngoại hình: tall lean middle-aged detective, short slicked-back black hair, neat mustache
+  Trang phục: light gray suit, white shirt, dark navy tie, black leather shoes
+  Giọng: middle-aged man, loud and overconfident, Vietnamese
+RAN_MORI: Ran Mori
+  Ngoại hình: slender 17-year-old girl, long black hair with a pointed bang on the right of her forehead
+  Trang phục: pastel pink hoodie, dark blue jeans, white sneakers
+  Giọng: teenage girl, warm and caring, Vietnamese
+YUKA_KOBAYASHI: Yuka Kobayashi
+  Ngoại hình: petite 26-year-old woman, chestnut-brown bob, light brown eyes
+  Trang phục: beige knit dress, moss-green cardigan, white lace handkerchief
+  Giọng: young woman, soft and anxious, Vietnamese
+
+[SET]
+LIVING_ROOM: Manor living room
+  Bố cục: wooden floor, red Persian rug; fireplace on the RIGHT wall; brown leather sofa in the center; staircase on the LEFT; antique pendulum clock on the back wall
+  Ánh sáng: warm fireplace and lamp light, cold blue light from the rain-streaked windows
+
+[PROP]
+TEACUP: white porcelain teacup with a thin gold rim
+
+[NEGATIVE]
+bad anatomy, extra or missing fingers, deformed face, changed hair or costume, characters appearing or disappearing, 3D CGI, live-action, garbled text, watermark
+
+[VIDEO SUFFIX]
+Natural motion with inertia; the camera performs only the described movement.
+
+CẢNH 1 (0:00–0:10): Tiếng động lúc chín giờ
+  Bối cảnh: LIVING_ROOM | night, storm outside, 9:00 PM
+  Tóm tắt: Đồng hồ điểm chín giờ, Yuka hét từ tầng trên.
+
+  SHOT 1.1 (4s): Đồng hồ điểm chín giờ
+    Nhân vật: —
+    Cỡ cảnh: close-up
+    Góc máy: eye-level
+    Chuyển động máy: static
+    Bố cục: antique pendulum clock face filling the frame, hands at exactly 9:00
+    Khung đầu: pendulum mid-swing, hands at 9:00
+    Khung cuối: pendulum at the end of its swing
+    Hành động: 0–4s three resonant chimes while the pendulum keeps swinging
+    Thoại: 0.5s NARRATOR (chậm): "Đúng chín giờ tối."
+    Âm thanh: three deep clock chimes, rain on the windows
+    Negative: wrong clock time
+    Nối khung: cắt
+
+  SHOT 1.2 (6s): Yuka ở đầu cầu thang
+    Nhân vật: YUKA_KOBAYASHI, KOGORO_MORI, RAN_MORI, CONAN_EDOGAWA
+    Trang phục: KOGORO_MORI=light gray suit still damp from the rain
+    Đạo cụ: TEACUP
+    Cỡ cảnh: medium-wide
+    Góc máy: low
+    Chuyển động máy: pan right, slow
+    Bố cục: staircase frame left with Yuka at the top; Mori, Ran and Conan frame right with their backs to camera
+    Khung đầu: Yuka appears at the top of the stairs, pale, holding the teacup
+    Khung cuối: the teacup lies shattered at her feet; Mori, Ran and Conan look up at her
+    Hành động: 0–2s muffled crash from upstairs; 2–4s Yuka screams and runs down two steps; 4–6s she drops the teacup and the others turn
+    Thoại: 2.5s YUKA_KOBAYASHI (hoảng hốt, nhanh): "Chú Daiki…!"
+    Âm thanh: muffled crash upstairs, short scream, porcelain shattering
+    Nhạc: tense strings rise
+    Nối khung: cắt

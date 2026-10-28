@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { apiGet, apiPatch, apiPost, type ApiJsonResponse } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
+import { isReferenceImageJobFinished } from "@/entities/reference-image/state";
+import type { components } from "@/lib/api/schema";
 import { useAssetMedia } from "@/lib/media/use-asset-media";
 import type {
   BatchLaunchRequest,
@@ -281,4 +283,67 @@ export interface RetryFailedVariables {
   connectionId: string;
   /** The model requested for every retried shot (the generation settings' model). */
   modelId: string;
+}
+
+export type FirstFrameBatchRequest = components["schemas"]["FirstFrameBatchIn"];
+
+/**
+ * First-frame jobs are polled every 4 s while any is queued or running. The poll ends by itself:
+ * the server marks a job `stale` once the worker stops reporting, and stale jobs are not active.
+ */
+export const FIRST_FRAME_POLL_MS = 4000;
+
+/**
+ * Render the first frame of many shots one image at a time (ADR-020,
+ * `POST /api/v1/projects/{project_id}/first-frame-images`, 202). Each image spends one image
+ * generation; chained shots, shots with a first frame and shots with a running job are skipped.
+ */
+export function useStartFirstFrameBatch(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationKey: queryKeys.referenceImageActions(sessionVersion, projectId),
+    mutationFn: ({
+      request,
+      projectId: scopeProjectId,
+    }: { request: FirstFrameBatchRequest } & MutationScope) =>
+      apiPost("/api/v1/projects/{project_id}/first-frame-images", request, {
+        pathParams: { project_id: scopeProjectId },
+      }),
+    onSettled: (_data, _error, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.referenceImageJobs(
+          variables.sessionVersion,
+          variables.projectId,
+          "shot_first_frame",
+        ),
+      }),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (request: FirstFrameBatchRequest) => rawMutate({ request, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
+}
+
+/**
+ * The project's first-frame jobs, newest first (`GET .../reference-image-jobs`): the source of
+ * the Shot stage's "rendering" markers and batch progress, so they survive a reload.
+ */
+export function useFirstFrameJobs(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  return useQuery({
+    queryKey: queryKeys.referenceImageJobs(sessionVersion, projectId, "shot_first_frame"),
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/projects/{project_id}/reference-image-jobs", {
+        signal,
+        pathParams: { project_id: projectId },
+        query: { target_kind: "shot_first_frame", limit: 200 },
+      }),
+    refetchInterval: (query) =>
+      query.state.data?.items?.some((job) => !isReferenceImageJobFinished(job))
+        ? FIRST_FRAME_POLL_MS
+        : false,
+  });
 }

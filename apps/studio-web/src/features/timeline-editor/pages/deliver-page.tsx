@@ -1,6 +1,7 @@
-import { CheckCircle2, Download, LoaderCircle, Play, RefreshCw, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Download, LoaderCircle, Play, RefreshCw, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { FrameAmbient } from "@/components/shared/ambient-backdrop";
 import { AspectStage } from "@/components/shared/aspect-stage";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { TakeMedia } from "@/components/shared/take-media";
@@ -14,6 +15,11 @@ import {
   useProjectTimelineExports,
   useTimelineExportStatus,
 } from "@/features/timeline-editor/api";
+import {
+  audioSummaryText,
+  draftAudioTracks,
+  exportAudioSummary,
+} from "@/features/timeline-editor/audio-tracks";
 import { clipPosterAssetId } from "@/features/timeline-editor/clip-draft";
 import {
   EXPORT_ASPECT_RATIOS,
@@ -21,12 +27,13 @@ import {
   EXPORT_PREVIEW_MAX_BYTES,
   RESOLUTIONS_BY_ASPECT,
   defaultResolutionFor,
+  isExportAspectRatio,
   skippedExportFeatures,
   titleCardSeconds,
 } from "@/features/timeline-editor/export-options";
 import {
-  EXPORT_FPS_OPTIONS,
   defaultExportSession,
+  exportFpsOptions,
   useExportSessionStore,
   type ExportSession,
 } from "@/features/timeline-editor/export-session-store";
@@ -54,6 +61,10 @@ function stateBadgeClass(state: string): string {
       : state === "canceled"
         ? "bg-muted text-muted-foreground"
         : "bg-info/15 text-info";
+}
+
+function isCancelable(state: string | undefined): boolean {
+  return state === "queued" || state === "running";
 }
 
 function isAbortError(error: unknown): boolean {
@@ -106,26 +117,55 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
     timelineQuery.error.status === 404;
   const clips = timeline?.manifest.video_clips ?? EMPTY_CLIPS;
   const skippedFeatures = timeline ? skippedExportFeatures(timeline) : [];
+  // What the export mixes: unmuted tracks with a file, plus clip sources that have audio.
+  const audioSummary = timeline
+    ? audioSummaryText(
+        exportAudioSummary(
+          draftAudioTracks(timeline.manifest.audio_tracks),
+          clips.map((clip) => clip.source_has_audio),
+        ),
+      )
+    : "";
   const exportStatus = exportStatusQuery.data;
-  const cancelableExport = exportStatus?.state === "queued" || exportStatus?.state === "running";
-  // The cancel outcome only matters for the export it was issued for.
-  const cancelForShownExport = cancelExportMutation.variables?.exportId === exportStatus?.export_id;
-  const cancelFinishedTooLate =
-    cancelForShownExport &&
+  const cancelableExport = isCancelable(exportStatus?.state);
+  // A cancel outcome only matters for the export it was issued for (the one launched here or a
+  // queued/running job in the history, which is how an export is cancelled after a reload).
+  const cancelTargetId = cancelExportMutation.variables?.exportId ?? null;
+  const cancelTooLateError =
     cancelExportMutation.error instanceof ApiError &&
     (cancelExportMutation.error.status === 409 ||
       cancelExportMutation.error.category === "export_already_finished");
-  const cancelFailed =
-    cancelForShownExport && cancelExportMutation.isError && !cancelFinishedTooLate;
-  const cancelActiveExport = () => {
-    if (!exportStatus) return;
+  const cancelFinishedTooLateFor = (exportId: string | undefined) =>
+    exportId !== undefined && cancelTargetId === exportId && cancelTooLateError;
+  const cancelFailedFor = (exportId: string | undefined) =>
+    exportId !== undefined &&
+    cancelTargetId === exportId &&
+    cancelExportMutation.isError &&
+    !cancelTooLateError;
+  const cancelPendingFor = (exportId: string) =>
+    cancelExportMutation.isPending && cancelTargetId === exportId;
+  const cancelFinishedTooLate = cancelFinishedTooLateFor(exportStatus?.export_id);
+  const cancelFailed = cancelFailedFor(exportStatus?.export_id);
+  const cancelExport = (exportId: string) => {
     setConfirmingCancelId(null);
-    cancelExportMutation.mutate(exportStatus.export_id);
+    cancelExportMutation.mutate(exportId);
+  };
+  const cancelActiveExport = () => {
+    if (exportStatus) cancelExport(exportStatus.export_id);
   };
   const historyItems = useMemo(
     () => (exportsQuery.data ?? []).filter((job) => job.export_id !== session.activeExportId),
     [exportsQuery.data, session.activeExportId],
   );
+  // The confirmation stays open only while its export can still be cancelled.
+  const confirmingCancel =
+    confirmingCancelId !== null &&
+    ((cancelableExport && exportStatus?.export_id === confirmingCancelId) ||
+      historyItems.some((job) => job.export_id === confirmingCancelId && isCancelable(job.state)));
+  const fpsOptions = exportFpsOptions(timeline);
+  const timelineAspect =
+    timeline && isExportAspectRatio(timeline.aspect_ratio) ? timeline.aspect_ratio : null;
+  const letterboxed = timelineAspect !== null && session.aspectRatio !== timelineAspect;
   const titleSeconds = timeline ? titleCardSeconds(timeline) : 0;
 
   // Poster: the first clip's frame, persisted on the clip manifest or falling back to its shot.
@@ -139,6 +179,18 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       ? shot.last_frame_asset_id
       : null;
   }, [clips, shotsQuery.data]);
+  // No timeline yet: the first shot's image (a take frame, else its first frame), faded, so the
+  // stage previews the film instead of showing an empty black box.
+  const storyPosterAssetId = useMemo(() => {
+    if (posterAssetId) return null;
+    const first = [...(shotsQuery.data ?? [])].sort(
+      (a, b) => a.sequence_index - b.sequence_index,
+    )[0];
+    if (!first) return null;
+    return (
+      (first.selected_take_id ? first.last_frame_asset_id : null) ?? first.first_frame_asset_id
+    );
+  }, [posterAssetId, shotsQuery.data]);
 
   // Only preview the rendered video after a successful export of the currently saved sequence.
   const renderedPreviewAssetId =
@@ -149,6 +201,13 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       ? exportStatus.output_asset_id
       : null;
   const showingRenderedPreview = Boolean(renderedPreviewAssetId);
+  const stageCaption = t(
+    showingRenderedPreview
+      ? "deliver.renderedPreview"
+      : storyPosterAssetId
+        ? "deliver.storyPoster"
+        : "deliver.firstClipFrame",
+  );
   // The heading describes what is exported: the rendered file once it exists, otherwise the
   // options chosen below (not the saved sequence's own settings).
   const headingFormat =
@@ -186,15 +245,19 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       <div
         data-testid="deliver-page"
         data-project-id={projectId}
-        className="grid items-center gap-8 lg:min-h-[calc(100dvh-var(--app-chrome-h))] lg:grid-cols-[minmax(0,1fr)_34rem] lg:px-6"
+        className="relative isolate grid items-center gap-8 lg:min-h-[calc(100dvh-var(--app-chrome-h))] lg:grid-cols-[minmax(0,1fr)_34rem] lg:px-6"
       >
+        <FrameAmbient assetId={posterAssetId ?? storyPosterAssetId} />
         <figure className="flex flex-col items-center gap-3 lg:items-end">
           <AspectStage
             ratio={mediaAspect.ratio}
-            className="h-[min(64dvh,640px)] w-full lg:justify-end"
+            className={cn(
+              "h-[min(64dvh,640px)] w-full lg:justify-end",
+              storyPosterAssetId && "opacity-50",
+            )}
           >
             <TakeMedia
-              assetId={renderedPreviewAssetId ?? posterAssetId}
+              assetId={renderedPreviewAssetId ?? posterAssetId ?? storyPosterAssetId}
               label={t(
                 showingRenderedPreview ? "deliver.renderedPreview" : "deliver.firstClipFrame",
               )}
@@ -223,10 +286,15 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                 {timeline.name} · {formatTimecode(timeline.total_duration_seconds)}
               </span>
             )}
+            {/* The caption labels the frame on the frame itself, like the timeline chip. */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/55 px-2 py-1 text-xs text-white backdrop-blur"
+            >
+              {stageCaption}
+            </span>
           </AspectStage>
-          <figcaption className="text-xs text-muted-foreground">
-            {t(showingRenderedPreview ? "deliver.renderedPreview" : "deliver.firstClipFrame")}
-          </figcaption>
+          <figcaption className="sr-only">{stageCaption}</figcaption>
         </figure>
 
         <section
@@ -289,8 +357,9 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
               </p>
               <p className="text-sm text-muted-foreground">{t("deliver.noTimelineHint")}</p>
               {onOpenEdit && (
-                <Button type="button" variant="outline" onClick={onOpenEdit}>
+                <Button type="button" onClick={onOpenEdit}>
                   {t("deliver.goEdit")}
+                  <ArrowRight aria-hidden="true" />
                 </Button>
               )}
             </div>
@@ -332,6 +401,18 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                     </label>
                   ))}
                 </div>
+                {letterboxed && timelineAspect && (
+                  <p
+                    role="status"
+                    data-testid="export-letterbox-notice"
+                    className="text-xs text-warning"
+                  >
+                    {t("deliver.letterboxNotice", {
+                      export: session.aspectRatio,
+                      timeline: timelineAspect,
+                    })}
+                  </p>
+                )}
               </fieldset>
 
               <fieldset className="space-y-2">
@@ -375,7 +456,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                   aria-labelledby={`${idPrefix}-fps`}
                   className="inline-flex gap-1 rounded-xl border border-border bg-secondary/50 p-1"
                 >
-                  {EXPORT_FPS_OPTIONS.map((fps) => (
+                  {fpsOptions.map((fps) => (
                     <label
                       key={fps}
                       className={cn(
@@ -413,7 +494,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                           fps: session.fps,
                         })}
                       </li>
-                      <li>{t("deliverMore.contentsAudio")}</li>
+                      <li data-testid="export-contents-audio">{audioSummary}</li>
                     </ul>
                   </dd>
                 </div>
@@ -633,13 +714,13 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
             </section>
           )}
 
-          {cancelableExport && confirmingCancelId === exportStatus?.export_id && (
+          {confirmingCancel && confirmingCancelId && (
             <ConfirmActionDialog
               destructive
               title={t("exportCancel.confirmTitle")}
               confirmLabel={t("exportCancel.confirmLabel")}
               isSubmitting={cancelExportMutation.isPending}
-              onConfirm={cancelActiveExport}
+              onConfirm={() => cancelExport(confirmingCancelId)}
               onCancel={() => setConfirmingCancelId(null)}
             >
               <p>{t("exportCancel.confirmBody")}</p>
@@ -781,7 +862,44 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
                           {job.resolution} · {job.aspect_ratio} · {job.fps} fps
                         </p>
                         {job.message && <p className="text-muted-foreground">{job.message}</p>}
+                        {cancelFinishedTooLateFor(job.export_id) && (
+                          <p
+                            role="status"
+                            data-testid="export-cancel-too-late"
+                            className="text-muted-foreground"
+                          >
+                            {t("exportCancel.alreadyFinished")}
+                          </p>
+                        )}
+                        {cancelFailedFor(job.export_id) && (
+                          <p role="alert" className="text-destructive">
+                            {actionErrorMessage(
+                              cancelExportMutation.error,
+                              activeAdminToken,
+                              t("exportCancel.action"),
+                            )}
+                          </p>
+                        )}
                       </div>
+                      {isCancelable(job.state) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={t("exportCancel.historyButton", { id: job.export_id })}
+                          disabled={cancelExportMutation.isPending}
+                          onClick={() => setConfirmingCancelId(job.export_id)}
+                        >
+                          {cancelPendingFor(job.export_id) ? (
+                            <LoaderCircle className="animate-spin" aria-hidden="true" />
+                          ) : (
+                            <X aria-hidden="true" />
+                          )}
+                          {cancelPendingFor(job.export_id)
+                            ? t("exportCancel.canceling")
+                            : t("exportCancel.button")}
+                        </Button>
+                      )}
                       {job.state === "succeeded" && job.output_asset_id && (
                         <Button
                           type="button"

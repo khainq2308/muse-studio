@@ -148,8 +148,11 @@
         "needsInput": "Needs you",
         "active": "Running",
         "failed": "Failed",
-        "done": "Recently done"
+        "done": "Recently done",
+        "images": "Images"
       },
+      "moreHidden_one": "and {{count}} more task: see the queue page",
+      "moreHidden_other": "and {{count}} more tasks: see the queue page",
       "empty": "No tasks in this project yet.",
       "loading": "Loading queue…",
       "error": "Could not load the queue.",
@@ -167,13 +170,25 @@
         "failed": "Failed",
         "poll_timeout": "Timed out",
         "canceled": "Canceled"
-      }
+      },
+      "imageQuestions_one": "The image model is asking you about {{count}} image",
+      "imageQuestions_other": "The image model is asking you about {{count}} images",
+      "imageQuestionsOnBoard": "Answer in the First frames dialog on the storyboard",
+      "imageQuestionsInBible": "Answer in the Story Bible on the Script stage",
+      "frameBatch": "First frames: {{done}}/{{total}} done · {{failed}} failed",
+      "frameSingles": "Making {{count}} first frames",
+      "drawing": "Drawing: {{shot}}",
+      "waitingTurn": "Waiting for the gateway",
+      "referenceJobs": "Making {{count}} reference images",
+      "drawingRetry": "Drawing {{shot}} again: muse.ai asked once, Studio sent it again in a new conversation"
     },
     "session": {
       "connected": "Admin session: connected",
       "disconnected": "Admin session: no token",
       "title": "Admin session",
-      "description": "The token stays in this tab's memory only and is never stored in the browser."
+      "description": "The token stays in this tab's memory only and is never stored in the browser.",
+      "serverTitle": "Studio server",
+      "serverDescription": "Connection status of the studio API server."
     },
     "close": "Close"
   },
@@ -227,5 +242,32 @@
       "escape": "Close a dialog or leave a text field",
       "rail": "Browse the shot list on the left"
     }
+  },
+  "imageGeneration": {
+    "connection": "Connection",
+    "model": "Image model",
+    "confirm": "Generate image",
+    "cost": "Renders 1 image on the live provider (muse2api) and spends 1 image generation of the account. Usually takes 1–2 minutes.",
+    "noConnection": "An enabled muse2api connection is required to generate images.",
+    "running": "Generating the image… usually 1–2 minutes.",
+    "succeeded": "Image generated.",
+    "failed": "The image could not be generated: {{message}}",
+    "stale": "The worker stopped reporting progress for this image. Check the worker, then generate again.",
+    "noteLabel": "Direction for the retry",
+    "notePlaceholder": "For example: a wider hallway shot instead of a close-up",
+    "sendNote": "Retry with this direction",
+    "retryAsIs": "Retry as is",
+    "declined": "The image model asked instead of rendering:",
+    "replyLabel": "Answer the image model",
+    "sendReply": "Answer",
+    "skip": "Skip this image",
+    "liveHint": "Answers go into the open conversation; no extra image is spent.",
+    "closedHint": "The conversation was closed: each choice renders a new image.",
+    "replyAction": "send the answer",
+    "waiting": "The image model is asking you",
+    "retryingAfterQuestion": "muse.ai asked once instead of drawing; Studio sent the request again in a new conversation. If it asks again, the question waits for your answer."
+  },
+  "infoHint": {
+    "open": "About {{label}}"
   }
 }

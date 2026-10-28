@@ -17,7 +17,14 @@ import {
   readHandoff,
   reportDir,
 } from "./support/config";
-import { ffprobeSummary, sha256Bytes, sha256File } from "./support/media";
+import {
+  audioStreamFacts,
+  ffprobeSummary,
+  generateSineWav,
+  maxVolumeDb,
+  sha256Bytes,
+  sha256File,
+} from "./support/media";
 import { NetworkRecorder, normalizePath } from "./support/net";
 import { UiReport } from "./support/report";
 
@@ -38,6 +45,11 @@ const VIDEO_MODEL = process.env.MUSE2API_LIVE_VIDEO_MODEL?.trim() || "muse-video
 const REQUESTED_SECONDS = 4;
 const TRIM_END_SECONDS = 0.5;
 const EXPECTED_TIMELINE_SECONDS = REQUESTED_SECONDS - TRIM_END_SECONDS;
+// Offline only: a generated WAV is uploaded and attached as background music, so the export must
+// carry an audible mixed audio track (ADR-016). Shorter than the timeline, so it also loops.
+const WITH_MUSIC = !live;
+const MUSIC_SECONDS = 2;
+const MUSIC_FILENAME = "ui-e2e-sine.wav";
 const CONNECTION_NAME = `ui-e2e muse2api ${Date.now().toString(36)}`;
 const PROJECT_NAME = `UI E2E project ${Date.now().toString(36)}`;
 // A unique tag per run: a fixed prompt let the gateway/muse.ai return a previously generated
@@ -131,6 +143,10 @@ const L = {
   loadPreview: exact("Load video preview", "Tải video xem trước"),
   download: /^(?:Download verified MP4|Tải MP4 đã kiểm tra)/,
   ffprobeOk: /FFprobe verification passed|Đã kiểm tra bằng FFprobe/,
+  sequenceTab: exact("Sequence"),
+  addMusic: exact("Add music track", "Thêm track nhạc"),
+  audioFile: exact("Audio file", "File âm thanh"),
+  mixedAudio: /mixed audio: 1 music track|âm thanh đã trộn: 1 track nhạc/,
 };
 
 const STAGE_HREF = {
@@ -162,6 +178,7 @@ test("real browser flow: project -> connection -> script -> take -> edit -> expo
    * later assertion can fail: the stack's media root is deleted afterwards, and a paid video
    * must not be lost. The hash also lets a reader tell a fresh generation from a replay.
    */
+  let musicPath = "";
   async function keepGeneratedClip(): Promise<void> {
     const shotList = (await (await api.get(`/api/v1/projects/${projectId}/shots`)).json()) as {
       id: string;
@@ -395,7 +412,13 @@ test("real browser flow: project -> connection -> script -> take -> edit -> expo
       await page.getByRole("button", { name: L.newConnection }).click();
       const form = page.getByRole("form", { name: L.connectionForm });
       await form.getByLabel(L.connectionName).fill(CONNECTION_NAME);
-      await form.getByLabel(/^(?:Provider type|Loại nhà cung cấp)/).selectOption("muse2api");
+      // The create form only offers muse2api now (shown as text); older builds had a <select>.
+      const providerType = form.getByLabel(/^(?:Provider type|Loại nhà cung cấp)/);
+      if (await providerType.evaluate((element) => element.tagName === "SELECT")) {
+        await providerType.selectOption("muse2api");
+      } else {
+        await expect(providerType).toHaveText("muse2api");
+      }
       await form.getByLabel(L.baseUrl).fill(handoff.gateway_url);
       const keyField = form.getByLabel(L.apiKey);
       await typeGatewayKey(keyField); // no screenshot is taken while the key is on screen
@@ -655,6 +678,27 @@ test("real browser flow: project -> connection -> script -> take -> edit -> expo
       await expect(page.getByTestId("clip-edit-status")).toContainText(L.matchesSaved);
       await expect(page.getByTestId("clip-effective-duration")).toContainText(/3[.,]5\s?s/);
       await shot("edit-saved");
+
+      if (WITH_MUSIC) {
+        // Background music: upload a generated WAV through the music section, attach, save.
+        fs.mkdirSync(path.join(dir, "media"), { recursive: true });
+        musicPath = path.join(dir, "media", MUSIC_FILENAME);
+        generateSineWav(musicPath, MUSIC_SECONDS);
+        await page.getByRole("tab", { name: L.sequenceTab }).click();
+        await page.getByRole("button", { name: L.addMusic }).click();
+        const musicTrack = page.getByTestId("music-track");
+        await expect(musicTrack.getByTestId("music-track-without-asset")).toBeVisible();
+        await musicTrack.getByTestId("music-upload-input").setInputFiles(musicPath);
+        await expect(musicTrack.getByTestId("music-track-without-asset")).toHaveCount(0, {
+          timeout: 60_000,
+        });
+        await expect(musicTrack.getByLabel(L.audioFile)).not.toHaveValue("");
+        await expect(page.getByTestId("timeline-music-track")).toContainText(MUSIC_FILENAME);
+        await expect(page.getByTestId("clip-edit-status")).toContainText(L.unsaved);
+        await page.getByRole("button", { name: L.saveEdits }).click();
+        await expect(page.getByTestId("clip-edit-status")).toContainText(L.matchesSaved);
+        await shot("edit-music-saved");
+      }
     });
 
     // ---- h. deliver stage: export, preview, download -----------------------------------------
@@ -673,6 +717,10 @@ test("real browser flow: project -> connection -> script -> take -> edit -> expo
         .click();
       await expect(page.getByTestId("export-contents")).toContainText(/1280x720/);
       await expect(page.getByTestId("export-contents")).toContainText(/30 fps/);
+      if (WITH_MUSIC) {
+        await expect(page.getByTestId("export-contents-audio")).toContainText(L.mixedAudio);
+        await expect(page.getByTestId("export-skipped-features")).toHaveCount(0);
+      }
       await page.getByRole("button", { name: L.exportMp4 }).click();
       const status = page.getByTestId("export-job-status");
       await expect(status).toBeVisible();
@@ -767,6 +815,14 @@ test("real browser flow: project -> connection -> script -> take -> edit -> expo
       expect(Math.abs(timeline.total_duration_seconds - EXPECTED_TIMELINE_SECONDS)).toBeLessThan(
         0.1,
       );
+      const musicAssetId = timeline.manifest.audio_tracks[0]?.asset_id ?? null;
+      if (WITH_MUSIC) {
+        expect(timeline.manifest.audio_tracks).toHaveLength(1);
+        expect(timeline.manifest.audio_tracks[0]).toMatchObject({ muted: false });
+        expect(musicAssetId).toBeTruthy();
+      } else {
+        expect(timeline.manifest.audio_tracks).toEqual([]);
+      }
 
       const exports = await getJson<Schemas["ExportJobStatusOut"][]>(
         `/api/v1/projects/${projectId}/timeline/exports`,
@@ -799,6 +855,7 @@ test("real browser flow: project -> connection -> script -> take -> edit -> expo
           take.first_frame_asset_id,
           take.last_frame_asset_id,
           exported.output_asset_id,
+          ...(musicAssetId ? [musicAssetId] : []),
         ]),
       );
       const byId = new Map(rows.map((row) => [row.id, row]));
@@ -825,6 +882,23 @@ test("real browser flow: project -> connection -> script -> take -> edit -> expo
       expect(
         Math.abs((probe.durationSeconds ?? 0) - EXPECTED_TIMELINE_SECONDS),
       ).toBeLessThanOrEqual(0.5);
+      // Every export carries an AAC track; with music it must be audible and as long as the cut.
+      const audio = audioStreamFacts(downloadedPath);
+      expect(audio.hasAudio).toBe(true);
+      expect(audio.codec).toBe("aac");
+      expect(
+        Math.abs((audio.durationSeconds ?? 0) - EXPECTED_TIMELINE_SECONDS),
+      ).toBeLessThanOrEqual(0.5);
+      let exportMaxVolumeDb: number | null = null;
+      if (WITH_MUSIC) {
+        exportMaxVolumeDb = maxVolumeDb(downloadedPath);
+        expect(exportMaxVolumeDb).toBeGreaterThan(-60);
+        const musicRow = byId.get(musicAssetId as string);
+        expect(musicRow?.asset_type).toBe("audio");
+        expect(musicRow?.mime_type).toBe("audio/wav");
+        // The uploaded file is the generated WAV, byte for byte.
+        expect(musicRow?.sha256).toBe(sha256File(musicPath));
+      }
 
       const clipRow = byId.get(take.asset_id);
       expect(clipRow?.mime_type).toBe("video/mp4");
@@ -882,6 +956,7 @@ test("real browser flow: project -> connection -> script -> take -> edit -> expo
         })),
         downloaded_sha256: downloadedHash,
         downloaded_ffprobe: probe,
+        downloaded_audio: { ...audio, max_volume_db: exportMaxVolumeDb },
         gateway: live ? "live gateway (not observable from here)" : gateway,
       };
     });
@@ -972,6 +1047,12 @@ test("real browser flow: project -> connection -> script -> take -> edit -> expo
         key("GET", /^\/api\/v1\/projects\/\{id\}\/timeline$/),
         key("POST", /^\/api\/v1\/projects\/\{id\}\/timeline\/exports$/),
         key("GET", /^\/api\/v1\/projects\/\{id\}\/timeline\/exports\/\{id\}$/),
+        ...(WITH_MUSIC
+          ? [
+              key("GET", /^\/api\/v1\/projects\/\{id\}\/assets$/),
+              key("POST", /^\/api\/v1\/assets\/upload$/),
+            ]
+          : []),
       ];
       for (const entry of keyEndpoints) {
         const label = `${entry.method} ${entry.pattern.source}`;

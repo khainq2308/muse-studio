@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useConnections } from "@/entities/connection/api";
 import { useProjects } from "@/entities/project/api";
 import { isShotBlocked } from "@/entities/shot/status";
 import {
@@ -22,6 +23,7 @@ import {
   useUpsertStoryBibleEntry,
 } from "@/features/script-studio/api";
 import {
+  connectionsNotSendingVideoReferences,
   entriesNeedingReference,
   isBlockedOnCharacterReference,
 } from "@/features/script-studio/attention";
@@ -70,6 +72,12 @@ export function ScriptStudioPage({
   const bibleQuery = useStoryBible(projectId);
   const shotsQuery = useProjectShots(projectId);
   const revisionsQuery = useScriptRevisions(projectId);
+  // Only for the reference delivery notice; a failed load simply shows no notice.
+  const connectionsQuery = useConnections();
+  const referencesNotSentBy = useMemo(
+    () => connectionsNotSendingVideoReferences(connectionsQuery.data),
+    [connectionsQuery.data],
+  );
   const upsertMutation = useUpsertStoryBibleEntry(projectId);
   const importMutation = useImportScript(projectId);
   const applyRevisionMutation = useApplyScriptRevision(projectId);
@@ -258,6 +266,7 @@ export function ScriptStudioPage({
     return (
       <StoryBibleEditor
         key={reactKey}
+        projectId={projectId}
         entry={entry}
         isSaving={isUpsertTarget && upsertMutation.isPending}
         fieldErrors={
@@ -453,6 +462,7 @@ export function ScriptStudioPage({
           }
           fieldErrors={importErrors ? importErrors.fieldErrors : NO_IMPORT_FIELD_ERRORS}
           formError={importErrors?.formError ?? null}
+          importIssues={importErrors?.issues}
           requiresReplaceConfirmation={Boolean(importErrors?.requiresReplaceConfirmation)}
           result={activeScriptResult}
           onDirtyChange={setImportDirty}
@@ -516,6 +526,8 @@ export function ScriptStudioPage({
           onNew={openNewEditor}
           onEdit={openEditEntry}
           onAddReference={openReferenceEditor}
+          referencesNotSentBy={referencesNotSentBy}
+          projectId={projectId}
         />
       </div>
     </section>

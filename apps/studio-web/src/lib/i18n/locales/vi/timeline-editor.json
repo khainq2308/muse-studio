@@ -11,26 +11,24 @@
     "allReady": "Mọi shot đều đã có take được chọn.",
     "openShots": "Mở stage Shot",
     "loading": "Đang tải shot…",
-    "frameLabel": "Frame take đã chọn của {{label}}"
+    "frameLabel": "Frame take đã chọn của {{label}}",
+    "firstFrameLabel": "Khung đầu của {{label}}"
   },
   "viewer": {
-    "region": "Xem clip",
-    "clip": "Clip #{{n}} · bắt đầu {{start}}",
-    "noClip": "Chọn một clip trên timeline để xem.",
-    "noFrame": "Take của clip này không còn là take được chọn của shot, nên chưa có frame xem trước.",
-    "play": "Phát video nguồn",
-    "showFrame": "Hiện frame",
-    "sourceNote": "Phát toàn bộ video nguồn của clip, chưa áp trim và transition."
+    "noFrame": "Take của clip này không còn là take được chọn của shot, nên chưa có frame xem trước."
   },
   "tabs": {
     "label": "Inspector",
     "clip": "Clip",
-    "sequence": "Sequence"
+    "sequence": "Bản dựng"
   },
   "empty": {
     "title": "Chưa có timeline cho dự án này",
-    "description": "Ghép timeline từ take đã chọn của các shot. Bạn có thể đổi cách ghép ở tab Sequence.",
-    "assemble": "Ghép timeline"
+    "description": "Ghép timeline từ take đã chọn của các shot. Bạn có thể đổi cách ghép ở tab Bản dựng.",
+    "assemble": "Ghép timeline",
+    "readyCount_one": "{{count}}/{{total}} shot có take đã chọn sẽ vào timeline.",
+    "readyCount_other": "{{count}}/{{total}} shot có take đã chọn sẽ vào timeline.",
+    "openShots": "Mở Shot để sinh take"
   },
   "timeline": {
     "lanes": {
@@ -38,18 +36,31 @@
       "music": "NHẠC",
       "subtitles": "PHỤ ĐỀ"
     },
-    "musicNote": "Chỉ lưu metadata, không render vào MP4",
     "noMusic": "Chưa có track nhạc",
-    "noSubtitles": "Chưa có phụ đề · chỉ lưu metadata, không burn-in",
+    "noSubtitles": "Chưa có phụ đề · dán nội dung SRT / VTT ở tab Bản dựng để nhúng vào MP4",
+    "noReadableSubtitles": "Không đọc được phụ đề {{format}} nào trong nội dung đã nhập",
+    "subtitleLane_one": "Phụ đề: {{count}} cue",
+    "subtitleLane_other": "Phụ đề: {{count}} cue",
+    "subtitleCueAria": "Phụ đề {{start}} → {{end}}: {{text}}",
+    "subtitleReadout": "{{start}} → {{end}} · {{text}}",
+    "subtitleReadoutHint": "Di chuột hoặc focus vào một phụ đề để xem nội dung; phụ đề bắt đầu sau thẻ tiêu đề giống trong file MP4.",
+    "subtitlesSkipped_one": "{{count}} khối phụ đề không đọc được nên không hiển thị ở đây.",
+    "subtitlesSkipped_other": "{{count}} khối phụ đề không đọc được nên không hiển thị ở đây.",
+    "subtitlesAfterEnd_one": "{{count}} phụ đề bắt đầu sau khi bản dựng kết thúc.",
+    "subtitlesAfterEnd_other": "{{count}} phụ đề bắt đầu sau khi bản dựng kết thúc.",
     "leaveTitle": "Rời stage Dựng và bỏ thay đổi?",
     "leaveBody": "Các chỉnh sửa clip chưa lưu sẽ mất. Lưu trước nếu muốn giữ chúng.",
-    "leaveConfirm": "Bỏ thay đổi và rời đi"
+    "leaveConfirm": "Bỏ thay đổi và rời đi",
+    "musicNoAsset": "chưa có file âm thanh, im lặng khi xuất",
+    "musicMuted": "tắt tiếng",
+    "musicLoops": "lặp ×{{count}}",
+    "musicSpan": "{{name}}: bắt đầu từ 00:00 (gồm thẻ tiêu đề), lặp lại nếu ngắn hơn bản dựng và bị cắt ở cuối"
   },
   "deliver": {
     "eyebrow": "Xuất video",
     "meta": "{{clips}} clip · sẽ xuất {{format}} · {{duration}}",
     "metaRendered": "{{clips}} clip · đã xuất {{format}} · {{duration}}",
-    "sequenceSettings": "Sequence đã lưu: {{format}}",
+    "sequenceSettings": "Bản dựng đã lưu: {{format}}",
     "aspect": "Tỉ lệ khung hình",
     "resolution": "Độ phân giải",
     "fps": "Khung hình / giây",
@@ -64,7 +75,7 @@
     "historyLoading": "Đang tải lịch sử xuất…",
     "historyEmpty": "Chưa có lần xuất nào cho dự án này.",
     "historyEmptyOther": "Chưa có lần xuất nào trước đó.",
-    "historyPreviousSeq": "Sequence trước",
+    "historyPreviousSeq": "Bản dựng trước",
     "noTimeline": "Chưa có timeline để xuất.",
     "noTimelineHint": "Ghép timeline ở stage Dựng trước.",
     "noClips": "Timeline chưa có clip nào.",
@@ -82,7 +93,9 @@
     "downloadCanceled": "Đã hủy tải xuống.",
     "downloadTooLarge": "File lớn hơn giới hạn {{mb}} MB của tải xuống trong trình duyệt.",
     "pollingStopped": "Đã dừng tự động làm mới sau 30 phút. Trạng thái hiển thị có thể đã cũ.",
-    "pollingRefresh": "Làm mới"
+    "pollingRefresh": "Làm mới",
+    "letterboxNotice": "Tỉ lệ {{export}} khác tỉ lệ của timeline ({{timeline}}): khung sẽ được thêm viền đen (letterbox) để vừa tỉ lệ.",
+    "storyPoster": "Shot 1 · chưa có timeline"
   },
   "sequence": {
     "assemble": "Ghép timeline",
@@ -94,7 +107,8 @@
   "resources": {
     "timeline": "timeline của dự án",
     "shots": "danh sách shot",
-    "exportStatus": "trạng thái export"
+    "exportStatus": "trạng thái export",
+    "audioFiles": "các file âm thanh của dự án"
   },
   "actions": {
     "assemble": "ghép timeline",
@@ -104,7 +118,7 @@
   },
   "inspector": {
     "noTimeline": "Ghép timeline để xem các clip.",
-    "noClips": "Sequence này chưa có clip nào.",
+    "noClips": "Bản dựng này chưa có clip nào.",
     "allRemoved": "Bạn đã gỡ mọi clip khỏi bản nháp. Bỏ thay đổi để khôi phục."
   },
   "edits": {
@@ -115,14 +129,15 @@
     "discard": "Bỏ thay đổi",
     "save": "Lưu thay đổi",
     "saving": "Đang lưu…",
-    "explain": "Lưu sẽ tạo phiên bản mới của sequence từ các clip bên dưới (thứ tự, trim, chuyển cảnh, khoảng trống) và giữ tên, tỉ lệ khung hình, fps, title card cùng {{count}} track âm thanh.",
-    "explainSubtitles": " Sequence cũ này có phụ đề nhưng server không lưu nội dung: dán lại vào ô Phụ đề (tab Sequence) trước khi lưu nếu muốn giữ.",
-    "needsClip": "Sequence cần ít nhất một clip. Bỏ thay đổi để khôi phục các clip đã gỡ.",
+    "explain": "Lưu sẽ tạo phiên bản mới của bản dựng từ các clip bên dưới (thứ tự, trim, chuyển cảnh, khoảng trống, âm thanh clip) cùng các track nhạc, và giữ tên, tỉ lệ khung hình, fps, thẻ tiêu đề.",
+    "explainSubtitles": " Bản dựng cũ này có phụ đề nhưng server không lưu nội dung: dán lại vào ô Phụ đề (tab Bản dựng) trước khi lưu nếu muốn giữ.",
+    "needsClip": "Bản dựng cần ít nhất một clip. Bỏ thay đổi để khôi phục các clip đã gỡ.",
     "overlap": "Clip đã lưu {{clips}} chồng lên clip trước mà không có cross dissolve tương ứng, nên bộ xuất sẽ từ chối. Trình dựng đặt nó ngay sau clip trước; lưu sẽ áp dụng vị trí này.",
     "subtitleLossTitle": "Lưu thay đổi và xoá phụ đề đã lưu?",
     "subtitleLossConfirm": "Lưu không kèm phụ đề",
-    "subtitleLossBody": "Sequence này có phụ đề {{format}} đã lưu nhưng không thể nạp lại nội dung vào trình dựng. Lưu sẽ thay thế sequence, nên phụ đề đã lưu sẽ bị xoá trừ khi bạn hủy và nhập lại ở ô Phụ đề.",
-    "selectClip": "Chọn clip #{{n}}"
+    "subtitleLossBody": "Bản dựng này có phụ đề {{format}} đã lưu nhưng không thể nạp lại nội dung vào trình dựng. Lưu sẽ thay thế bản dựng, nên phụ đề đã lưu sẽ bị xoá trừ khi bạn hủy và nhập lại ở ô Phụ đề.",
+    "selectClip": "Chọn clip #{{n}}",
+    "titleInvalid": "Sửa thẻ tiêu đề ở tab Bản dựng trước khi lưu."
   },
   "track": {
     "region": "Timeline",
@@ -131,37 +146,31 @@
     "total": "Tổng {{time}} ({{count}} clip)",
     "draftTotal": "Nháp · tổng {{time}} ({{count}} clip)",
     "warnings": "Cảnh báo khi ghép ({{count}})",
-    "noClips": "Sequence này chưa có clip video. Sinh và chọn take ở stage Shot rồi ghép lại.",
+    "noClips": "Bản dựng này chưa có clip video. Sinh và chọn take ở stage Shot rồi ghép lại.",
     "allRemoved": "Bạn đã gỡ mọi clip khỏi bản nháp.",
     "subtitles": "Phụ đề {{format}} đã lưu · được nhúng vào MP4",
-    "audio": "Âm thanh khi xuất: một track AAC câm. Âm thanh của shot không có trong MP4.",
-    "audioTracks": "Track âm thanh lưu cùng timeline (chỉ metadata, không trộn vào MP4): {{tracks}}",
-    "audioTrack": "{{name}} ({{type}} · fade in {{fadeIn}}s · fade out {{fadeOut}}s · {{level}})",
-    "muted": "tắt tiếng",
-    "volume": "âm lượng {{percent}}%"
+    "audio": "Âm thanh khi xuất: {{summary}}"
   },
   "settings": {
-    "name": "Tên sequence",
+    "name": "Tên bản dựng",
     "transition": "Chuyển cảnh mặc định",
     "transitionDuration": "Thời lượng chuyển cảnh (s)",
     "hardCut": "Cắt thẳng",
     "crossDissolve": "Hoà tan (cross dissolve)",
     "transitionHint": "Cắt thẳng nối các clip liền nhau. Hoà tan trộn hai clip chồng nhau bằng hiệu ứng fade của FFmpeg (0,2 – 3 s).",
     "allowMissing": "Cho phép ghép khi một số shot chưa có take được chọn",
-    "reserveBgm": "Dành chỗ cho track nhạc nền (chỉ metadata)",
-    "bgmWarning": "Chưa gắn được file âm thanh, và MP4 khi xuất không trộn các track âm thanh. Mục này chỉ ghi một track vào manifest của timeline.",
-    "bgmName": "Tên track nhạc",
-    "bgmVolume": "Âm lượng (0.0 – 1.0)",
     "subtitleFormat": "Định dạng phụ đề",
     "subtitleCues": "Phụ đề (nội dung SRT / VTT, tuỳ chọn)",
     "subtitleNote": "Phụ đề được lưu cùng timeline và được nhúng vào file MP4 (mov_text) khi xuất.",
-    "subtitlePlaceholderLine": "Lời thoại cảnh mở đầu..."
+    "subtitlePlaceholderLine": "Lời thoại cảnh mở đầu...",
+    "titleText": "Chữ thẻ tiêu đề",
+    "titleDuration": "Thời lượng thẻ tiêu đề (s)",
+    "titleHint": "Chữ trắng trên nền đen ở đầu video, được render vào MP4. 0 s là không có thẻ tiêu đề (tối đa {{max}} s). Áp dụng khi ghép lại hoặc khi lưu chỉnh sửa clip.",
+    "hintTransition": "cách chuyển cảnh",
+    "hintSubtitles": "phụ đề nhúng"
   },
   "features": {
-    "clip_audio": "âm thanh của clip (MP4 mang một track AAC câm)",
-    "title_card": "title card",
-    "subtitles": "phụ đề",
-    "audio_tracks": "track âm thanh (nhạc nền)"
+    "audio_track_without_asset": "track nhạc không tắt tiếng nhưng chưa có file âm thanh (sẽ im lặng)"
   },
   "exportCancel": {
     "button": "Hủy export",
@@ -172,13 +181,13 @@
     "canceledNote": "Đã hủy export. Không có file nào được tạo.",
     "alreadyFinished": "Lần xuất đã hoàn tất trước đó nên không thể hủy. Trạng thái cuối cùng hiển thị bên dưới.",
     "retry": "Thử hủy lại",
-    "action": "hủy export"
+    "action": "hủy export",
+    "historyButton": "Hủy export {{id}}"
   },
   "deliverMore": {
     "contentsClips": "{{count}} clip theo thứ tự timeline, giữ trim và khoảng trống (màu đen); cross dissolve dài hơn clip kề bên sẽ được rút ngắn",
     "contentsFormat": "{{resolution}} ở {{fps}} fps",
-    "contentsAudio": "một track âm thanh câm",
-    "titleNote": "MP4 dài khoảng {{seconds}}s (đã gồm title card {{title}}s ở đầu video)",
+    "titleNote": "MP4 dài khoảng {{seconds}}s (đã gồm thẻ tiêu đề {{title}}s ở đầu video)",
     "statusLoading": "Đang tải trạng thái export…",
     "statusStale": " Trạng thái bên dưới có thể đã cũ.",
     "statusRetry": "Kiểm tra lại trạng thái",
@@ -188,7 +197,7 @@
     "skipped": "Tính năng timeline bị bộ render bỏ qua:",
     "verified": "Đã kiểm tra bằng FFprobe",
     "download": "Tải MP4 đã kiểm tra ({{asset}})",
-    "previousVersion": "Bản xuất này dựng từ phiên bản sequence trước, chưa có các thay đổi đã lưu sau đó. Xuất lại để có bản mới.",
+    "previousVersion": "Bản xuất này dựng từ phiên bản bản dựng trước, chưa có các thay đổi đã lưu sau đó. Xuất lại để có bản mới.",
     "states": {
       "queued": "Đang chờ",
       "running": "Đang chạy",
@@ -218,17 +227,26 @@
     "dissolve": "Hoà tan (s)",
     "firstClipHardCut": "Clip đầu tiên luôn mở bằng cắt thẳng.",
     "gapBefore": "Khoảng trống trước clip (s)",
-    "gapHintFirst": "Đoạn đen trước clip đầu tiên. 0 nghĩa là sequence bắt đầu tại 00:00:00.",
+    "gapHintFirst": "Đoạn đen trước clip đầu tiên. 0 nghĩa là bản dựng bắt đầu tại 00:00:00.",
     "gapHint": "Khoảng đen sau khi clip trước kết thúc. 0 đặt clip ngay sau clip trước.",
     "serverRejected": "Máy chủ từ chối clip này: {{message}}",
     "moveLeft": "Chuyển sang trái",
     "moveRight": "Chuyển sang phải",
-    "remove": "Gỡ khỏi sequence",
+    "remove": "Gỡ khỏi bản dựng",
     "removeTitle": "Gỡ clip #{{n}} khỏi bản nháp?",
     "removeConfirm": "Gỡ clip",
     "removeBody": "Shot {{shot}} chỉ bị gỡ khỏi timeline khi bạn lưu thay đổi clip. “Bỏ thay đổi” khôi phục mọi clip đã lưu. Shot và các take của nó không bị xoá.",
     "custom": "tuỳ chỉnh",
-    "moveNote": "Di chuyển clip sẽ đặt nó ngay sau clip kề mới; khoảng trống bạn nhập trong bản nháp đi theo clip. Không có xem trước trong trình duyệt: hãy xuất và tải MP4 đã kiểm tra để xem bản dựng."
+    "moveNote": "Di chuyển clip sẽ đặt nó ngay sau clip kề mới; khoảng trống bạn nhập trong bản nháp đi theo clip. Bản xem trước trong trình duyệt chỉ gần đúng: bản xuất (MP4 đã kiểm tra) là chuẩn.",
+    "startsAtHint": "Theo thước bản dựng, đã gồm thẻ tiêu đề",
+    "audio": "Âm thanh clip",
+    "volume": "Âm lượng",
+    "volumeValue": "{{percent}}%",
+    "fadeIn": "Fade in (s)",
+    "fadeOut": "Fade out (s)",
+    "fadeHint": "Tối đa {{max}} (độ dài clip đã trim); fade dài hơn sẽ được rút ngắn.",
+    "noSourceAudio": "Nguồn không có âm thanh",
+    "noSourceAudioHint": "Video của take này không có luồng âm thanh; bản xuất dùng khoảng lặng cho clip này."
   },
   "clipValidation": {
     "source": "Thời lượng nguồn đã lưu phải nằm trong khoảng {{min}} đến {{max}} s; không thể lưu lại clip này.",
@@ -245,7 +263,10 @@
     "dissolveMax": "Hoà tan dài tối đa {{max}} s.",
     "dissolveLimit": "Hoà tan phải ngắn hơn clip này và clip trước (tối đa {{limit}}).",
     "dissolveGap": "Hoà tan cần clip nối liền clip trước. Đặt khoảng trống về 0 hoặc dùng cắt thẳng.",
-    "serverRejected": "Bị máy chủ từ chối."
+    "serverRejected": "Bị máy chủ từ chối.",
+    "volumeNumber": "Nhập âm lượng.",
+    "volumeRange": "Âm lượng phải từ 0 đến {{max}}.",
+    "fadeRange": "Fade phải từ 0 đến {{max}} s."
   },
   "trackClip": {
     "label": "clip {{n}} (shot {{shot}})",
@@ -257,11 +278,89 @@
     "cancelled": "Đã hủy sắp xếp; {{clip}} giữ nguyên vị trí.",
     "instructions": "Để sắp xếp lại clip, nhấn Space hoặc Enter trên tay nắm, dùng phím mũi tên trái và phải để di chuyển, rồi nhấn Space hoặc Enter lần nữa để thả, hoặc Escape để hủy.",
     "frame": "Frame của clip {{n}}",
-    "sourceVideo": "Video nguồn của clip {{n}}",
     "invalid": "có lỗi cần sửa",
     "shot": "Shot: {{shot}}",
     "take": "Take: {{take}} · {{transition}}",
     "gap": " · trống {{gap}}",
     "reorder": "Sắp xếp lại clip {{n}} (shot {{shot}})"
+  },
+  "titleValidation": {
+    "titleDurationNumber": "Nhập số giây (0 nếu không có thẻ tiêu đề).",
+    "titleDurationRange": "Thời lượng thẻ tiêu đề phải từ 0 đến {{max}} s.",
+    "titleDurationTooSmall": "Dùng 0 hoặc ít nhất 0,001 s.",
+    "titleTextRequired": "Nhập chữ cho thẻ tiêu đề, hoặc đặt thời lượng về 0.",
+    "titleTextTooLong": "Chữ thẻ tiêu đề dài tối đa {{max}} ký tự."
+  },
+  "player": {
+    "region": "Xem trước bản dựng",
+    "approx": "Xem trước gần đúng — bản xuất là chuẩn",
+    "play": "Phát",
+    "pause": "Tạm dừng",
+    "playClip": "Phát clip đã trim",
+    "stop": "Hiện frame",
+    "stepBack": "Lùi một khung hình",
+    "stepForward": "Tiến một khung hình",
+    "timecode": "{{time}} / {{total}}",
+    "loading": "Đang tải clip…",
+    "loadHint": "Bấm Phát mới tải video và nhạc (tối đa {{mb}} MB mỗi clip, giữ nhiều nhất 2 clip cùng một file cho mỗi track nhạc không tắt tiếng trong bộ nhớ).",
+    "tooLarge": "Clip #{{n}} lớn hơn {{mb}} MB nên không xem trước được trong trình duyệt.",
+    "loadFailed": "Không tải được video của clip #{{n}}.",
+    "noMedia": "Clip #{{n}} không có video nguồn.",
+    "gap": "Khoảng đen",
+    "scrub": "Đầu phát",
+    "shortcuts": "Space phát/tạm dừng · ← → một khung hình",
+    "soloing": "Đang phát clip #{{n}} (đã trim)",
+    "audioFailed": "Không tải được track nhạc “{{name}}”; bản xem trước tiếp tục mà không có nó."
+  },
+  "music": {
+    "title": "Nhạc",
+    "add": "Thêm track nhạc",
+    "empty": "Chưa có track nhạc. Thêm một track để trộn nhạc nền vào bản xuất.",
+    "trackLabel": "Track {{n}}",
+    "type": {
+      "music": "nhạc",
+      "voice_over": "lồng tiếng",
+      "audio": "âm thanh"
+    },
+    "name": "Tên track",
+    "file": "File âm thanh",
+    "noFile": "Chưa có file (im lặng)",
+    "loadingFiles": "Đang tải danh sách file âm thanh…",
+    "retry": "Thử lại",
+    "upload": "Tải file âm thanh lên",
+    "uploading": "Đang tải lên…",
+    "uploadHint": "MP3, WAV, M4A hoặc AAC, tối đa {{mb}} MB.",
+    "licenseNote": "Bạn chịu trách nhiệm về bản quyền (giấy phép) sử dụng bản nhạc này.",
+    "uploadType": "Chỉ dùng được file MP3, WAV, M4A hoặc AAC.",
+    "uploadSize": "File lớn hơn {{mb}} MB.",
+    "uploadEmpty": "File rỗng.",
+    "uploadAction": "tải file âm thanh lên",
+    "uploaded": "Đã tải lên {{name}}.",
+    "volume": "Âm lượng",
+    "volumeValue": "{{percent}}%",
+    "boostNote": "Trên 100% bản xem trước chỉ phát ở mức tối đa; bản xuất mới áp dụng phần khuếch đại.",
+    "fadeIn": "Fade in (s)",
+    "fadeOut": "Fade out (s)",
+    "fadeHint": "Fade dài hơn bản dựng ({{max}}) sẽ được rút ngắn bằng bản dựng.",
+    "mute": "Tắt tiếng track",
+    "mutedNote": "Đã tắt tiếng: không có trong bản xuất.",
+    "remove": "Gỡ track {{n}}",
+    "withoutAsset": "audio_track_without_asset: track này chưa có file âm thanh nên im lặng khi xuất.",
+    "loopNote": "Track bắt đầu từ 00:00 (gồm thẻ tiêu đề), lặp lại nếu ngắn hơn bản dựng và bị cắt ở cuối.",
+    "saveNote": "Thay đổi nhạc được lưu bằng nút “Lưu thay đổi” (⌘S / Ctrl S) hoặc áp dụng khi ghép lại.",
+    "limit": "Tối đa {{max}} track âm thanh.",
+    "validation": {
+      "number": "Nhập một số.",
+      "volumeRange": "Âm lượng phải từ 0 đến {{max}}.",
+      "fadeNegative": "Fade không được âm."
+    },
+    "hint": "nhạc nền"
+  },
+  "audioSummary": {
+    "silent": "một track âm thanh câm (không có track nhạc và không clip nào có tiếng)",
+    "mixed": "âm thanh đã trộn: {{parts}}",
+    "music_other": "{{count}} track nhạc",
+    "clipSome": "tiếng của clip (clip có âm thanh nguồn)",
+    "clipUnknown": "tiếng của clip nếu nguồn có âm thanh (chưa đo được cho mọi clip)"
   }
 }

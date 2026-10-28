@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
-HEAD_REVISION = "0004_lease_owner_token"
+HEAD_REVISION = "0010_reference_image_job_question"
 
 
 def _config(database_path: Path) -> Config:
@@ -57,7 +57,8 @@ def _seed_parents(connection: Connection, tables, *, projects: bool = True) -> N
     connection.execute(insert(tables["scenes"]), [
         {"id": "scn_a", "project_id": "proj_a", "scene_index": 0, "title": "Scene"},
     ])
-    connection.execute(insert(tables["shots"]), [
+    # ``shots`` keeps its baseline shape until 0006; tests seed revisions before it.
+    connection.execute(insert(_table("shots")), [
         {"id": shot_id, "project_id": "proj_a", "scene_id": "scn_a", "sequence_index": index,
          "title": "Shot", "location_code": "loc"}
         for index, shot_id in enumerate(("shot_a", "shot_b"))

@@ -252,7 +252,9 @@ describe("DeliverPage reference frame", () => {
 
 describe("DeliverPage preflight", () => {
   it("lists what the MP4 will contain from the saved clips and the chosen format", async () => {
-    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeThreeClipTimeline()) });
+    const timeline = makeThreeClipTimeline();
+    timeline.manifest.video_clips.forEach((clip) => (clip.source_has_audio = false));
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(timeline) });
     mount();
     await advance(0);
 
@@ -280,7 +282,7 @@ describe("DeliverPage preflight", () => {
     expect(meta).toHaveTextContent("sẽ xuất 1280x720 · 30 fps");
     expect(meta).not.toHaveTextContent("1920x1080 · 24 fps");
     expect(screen.getByTestId("deliver-sequence-settings")).toHaveTextContent(
-      "Sequence đã lưu: 1920x1080 · 24 fps",
+      "Bản dựng đã lưu: 1920x1080 · 24 fps",
     );
   });
 
@@ -327,7 +329,7 @@ describe("DeliverPage preflight", () => {
     await advance(0);
 
     expect(screen.getByTestId("export-duration-note")).toHaveTextContent(
-      "MP4 dài khoảng 16s (đã gồm title card 3s ở đầu video)",
+      "MP4 dài khoảng 16s (đã gồm thẻ tiêu đề 3s ở đầu video)",
     );
   });
 
@@ -349,12 +351,36 @@ describe("DeliverPage preflight", () => {
     mount();
     await advance(0);
 
+    // Mirrors the backend: only an unmuted track without a file is reported.
     const skipped = screen.getByTestId("export-skipped-features");
-    expect(skipped).toHaveTextContent(/âm thanh của clip/);
-    expect(skipped).toHaveTextContent(/track âm thanh/);
-    expect(skipped).not.toHaveTextContent(/phụ đề/);
-    expect(skipped).not.toHaveTextContent(/title card/);
+    expect(skipped.querySelectorAll("li")).toHaveLength(1);
+    expect(skipped).toHaveTextContent(/chưa có file âm thanh/);
+    expect(skipped).not.toHaveTextContent(/phụ đề|thẻ tiêu đề|âm thanh của clip/);
     expect(callsTo(fetchMock, "POST", EXPORTS_PATH)).toHaveLength(0);
+  });
+
+  it("has no skipped list and mentions the mixed audio when a music track has a file", async () => {
+    const timeline = makeThreeClipTimeline();
+    timeline.manifest.video_clips.forEach((clip, index) => (clip.source_has_audio = index === 0));
+    timeline.manifest.audio_tracks = [
+      {
+        name: "Theme",
+        track_type: "music",
+        volume: 0.8,
+        fade_in_seconds: 0.5,
+        fade_out_seconds: 1,
+        muted: false,
+        asset_id: "ast_theme",
+      },
+    ];
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(timeline) });
+    mount();
+    await advance(0);
+
+    expect(screen.queryByTestId("export-skipped-features")).toBeNull();
+    expect(screen.getByTestId("export-contents-audio")).toHaveTextContent(
+      "âm thanh đã trộn: 1 track nhạc + tiếng của clip (clip có âm thanh nguồn)",
+    );
   });
 });
 
@@ -561,7 +587,7 @@ describe("DeliverPage defaults and versions", () => {
     });
     await advance(0);
     expect(screen.getByTestId("export-outdated")).toHaveTextContent(
-      /phiên bản sequence trước|earlier version of the sequence/,
+      /phiên bản bản dựng trước|earlier version of the bản dựng/,
     );
     queryClient.clear();
   });
@@ -592,7 +618,7 @@ describe("DeliverPage defaults and versions", () => {
     const items = within(history).getAllByTestId("export-history-item");
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("exp-prev-1");
-    expect(items[0]).toHaveTextContent(/Sequence trước|Earlier sequence/);
+    expect(items[0]).toHaveTextContent(/Bản dựng trước|Earlier bản dựng/);
     expect(items[1]).toHaveTextContent("exp-prev-2");
     expect(items[1]).toHaveTextContent("FFmpeg encoder failed");
     expect(within(items[0]!).getByRole("button", { name: /asset-prev-1/ })).toBeInTheDocument();
@@ -612,7 +638,9 @@ describe("DeliverPage defaults and versions", () => {
     ]);
 
     expect(
-      screen.getByText(/^(?:Xem trước MP4 đã xuất|Rendered MP4 preview)$/),
+      screen.getByText(/^(?:Xem trước MP4 đã xuất|Rendered MP4 preview)$/, {
+        selector: "figcaption",
+      }),
     ).toBeInTheDocument();
 
     queryClient.clear();
@@ -944,6 +972,118 @@ describe("DeliverPage export polling window", () => {
     expect(screen.queryByTestId("export-polling-stopped")).toBeNull();
     await advance(2_100);
     expect(count()).toBeGreaterThanOrEqual(stopped + 2);
+    queryClient.clear();
+  });
+});
+
+describe("DeliverPage format notices", () => {
+  it("defaults to the timeline's aspect ratio and warns about letterboxing for another one", async () => {
+    stubApi({ [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()) });
+    mount();
+    await advance(0);
+
+    expect(screen.getByRole("radio", { name: "16:9" })).toBeChecked();
+    expect(screen.queryByTestId("export-letterbox-notice")).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "9:16" }));
+    const notice = screen.getByTestId("export-letterbox-notice");
+    expect(notice).toHaveTextContent(
+      "Tỉ lệ 9:16 khác tỉ lệ của timeline (16:9): khung sẽ được thêm viền đen (letterbox) để vừa tỉ lệ.",
+    );
+
+    fireEvent.click(screen.getByRole("radio", { name: "16:9" }));
+    expect(screen.queryByTestId("export-letterbox-notice")).toBeNull();
+  });
+
+  it("offers and defaults to the timeline's own frame rate when it is not a preset", async () => {
+    const timeline = makeTimeline();
+    timeline.fps = 60;
+    const fetchMock = stubApi({
+      [`GET ${TIMELINE_PATH}`]: () => json(timeline),
+      [`POST ${EXPORTS_PATH}`]: () => json({ detail: "not under test" }, 500),
+    });
+    mount();
+    await advance(0);
+
+    const radios = within(screen.getByRole("radiogroup", { name: "Khung hình / giây" }))
+      .getAllByRole("radio")
+      .map((radio) => radio.getAttribute("value"));
+    expect(radios).toEqual(["24", "25", "30", "60"]);
+    expect(screen.getByRole("radio", { name: "60 fps" })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: /^(?:Export MP4|Xuất MP4)$/ }));
+    await advance(0);
+    const [call] = callsTo(fetchMock, "POST", EXPORTS_PATH);
+    expect(JSON.parse(String(call![1]!.body))).toMatchObject({ fps: 60 });
+  });
+});
+
+describe("DeliverPage cancel from history", () => {
+  const RUNNING_ID = "exp-run";
+  const cancelPath = `${EXPORTS_PATH}/${RUNNING_ID}/cancel`;
+
+  it("cancels a running export listed in the history (for example after a reload)", async () => {
+    let state: ExportJobStatus["state"] = "running";
+    const fetchMock = stubApi({
+      [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()),
+      [`GET ${EXPORTS_PATH}`]: () => json([makeExportStatus({ export_id: RUNNING_ID, state })]),
+      [`POST ${cancelPath}`]: () => {
+        state = "canceled";
+        return json(makeExportStatus({ export_id: RUNNING_ID, state: "canceled" }));
+      },
+    });
+    const queryClient = mount();
+    await advance(0);
+
+    const item = within(screen.getByTestId("export-history")).getByTestId("export-history-item");
+    expect(item).toHaveAttribute("data-state", "running");
+    fireEvent.click(within(item).getByRole("button", { name: `Hủy export ${RUNNING_ID}` }));
+    await advance(0);
+    expect(callsTo(fetchMock, "POST", cancelPath)).toHaveLength(0);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Có, hủy export" }),
+    );
+    await advance(0);
+
+    expect(callsTo(fetchMock, "POST", cancelPath)).toHaveLength(1);
+    const row = within(screen.getByTestId("export-history")).getByTestId("export-history-item");
+    expect(row).toHaveAttribute("data-state", "canceled");
+    expect(within(row).queryByRole("button", { name: /Hủy export/ })).toBeNull();
+    queryClient.clear();
+  });
+
+  it("shows the real final state with a neutral notice when the history export already finished", async () => {
+    let state: ExportJobStatus["state"] = "running";
+    stubApi({
+      [`GET ${TIMELINE_PATH}`]: () => json(makeTimeline()),
+      [`GET ${EXPORTS_PATH}`]: () =>
+        json([
+          makeExportStatus({
+            export_id: RUNNING_ID,
+            state,
+            output_asset_id: state === "succeeded" ? "asset-9" : null,
+          }),
+        ]),
+      [`POST ${cancelPath}`]: () => {
+        state = "succeeded";
+        return json(
+          { detail: "Export already succeeded.", category: "export_already_finished" },
+          409,
+        );
+      },
+    });
+    const queryClient = mount();
+    await advance(0);
+
+    fireEvent.click(screen.getByRole("button", { name: `Hủy export ${RUNNING_ID}` }));
+    fireEvent.click(screen.getByRole("button", { name: "Có, hủy export" }));
+    await advance(0);
+
+    const row = within(screen.getByTestId("export-history")).getByTestId("export-history-item");
+    expect(row).toHaveAttribute("data-state", "succeeded");
+    expect(within(row).getByTestId("export-cancel-too-late")).toHaveTextContent(/đã hoàn tất/);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(within(row).getByRole("button", { name: /asset-9/ })).toBeEnabled();
     queryClient.clear();
   });
 });

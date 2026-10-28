@@ -11,6 +11,12 @@ from typing import Any
 
 from arq import cron, func
 from arq.connections import RedisSettings
+from muse_orchestrator.application.reference_image_service import (
+    POLL_TIMEOUT_SECONDS as REFERENCE_IMAGE_POLL_TIMEOUT_SECONDS,
+    ReferenceImageService,
+)
+from muse_orchestrator.application.script_normalization_service import ScriptNormalizationService
+from muse_orchestrator.application.workflow_runner import WorkflowRunner
 from muse_orchestrator.core.config import SecretRedactor, settings
 from muse_orchestrator.core.database import AsyncSessionLocal
 from muse_orchestrator.infrastructure.repositories import ExportJobStateConflict, StudioRepository
@@ -28,7 +34,9 @@ from muse_orchestrator.services.generation_queue import (
     StaleGenerationStepJob,
 )
 from muse_orchestrator.services.maintenance_service import cleanup_orphan_media
+from muse_orchestrator.services.workflow_dispatch import WorkflowDispatcher, enqueue_workflow_advance
 from muse_orchestrator.services.timeline_service import (
+    ExportAudioTrack,
     ExportCanceledError,
     ExportClip,
     ExportError,
@@ -45,6 +53,8 @@ EXPORT_STALE_RUNNING_AFTER_SECONDS = EXPORT_JOB_TIMEOUT_SECONDS + 300
 _EXPORT_STARTED_AT_KEY = "worker_started_at"
 # Recovery cron bound: at most this many active tasks are (re)scheduled per run.
 RECOVERY_MAX_TASKS_PER_RUN = 500
+# Recovery cron bound for RUNNING workflow runs that nobody is advancing.
+WORKFLOW_RECOVERY_MAX_RUNS_PER_RUN = 200
 # How long a cancelled export waits for the render thread to kill FFmpeg and clean up.
 _EXPORT_CANCEL_GRACE_SECONDS = 30.0
 # How often a RUNNING render checks whether the API canceled the job (state CANCELED).
@@ -135,6 +145,72 @@ async def recover_pending_generation_tasks_job(ctx: dict[str, Any]) -> dict[str,
         return {"found": len(tasks), "scheduled": scheduled}
 
 
+async def advance_workflow_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
+    """ARQ Worker Job: continue a RUNNING workflow run from the persisted task/export states.
+
+    Takes the run's advance lease (conditional UPDATE); when another advancer holds it the
+    job exits (``busy``) and that advancer schedules the follow-up itself. The runner
+    schedules the next deferred job (5 -> 30 s backoff) while a node is still waiting.
+    """
+    async with AsyncSessionLocal() as db:
+        runner = WorkflowRunner(StudioRepository(db), WorkflowDispatcher(ctx.get("redis")))
+        status = await runner.advance_with_lease(run_id)
+        return {"run_id": run_id, "status": status}
+
+
+async def recover_running_workflow_runs_job(ctx: dict[str, Any]) -> dict[str, int]:
+    """Re-schedule RUNNING workflow runs whose advance job was lost (restart, Redis outage).
+
+    Only runs without a live lease are picked; the job id encodes the run's poll count so a
+    still-queued deferred job deduplicates the re-enqueue.
+    """
+    redis = ctx.get("redis")
+    if redis is None:
+        return {"found": 0, "scheduled": 0}
+    async with AsyncSessionLocal() as db:
+        runs = await StudioRepository(db).list_running_workflow_runs_for_recovery(
+            WORKFLOW_RECOVERY_MAX_RUNS_PER_RUN, datetime.now(timezone.utc)
+        )
+        scheduled = 0
+        for run in runs:
+            if await enqueue_workflow_advance(redis, run.id, run.poll_count, delay_seconds=0.0):
+                scheduled += 1
+        return {"found": len(runs), "scheduled": scheduled}
+
+
+# Several chat turns of up to ~6 minutes each, plus waits while the gateway account is busy.
+NORMALIZE_SCRIPT_JOB_TIMEOUT_SECONDS = 3600
+
+
+async def normalize_script_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
+    """ARQ Worker Job: convert one QUEUED script into a MuseFlow v2 draft with the chat model."""
+    async with AsyncSessionLocal() as db:
+        state = await ScriptNormalizationService(StudioRepository(db)).run_job(job_id)
+    return {"job_id": job_id, "state": state}
+
+
+# Busy-account waits (about 10 minutes) plus up to three dispatches polled for 15 minutes each.
+REFERENCE_IMAGE_JOB_TIMEOUT_SECONDS = 600 + 3 * REFERENCE_IMAGE_POLL_TIMEOUT_SECONDS + 300
+
+
+async def reference_image_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
+    """ARQ Worker Job: render one QUEUED reference image (Story Bible entry or shot first frame)."""
+    async with AsyncSessionLocal() as db:
+        state = await ReferenceImageService(StudioRepository(db)).run_job(job_id)
+    return {"job_id": job_id, "state": state}
+
+
+# A batch renders up to MAX_BATCH_JOBS images in sequence (about 1 minute each when the account is free).
+REFERENCE_IMAGE_BATCH_TIMEOUT_SECONDS = 8 * 3600
+
+
+async def reference_image_batch_job(ctx: dict[str, Any], job_ids: list[str]) -> dict[str, Any]:
+    """ARQ Worker Job: render a batch of QUEUED reference images one after another."""
+    async with AsyncSessionLocal() as db:
+        states = await ReferenceImageService(StudioRepository(db)).run_batch(job_ids)
+    return {"states": states}
+
+
 async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, Any]:
     """
     ARQ Worker Job: render one persisted QUEUED export job with FFmpeg.
@@ -168,10 +244,16 @@ async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, A
 
         try:
             clips = [ExportClip(**clip) for clip in manifest.get("resolved_clips", [])]
-            # Defense in depth for restored/tampered jobs: every clip must live in MEDIA_ROOT.
+            audio_tracks = [
+                ExportAudioTrack(**track) for track in manifest.get("resolved_audio_tracks") or []
+            ]
+            # Defense in depth for restored/tampered jobs: every input must live in MEDIA_ROOT.
             for clip in clips:
                 if not _path_inside_media_root(clip.path):
                     raise ExportError("Export clip path resolves outside MEDIA_ROOT; refusing to render.")
+            for track in audio_tracks:
+                if not _path_inside_media_root(track.path):
+                    raise ExportError("Export audio path resolves outside MEDIA_ROOT; refusing to render.")
 
             # FFmpeg is a blocking subprocess; keep it off the worker event loop. On ARQ
             # cancellation the event makes the render kill its FFmpeg child and remove the
@@ -183,6 +265,9 @@ async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, A
                 "resolution": job.resolution,
                 "clips": clips,
             }
+            if audio_tracks:
+                # Passed unconditionally: a renderer that cannot mix them must fail, not drop them.
+                render_kwargs["audio_tracks"] = audio_tracks
             render = TimelineValidationService.render_and_probe_mp4
             if _accepts_kwarg(render, "cancel_event"):
                 render_kwargs["cancel_event"] = cancel_event
@@ -458,7 +543,13 @@ class WorkerSettings:
         # FFmpeg exports can render for up to the 1800s subprocess timeout, far
         # beyond the default job timeout below.
         func(process_export_job, timeout=EXPORT_JOB_TIMEOUT_SECONDS),
+        func(normalize_script_job, timeout=NORMALIZE_SCRIPT_JOB_TIMEOUT_SECONDS, max_tries=1),
+        func(reference_image_job, timeout=REFERENCE_IMAGE_JOB_TIMEOUT_SECONDS, max_tries=1),
+        func(reference_image_batch_job, timeout=REFERENCE_IMAGE_BATCH_TIMEOUT_SECONDS, max_tries=1),
+        # keep_result=0 releases the job id so recovery can re-enqueue the same poll count.
+        func(advance_workflow_run, timeout=GENERATION_STEP_JOB_TIMEOUT_SECONDS, keep_result=0),
         recover_pending_generation_tasks_job,
+        recover_running_workflow_runs_job,
         recover_pending_export_jobs_job,
         cleanup_orphan_media_job,
     ]
@@ -468,6 +559,8 @@ class WorkerSettings:
         cron(recover_pending_generation_tasks_job, second=0),
         # Same recovery for export jobs whose initial dispatch failed.
         cron(recover_pending_export_jobs_job, second=20),
+        # Same recovery for RUNNING workflow runs whose deferred advance job was lost.
+        cron(recover_running_workflow_runs_job, second=40),
         *(
             [cron(cleanup_orphan_media_job, hour=2, minute=30)]
             if settings.orphan_cleanup_enabled

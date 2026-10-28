@@ -10,6 +10,7 @@ import { isProjectModule } from "@/app/project-modules";
 import { useProjects } from "@/entities/project/api";
 import type { ScriptStudioView } from "@/features/script-studio";
 import type { ShotBoardNavigateOptions, ShotBoardSearch } from "@/features/shot-board";
+import type { WorkflowNavigationTarget } from "@/features/workflow-canvas";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
 const QueueMonitorPage = lazyWithRetry(() => import("@/features/queue-monitor"));
@@ -77,7 +78,7 @@ export default function ProjectModuleRoute() {
       ) : module === "shot-board" ? (
         <ShotBoardModule key={projectId} projectId={projectId} />
       ) : module === "workflow-canvas" ? (
-        <WorkflowCanvasPage key={projectId} projectId={projectId} />
+        <WorkflowCanvasModule key={projectId} projectId={projectId} />
       ) : module === "timeline-editor" ? (
         <EditStageModule key={projectId} projectId={projectId} />
       ) : module === "deliver" ? (
@@ -177,6 +178,56 @@ function ShotBoardModule({ projectId }: { projectId: string }) {
         onSearchChange={onSearchChange}
         onDirtyChange={setDirty}
         onUnsavedWorkChange={setUnsavedWork}
+      />
+    </>
+  );
+}
+
+/**
+ * Connects the workflow canvas to its URL state (`?run=<run_id>`), guards unsaved graph edits
+ * and opens the stages a node's output points to (Queue Monitor, a shot, Deliver).
+ */
+function WorkflowCanvasModule({ projectId }: { projectId: string }) {
+  const { t } = useTranslation("workflow-canvas");
+  const { run } = useSearch({ from: "/_shell/projects/$projectId/$module" });
+  const navigate = useNavigate();
+  const [dirty, setDirty] = useState(false);
+  const guard = useLeaveGuard({ dirty });
+  const onSelectedRunChange = useCallback(
+    (next: string | undefined) =>
+      void navigate({
+        to: "/projects/$projectId/$module",
+        params: { projectId, module: "workflow-canvas" },
+        search: next ? { run: next } : {},
+        replace: true,
+      }),
+    [navigate, projectId],
+  );
+  const onNavigate = useCallback(
+    (target: WorkflowNavigationTarget) =>
+      void navigate({
+        to: "/projects/$projectId/$module",
+        params: { projectId, module: target.module },
+        search: target.module === "shot-board" ? { shot: target.shotId } : {},
+      }),
+    [navigate, projectId],
+  );
+  return (
+    <>
+      <LeaveGuardDialog
+        open={guard.blocked}
+        title={t("graph.leaveTitle")}
+        description={t("graph.leaveBody")}
+        confirmLabel={t("graph.leaveConfirm")}
+        onStay={guard.stay}
+        onLeave={guard.leave}
+      />
+      <WorkflowCanvasPage
+        projectId={projectId}
+        selectedRunId={run}
+        onSelectedRunChange={onSelectedRunChange}
+        onDirtyChange={setDirty}
+        onNavigate={onNavigate}
       />
     </>
   );

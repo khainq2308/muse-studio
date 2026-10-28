@@ -119,6 +119,12 @@
       "detail": "Nothing to do · follow it in the queue"
     },
     "needsTake": "No take selected · generate or pick one",
+    "needsTakes": {
+      "title_one": "{{count}} shot without a take",
+      "title_other": "{{count}} shots without a take",
+      "detail": "Launch a batch from the storyboard, or pick a take shot by shot",
+      "action": "Batch generate"
+    },
     "loading": "Loading what needs you...",
     "gap": {
       "shots": "This project's shots could not be loaded.",
@@ -133,6 +139,13 @@
     "moreQuestions": {
       "title_one": "{{count}} more question in the queue",
       "title_other": "{{count}} more questions in the queue"
+    },
+    "imageQuestions": {
+      "shot_first_frame_one": "The image model is asking about {{count}} first frame",
+      "shot_first_frame_other": "The image model is asking about {{count}} first frames",
+      "bible_entry_one": "The image model is asking about {{count}} reference image",
+      "bible_entry_other": "The image model is asking about {{count}} reference images",
+      "detail": "Answer so the batch can go on · no extra image is spent"
     }
   },
   "projects": {

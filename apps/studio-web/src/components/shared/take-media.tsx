@@ -61,6 +61,11 @@ interface TakeMediaProps {
   fill?: boolean;
   /** Load the video only on request, with a poster, instead of when it nears the viewport. */
   onDemand?: OnDemandVideo;
+  /**
+   * A video driven by the caller's own transport: no native controls, starts playing, and the
+   * element is handed over through this callback (null when it goes away).
+   */
+  onVideo?: (video: HTMLVideoElement | null) => void;
 }
 
 const DEFAULT_POSTER_MAX_BYTES = 20 * 1024 * 1024;
@@ -189,6 +194,7 @@ function TakeMediaBody({
   still,
   previewErrorMessage,
   fill,
+  onVideo,
   enabled,
   released = false,
 }: TakeMediaProps & { enabled: boolean; released?: boolean }) {
@@ -318,8 +324,11 @@ function TakeMediaBody({
   if (type.startsWith("video/") && !frame) {
     return (
       <video
+        ref={onVideo}
         src={url}
-        controls
+        controls={!onVideo}
+        autoPlay={Boolean(onVideo)}
+        playsInline
         preload="metadata"
         aria-label={label}
         data-testid="take-media-video"

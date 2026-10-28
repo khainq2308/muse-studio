@@ -39,6 +39,17 @@ class SecretVault:
 vault = SecretVault(settings.secret_encryption_key)
 
 
+def admin_token_required() -> bool:
+    """Whether product routes need ``X-Studio-Admin-Token``; mirrors ``verify_single_admin``.
+
+    A configured token is always enforced; with no token, only development environments let
+    requests through (anywhere else every product route answers 503). Public, non-secret.
+    """
+    if settings.studio_admin_token:
+        return True
+    return settings.environment.strip().lower() not in _DEV_ENVIRONMENTS
+
+
 async def verify_single_admin(x_studio_admin_token: str | None = Header(default=None)) -> str:
     expected = settings.studio_admin_token
     if expected:

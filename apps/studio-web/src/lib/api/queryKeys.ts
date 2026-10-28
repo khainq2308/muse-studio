@@ -57,12 +57,30 @@ export const queryKeys = {
   /** Saved script revisions of a project (`GET /api/v1/projects/{project_id}/script-revisions`). */
   scriptRevisions: (sessionVersion: number, projectId: string) =>
     ["script-revisions", sessionVersion, projectId] as const,
+  /** MuseFlow v2 template (`GET /api/v1/projects/{project_id}/scripts/v2-template`). */
+  scriptV2Template: (sessionVersion: number, projectId: string) =>
+    ["script-v2-template", sessionVersion, projectId] as const,
+  /** One script normalization job (`GET /api/v1/projects/{project_id}/scripts/normalize/{job_id}`). */
+  scriptNormalization: (sessionVersion: number, projectId: string, jobId: string) =>
+    ["script-normalization", sessionVersion, projectId, jobId] as const,
+  /** One reference image job (`GET /api/v1/projects/{project_id}/reference-image-jobs/{job_id}`). */
+  referenceImageJob: (sessionVersion: number, projectId: string, jobId: string) =>
+    ["reference-image-job", sessionVersion, projectId, jobId] as const,
+  /** Reference image jobs of a project, newest first (`GET .../reference-image-jobs`). */
+  referenceImageJobs: (sessionVersion: number, projectId: string, targetKind: string) =>
+    ["reference-image-jobs", sessionVersion, projectId, targetKind] as const,
+  /** Mutation key for generated Story Bible references and shot first frames. */
+  referenceImageActions: (sessionVersion: number, projectId: string) =>
+    ["reference-image-actions", sessionVersion, projectId] as const,
   /** Mutation key for Script Studio actions (Story Bible upsert, script import, reference upload). */
   scriptStudioActions: (sessionVersion: number, projectId: string) =>
     ["script-studio-actions", sessionVersion, projectId] as const,
   /** Latest timeline sequence of a project (`GET /api/v1/projects/{project_id}/timeline`). */
   projectTimeline: (sessionVersion: number, projectId: string) =>
     ["project-timeline", sessionVersion, projectId] as const,
+  /** Assets of a project, optionally by type (`GET /api/v1/projects/{project_id}/assets`). */
+  projectAssets: (sessionVersion: number, projectId: string, assetType: string | null) =>
+    ["project-assets", sessionVersion, projectId, assetType] as const,
   /** Project export history (`GET /api/v1/projects/{project_id}/timeline/exports`). */
   timelineExports: (sessionVersion: number, projectId: string) =>
     ["timeline-exports", sessionVersion, projectId] as const,
@@ -78,6 +96,14 @@ export const queryKeys = {
   /** Mutation key for workflow creation, graph update, layout save, run, and gate approval. */
   workflowActions: (sessionVersion: number, projectId: string) =>
     ["workflow-actions", sessionVersion, projectId] as const,
+  /** Node type catalog (`GET /api/v1/workflow-node-types`); project-independent. */
+  workflowNodeTypes: (sessionVersion: number) => ["workflow-node-types", sessionVersion] as const,
+  /** Run history of one workflow (`GET .../workflows/{workflow_id}/runs`); prefix of the run detail. */
+  workflowRuns: (sessionVersion: number, projectId: string, workflowId: string) =>
+    ["workflow-runs", sessionVersion, projectId, workflowId] as const,
+  /** One run with its node executions (`GET .../workflows/{workflow_id}/runs/{run_id}`). */
+  workflowRun: (sessionVersion: number, projectId: string, workflowId: string, runId: string) =>
+    ["workflow-runs", sessionVersion, projectId, workflowId, "run", runId] as const,
   /** Project backups (`GET /api/v1/projects/{project_id}/backups`). */
   projectBackups: (sessionVersion: number, projectId: string) =>
     ["project-backups", sessionVersion, projectId] as const,

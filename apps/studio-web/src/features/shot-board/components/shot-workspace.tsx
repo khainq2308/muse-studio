@@ -20,7 +20,10 @@ import {
   ShotDetails,
   ShotPromptLint,
 } from "@/features/shot-board/components/shot-details";
+import { FramePendingOverlay } from "@/features/shot-board/components/frame-pending-overlay";
 import { TakeMedia } from "@/features/shot-board/components/take-media";
+import type { FramePending } from "@/features/shot-board/first-frame-activity";
+import type { StoryBibleEntity } from "@/entities/story-bible/api";
 import { SHOT_BOARD_TABS, type ShotBoardTab } from "@/features/shot-board/search";
 import { cameraMotionLabel, shotSizeLabel } from "@/features/shot-board/shot-labels";
 import {
@@ -91,6 +94,8 @@ interface ShotWorkspaceProps {
   aspectRatio?: string;
   isEditing: boolean;
   onEdit: () => void;
+  /** Opens the editor on the action boundaries (lint shortcut for an unspecified handoff). */
+  onEditActionBoundaries?: () => void;
   /** The shot editor, shown in the Details tab while editing. */
   editPanel?: ReactNode;
   /** Generate confirmation, queueing status and enqueue result, above the composer. */
@@ -99,6 +104,12 @@ interface ShotWorkspaceProps {
   stage: (composer: ReactNode) => ReactNode;
   /** The latest generation task of the shot, at the foot of the inspector. */
   latestTask?: ReactNode;
+  /** Generates the shot's first frame (rendered under the frame chain). */
+  firstFrameAction?: ReactNode;
+  /** The shot's first frame is being rendered or waits in a batch. */
+  firstFramePending?: FramePending;
+  /** Story Bible entries by code, for named entity chips. */
+  entities?: ReadonlyMap<string, StoryBibleEntity>;
   /** Move focus to the shot heading on mount (after Prev/Next or a chain link replaced it). */
   focusOnMount?: boolean;
 }
@@ -130,10 +141,14 @@ export function ShotWorkspace({
   aspectRatio,
   isEditing,
   onEdit,
+  onEditActionBoundaries,
   editPanel,
   actions,
   stage,
   latestTask,
+  firstFrameAction,
+  firstFramePending,
+  entities,
   focusOnMount = false,
 }: ShotWorkspaceProps) {
   const { t } = useTranslation("shot-board");
@@ -145,11 +160,15 @@ export function ShotWorkspace({
     if (focusOnMount) headingRef.current?.focus();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const label = shotLabel(shot);
+  const aspect = useMediaAspect();
   const lint = shotLintSummary(shot);
   const predecessor = shot.previous_shot_id
     ? shots.find((candidate) => candidate.id === shot.previous_shot_id)
     : undefined;
   const successors = shots.filter((candidate) => candidate.previous_shot_id === shot.id);
+  // Only a frame-chained shot starts from its predecessor's last frame; any other shot starts
+  // from the first frame set on it, if any (ADR-020).
+  const chainedFrom = shot.continuity_mode === "frame_chain" ? predecessor : undefined;
   const headingId = `${idPrefix}-heading`;
   const tabId = (value: ShotBoardTab) => `${idPrefix}-tab-${value}`;
   const panelId = `${idPrefix}-panel`;
@@ -232,7 +251,9 @@ export function ShotWorkspace({
   // The model chip is a button and keeps the pill look; the other chips only inform.
   const chip =
     "inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs text-muted-foreground";
-  const info = "inline-flex h-8 cursor-default items-center px-1 text-xs text-muted-foreground";
+  // Information chips (not buttons): pill-shaped like the prototype, no hover affordance.
+  const info =
+    "inline-flex h-8 cursor-default items-center gap-1.5 rounded-full border border-border bg-[var(--glass-strong)] px-3 text-xs text-muted-foreground";
 
   const composer = (
     <div className="space-y-2">
@@ -297,12 +318,31 @@ export function ShotWorkspace({
               {aspectRatio}
             </span>
           )}
-          <span className={info} title={t("composer.chips.firstFrame")}>
-            {predecessor
+          <span
+            className={cn(info, shot.first_frame_asset_id && !chainedFrom && "pl-1")}
+            title={t("composer.chips.firstFrame")}
+          >
+            {shot.first_frame_asset_id && !chainedFrom && (
+              <span
+                aria-hidden="true"
+                className="relative h-6 shrink-0 overflow-hidden rounded-full bg-media-well"
+                style={{ aspectRatio: aspect.ratio }}
+              >
+                <TakeMedia
+                  assetId={shot.first_frame_asset_id}
+                  label={t("frames.firstOf", { label })}
+                  maxBytes={FRAME_PREVIEW_MAX_BYTES}
+                  variant="cover"
+                />
+              </span>
+            )}
+            {chainedFrom
               ? t("composer.firstFrameFrom", {
-                  shot: t("studio.shotNumber", { number: predecessor.sequence_index }),
+                  shot: t("studio.shotNumber", { number: chainedFrom.sequence_index }),
                 })
-              : shotContinuityLabel(shot.continuity_mode)}
+              : shot.first_frame_asset_id
+                ? t("composer.firstFrameSet")
+                : shotContinuityLabel(shot.continuity_mode)}
           </span>
           <Button
             type="button"
@@ -366,15 +406,19 @@ export function ShotWorkspace({
           <p className="flex flex-wrap items-center justify-center gap-x-2.5 font-mono text-xs tracking-wider text-muted-foreground uppercase">
             <span>{t("studio.scene", { number: position.scene })}</span>
             <span>{t("studio.shotOf", { index: position.index, total: position.total })}</span>
-            {shot.shot_size && <span>{shotSizeLabel(shot.shot_size)}</span>}
-            {shot.camera_motion && <span>{cameraMotionLabel(shot.camera_motion)}</span>}
+            {shot.shot_size && (
+              <span className="hidden sm:inline">{shotSizeLabel(shot.shot_size)}</span>
+            )}
+            {shot.camera_motion && (
+              <span className="hidden sm:inline">{cameraMotionLabel(shot.camera_motion)}</span>
+            )}
             <span>{formatSeconds(shot.duration_seconds)}</span>
           </p>
           <h3
             id={headingId}
             ref={headingRef}
             tabIndex={-1}
-            className="mt-0.5 line-clamp-2 text-xl font-semibold tracking-tight break-words focus-visible:outline-none"
+            className="mt-0.5 line-clamp-1 text-lg font-semibold sm:line-clamp-2 sm:text-xl tracking-tight break-words focus-visible:outline-none"
           >
             <span className="sr-only">{label}</span>
             <span aria-hidden="true">{shot.title.trim() || label}</span>
@@ -483,7 +527,7 @@ export function ShotWorkspace({
                 tabIndex={active ? 0 : -1}
                 onClick={() => onTabChange(value)}
                 className={cn(
-                  "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   active
                     ? "bg-primary font-medium text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -512,11 +556,23 @@ export function ShotWorkspace({
         >
           {tab === "prompt" ? (
             <div className="space-y-5">
-              <ShotPromptLint shot={shot} />
+              {/* First: the first frame decides how the next video starts (ADR-020), and the
+                  prompt below can be long. */}
               <section>
                 <InspectorHeading>{t("studio.frameChain")}</InspectorHeading>
-                <FrameChain shot={shot} predecessor={predecessor} successors={successors} />
+                <FrameChain
+                  shot={shot}
+                  predecessor={predecessor}
+                  successors={successors}
+                  pending={firstFramePending}
+                />
+                {firstFrameAction && <div className="mt-3">{firstFrameAction}</div>}
               </section>
+              <ShotPromptLint
+                shot={shot}
+                entities={entities}
+                onEditActionBoundaries={onEditActionBoundaries}
+              />
               <section>
                 <InspectorHeading>{t("studio.details")}</InspectorHeading>
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
@@ -574,14 +630,17 @@ function FrameChain({
   shot,
   predecessor,
   successors,
+  pending,
 }: {
   shot: ProjectShot;
   predecessor: ProjectShot | undefined;
   successors: readonly ProjectShot[];
+  pending?: FramePending;
 }) {
   const { t } = useTranslation("shot-board");
   const aspect = useMediaAspect();
   const label = shotLabel(shot);
+  const chainedFrom = shot.continuity_mode === "frame_chain" ? predecessor : undefined;
   const well = cn(
     "relative shrink-0 overflow-hidden rounded-lg bg-media-well",
     aspect.portrait ? "w-12" : "w-20",
@@ -596,15 +655,18 @@ function FrameChain({
             maxBytes={FRAME_PREVIEW_MAX_BYTES}
             variant="cover"
           />
+          {pending && <FramePendingOverlay state={pending} compact />}
         </span>
         <span className="min-w-0">
           <b className="block font-semibold text-foreground">{t("frames.first")}</b>
           <span className="text-muted-foreground">
-            {predecessor
+            {chainedFrom
               ? t("studio.fromShot", {
-                  shot: t("studio.shotNumber", { number: predecessor.sequence_index }),
+                  shot: t("studio.shotNumber", { number: chainedFrom.sequence_index }),
                 })
-              : t("studio.free")}
+              : shot.first_frame_asset_id
+                ? t("studio.firstFrameSet")
+                : t("studio.free")}
           </span>
         </span>
       </div>
