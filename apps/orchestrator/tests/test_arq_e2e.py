@@ -481,6 +481,52 @@ def test_awaiting_input_reply_resumes_and_completes(stack: ArqStack) -> None:
     assert stack.gateway.generate_count(task["idempotency_key"]) == 1
 
 
+def test_worker_restart_recovers_running_task_when_poll_job_was_lost(stack: ArqStack) -> None:
+    """A hard worker restart recovers an external RUNNING task without dispatching it twice."""
+    project_id, connection_id, shots = stack.setup_project(provider_type="muse2api")
+    task = stack.enqueue(shots[0], connection_id, task_type="image", model_id=MODEL_HOLD)
+
+    running = stack.wait_for(
+        lambda: (current := stack.task(project_id, task["id"]))["state"] == "running"
+        and current["external_task_id"]
+        and len(stack.step_jobs(task["id"])) == 1
+        and current,
+        20,
+        "a running provider task with one deferred poll job",
+    )
+    external_id = running["external_task_id"]
+    ((lost_job, _score),) = stack.step_jobs(task["id"]).items()
+    assert stack.gateway.generate_count(task["idempotency_key"]) == 1
+
+    # Simulate abrupt process loss while the provider task is still running, then model
+    # a lost deferred poll (e.g. Redis eviction/outage) rather than relying on ARQ's queue.
+    stack.kill_worker()
+    deleted_at_ms = int(time.time() * 1000)
+    assert stack.redis.zrem(ARQ_QUEUE, lost_job) == 1
+    stack.redis.delete(ARQ_JOB_PREFIX + lost_job)
+    stack.start_worker()
+    stack.gateway.release(external_id)
+
+    stack.wait_for(
+        lambda: lost_job in stack.step_jobs(task["id"])
+        or stack.task(project_id, task["id"])["state"] != "running",
+        75,
+        "the recovery cron to re-schedule the lost running-task poll",
+        interval=0.2,
+    )
+    rescheduled_at_ms = int(time.time() * 1000)
+    runs = _recovery_runs_since(stack, deleted_at_ms - 1000)
+    assert runs and min(runs) <= rescheduled_at_ms, "no recovery cron run explains the re-scheduled poll"
+
+    done = stack.wait_state(project_id, task["id"], "succeeded", timeout=30)
+    assert done["external_task_id"] == external_id
+    assert done["attempt_count"] == 1
+    assert done["result_asset_id"] and done["take_id"]
+    assert stack.gateway.generate_count(task["idempotency_key"]) == 1
+    assert stack.gateway.polls(external_id) >= 2
+    stack.wait_for(lambda: not stack.step_jobs(task["id"]), 10, "no pending step jobs")
+
+
 def test_recovery_cron_reschedules_queued_task_whose_job_was_lost(stack: ArqStack) -> None:
     """A QUEUED task with no ARQ job is picked up by the real per-minute recovery cron."""
     project_id, connection_id, shots = stack.setup_project(provider_type="muse2api", max_concurrency=1)
