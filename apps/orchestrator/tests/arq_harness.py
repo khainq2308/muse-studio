@@ -96,11 +96,57 @@ class Stack:
     worker_log: Path
     # The migrated SQLite file, for read-only observations the public API does not expose.
     db_path: Path | None = None
+    worker_process: subprocess.Popen[bytes] | None = None
+    worker_processes: list[subprocess.Popen[bytes]] | None = None
+    worker_env: dict[str, str] | None = None
+    worker_cwd: Path | None = None
+    worker_output: Any = None
 
     def diagnostics(self) -> str:
         return (
             f"\n--- worker log tail ---\n{tail(self.worker_log)}"
             f"\n--- api log tail ---\n{tail(self.api_log)}"
+        )
+
+    def kill_worker(self) -> None:
+        """Hard-kill the ARQ process without running its graceful shutdown hooks."""
+        process = self.worker_process
+        if process is None:
+            raise AssertionError("The stack does not expose its ARQ worker process.")
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=10)
+        # The previous worker's key may remain in Redis after SIGKILL; do not mistake it
+        # for the restarted worker's readiness signal.
+        self.redis.delete(ARQ_HEALTH_KEY)
+
+    def start_worker(self) -> None:
+        """Start a fresh ARQ process and wait until it publishes its health-check key."""
+        previous = self.worker_process
+        if previous is not None and previous.poll() is None:
+            raise AssertionError("The previous ARQ worker is still running.")
+        if self.worker_env is None or self.worker_cwd is None or self.worker_output is None:
+            raise AssertionError("The stack does not expose the worker launch configuration.")
+
+        process = subprocess.Popen(
+            [sys.executable, "-m", "arq", "muse_orchestrator.workers.queue_worker.WorkerSettings"],
+            cwd=self.worker_cwd,
+            env=self.worker_env,
+            stdout=self.worker_output,
+            stderr=subprocess.STDOUT,
+        )
+        self.worker_process = process
+        if self.worker_processes is not None:
+            try:
+                self.worker_processes[self.worker_processes.index(previous)] = process
+            except (ValueError, TypeError):
+                self.worker_processes.append(process)
+
+        self.wait_for(
+            lambda: process.poll() is None and bool(self.redis.exists(ARQ_HEALTH_KEY)),
+            30,
+            "restarted ARQ worker health-check key",
+            interval=0.2,
         )
 
     def wait_for(self, predicate: Callable[[], T], timeout: float, what: str, interval: float = 0.1) -> T:
@@ -262,12 +308,11 @@ def run_stack(
                 cwd=workdir, env=env, stdout=api_out, stderr=subprocess.STDOUT,
             )
         )
-        processes.append(
-            subprocess.Popen(
-                [sys.executable, "-m", "arq", "muse_orchestrator.workers.queue_worker.WorkerSettings"],
-                cwd=workdir, env=env, stdout=worker_out, stderr=subprocess.STDOUT,
-            )
+        worker_process = subprocess.Popen(
+            [sys.executable, "-m", "arq", "muse_orchestrator.workers.queue_worker.WorkerSettings"],
+            cwd=workdir, env=env, stdout=worker_out, stderr=subprocess.STDOUT,
         )
+        processes.append(worker_process)
         built = stack_factory(
             api_url=f"http://127.0.0.1:{api_port}",
             api=api_client,
@@ -277,6 +322,11 @@ def run_stack(
             api_log=api_log,
             worker_log=worker_log,
             db_path=db_path,
+            worker_process=worker_process,
+            worker_processes=processes,
+            worker_env=env,
+            worker_cwd=workdir,
+            worker_output=worker_out,
         )
 
         def api_ready() -> bool:
