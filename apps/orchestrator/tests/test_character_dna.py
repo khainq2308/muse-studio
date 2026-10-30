@@ -292,3 +292,12 @@ async def test_dna_endpoints_refuse_other_entry_types_and_unknown_codes(harness)
     assert response.status_code == 422 and response.json()["category"] == "not_a_character"
     missing = await client.get(f"/api/v1/projects/{project_id}/story-bible/char_nobody/dna")
     assert missing.status_code == 404
+
+
+def test_the_dna_service_and_the_story_bible_upsert_share_one_size_ceiling() -> None:
+    # The Studio re-saves an entry with its whole mutable_attributes: a profile the DNA service may
+    # write must still pass the upsert.
+    from muse_orchestrator.api.pipeline import MAX_MUTABLE_ATTRIBUTES_CHARS
+    from muse_orchestrator.application.character_dna_service import MAX_ATTRIBUTES_CHARS
+
+    assert MAX_ATTRIBUTES_CHARS == MAX_MUTABLE_ATTRIBUTES_CHARS

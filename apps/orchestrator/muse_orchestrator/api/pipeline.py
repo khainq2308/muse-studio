@@ -56,7 +56,9 @@ JsonValue = TypeAliasType(
 )
 
 MAX_REFERENCE_ASSETS = 32
-MAX_MUTABLE_ATTRIBUTES_CHARS = 32_768
+# A character's DNA v2 profile (spec 3) keeps its references, provenance and change history here, so
+# a fully specified character outgrows 32 768 characters (Conan v3, 2026-10-31).
+MAX_MUTABLE_ATTRIBUTES_CHARS = 131_072
 
 
 def _check_asset_ids(value: list[str] | None) -> list[str] | None:

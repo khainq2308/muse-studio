@@ -71,7 +71,7 @@ export const BIBLE_ENTRY_LIMITS = {
   displayNameMinChars: 1,
   displayNameMaxChars: 255,
   immutableTraitsMaxChars: 8_000,
-  mutableAttributesMaxJsonChars: 32_768,
+  mutableAttributesMaxJsonChars: 131_072,
   mutableStringAttrMaxChars: 512,
   maxReferenceAssets: 32,
   referenceAssetIdMaxChars: 64,

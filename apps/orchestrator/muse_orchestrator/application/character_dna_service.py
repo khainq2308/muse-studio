@@ -36,7 +36,7 @@ from muse_orchestrator.services.character_dna import (
 )
 
 # Same ceiling as the Story Bible upsert (api/pipeline.py MAX_MUTABLE_ATTRIBUTES_CHARS).
-MAX_ATTRIBUTES_CHARS = 32_768
+MAX_ATTRIBUTES_CHARS = 131_072
 
 
 def _now() -> str:
