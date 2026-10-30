@@ -80,6 +80,22 @@ def _look(a: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+def _exact_colours(profile: CharacterDnaV2, a: Mapping[str, Any], outfit_id: str | None) -> list[str]:
+    """The approved colours said once more, strictly: generated sheets drifted to dark brown hair and a
+    lighter blazer (Conan face sheet, 2026-10-31). "black" is spelled out as pure black."""
+    parts = []
+    hair = str(a.get("hair.color") or "").strip()
+    if hair:
+        parts.append(f"hair {hair}" + (" (pure jet black, not dark brown)" if hair.casefold() == "black" else ""))
+    if a.get("face.eyes.color"):
+        parts.append(f"eyes {a['face.eyes.color']}")
+    oid = outfit_id or profile.active_outfit_id
+    for name in ("outerwear", "lower"):
+        if a.get(f"outfits.{oid}.{name}"):
+            parts.append(str(a[f"outfits.{oid}.{name}"]))
+    return [f"Exact colours, never lighter, browner or another hue: {'; '.join(parts)}."] if parts else []
+
+
 def _build(a: Mapping[str, Any]) -> str:
     return _join(
         a.get("physical.body_type"),
@@ -131,6 +147,7 @@ def canonical_candidate_prompt(profile: CharacterDnaV2, display_name: str) -> st
         lines.append(f"Body: {build}.")
     lines += _outfit(profile, a, profile.active_outfit_id)
     lines += _signature_props(profile, a, profile.active_outfit_id)
+    lines += _exact_colours(profile, a, profile.active_outfit_id)
     lines.append(SHEET_RULES)
     return "\n".join(lines)
 
@@ -144,6 +161,11 @@ def face_sheet_prompt(profile: CharacterDnaV2, display_name: str, panels: Sequen
         f"{len(views)} head-and-shoulders views at the same size and height:",
         *[f"{i}. {FACE_PANELS[p]}." for i, p in enumerate(views, 1)],
     ]
+    if views == ["left_three_quarter", "front", "right_three_quarter"] or views == ["left_profile", "front", "right_profile"]:
+        # A symmetric row: each side view turns outward, toward its own edge (the mirrored panel of
+        # 2026-10-31 sat between two views facing the other way).
+        lines.append("The row is symmetric: the left view faces the left edge of the image, the middle view faces "
+                     "the viewer, the right view faces the right edge. No view is a mirror copy of another.")
     expressions = [k for k, v in a.items() if k.startswith("performance.expressions.")][:4]
     if expressions:
         lines.append("Bottom row, front view, the same face with these expressions: "
@@ -156,6 +178,7 @@ def face_sheet_prompt(profile: CharacterDnaV2, display_name: str, panels: Sequen
                   and f"signature_props.{p.id}" in a and p.description]
     if face_props:
         lines.append(f"In every view: {'; '.join(p.description for p in face_props)}.")
+    lines += _exact_colours(profile, a, None)
     lines.append(SHEET_RULES)
     return "\n".join(lines)
 
@@ -176,6 +199,7 @@ def turnaround_prompt(profile: CharacterDnaV2, display_name: str, outfit_id: str
         lines.append(f"Body: {build}.")
     lines += _outfit(profile, a, outfit_id)
     lines += _signature_props(profile, a, outfit_id)
+    lines += _exact_colours(profile, a, outfit_id)
     lines.append(SHEET_RULES)
     return "\n".join(lines)
 

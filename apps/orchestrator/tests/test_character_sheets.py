@@ -36,6 +36,16 @@ def test_face_sheet_names_each_panel_by_side_and_in_screen_terms() -> None:
     assert "large black-rimmed glasses" in text  # a face prop in every view
 
 
+def test_a_symmetric_face_row_and_exact_colours() -> None:
+    text = face_sheet_prompt(_profile(), "Conan", ["left_three_quarter", "front", "right_three_quarter"])
+    assert text.index("1. three-quarter view of the character's LEFT side") < text.index("2. front view") < text.index(
+        "3. three-quarter view of the character's RIGHT side")
+    assert "the left view faces the left edge of the image" in text
+    assert "Exact colours, never lighter, browner or another hue: hair black (pure jet black, not dark brown); eyes blue" in text
+    assert "navy blazer; grey shorts" in turnaround_prompt(_profile(), "Conan", "episode")
+    assert "pure jet black" in canonical_candidate_prompt(_profile(), "Conan")
+
+
 def test_turnaround_and_prop_sheet() -> None:
     text = turnaround_prompt(_profile(), "Conan", "episode")
     assert "4. back view" in text and "Outfit: white shirt, red bow tie, navy blazer, grey shorts" in text
