@@ -40,6 +40,30 @@ class BibleReferenceGenerateIn(ReferenceImageGenerateIn):
     reference_asset_ids: list[str] = Field(default_factory=list, max_length=MAX_REFERENCE_IMAGES)
 
 
+class CharacterSheetGenerateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    connection_id: str = Field(..., min_length=1, max_length=64)
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
+    kind: Literal["canonical", "face_sheet", "turnaround", "prop_sheet"]
+    # turnaround: the outfit (default the active one); prop_sheet: the signature prop.
+    outfit_id: str | None = Field(default=None, pattern=r"^[a-z0-9_]+$", max_length=64)
+    prop_id: str | None = Field(default=None, pattern=r"^[a-z0-9_]+$", max_length=64)
+    # face_sheet: the views, named by the anatomical side (D46); default all five.
+    panels: list[Literal["front", "left_three_quarter", "right_three_quarter", "left_profile", "right_profile"]] | None = Field(
+        default=None, min_length=1, max_length=5
+    )
+    # canonical: how many candidate designs (spec 6.5: three); one for every other kind.
+    count: int = Field(default=1, ge=1, le=3)
+
+
+class SheetSpecOut(BaseModel):
+    kind: Literal["canonical", "face_sheet", "turnaround", "prop_sheet"]
+    outfit_id: str | None = None
+    prop_id: str | None = None
+    panels: list[str] | None = None
+
+
 class FirstFrameBatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -102,6 +126,8 @@ class ReferenceImageJobOut(BaseModel):
     # (full_reference, group_reference, text_only); docs/CHARACTER_DNA_SPEC.md 6.4, 6.6. Null on
     # Story Bible reference jobs and on jobs staged before migration 0018.
     reference_selection: ReferenceSelectionOut | None = None
+    # The typed character sheet the job draws (its result becomes a candidate reference); null otherwise.
+    sheet: SheetSpecOut | None = None
     external_task_id: str | None
     result_asset_id: str | None
     error_message: str | None
@@ -137,6 +163,7 @@ def _serialize(job: Any, stale: set[str] | frozenset[str] = frozenset()) -> Refe
         prompt=job.prompt,
         reference_asset_ids=list(job.reference_asset_ids or []),
         reference_selection=_selection_out(getattr(job, "reference_selection", None)),
+        sheet=SheetSpecOut.model_validate(job.sheet) if isinstance(getattr(job, "sheet", None), dict) else None,
         external_task_id=job.external_task_id,
         result_asset_id=job.result_asset_id,
         error_message=job.error_message_redacted,
@@ -175,6 +202,33 @@ async def generate_bible_reference_image(
     )
     await schedule_reference_image_job(request, job.id)
     return _serialize(job)
+
+
+@router.post(
+    "/story-bible/{code_name}/sheets",
+    response_model=list[ReferenceImageJobOut],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def generate_character_sheets(
+    project_id: str,
+    code_name: str,
+    payload: CharacterSheetGenerateIn,
+    request: Request,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> list[ReferenceImageJobOut]:
+    """Draw typed references of a DNA version-2 character (docs/CHARACTER_DNA_SPEC.md 6.2, 6.5): up to
+    three canonical candidates, a face sheet, an outfit's turnaround or a signature prop's sheet, from
+    approved values only and against the approved canonical image. Each result joins the profile's
+    references as a candidate for the operator to approve or reject. Spends one image generation per job.
+    """
+    jobs = await service.create_sheet_jobs(
+        project_id, code_name, kind=payload.kind, connection_id=payload.connection_id, model_id=payload.model_id,
+        outfit_id=payload.outfit_id, prop_id=payload.prop_id, panels=payload.panels, count=payload.count,
+    )
+    for job in jobs:
+        await schedule_reference_image_job(request, job.id)
+    return [_serialize(job) for job in jobs]
 
 
 @router.post(

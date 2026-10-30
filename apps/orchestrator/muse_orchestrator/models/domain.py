@@ -690,6 +690,9 @@ class ReferenceImageJob(Base):
     # Which images were sent and why: slot classes, reasons, cast coverage (docs/CHARACTER_DNA_SPEC.md
     # 6.4, 6.6; migration 0018). NULL before 0018 and for Story Bible reference jobs.
     reference_selection: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # A typed character sheet this job draws: {"kind", "outfit_id", "prop_id", "panels"}
+    # (docs/CHARACTER_DNA_SPEC.md 6.2; migration 0019); the result becomes a candidate reference.
+    sheet: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     state: Mapped[str] = mapped_column(String(16), default="queued", index=True)
     external_task_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     result_asset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)

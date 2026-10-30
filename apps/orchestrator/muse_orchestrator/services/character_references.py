@@ -268,3 +268,39 @@ def migrating(attributes: Mapping[str, Any] | None) -> bool:
     """The entry's references were imported: new images join ``references[]``, not the id list."""
     profile = stored_profile(attributes)
     return profile is not None and bool(profile.references)
+
+
+
+# --- sheet check (9.5) ---------------------------------------------------------------------------
+
+def record_check(
+    profile: CharacterDnaV2, asset_id: str, *, description: Mapping[str, str] | None,
+    disagreements: Sequence[Mapping[str, str]], model_id: str, now: str, error: str | None = None,
+) -> CharacterDnaV2:
+    """Store the sheet check's description and advisory disagreements on the reference (unconfirmed)."""
+    data = profile.model_dump(mode="json")
+    item = _find(data, asset_id)
+    if description is not None:
+        item["description"] = dict(description)
+    item["check"] = {"checked_at": now, "model_id": model_id, "disagreements": [dict(d) for d in disagreements][:20],
+                     **({"error": error[:300]} if error else {})}
+    return _validated(data)
+
+
+def confirm_conflict(profile: CharacterDnaV2, asset_id: str, path: str, *, now: str) -> CharacterDnaV2:
+    """The operator confirms a disagreement of the sheet check on an approved field: the field goes to
+    ``conflict`` until an edit resolves it (spec 9.5; the check alone never does this, D21)."""
+    data = profile.model_dump(mode="json")
+    item = _find(data, asset_id)
+    listed = {d.get("path") for d in (item.get("check") or {}).get("disagreements", []) if d.get("against") == "approved"}
+    if path not in listed:
+        raise DnaEditError(f"the check of '{asset_id}' lists no disagreement on '{path}'")
+    record = data["provenance"].get(path)
+    if record is None or record["status"] != "approved":
+        raise DnaEditError(f"'{path}' is not an approved field")
+    record["status"] = "conflict"
+    record["note"] = f"contradicted by {asset_id} (confirmed by the operator)"
+    data["history"].append({"path": path, "before": None, "after": None, "status": "conflict",
+                            "source_id": record.get("source_id"), "at": now})
+    data["history"] = data["history"][-50:]
+    return _validated(data)

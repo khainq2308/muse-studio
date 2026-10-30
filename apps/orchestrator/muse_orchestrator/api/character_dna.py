@@ -85,6 +85,13 @@ class DnaReferenceClassifyIn(BaseModel):
     panels: list[Literal["front", "left_three_quarter", "right_three_quarter", "left_profile", "right_profile"]] | None = None
 
 
+class DnaConflictIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # An approved field the reference's sheet check found contradicted (spec 9.5).
+    path: Annotated[str, Field(min_length=1, max_length=200)]
+
+
 class DnaApproveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -197,3 +204,17 @@ async def reject_character_reference(
     actor: str = Depends(verify_single_admin),
 ) -> dict[str, Any]:
     return _out(code_name, await service.reject_reference(project_id, code_name, asset_id))
+
+
+@router.post("/references/{asset_id}/conflicts", response_model=CharacterDnaOut)
+async def confirm_character_reference_conflict(
+    project_id: str,
+    code_name: str,
+    asset_id: str,
+    payload: DnaConflictIn,
+    service: CharacterDnaService = Depends(get_character_dna_service),
+    actor: str = Depends(verify_single_admin),
+) -> dict[str, Any]:
+    """Confirm a disagreement the sheet check reported (advisory until confirmed, D21): the approved
+    field becomes ``conflict`` and leaves prompts until an edit resolves it."""
+    return _out(code_name, await service.confirm_conflict(project_id, code_name, asset_id, payload.path))

@@ -14,9 +14,11 @@ from typing import Any
 from muse_orchestrator.application.services import ApplicationError
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models.domain import StoryBibleEntry
+from muse_orchestrator.services.sheet_check import proposed_from_description
 from muse_orchestrator.services.character_references import (
     approve_reference,
     classify,
+    confirm_conflict,
     derived_reference_ids,
     import_legacy,
     reference_mode,
@@ -158,8 +160,25 @@ class CharacterDnaService:
         ))
 
     async def approve_reference(self, project_id: str, code_name: str, asset_id: str) -> CharacterDnaV2:
+        """Approve a candidate. An approved canonical image proposes the visual fields its blind
+        description found (source ``canonical``, spec 6.5): stronger sources keep their value and get
+        the canonical one as an alternative; the operator approves the rest before any sheet."""
+        def edit(profile: CharacterDnaV2, sha: Any) -> CharacterDnaV2:
+            profile = approve_reference(profile, asset_id, sha_of=sha, now=_now())
+            item = next(r for r in profile.references if r.asset_id == asset_id)
+            changes = proposed_from_description(profile, item.description or {}) if item.kind == "canonical" else []
+            if changes:
+                source = {"type": "canonical", "asset_id": asset_id, "captured_at": _now(),
+                          "captured_from": "blind description of the canonical image by the sheet check"}
+                profile = refresh(apply_changes(profile, changes, source=source, now=_now()), sha)
+            return profile
+
+        return await self._references_edit(project_id, code_name, edit)
+
+    async def confirm_conflict(self, project_id: str, code_name: str, asset_id: str, path: str) -> CharacterDnaV2:
+        """The operator confirms a sheet check disagreement: the approved field goes to ``conflict``."""
         return await self._references_edit(
-            project_id, code_name, lambda profile, sha: approve_reference(profile, asset_id, sha_of=sha, now=_now())
+            project_id, code_name, lambda profile, _sha: confirm_conflict(profile, asset_id, path, now=_now())
         )
 
     async def reject_reference(self, project_id: str, code_name: str, asset_id: str) -> CharacterDnaV2:

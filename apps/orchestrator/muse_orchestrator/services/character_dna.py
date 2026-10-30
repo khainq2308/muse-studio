@@ -273,6 +273,10 @@ class Reference(_Strict):
     fingerprint: Annotated[str, Field(max_length=80)] | None = None
     created_at: Annotated[str, Field(max_length=40)]
     approved_at: Annotated[str, Field(max_length=40)] | None = None
+    # Blind description of the image by the vision model (sheet check stage A, spec 6.5, 9.5).
+    description: dict[Annotated[str, Field(max_length=40)], Annotated[str, Field(max_length=300)]] | None = None
+    # The sheet check's advisory result: {checked_at, model_id, disagreements[], error?} (D21: unconfirmed).
+    check: dict[str, Any] | None = None
 
     @model_validator(mode="after")
     def _fields_of_kind(self) -> "Reference":
