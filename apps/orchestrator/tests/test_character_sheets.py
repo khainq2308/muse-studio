@@ -21,7 +21,8 @@ def test_prompts_use_approved_values_only() -> None:
     assert "black" not in canonical_candidate_prompt(proposed, "Conan")  # nothing approved yet
     approved = _profile()
     text = canonical_candidate_prompt(approved, "Conan")
-    assert "Hair: black, short, spiky" in text and "navy blazer" in text and "exactly 4 heads tall" in text
+    assert "Hair: black, short, spiky, spiky fringe." in text and "navy blazer" in text and "exactly 4 heads tall" in text
+    assert "large, round blue eyes" in text
     assert "silver wristwatch on the left wrist (the character's own left)" in text
     assert "analytical" not in text  # personality never enters an image prompt
 

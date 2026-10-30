@@ -38,13 +38,24 @@ SHEET_RULES = (
 
 
 def _join(*values: Any) -> str:
-    out = []
+    """Non-empty values joined, each said once (style and texture are often the same word)."""
+    out: list[str] = []
     for value in values:
         if isinstance(value, list):
             value = ", ".join(str(v) for v in value if str(v).strip())
-        if value not in (None, "") and str(value).strip():
-            out.append(str(value).strip())
+        text = str(value).strip() if value not in (None, "") else ""
+        if text and text.casefold() not in {o.casefold() for o in out}:
+            out.append(text)
     return ", ".join(out)
+
+
+def _eyes(a: Mapping[str, Any]) -> str:
+    """Eye shape and colour, without repeating a colour or "eyes" the shape already says."""
+    shape, color = str(a.get("face.eyes.shape") or "").strip(), str(a.get("face.eyes.color") or "").strip()
+    if shape and "eye" in shape.casefold():
+        return shape if not color or color.casefold() in shape.casefold() else f"{shape}, {color} eyes"
+    eyes = " ".join(p for p in (shape, color) if p)
+    return f"{eyes} eyes" if eyes else ""
 
 
 def _name(profile: CharacterDnaV2, a: Mapping[str, Any], fallback: str) -> str:
@@ -52,9 +63,8 @@ def _name(profile: CharacterDnaV2, a: Mapping[str, Any], fallback: str) -> str:
 
 
 def _look(a: Mapping[str, Any]) -> list[str]:
-    eyes = " ".join(p for p in (a.get("face.eyes.shape", ""), a.get("face.eyes.color", "")) if p)
     lines = []
-    face = _join(a.get("face.signature"), f"{eyes} eyes" if eyes else None, a.get("face.brows"), a.get("face.nose"),
+    face = _join(a.get("face.signature"), _eyes(a), a.get("face.brows"), a.get("face.nose"),
                  a.get("face.mouth"), a.get("face.jaw_chin"), a.get("face.marks"))
     if face:
         lines.append(f"Face: {face}.")
