@@ -1,0 +1,291 @@
+{
+ "labeller": "operator (human)",
+ "prefilled_from": "consensus of model QC, AI-A and AI-B where all three agreed",
+ "labelled_at": "2026-10-30T11:51:24.881Z",
+ "labels": {
+  "sht_be501977": {
+   "UNEXPECTED_PERSON": false,
+   "RAN_HAIR": "pass",
+   "RAN_TUFT": "pass",
+   "RAN_HOODIE": "pass",
+   "RAN_EYES": "uncertain",
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "fail",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail",
+   "CONAN_CHILD_SCALE": "pass"
+  },
+  "sht_5172ef03": {
+   "UNEXPECTED_PERSON": false,
+   "RAN_HAIR": "pass",
+   "RAN_TUFT": "pass",
+   "RAN_HOODIE": "pass",
+   "RAN_EYES": "pass",
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "fail",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "not_visible",
+   "CONAN_CHILD_SCALE": "not_visible"
+  },
+  "sht_cd9dcc00": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "pass",
+   "YUKA_HAIR": "pass",
+   "YUKA_CARDIGAN": "pass",
+   "YUKA_EYES": "pass",
+   "YUKA_HEIGHT": "pass",
+   "RAN_HAIR": "pass",
+   "RAN_TUFT": "pass",
+   "RAN_HOODIE": "pass",
+   "RAN_EYES": "pass",
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "not_visible",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail",
+   "CONAN_CHILD_SCALE": "pass"
+  },
+  "sht_430f4be8": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "not_visible"
+  },
+  "sht_0b30784b": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "not_visible"
+  },
+  "sht_d007b39a": {
+   "UNEXPECTED_PERSON": false,
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "not_visible",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "not_visible",
+   "CONAN_CHILD_SCALE": "not_visible"
+  },
+  "sht_d62ce866": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "pass",
+   "RAN_HAIR": "pass",
+   "RAN_TUFT": "pass",
+   "RAN_HOODIE": "pass",
+   "RAN_EYES": "pass",
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "fail",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail",
+   "CONAN_CHILD_SCALE": "pass"
+  },
+  "sht_4331cb6a": {
+   "UNEXPECTED_PERSON": false,
+   "YUKA_HAIR": "pass",
+   "YUKA_CARDIGAN": "pass",
+   "YUKA_EYES": "pass",
+   "YUKA_HEIGHT": "not_applicable"
+  },
+  "sht_3f4a6672": {
+   "UNEXPECTED_PERSON": false,
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "pass",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail",
+   "CONAN_CHILD_SCALE": "pass"
+  },
+  "sht_b833fbea": {
+   "UNEXPECTED_PERSON": false,
+   "YUKA_HAIR": "pass",
+   "YUKA_CARDIGAN": "pass",
+   "YUKA_EYES": "pass",
+   "YUKA_HEIGHT": "not_applicable"
+  },
+  "sht_65e7d6da": {
+   "UNEXPECTED_PERSON": false,
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "pass",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail",
+   "CONAN_CHILD_SCALE": "pass"
+  },
+  "sht_e92a5d07": {
+   "UNEXPECTED_PERSON": false,
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "pass",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail",
+   "CONAN_CHILD_SCALE": "pass"
+  },
+  "sht_5d7eb63a": {
+   "UNEXPECTED_PERSON": false,
+   "RAN_HAIR": "pass",
+   "RAN_TUFT": "pass",
+   "RAN_HOODIE": "pass",
+   "RAN_EYES": "pass"
+  },
+  "sht_fa432553": {
+   "UNEXPECTED_PERSON": false,
+   "YUKA_HAIR": "pass",
+   "YUKA_CARDIGAN": "pass",
+   "YUKA_EYES": "pass",
+   "YUKA_HEIGHT": "not_applicable"
+  },
+  "sht_76f1b1ad": {
+   "UNEXPECTED_PERSON": false,
+   "RAN_HAIR": "pass",
+   "RAN_TUFT": "pass",
+   "RAN_HOODIE": "pass",
+   "RAN_EYES": "pass",
+   "YUKA_HAIR": "pass",
+   "YUKA_CARDIGAN": "pass",
+   "YUKA_EYES": "pass",
+   "YUKA_HEIGHT": "pass"
+  },
+  "sht_e0ee4eef": {
+   "UNEXPECTED_PERSON": false,
+   "YUKA_HAIR": "pass",
+   "YUKA_CARDIGAN": "pass",
+   "YUKA_EYES": "pass",
+   "YUKA_HEIGHT": "not_applicable"
+  },
+  "sht_37c4ae05": {
+   "UNEXPECTED_PERSON": false,
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "pass",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail",
+   "CONAN_CHILD_SCALE": "pass"
+  },
+  "sht_1d1fc3f5": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "not_visible"
+  },
+  "sht_d347b413": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "uncertain",
+   "KENJI_BUILD": "not_visible"
+  },
+  "sht_c3937327": {
+   "UNEXPECTED_PERSON": false,
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "fail",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "not_visible",
+   "CONAN_CHILD_SCALE": "not_visible"
+  },
+  "sht_ca5db93a": {
+   "UNEXPECTED_PERSON": false,
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "fail",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "not_visible",
+   "CONAN_CHILD_SCALE": "not_visible"
+  },
+  "sht_0ec485e6": {
+   "UNEXPECTED_PERSON": false,
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "pass",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail",
+   "CONAN_CHILD_SCALE": "pass"
+  },
+  "sht_1c5de4ff": {
+   "UNEXPECTED_PERSON": false,
+   "RAN_HAIR": "pass",
+   "RAN_TUFT": "pass",
+   "RAN_HOODIE": "pass",
+   "RAN_EYES": "uncertain",
+   "YUKA_HAIR": "pass",
+   "YUKA_CARDIGAN": "pass",
+   "YUKA_EYES": "uncertain",
+   "YUKA_HEIGHT": "pass",
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "pass"
+  },
+  "sht_506aacc1": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "pass"
+  },
+  "sht_9fd128c3": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "not_visible"
+  },
+  "sht_49a6b78d": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "not_visible"
+  },
+  "sht_7bca97a8": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "pass"
+  },
+  "sht_d272b780": {
+   "UNEXPECTED_PERSON": false,
+   "KENJI_HAIR": "pass",
+   "KENJI_OUTFIT": "pass",
+   "KENJI_FACE": "pass",
+   "KENJI_BUILD": "not_visible"
+  },
+  "sht_a0c1d878": {
+   "UNEXPECTED_PERSON": false,
+   "RAN_HAIR": "uncertain",
+   "RAN_TUFT": "pass",
+   "RAN_HOODIE": "pass",
+   "RAN_EYES": "pass"
+  },
+  "sht_58cad7c1": {
+   "UNEXPECTED_PERSON": false,
+   "CONAN_GLASSES": "pass",
+   "CONAN_WATCH_LEFT": "pass",
+   "CONAN_HAIR_COLOR": "fail",
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail",
+   "CONAN_CHILD_SCALE": "not_visible"
+  }
+ },
+ "relabelled": {
+  "rules": [
+   "CONAN_OUTFIT_TOP",
+   "CONAN_SHORTS"
+  ],
+  "rule": "navy and grey are required",
+  "file": "relabel.json"
+ }
+}

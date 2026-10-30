@@ -1,0 +1,58 @@
+{
+ "labeller": "operator (human)",
+ "rule": "navy and grey are required",
+ "labels": {
+  "sht_be501977": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail"
+  },
+  "sht_5172ef03": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "not_visible"
+  },
+  "sht_cd9dcc00": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail"
+  },
+  "sht_d007b39a": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "not_visible"
+  },
+  "sht_d62ce866": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail"
+  },
+  "sht_3f4a6672": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail"
+  },
+  "sht_65e7d6da": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail"
+  },
+  "sht_e92a5d07": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail"
+  },
+  "sht_37c4ae05": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail"
+  },
+  "sht_c3937327": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "not_visible"
+  },
+  "sht_ca5db93a": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "not_visible"
+  },
+  "sht_0ec485e6": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail"
+  },
+  "sht_58cad7c1": {
+   "CONAN_OUTFIT_TOP": "fail",
+   "CONAN_SHORTS": "fail"
+  }
+ }
+}

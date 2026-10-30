@@ -1,0 +1,46 @@
+{
+  "char_conan_edogawa": [
+    {"rule_id": "CONAN_GLASSES", "category": "signature_prop", "severity": "critical", "visible_when": ["face"],
+     "expected": "large round black-rimmed glasses on his face", "forbidden": ["no glasses", "glasses of another shape or colour"]},
+    {"rule_id": "CONAN_WATCH_LEFT", "category": "signature_prop", "severity": "critical", "visible_when": ["left_wrist", "right_wrist"],
+     "expected": "a silver wristwatch on his LEFT wrist (the character's own left)", "forbidden": ["watch on the right wrist", "no watch while the left wrist is visible"]},
+    {"rule_id": "CONAN_HAIR_COLOR", "category": "hair", "severity": "major", "visible_when": ["hair_front", "hair_back"],
+     "expected": "black hair (project design)", "forbidden": ["brown hair", "any hair colour other than black"]},
+    {"rule_id": "CONAN_OUTFIT_TOP", "category": "outfit", "severity": "major", "visible_when": ["upper_body"],
+     "expected": "navy blazer over a white shirt with a red bow tie", "forbidden": ["no bow tie", "a blazer of another colour than navy"]},
+    {"rule_id": "CONAN_SHORTS", "category": "outfit", "severity": "minor", "visible_when": ["lower_body"],
+     "expected": "grey shorts", "forbidden": ["long trousers", "shorts of another colour than grey"]},
+    {"rule_id": "CONAN_CHILD_SCALE", "category": "proportion", "severity": "critical", "visible_when": ["full_body"],
+     "expected": "a small 7-year-old child about 4 heads tall; beside an adult, the top of his head is at about the adult's waist", "forbidden": ["teenage or adult proportions", "as tall as an adult's chest or shoulders"]}
+  ],
+  "char_ran_mori": [
+    {"rule_id": "RAN_HAIR", "category": "hair", "severity": "critical", "visible_when": ["hair_front", "hair_back"],
+     "expected": "long straight dark-brown hair reaching her lower back", "forbidden": ["short hair", "a hair colour other than dark brown"]},
+    {"rule_id": "RAN_TUFT", "category": "hair", "severity": "major", "visible_when": ["hair_front"],
+     "expected": "one pointed horn-like tuft of hair rising from her bangs", "forbidden": ["no pointed tuft"]},
+    {"rule_id": "RAN_HOODIE", "category": "outfit", "severity": "major", "visible_when": ["upper_body"],
+     "expected": "a pastel pink hoodie (this episode's outfit)", "forbidden": ["a top of another colour or kind"]},
+    {"rule_id": "RAN_EYES", "category": "identity", "severity": "minor", "visible_when": ["face"],
+     "expected": "large bluish-purple eyes", "forbidden": ["brown eyes"]}
+  ],
+  "char_yuka_kobayashi": [
+    {"rule_id": "YUKA_HAIR", "category": "hair", "severity": "critical", "visible_when": ["hair_front", "hair_back"],
+     "expected": "chestnut-brown chin-length bob with straight bangs", "forbidden": ["long hair", "a ponytail", "a hair colour other than chestnut brown"]},
+    {"rule_id": "YUKA_CARDIGAN", "category": "outfit", "severity": "major", "visible_when": ["upper_body"],
+     "expected": "a moss-green knit cardigan worn open over a beige knit dress", "forbidden": ["a jacket or coat", "a cardigan of another colour"]},
+    {"rule_id": "YUKA_EYES", "category": "identity", "severity": "minor", "visible_when": ["face"],
+     "expected": "large light-brown eyes", "forbidden": ["blue eyes"]},
+    {"rule_id": "YUKA_HEIGHT", "category": "proportion", "severity": "minor", "visible_when": ["full_body"],
+     "expected": "petite: when Ran is in frame at the same depth, Yuka is shorter (the top of her head at Ran's eye level)", "forbidden": ["taller than Ran at the same depth"]}
+  ],
+  "char_kenji_yamada": [
+    {"rule_id": "KENJI_HAIR", "category": "hair", "severity": "critical", "visible_when": ["hair_front", "hair_back"],
+     "expected": "short, neatly combed grey hair parted on the side", "forbidden": ["black or brown hair", "long hair"]},
+    {"rule_id": "KENJI_OUTFIT", "category": "outfit", "severity": "major", "visible_when": ["upper_body"],
+     "expected": "a black butler vest over a white shirt with a black tie", "forbidden": ["no vest", "a suit jacket instead of a vest"]},
+    {"rule_id": "KENJI_FACE", "category": "identity", "severity": "major", "visible_when": ["face"],
+     "expected": "a long narrow face of a man in his late fifties, thin eyebrows", "forbidden": ["a young face", "a round face"]},
+    {"rule_id": "KENJI_BUILD", "category": "proportion", "severity": "minor", "visible_when": ["full_body"],
+     "expected": "tall and slim, slightly stooped", "forbidden": ["short or heavy build"]}
+  ]
+}
