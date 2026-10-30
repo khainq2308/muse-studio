@@ -1120,6 +1120,13 @@ class StudioRepository:
     async def get_asset(self, asset_id: str) -> Asset | None:
         return await self.session.get(Asset, asset_id)
 
+    async def find_project_asset_by_sha256(self, project_id: str, sha256: str) -> Asset | None:
+        """An asset of the project whose file has this content hash, if any."""
+        result = await self.session.execute(
+            select(Asset).where(Asset.project_id == project_id, Asset.sha256 == sha256).limit(1)
+        )
+        return result.scalar_one_or_none()
+
     async def list_project_assets(
         self, project_id: str, asset_type: str | None, limit: int, offset: int
     ) -> list[Asset]:

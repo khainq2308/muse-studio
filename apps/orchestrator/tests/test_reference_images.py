@@ -4,8 +4,12 @@ from __future__ import annotations
 import asyncio
 import json
 import hashlib
+import io
+import itertools
 import os
 import tempfile
+
+from PIL import Image
 from types import SimpleNamespace
 from typing import Any
 
@@ -28,6 +32,7 @@ from muse_orchestrator.models.domain import (  # noqa: E402
     Asset,
     Base,
     ProviderConnection,
+    ReferenceImageJob,
     ShotRecord,
     ShotTakeRecord,
     StoryBibleEntry,
@@ -68,6 +73,16 @@ class _Pool:
         return object()
 
 
+_RENDERS = itertools.count(1)
+
+
+def _png(seed: int) -> bytes:
+    """A distinct 1x1 PNG per seed."""
+    buf = io.BytesIO()
+    Image.new("RGB", (1, 1), (seed % 256, (seed // 256) % 256, 7)).save(buf, "PNG")
+    return buf.getvalue()
+
+
 class FakeImageProvider:
     """Scripted image provider: ``dispatches`` and ``polls`` are consumed in order."""
 
@@ -77,6 +92,7 @@ class FakeImageProvider:
         self.requests: list[Any] = []
         self.cancelled: list[str] = []
         self.downloads: list[str] = []
+        self.repeat: bytes | None = None
 
     async def generate_image(self, request: Any) -> ProviderTask:
         self.requests.append(request)
@@ -98,10 +114,12 @@ class FakeImageProvider:
         self.downloads.append(result_ref)
         os.makedirs(dest_dir, exist_ok=True)
         path = os.path.join(dest_dir, f"ref_{len(self.downloads)}_{os.urandom(4).hex()}.png")
+        # Every render is a different image, unless the test makes the provider repeat one.
+        data = self.repeat or _png(next(_RENDERS))
         with open(path, "wb") as stream:
-            stream.write(PNG)
-        return StoredMedia(local_path=path, mime_type="image/png", size_bytes=len(PNG),
-                           sha256=hashlib.sha256(PNG).hexdigest())
+            stream.write(data)
+        return StoredMedia(local_path=path, mime_type="image/png", size_bytes=len(data),
+                           sha256=hashlib.sha256(data).hexdigest())
 
 
 DONE = {"status": "succeeded", "result_media_url": "http://127.0.0.1:9/v1/media/img.png"}
@@ -1123,3 +1141,24 @@ def test_a_lost_qc_check_can_be_queued_again() -> None:
     # Queued an hour ago and never picked up: the worker job was lost, a new check may start.
     assert qc_in_progress({**queued, "queued_at": (now - timedelta(hours=1)).isoformat()}, now) is False
     assert qc_in_progress({"state": "done"}, now) is False
+
+
+
+async def test_an_image_already_in_the_project_is_refused_as_a_duplicate(env) -> None:
+    """muse.ai attached an earlier file from its workspace instead of rendering (2026-10-30)."""
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    shot = (await _shots(client, pid))[0]
+    url = f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image"
+    first = (await client.post(url, json={"connection_id": cid})).json()["id"]
+    repeated = FakeImageProvider([DONE])
+    repeated.repeat = _png(9_999)
+    assert await _run(maker, first, repeated) == "succeeded"
+    second = (await client.post(url, json={"connection_id": cid})).json()["id"]
+    same_again = FakeImageProvider([DONE])
+    same_again.repeat = _png(9_999)
+    assert await _run(maker, second, same_again) == "failed"
+    async with maker() as session:
+        job = await session.get(ReferenceImageJob, second)
+        assert "duplicate_result" in (job.error_message_redacted or "") and job.result_asset_id is None
+        assert (await session.execute(select(func.count(Asset.id)).where(Asset.sha256 == hashlib.sha256(_png(9_999)).hexdigest()))).scalar_one() == 1

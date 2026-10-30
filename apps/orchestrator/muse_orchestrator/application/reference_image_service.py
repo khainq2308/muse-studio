@@ -618,6 +618,16 @@ class ReferenceImageService:
             await verify_downloaded_artifact(stored.local_path, "image", connection.provider_type, stored.mime_type)
             if job.target_kind == TARGET_SHOT_FIRST_FRAME:
                 stored = await self._crop_to_aspect(stored, job.aspect_ratio)
+            # muse.ai sometimes attaches an earlier file from its workspace instead of a new render
+            # (2026-10-30: the "head turned right" frame came back as the "turned left" one after its
+            # own render failed). The same bytes are never a new image.
+            duplicate = await self.repository.find_project_asset_by_sha256(job.project_id, stored.sha256)
+            if duplicate is not None:
+                raise ProviderFailure(
+                    ErrorCategory.DUPLICATE_RESULT,
+                    f"muse.ai returned an image already stored as {duplicate.id}; no new image was generated.",
+                    retryable=False,
+                )
             rel_path = media_rel_path(stored.local_path, settings.media_root)
         except (ProviderFailure, AssetStorageError):
             if stored is not None:
