@@ -22,12 +22,15 @@ from typing import Any
 from PIL import Image
 
 from muse_media.boundary_frames import extract_frames_at
+from muse_media.probe import MediaProcessingError
 from muse_orchestrator.application.frame_qc_service import DEFAULT_QC_MODEL, FrameQcService
 from muse_orchestrator.application.script_normalization_service import _chat_provider
 from muse_orchestrator.application.services import ApplicationError
-from muse_orchestrator.core.config import settings
+from muse_orchestrator.core.config import SecretRedactor, settings
+from muse_orchestrator.core.security import vault
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models.domain import ShotRecord
+from muse_orchestrator.providers.base import ProviderFailure
 from muse_orchestrator.services import rule_check
 from muse_orchestrator.services.asset_storage import LocalAssetStorage
 from muse_orchestrator.services.clip_sampling import DEFAULT_CAP, beat_at, drift, parse_beats, sample_plan
@@ -75,6 +78,8 @@ class ClipCheckService:
             raise ApplicationError(404, "Video của take không tồn tại.")
         session = self.repository.session
         shot = await session.get(ShotRecord, take.shot_id)
+        if shot is None:
+            raise ApplicationError(404, "Shot của take không tồn tại.")
         entries = {e.code_name: e for e in await self.repository.list_story_bible_entries(project_id)}
         _previous, master_frame = await scene_neighbours(self.repository, shot)
         _continuity, direction = await scene_carried(self.repository, shot)
@@ -85,9 +90,12 @@ class ClipCheckService:
         )
         location = qc_location(shot, entries, master_frame)
         selection = check_selection(context, shot, entries, master_frame, set_checked=location is not None)
-        people = self.frames.identity_people(shot, context, entries, profiles, selection, opening=False)
-        plan = rule_check.plan(people, shot.composition or "", shot.action or "")
-        if plan is None:
+        # Frame 0 shows the props as the shot starts; later samples, as they are during the shot.
+        plans = {opening: rule_check.plan(
+            self.frames.identity_people(shot, context, entries, profiles, selection, opening=opening),
+            shot.composition or "", shot.action or "") for opening in (True, False)}
+        plan = plans[False]
+        if plan is None or plans[True] is None:
             return {"take_id": take_id, "shot_id": shot.id, "skipped": "no character in reach has applicable approved rules"}
 
         beats = parse_beats(shot.action or "")
@@ -99,23 +107,41 @@ class ClipCheckService:
         provider = self.provider_factory(connection)
         model = model_id or DEFAULT_QC_MODEL
         results: list[dict[str, Any]] = []
+        stopped = ""
         with tempfile.TemporaryDirectory(prefix="clip-check-") as workdir:
-            frames = await asyncio.to_thread(self.extractor, path, workdir, [s.time for s in sampling.samples])
+            try:
+                frames = await asyncio.to_thread(self.extractor, path, workdir, [s.time for s in sampling.samples])
+            except MediaProcessingError as exc:
+                raise ApplicationError(422, f"Không trích được khung từ video: {exc}", category="clip_frames_failed",
+                                       retryable=False) from exc
             for sample, frame in zip(sampling.samples, frames):
-                moment = self._at(plan, shot, context, beats, sample.time)
+                moment = self._at(plans[sample.time <= 0], shot, context, beats, sample.time)
                 try:
-                    identity = await self.frames.identity(provider, moment, _data_uri(frame.path), model, None, sample.time)
+                    uri = await asyncio.to_thread(_data_uri, frame.path)
+                    identity = await self.frames.identity(provider, moment, uri, model, None, sample.time)
                 except ValueError as exc:
                     # One unreadable answer fails this sample, not the take.
                     identity = {"error": f"identity check: {exc}"[:300], "rules": [], "review": True}
+                except ProviderFailure as exc:
+                    # The provider is down: keep the samples already judged and stop.
+                    stopped = f"[{exc.category.value}] {exc.message}"[:300]
+                    break
                 results.append({"time": sample.time, "reason": sample.reason, "frame_index": frame.frame_index,
                                 "beat": sample.beat.label() if sample.beat else None, **identity})
         rules = [r for item in results for r in item["rules"]]
-        return {
+        out = {
             "take_id": take_id, "shot_id": shot.id, "model_id": model, **sampling.record(), "results": results,
             "drift": drift(rules),
-            "review": any(item["review"] for item in results),
+            "review": bool(stopped) or any(item["review"] for item in results),
         }
+        if stopped:
+            # Samples not judged: the check is partial whatever the sampling said.
+            out.update(coverage="partial", stopped=SecretRedactor.redact_text(stopped, self._secrets(connection)))
+        return out
+
+    @staticmethod
+    def _secrets(connection: Any) -> list[str]:
+        return [vault.decrypt(connection.encrypted_api_key) or ""]
 
     @staticmethod
     def _at(plan: rule_check.Plan, shot: Any, context: Any, beats: list[Any], time: float) -> rule_check.Plan:

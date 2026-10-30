@@ -207,11 +207,14 @@ class FrameQcService:
         provider = self.provider_factory(connection)
         secrets = [vault.decrypt(connection.encrypted_api_key) or ""]
         codes = [code for code, _entry, _ref in cast]
+        # No identity image sent: the check cannot say the character matches one (spec 13.2).
+        without_reference = {c for c in codes if selection.coverage.get(c, {}).get("reference")
+                             not in ("full_reference", "group_reference")}
         messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
         try:
             reply = await self._chat(provider, messages, str(qc["model_id"]))
             try:
-                verdict = parse_verdict(reply, codes, expected, checklist, shot)
+                verdict = parse_verdict(reply, codes, expected, checklist, shot, without_reference)
             except ValueError:
                 # The model sometimes answers in prose; ask once more, in the same conversation.
                 messages += [
@@ -219,24 +222,21 @@ class FrameQcService:
                     {"role": "user", "content": QC_JSON_ONLY_RETRY},
                 ]
                 verdict = parse_verdict(
-                    await self._chat(provider, messages, str(qc["model_id"])), codes, expected, checklist, shot
+                    await self._chat(provider, messages, str(qc["model_id"])), codes, expected, checklist, shot,
+                    without_reference,
                 )
         except ProviderFailure as exc:
             return await self._fail(shot_id, SecretRedactor.redact_text(f"[{exc.category.value}] {exc.message}", secrets))
         except ValueError as exc:
             return await self._fail(shot_id, str(exc))
-        for character in verdict["characters"]:
-            # Without an identity image the check cannot say the character matches one (spec 13.2).
-            coverage = selection.coverage.get(character["code"], {}).get("reference")
-            if character["matches_reference"] and coverage not in ("full_reference", "group_reference"):
-                character["matches_reference"] = None
         people = self.identity_people(shot, context, entries, profiles, selection)
         plan = rule_check.plan(people, shot.composition or "", shot.action or "")
         if plan is not None:
             try:
                 identity = await self.identity(provider, plan, images[0], str(qc["model_id"]), shot.first_frame_asset_id)
             except ProviderFailure as exc:
-                return await self._fail(shot_id, SecretRedactor.redact_text(f"[{exc.category.value}] {exc.message}", secrets))
+                # Advisory: the first part of the check stands; the frame goes to review.
+                identity = {"error": SecretRedactor.redact_text(f"identity check: [{exc.category.value}] {exc.message}", secrets)[:300]}
             except ValueError as exc:
                 identity = {"error": f"identity check: {exc}"[:300]}
             verdict = apply_identity(verdict, identity)
@@ -290,16 +290,16 @@ class FrameQcService:
             messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
             reply = await self._chat(provider, messages, model_id)
             try:
-                descriptions.append(rule_check.parse_description(reply))
+                descriptions.append(rule_check.parse_description(reply, plan.people))
             except ValueError:
                 messages += [{"role": "assistant", "content": reply}, {"role": "user", "content": QC_JSON_ONLY_RETRY}]
-                descriptions.append(rule_check.parse_description(await self._chat(provider, messages, model_id)))
+                descriptions.append(rule_check.parse_description(await self._chat(provider, messages, model_id), plan.people))
         pairs = rule_check.text_pairs(plan, descriptions)
-        mismatched: set[tuple[str, str, str]] = set()
+        compared: dict[tuple[str, str, str], str] = {}
         if pairs:
             reply = await self._chat(provider, [{"role": "user", "content": rule_check.text_compare_prompt(pairs)}], model_id)
-            mismatched = rule_check.parse_text_compare(reply, pairs)
-        result = rule_check.judge(plan, descriptions, mismatched, frame_asset_id=frame_asset_id, model_id=model_id,
+            compared = rule_check.parse_text_compare(reply, pairs)
+        result = rule_check.judge(plan, descriptions, compared, frame_asset_id=frame_asset_id, model_id=model_id,
                                   timestamp_s=timestamp_s)
         return {**result.record(), "descriptions": len(descriptions), "text_pairs": len(pairs)}
 

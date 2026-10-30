@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from muse_orchestrator.services.screen_direction import FACINGS, parse_direction, subject_key_for
@@ -225,8 +225,12 @@ def parse_verdict(
     expected: Mapping[str, tuple[str | None, str | None]] | None = None,
     checklist: Sequence[Mapping[str, str]] | None = None,
     shot: Any | None = None,
+    without_reference: Collection[str] = (),
 ) -> dict[str, Any]:
     """Normalise the model's JSON; a reply without usable JSON raises ValueError.
+
+    ``without_reference``: cast members no identity image was sent for (``text_only``); the check
+    cannot say they match or not (spec 13.2), so their ``matches_reference`` is null and ignored.
 
     ``pass`` is kept only when every listed character is reported present and matching and the
     framing, continuity and direction checks hold: the model's word alone is not trusted. The
@@ -258,7 +262,7 @@ def parse_verdict(
         characters.append({
             "code": code,
             "present": _bool(item.get("present")),
-            "matches_reference": _bool(item.get("matches_reference")),
+            "matches_reference": None if code in without_reference else _bool(item.get("matches_reference")),
             "screen_side": side if side in SCREEN_SIDES else "absent",
             "facing": facing if facing in QC_FACINGS else "unknown",
             "notes": _clean(item.get("notes"))[:500],
@@ -322,11 +326,11 @@ def parse_verdict(
         if want_facing and c["facing"] != "unknown" and c["facing"] != want_facing:
             direction_ok = False
             issues.append(f"{c['code']} faces {c['facing']}; the screen direction says {want_facing}.")
-    all_good = all(c["present"] and c["matches_reference"] for c in characters)
+    all_good = all(c["present"] and c["matches_reference"] is not False for c in characters)
     for c in characters:
         if not c["present"]:
             issues.append(f"{c['code']} is missing from the frame.")
-        elif not c["matches_reference"]:
+        elif c["matches_reference"] is False:
             issues.append(f"{c['code']} does not match the reference sheet.")
     # Without a checklist the model's own verdict must also say pass (version 1 checks).
     said_pass = checklist is not None or str(data.get("verdict") or "").strip().lower() == "pass"
@@ -351,7 +355,8 @@ def parse_verdict(
 def apply_identity(verdict: dict[str, Any], identity: Mapping[str, Any]) -> dict[str, Any]:
     """The verdict with the identity group (spec 9.4): a critical or major fail, a critical
     ``uncertain`` (listed apart as "needs a look"), a missing cast member or an unexpected person
-    sends the frame to review; a minor fail is a warning. A failed identity check is review too."""
+    sends the frame to review; a minor fail is a warning. An identity check that did not finish (an
+    unreadable answer, the provider failing) is review too; the rest of the check is kept."""
     out = {**verdict, "identity": dict(identity)}
     if identity.get("error"):
         out["verdict"] = "review"

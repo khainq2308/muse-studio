@@ -88,6 +88,12 @@ class CharacterDnaService:
             )
         # A new dict, so the JSON column registers the change.
         entry.mutable_attributes = attributes
+        # An approval can make the character ready (or not), which changes its prompts: recompile in
+        # the same transaction, as a Story Bible edit does.
+        from muse_orchestrator.application.pipeline_service import PipelineService
+
+        await self.repository.session.flush()
+        await PipelineService(self.repository).recompile_project_shots(entry.project_id, commit=False)
         await self.repository.commit_pipeline_changes()
 
     async def get(self, project_id: str, code_name: str) -> tuple[StoryBibleEntry, CharacterDnaV2 | None]:
@@ -201,16 +207,16 @@ class CharacterDnaService:
 
     async def propose_rules(self, project_id: str, code_name: str) -> CharacterDnaV2:
         """Proposed rules for the approved critical paths, signature props and outfit fields."""
-        return await self._rules_edit(project_id, code_name, lambda p: add_proposed_rules(p, code_name))
+        return await self._rules_edit(project_id, code_name, lambda p: add_proposed_rules(p, code_name, now=_now()))
 
     async def put_rules(self, project_id: str, code_name: str, rules: list[dict[str, Any]]) -> CharacterDnaV2:
-        return await self._rules_edit(project_id, code_name, lambda p: put_rules(p, rules))
+        return await self._rules_edit(project_id, code_name, lambda p: put_rules(p, rules, now=_now()))
 
     async def approve_rules(self, project_id: str, code_name: str, rule_ids: list[str]) -> CharacterDnaV2:
-        return await self._rules_edit(project_id, code_name, lambda p: approve_rules(p, rule_ids))
+        return await self._rules_edit(project_id, code_name, lambda p: approve_rules(p, rule_ids, now=_now()))
 
     async def delete_rules(self, project_id: str, code_name: str, rule_ids: list[str]) -> CharacterDnaV2:
-        return await self._rules_edit(project_id, code_name, lambda p: delete_rules(p, rule_ids))
+        return await self._rules_edit(project_id, code_name, lambda p: delete_rules(p, rule_ids, now=_now()))
 
     @staticmethod
     def reference_mode(profile: CharacterDnaV2) -> str:

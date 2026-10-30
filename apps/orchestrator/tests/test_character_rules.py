@@ -31,8 +31,8 @@ def _ready_but_rules() -> dna.CharacterDnaV2:
 
 
 def _with_rules(profile: dna.CharacterDnaV2 | None = None) -> dna.CharacterDnaV2:
-    p = cr.add_proposed_rules(profile or _ready_but_rules(), CONAN)
-    return cr.approve_rules(p, [r.rule_id for r in p.rules])
+    p = cr.add_proposed_rules(profile or _ready_but_rules(), CONAN, now=NOW)
+    return cr.approve_rules(p, [r.rule_id for r in p.rules], now=NOW)
 
 
 def _rule(profile: dna.CharacterDnaV2, rule_id: str) -> dna.Rule:
@@ -95,16 +95,16 @@ def test_proposals_use_approved_values_only_and_skip_existing_rules() -> None:
     unapproved = dna.CharacterDnaV2.model_validate(_spec_example())
     assert "face.signature" not in dna.approved_values(unapproved)
     assert "CONAN_FACE" not in {r.rule_id for r in cr.proposed_rules(unapproved, CONAN)}
-    once = cr.add_proposed_rules(_ready_but_rules(), CONAN)
+    once = cr.add_proposed_rules(_ready_but_rules(), CONAN, now=NOW)
     assert cr.proposed_rules(once, CONAN) == []
 
 
 def test_readiness_needs_approved_rules_for_critical_paths_and_signature_props() -> None:
-    proposed = cr.add_proposed_rules(_ready_but_rules(), CONAN)
+    proposed = cr.add_proposed_rules(_ready_but_rules(), CONAN, now=NOW)
     assert "an approved rule for hair.color" in dna.readiness(proposed)
     assert "an approved rule for the signature prop 'watch'" in dna.readiness(proposed)
     assert dna.readiness(_with_rules()) == []
-    without_watch = cr.delete_rules(_with_rules(), ["CONAN_WATCH"])
+    without_watch = cr.delete_rules(_with_rules(), ["CONAN_WATCH"], now=NOW)
     assert dna.readiness(without_watch) == ["an approved rule for the signature prop 'watch'"]
 
 
@@ -116,14 +116,14 @@ def test_an_edited_value_sends_the_rules_citing_it_back_to_proposed() -> None:
 
 
 def test_operator_rules_are_approved_and_unknown_ids_are_refused() -> None:
-    profile = cr.add_proposed_rules(_ready_but_rules(), CONAN)
+    profile = cr.add_proposed_rules(_ready_but_rules(), CONAN, now=NOW)
     edited = _rule(profile, "CONAN_HAIR_COLOR").model_dump(mode="json")
     edited["severity"] = "critical"
-    profile = cr.put_rules(profile, [edited])
+    profile = cr.put_rules(profile, [edited], now=NOW)
     assert _rule(profile, "CONAN_HAIR_COLOR").status == "approved"
     assert _rule(profile, "CONAN_HAIR_COLOR").severity == "critical"
     with pytest.raises(dna.DnaEditError, match="unknown rule"):
-        cr.approve_rules(profile, ["CONAN_TAIL"])
+        cr.approve_rules(profile, ["CONAN_TAIL"], now=NOW)
 
 
 # --- vocabulary (stage B of the QC reliability pilot) ----------------------------------------------
@@ -142,6 +142,11 @@ def test_operator_rules_are_approved_and_unknown_ids_are_refused() -> None:
         # The bow tie is left out of the description (seen from the side): no contradiction.
         ("white shirt, red bow tie", "white collared shirt", "uncertain"),
         ("white shirt, red bow tie", "white shirt with a green tie", "fail"),
+        # Punctuation does not hide a word.
+        ("black", "dark brown, short", "fail"),
+        ("black", "black with dark brown.", "fail"),
+        # "navy blue" is one colour.
+        ("navy blue blazer", "navy blazer", "pass"),
     ],
 )
 def test_vocabulary_decides_colours_by_word(value: str, seen: str, status: str) -> None:
@@ -249,7 +254,7 @@ def test_the_character_block_carries_the_rule_lines() -> None:
 
 
 def test_lint_warns_about_a_v2_character_that_is_not_ready_and_a_state_a_rule_forbids() -> None:
-    not_ready = cr.add_proposed_rules(_ready_but_rules(), CONAN)
+    not_ready = cr.add_proposed_rules(_ready_but_rules(), CONAN, now=NOW)
     context, _ = _context(not_ready, ready=False)
     assert [i.code for i in context.issues] == ["CHARACTER_NOT_READY"]
     profile = _with_rules()
@@ -295,3 +300,64 @@ async def test_rules_are_proposed_approved_written_and_deleted_through_the_api(h
     assert deleted.json()["readiness"] == ["an approved rule for the signature prop 'watch'"]
     unknown = await client.post(f"{base}/rules/approve", json={"rule_ids": ["CONAN_TAIL"]})
     assert unknown.status_code == 422
+
+
+async def test_making_a_character_ready_recompiles_its_shots(harness) -> None:  # noqa: F811
+    client, session_factory = harness
+    project_id = await _project(client)
+    base = f"/api/v1/projects/{project_id}/story-bible/{CONAN}/dna"
+    assert (await client.post(f"{base}/upgrade", json={"dry_run": False})).status_code == 200
+    async with session_factory() as session:
+        entry = (await session.execute(select(StoryBibleEntry).where(
+            StoryBibleEntry.project_id == project_id, StoryBibleEntry.code_name == CONAN))).scalar_one()
+        entry.mutable_attributes = {**entry.mutable_attributes, "dna": _ready_but_rules().model_dump(mode="json")}
+        await session.commit()
+
+    async def conan_prompts() -> list[str]:
+        shots = (await client.get(f"/api/v1/projects/{project_id}/shots")).json()
+        return [s["prompt_final"] for s in shots if CONAN in s["subject_codes"]]
+
+    proposed = (await client.post(f"{base}/rules/propose")).json()["profile"]["rules"]
+    assert not any("Avoid: brown hair" in p for p in await conan_prompts())
+    await client.post(f"{base}/rules/approve", json={"rule_ids": [r["rule_id"] for r in proposed]})
+    # Ready now: the shots were recompiled with the DNA block and its rule lines, without another edit.
+    assert any("Avoid: brown hair" in p for p in await conan_prompts())
+
+
+def test_rule_edits_enter_the_history_and_bump_the_profile_version() -> None:
+    proposed = cr.add_proposed_rules(_ready_but_rules(), CONAN, now=NOW)
+    approved = cr.approve_rules(proposed, ["CONAN_WATCH"], now="2026-10-31T01:00:00Z")
+    assert approved.versions.profile == proposed.versions.profile + 1
+    last = approved.history[-1]
+    assert (last.path, last.before, last.after, last.status) == ("rules.CONAN_WATCH", "proposed", "approved", "approved")
+    gone = cr.delete_rules(approved, ["CONAN_WATCH"], now=NOW).history[-1]
+    assert (gone.path, gone.after, gone.status) == ("rules.CONAN_WATCH", None, "missing")
+    # Approving an approved rule changes nothing.
+    assert cr.approve_rules(approved, ["CONAN_WATCH"], now=NOW).versions.profile == approved.versions.profile
+
+
+# --- review findings (2026-10-31) --------------------------------------------------------------------
+
+def test_only_colour_paths_get_a_vocabulary() -> None:
+    profile = dna.apply_changes(_ready_but_rules(), [{"path": "hair.style", "value": "short black spiky hair"}],
+                                source=None, now=NOW)
+    rules = {r.rule_id: r for r in cr.proposed_rules(profile, CONAN)}
+    assert rules["CONAN_HAIR_STYLE"].expected.accept == [] and rules["CONAN_HAIR_STYLE"].expected.reject == []
+
+
+def test_a_hand_off_with_an_unknown_hand_expects_either_hand_and_looks_at_the_hands() -> None:
+    watch = _rule(_with_rules(), "CONAN_WATCH")
+    moved = cr.apply_rule(watch, cr.RuleScope(outfit_id="episode", props={"watch": cr.PropPlace("state", "hand", "unknown")}))
+    assert isinstance(moved, cr.Applied)
+    assert (moved.expected.body_part, moved.expected.side) == ("hand", "none")
+    assert moved.regions == ("left_hand", "right_hand")
+    right = cr.apply_rule(watch, cr.RuleScope(outfit_id="episode", props={"watch": cr.PropPlace("state", "hand", "right")}))
+    assert right.regions == ("right_hand",)
+
+
+def test_conditions_match_whole_words() -> None:
+    data = _rule(_with_rules(), "CONAN_HAIR_COLOR").model_dump(mode="json")
+    data["applies_when"]["conditions"] = [{"type": "weather", "equals": "rain"}]
+    rule = dna.Rule.model_validate(data)
+    assert isinstance(cr.apply_rule(rule, cr.RuleScope(outfit_id="episode", weather="heavy rain at night")), cr.Applied)
+    assert isinstance(cr.apply_rule(rule, cr.RuleScope(outfit_id="episode", weather="rocky terrain")), str)

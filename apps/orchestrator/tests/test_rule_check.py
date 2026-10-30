@@ -39,7 +39,10 @@ SEEN = {"name": "Conan Edogawa", "present": True,
 def _judge(people, *descriptions: list[dict[str, Any]], mismatched=frozenset(), composition: str = "") -> rc.IdentityResult:
     plan = rc.plan(people, composition, "")
     assert plan is not None
-    return rc.judge(plan, list(descriptions), set(mismatched), frame_asset_id="ast_f", model_id="muse-chat")
+    # The text comparison answers every pair: a match unless listed in ``mismatched``.
+    compared = {(p["call"], p["code"], p["rule_id"]): "fail" if (p["call"], p["code"], p["rule_id"]) in mismatched else "pass"
+                for p in rc.text_pairs(plan, list(descriptions))}
+    return rc.judge(plan, list(descriptions), compared, frame_asset_id="ast_f", model_id="muse-chat")
 
 
 def _status(result: rc.IdentityResult, rule_id: str) -> dict[str, Any]:
@@ -51,7 +54,11 @@ def _status(result: rc.IdentityResult, rule_id: str) -> dict[str, Any]:
 def test_the_description_prompt_names_people_by_age_and_sex_and_never_a_checked_value() -> None:
     prompt = rc.describe_prompt([_conan()], allow_extras=False)
     assert "Conan Edogawa: male, looks about 7 years old" in prompt
-    assert "hair_color" in prompt and "outer_layer" in prompt and "watch (wristwatch)" in prompt
+    assert "hair_color" in prompt and "outer_layer" in prompt and "object_2 (wristwatch)" in prompt
+    # Prop ids never reach the prompt; the reply's neutral keys come back as ids.
+    assert "watch (" not in prompt.replace("wristwatch (", "")
+    reply = json.dumps({"people": [{**SEEN, "props": {"object_1": "face", "object_2": "left wrist"}}]})
+    assert rc.parse_description(reply, [_conan()])[0]["props"] == {"glasses": "face", "watch": "left wrist"}
     for value in ("black", "navy", "grey", "silver", "spiky", "blue", "large round"):
         assert value not in prompt.split("Answer ONLY")[0].replace("blueprint", ""), value
 
@@ -121,9 +128,9 @@ def test_shapes_go_to_the_text_comparison() -> None:
     face = next(p for p in pairs if p["rule_id"] == "CONAN_FACE")
     assert face["seen"] == "round child face" and face["expected"]
     reply = json.dumps({"results": [{"n": i + 1, "match": p["rule_id"] != "CONAN_FACE", "why": "x"} for i, p in enumerate(pairs)]})
-    mismatched = rc.parse_text_compare(reply, pairs)
-    assert mismatched == {("0", CONAN, "CONAN_FACE")}
-    result = rc.judge(plan, [[SEEN], [SEEN]], mismatched, frame_asset_id="ast_f", model_id="m")
+    compared = rc.parse_text_compare(reply, pairs)
+    assert compared == {("0", CONAN, "CONAN_FACE"): "fail", ("0", CONAN, "CONAN_HAIR_STYLE"): "pass"}
+    result = rc.judge(plan, [[SEEN], [SEEN]], compared, frame_asset_id="ast_f", model_id="m")
     assert _status(result, "CONAN_FACE")["status"] == "fail" and _status(result, "CONAN_HAIR_STYLE")["status"] == "pass"
 
 
@@ -268,3 +275,88 @@ def test_the_frame_comparison_does_not_fail_an_omission() -> None:
     assert "does not mention is NOT a mismatch" in prompt
     from muse_orchestrator.services.sheet_check import compare_prompt
     assert "NOT a mismatch" not in compare_prompt([{"expected": "a", "seen": "b"}])
+
+
+# --- review findings (2026-10-31) --------------------------------------------------------------------
+
+def test_an_unanswered_or_malformed_comparison_is_uncertain_never_a_pass() -> None:
+    plan = rc.plan([_conan()], "", "")
+    pairs = rc.text_pairs(plan, [[SEEN], [SEEN]])
+    for reply in ('{"results": []}', '{"results": [{"n": 1, "match": "false"}, {"n": 2, "match": "true"}]}'):
+        compared = rc.parse_text_compare(reply, pairs)
+        assert compared == {}
+        result = rc.judge(plan, [[SEEN], [SEEN]], compared, frame_asset_id="ast_f", model_id="m")
+        assert _status(result, "CONAN_FACE")["status"] == "uncertain"
+
+
+def test_names_match_a_whole_name_or_a_word_only_one_listed_name_has() -> None:
+    kogoro = rc.Person(code="char_kogoro_mori", name="Kogoro Mori", who="Kogoro Mori", in_cast=True, profile=None)
+    ran = rc.Person(code=RAN, name="Ran Mori", who="Ran Mori", in_cast=True, profile=None)
+    found, rest = rc.match_people([{"name": "Ran"}, {"name": "Mori"}, {"name": "Kogoro Mori (detective)"},
+                                   {"name": "Ran Mori"}], [kogoro, ran])
+    assert found == {RAN: {"name": "Ran"}, "char_kogoro_mori": {"name": "Kogoro Mori (detective)"}}
+    # "Mori" names both: no match; the second description of Ran is dropped, not a stranger.
+    assert rest == [{"name": "Mori"}]
+    gin = rc.Person(code="char_gin", name="Gin", who="Gin", in_cast=True, profile=None)
+    assert rc.match_people([{"name": "imagine"}], [gin])[0] == {}
+
+
+def test_a_pov_cast_member_does_not_hide_a_stranger() -> None:
+    stranger = {"name": "unknown", "present": True, "regions_seen": ["full_body"]}
+    result = _judge([_conan(), _ran(True, planned_in_frame=False)], [SEEN, stranger], [SEEN])
+    assert [u["code"] for u in result.unexpected] == ["UNEXPECTED_PERSON_PRESENT"]
+
+
+def test_the_scale_is_compared_without_the_age_stage_a_was_told() -> None:
+    conan = _conan()
+    applied = next(a for a in conan.rules if isinstance(a, cr.Applied) and a.rule.rule_id == "CONAN_SCALE")
+    assert rc.expected_text(conan.profile, applied) == "about 4 heads tall"
+
+
+def test_a_character_without_an_identity_image_neither_matches_nor_fails_the_reference() -> None:
+    from muse_orchestrator.services.frame_qc import parse_verdict
+
+    reply = json.dumps({"characters": [{"code": "char_a", "present": True, "matches_reference": False,
+                                        "screen_side": "left"}], "checks": [], "issues": []})
+    plain = parse_verdict(reply, ["char_a"], checklist=[])
+    assert plain["verdict"] == "review" and plain["characters"][0]["matches_reference"] is False
+    text_only = parse_verdict(reply, ["char_a"], checklist=[], without_reference={"char_a"})
+    assert text_only["verdict"] == "pass" and text_only["characters"][0]["matches_reference"] is None
+
+
+class FailingChat(FakeChat):
+    """Answers the scripted replies, then fails like a gateway that went away."""
+
+    async def chat_completion(self, messages, model, *, timeout=None):  # noqa: ANN001
+        if not self.replies:
+            from muse_orchestrator.providers.base import ErrorCategory, ProviderFailure
+            raise ProviderFailure(ErrorCategory.UPSTREAM_5XX, "gateway gone", 502, True)
+        return await super().chat_completion(messages, model, timeout=timeout)
+
+
+async def test_a_provider_failure_in_the_identity_group_keeps_the_rest_of_the_check(env) -> None:  # noqa: F811
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    shot = await _shot_with_frame(client, maker, pid, cid)
+    await install_ready_conan(client, maker, pid, cid)
+    await client.post(f"/api/v1/projects/{pid}/first-frame-qc", json={"connection_id": cid, "shot_ids": [shot["id"]]})
+    main = json.dumps({"characters": [{"code": c, "present": True, "matches_reference": True,
+                                       "screen_side": "left" if "yuka" in c else "right"} for c in shot["subject_codes"]],
+                       "checks": [{"n": n, "ok": True, "seen": "as described"} for n in range(1, 25)], "issues": []})
+    chat = FailingChat([main])
+    async with maker() as session:
+        service = FrameQcService(StudioRepository(session), provider_factory=lambda _c: chat, sleep=_no_sleep)
+        assert await service.run_batch(pid, [shot["id"]]) == {shot["id"]: "done"}
+    qc = next(s for s in await _shots(client, pid) if s["id"] == shot["id"])["first_frame_qc"]
+    assert qc["state"] == "done" and qc["verdict"] == "review" and qc["characters"]
+    assert "gateway gone" in qc["identity"]["error"]
+
+
+async def _no_sleep(_seconds: float) -> None:
+    return None
+
+
+def test_a_prop_noun_drops_colours_and_details() -> None:
+    assert rc._bare_noun("silver wristwatch") == "wristwatch"
+    assert rc._bare_noun("watch with a red strap") == "watch"
+    assert rc._bare_noun("large black-rimmed glasses") == "glasses"

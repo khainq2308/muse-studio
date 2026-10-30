@@ -43,7 +43,7 @@ from muse_orchestrator.services.character_rules import (
     expand_regions,
     vocabulary_status,
 )
-from muse_orchestrator.services.sheet_check import compare_prompt, parse_comparison
+from muse_orchestrator.services.sheet_check import compare_prompt
 
 STATUSES = ("not_applicable", "not_visible", "uncertain", "pass", "fail")
 # Categories whose measured accuracy met the stage targets of 13.4; until then every fail is
@@ -65,7 +65,7 @@ ATTRIBUTES: dict[str, str] = {
     "footwear": "shoes and socks with colours",
 }
 _UNSEEN = ("not_visible", "not visible", "unseen", "hidden", "n/a", "out of frame", "cannot see")
-_EXTRAS = re.compile(r"\b(?:crowd|passers?[- ]?by|passersby|bystanders?|extras|onlookers|people)\b|đám đông|người qua đường", re.I)
+_EXTRAS = re.compile(r"\b(?:crowd|passers?[- ]?by|passersby|bystanders?|extras|onlookers)\b|đám đông|người qua đường", re.I)
 _JSON = re.compile(r"\{.*\}", re.DOTALL)
 
 
@@ -149,17 +149,24 @@ def _props(people: Sequence[Person]) -> list[tuple[str, str]]:
 
 
 def _bare_noun(description: str) -> str:
-    """The object without its colours and materials ("silver wristwatch" -> "wristwatch"): stage A
-    must not be told the value it describes."""
-    words = description.split()
+    """The object without its colours, materials and details ("silver wristwatch" -> "wristwatch",
+    "watch with a red strap" -> "watch"): stage A must not be told the value it describes."""
+    head = re.split(r"\s+(?:with|on|in|that|which)\s+|[,;(]", description.strip(), maxsplit=1)[0]
+    words = head.split()
     return words[-1] if words else description
+
+
+def prop_keys(people: Sequence[Person]) -> dict[str, tuple[str, str]]:
+    """``{neutral key: (prop id, noun)}``: stage A sees ``object_1``, never an id such as
+    ``left_watch`` that could say what is checked."""
+    return {f"object_{n}": (pid, noun) for n, (pid, noun) in enumerate(_props(people), 1)}
 
 
 def describe_prompt(people: Sequence[Person], allow_extras: bool) -> str:
     cast = [p for p in people if p.in_cast]
     others = [p for p in people if not p.in_cast]
     keys = _keys(people)
-    props = _props(people)
+    props = [(key, noun) for key, (_pid, noun) in prop_keys(people).items()]
     fields = "; ".join(f"{k}: {ATTRIBUTES[k]}" for k in keys)
     lines = [
         "Look at this anime frame. List EVERY person you can see in it, one entry each, including a person "
@@ -192,8 +199,10 @@ def describe_prompt(people: Sequence[Person], allow_extras: bool) -> str:
     return "\n".join(lines)
 
 
-def parse_description(reply: str) -> list[dict[str, Any]]:
-    """The people of a stage-A reply; raises ValueError when there is no usable JSON."""
+def parse_description(reply: str, people: Sequence[Person] = ()) -> list[dict[str, Any]]:
+    """The people of a stage-A reply, their props keyed by prop id again; raises ValueError when
+    there is no usable JSON."""
+    ids = {key: pid for key, (pid, _noun) in prop_keys(people).items()}
     match = _JSON.search(reply or "")
     if match is None:
         raise ValueError("no JSON object in the description")
@@ -212,7 +221,8 @@ def parse_description(reply: str) -> list[dict[str, Any]]:
             "present": item.get("present", True),
             "regions_seen": [r for r in (regions if isinstance(regions, list) else []) if r in RULE_REGIONS],
             **{k: " ".join(str(item.get(k)).split())[:200] for k in ATTRIBUTES if item.get(k) is not None},
-            "props": {str(k): " ".join(str(v).split())[:120] for k, v in (props.items() if isinstance(props, Mapping) else [])},
+            "props": {ids.get(str(k), str(k)): " ".join(str(v).split())[:120]
+                      for k, v in (props.items() if isinstance(props, Mapping) else [])},
         })
     return out
 
@@ -226,22 +236,31 @@ def _present(value: Any) -> str:
 
 
 def match_people(described: Sequence[Mapping[str, Any]], people: Sequence[Person]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """``({code: description}, unmatched descriptions)``: a description matches the person whose name
-    (or first name) it gives."""
-    def same(person: Person, name: str) -> bool:
-        full = person.name.casefold()
-        first = full.split()[0] if full.split() else full
-        return bool(name) and (full in name or (len(name) > 2 and name in full) or name.split()[0] == first)
+    """``({code: description}, unmatched descriptions)``. A description matches the person whose full
+    name it gives, else the one person whose name has a word it gives that no other listed name has
+    ("Ran" for Ran Mori, never "Mori" while Kogoro Mori is listed too). A second description of a
+    person already matched is dropped, not taken for a stranger."""
+    owners: dict[str, set[str]] = {}
+    for person in people:
+        for word in person.name.casefold().split():
+            owners.setdefault(word, set()).add(person.code)
+    by_code = {p.code: p for p in people}
+
+    def find(name: str) -> Person | None:
+        full = [p for p in people if re.search(rf"(?<!\w){re.escape(p.name.casefold())}(?!\w)", name)]
+        if len(full) == 1:
+            return full[0]
+        codes = {c for w in name.split() if len(owners.get(w, ())) == 1 for c in owners[w]}
+        return by_code[codes.pop()] if len(codes) == 1 else None
 
     found: dict[str, dict[str, Any]] = {}
     rest: list[dict[str, Any]] = []
     for item in described:
-        name = str(item.get("name") or "").casefold().strip()
-        person = next((p for p in people if same(p, name)), None)
-        if person is not None and person.code not in found:
-            found[person.code] = dict(item)
-        else:
+        person = find(" ".join(str(item.get("name") or "").casefold().split()))
+        if person is None:
             rest.append(dict(item))
+        elif person.code not in found:
+            found[person.code] = dict(item)
     return found, rest
 
 
@@ -307,7 +326,7 @@ def _decide(applied: Applied, desc: Mapping[str, Any] | None) -> _Call | None:
         return _Call("uncertain", "")
     seen_regions = expand_regions(desc.get("regions_seen") or [])
     # A full body seen shows the body regions; a rule that needs the full body needs it seen.
-    if not seen_regions & set(applied.rule.visible_when):
+    if not seen_regions & set(applied.regions):
         return _Call("not_visible", "")
     expected = applied.expected
     if isinstance(expected, (PropAt, PropAbsent)):
@@ -327,10 +346,9 @@ def expected_text(profile: CharacterDnaV2, applied: Applied) -> str:
     a = approved_values(profile)
     path = applied.expected.path
     if path == "physical.head_to_body":
-        parts = [f"about {a[path]:g} heads tall" if isinstance(a.get(path), (int, float)) else "",
-                 str(a.get("physical.body_type") or ""),
-                 f"looks about {a['identity.visual_age']} years old" if a.get("identity.visual_age") is not None else ""]
-        return ", ".join(p for p in parts if p)
+        # Only the proportion: stage A is told the apparent age to tell people apart, so the age and
+        # the body type (which says it) would be compared with what the prompt itself said.
+        return f"about {a[path]:g} heads tall" if isinstance(a.get(path), (int, float)) else ""
     return str(a.get(path) or "")
 
 
@@ -379,19 +397,33 @@ def text_compare_prompt(pairs: Sequence[Mapping[str, str]]) -> str:
     return compare_prompt(list(pairs), omissions_match=True)
 
 
-def parse_text_compare(reply: str, pairs: Sequence[Mapping[str, str]]) -> set[tuple[str, str, str]]:
-    """``{(call, code, rule id)}`` of the pairs that do not match."""
-    return {(d["call"], d["code"], d["rule_id"]) for d in parse_comparison(reply, list(pairs))}
+def parse_text_compare(reply: str, pairs: Sequence[Mapping[str, str]]) -> dict[tuple[str, str, str], str]:
+    """``{(call, code, rule id): "pass" | "fail"}`` of the pairs the reply answers with a boolean. A
+    pair it leaves out (a cut reply, ``"match": "false"`` as text) is not in the result: its rule is
+    ``uncertain``, never a pass. Raises ValueError when there is no usable JSON."""
+    match = _JSON.search(reply or "")
+    if match is None:
+        raise ValueError("no JSON object in the comparison")
+    results = json.loads(match.group(0)).get("results")
+    if not isinstance(results, list):
+        raise ValueError("the comparison has no results")
+    out: dict[tuple[str, str, str], str] = {}
+    for item in results:
+        n = item.get("n") if isinstance(item, Mapping) else None
+        if isinstance(n, int) and 1 <= n <= len(pairs) and isinstance(item.get("match"), bool):
+            pair = pairs[n - 1]
+            out[(pair["call"], pair["code"], pair["rule_id"])] = "pass" if item["match"] else "fail"
+    return out
 
 
 def _timing_note(person: Person, applied: Applied, status: str) -> str:
-    if status == "not_visible" and set(applied.rule.visible_when) & expand_regions(person.planned):
+    if status == "not_visible" and set(applied.regions) & expand_regions(person.planned):
         return "planned at this moment but not shown: the action may not have happened yet"
     return ""
 
 
 def judge(
-    plan_: Plan, descriptions: Sequence[Sequence[Mapping[str, Any]]], mismatched: set[tuple[str, str, str]],
+    plan_: Plan, descriptions: Sequence[Sequence[Mapping[str, Any]]], compared: Mapping[tuple[str, str, str], str],
     *, frame_asset_id: str | None, model_id: str, timestamp_s: float | None = 0.0,
 ) -> IdentityResult:
     """Rule results, presence and unexpected people of one image (9.2–9.4)."""
@@ -429,8 +461,7 @@ def judge(
                 if decided is None:
                     key = observed_key(item.expected.path) or ""
                     seen = str((desc or {}).get(key, ""))
-                    bad = (str(index), person.code, rule.rule_id) in mismatched
-                    decided = _Call("fail" if bad else "pass", seen)
+                    decided = _Call(compared.get((str(index), person.code, rule.rule_id), "uncertain"), seen)
                 if decided.status == "fail" and not decided.seen.strip():
                     decided = _Call("uncertain", "")
                 calls.append(decided)
@@ -459,7 +490,7 @@ def judge(
     rest = [r for r in matched[0][1] if _present(r.get("present")) == "present"] if matched else []
     # A person the model could not name while a cast member is not clearly seen is most likely that
     # cast member (live pilot 2026-10-31: Daiki "unclear" and one "unknown" person).
-    unresolved = sum(1 for p in result.presence if p["observed"] != "present")
+    unresolved = sum(1 for p in result.presence if p["observed"] != "present" and p["planned"] == "in_frame")
     for item in rest:
         name = str(item.get("name") or "unknown")
         if plan_.allow_extras and name.casefold() in ("extra", "extras", "unknown"):

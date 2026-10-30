@@ -13,7 +13,7 @@ from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models import domain as d
 from muse_orchestrator.services.clip_sampling import Beat, drift, parse_beats, sample_plan
 from tests.test_reference_images import FakeChat, _setup, _shot_with_frame, env  # noqa: F401 - pytest fixture
-from tests.test_rule_check import CONAN, SEEN, install_ready_conan
+from tests.test_rule_check import CONAN, SEEN, FailingChat, _no_sleep, install_ready_conan
 
 NINE = ("0–0.5s Conan waits; 0.5–1s he looks around; 1–1.5s he raises his watch; 1.5–2s he aims; "
         "2–3s he turns to the door; 3–3.5s Ran enters; 3.5–4s she speaks; 4–5s he nods; 5–6s silence")
@@ -117,3 +117,12 @@ async def test_a_take_is_sampled_and_each_sample_judged_by_the_identity_group(en
     assert [(w["timestamp_s"], w["status"]) for w in watch] == [(0.0, "pass"), (2.5, "pass"), (5.0, "fail")]
     assert result["drift"] == [{"character": CONAN, "rule_id": "CONAN_WATCH", "passed_at": 0.0, "failed_at": 5.0}]
     assert result["review"] is True
+
+    # The gateway goes away after the first sample: that sample is kept and the check says partial.
+    failing = FailingChat(replies[:3])
+    async with maker() as session:
+        service = ClipCheckService(StudioRepository(session), provider_factory=lambda _c: failing, extractor=extractor,
+                                   sleep=_no_sleep)
+        stopped = await service.check_take(pid, "tk_clip", connection_id=cid, cap=3)
+    assert [r["time"] for r in stopped["results"]] == [0.0]
+    assert stopped["coverage"] == "partial" and "gateway gone" in stopped["stopped"] and stopped["review"] is True

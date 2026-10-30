@@ -24,6 +24,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from muse_orchestrator.services.character_dna import (
+    MAX_HISTORY,
     AttributeEquals,
     CharacterDnaV2,
     DnaEditError,
@@ -42,6 +43,10 @@ _COLOURS: tuple[tuple[str, str], ...] = tuple(sorted({
     "beige": "beige", "cream": "cream", "dark brown": "brown", "brown": "brown", "chestnut": "brown",
     "blond": "blond", "blonde": "blond", "green": "green", "moss green": "green", "olive": "green",
     "teal": "teal", "navy": "navy", "blue": "blue", "light blue": "blue", "purple": "purple", "violet": "purple",
+    # Compounds read as one colour: "navy blue" is navy, not navy and blue.
+    "navy blue": "navy", "royal blue": "blue", "sky blue": "blue", "dark blue": "blue", "bright blue": "blue",
+    "light grey": "grey", "light gray": "grey", "dark grey": "grey", "dark gray": "grey", "dark green": "green",
+    "pastel pink": "pink", "bright red": "red", "dark red": "red",
 }.items(), key=lambda kv: -len(kv[0])))
 _SYNONYMS = {"grey": ["grey", "gray"], "blond": ["blond", "blonde"], "brown": ["brown", "chestnut"],
              "purple": ["purple", "violet"]}
@@ -54,6 +59,9 @@ CONFUSIONS: dict[str, list[str]] = {
     "brown": ["black", "blond"],
     "blue": ["brown", "green"],
 }
+# Paths whose value is a colour statement: the only ones a vocabulary decides (a style or a face
+# that happens to name a colour is compared as text).
+COLOUR_PATHS = ("hair.color", "face.eyes.color", "physical.skin_tone")
 _OUTFIT_FIELDS = {  # field -> (severity, visible regions)
     "outerwear": ("major", ["upper_body"]), "upper": ("major", ["upper_body"]),
     "lower": ("minor", ["lower_body"]), "footwear": ("minor", ["feet"]),
@@ -75,7 +83,8 @@ def expand_regions(regions: Iterable[str]) -> set[str]:
 # --- vocabulary ---------------------------------------------------------------------------------
 
 def _norm(text: str) -> str:
-    return " ".join(re.sub(r"[-_/]", " ", str(text or "").lower()).split())
+    """Lower case, every character but letters and digits read as a space ("brown," is "brown")."""
+    return " ".join(re.sub(r"[\W_]+", " ", str(text or "").lower()).split())
 
 
 def colour_terms(value: str) -> list[tuple[str, str]]:
@@ -129,7 +138,8 @@ def rule_prefix(profile: CharacterDnaV2, code: str) -> str:
 
 def _attribute_rule(rule_id: str, category: str, severity: str, path: str, value: Any, regions: list[str],
                     outfit_id: str | None = None, extra_paths: Sequence[str] = ()) -> Rule:
-    accept, reject = vocabulary(value) if isinstance(value, str) else ([], [])
+    colour = path in COLOUR_PATHS or path.startswith("outfits.")
+    accept, reject = vocabulary(value) if colour and isinstance(value, str) else ([], [])
     return Rule.model_validate({
         "rule_id": rule_id, "category": category, "severity": severity,
         "source_paths": [path, *extra_paths], "visible_when": regions,
@@ -192,44 +202,58 @@ def proposed_rules(profile: CharacterDnaV2, code: str) -> list[Rule]:
 
 # --- edits (the operator approves; an operator-written rule is approved, as a typed field is) -----
 
-def _with_rules(profile: CharacterDnaV2, rules: list[dict[str, Any]]) -> CharacterDnaV2:
+def _with_rules(profile: CharacterDnaV2, rules: list[dict[str, Any]], now: str) -> CharacterDnaV2:
+    """The profile with ``rules``: each added, changed or removed rule enters the history (its status
+    only, to keep the profile small) and any change bumps the profile version, since rules reach
+    the prompts."""
     data = profile.model_dump(mode="json")
+    before = {r["rule_id"]: r for r in data["rules"]}
+    after = {r.get("rule_id"): r for r in rules}
+    changed = [i for i in {*before, *after} if before.get(i) != after.get(i)]
+    for rule_id in sorted(changed, key=str):
+        old, new = before.get(rule_id), after.get(rule_id)
+        data["history"].append({"path": f"rules.{rule_id}"[:200], "before": old["status"] if old else None,
+                                "after": new.get("status") if new else None,
+                                "status": (new.get("status") if new else "missing") or "missing", "at": now})
+    data["history"] = data["history"][-MAX_HISTORY:]
     data["rules"] = rules
+    if changed:
+        data["versions"]["profile"] = profile.versions.profile + 1
     try:
         return CharacterDnaV2.model_validate(data)
     except ValidationError as exc:
         raise DnaEditError(str(exc.errors()[0].get("msg", exc))) from exc
 
 
-def add_proposed_rules(profile: CharacterDnaV2, code: str) -> CharacterDnaV2:
+def add_proposed_rules(profile: CharacterDnaV2, code: str, *, now: str) -> CharacterDnaV2:
     rules = [r.model_dump(mode="json") for r in profile.rules]
-    return _with_rules(profile, rules + [r.model_dump(mode="json") for r in proposed_rules(profile, code)])
+    return _with_rules(profile, rules + [r.model_dump(mode="json") for r in proposed_rules(profile, code)], now)
 
 
-def put_rules(profile: CharacterDnaV2, new: Sequence[Mapping[str, Any]]) -> CharacterDnaV2:
+def put_rules(profile: CharacterDnaV2, new: Sequence[Mapping[str, Any]], *, now: str) -> CharacterDnaV2:
     """Add or replace rules by id; written by the operator, so approved."""
     rules = {r.rule_id: r.model_dump(mode="json") for r in profile.rules}
     for item in new:
         rules[str(item.get("rule_id"))] = {**item, "status": "approved"}
-    return _with_rules(profile, list(rules.values()))
+    return _with_rules(profile, list(rules.values()), now)
 
 
-def approve_rules(profile: CharacterDnaV2, rule_ids: Sequence[str]) -> CharacterDnaV2:
-    known = {r.rule_id for r in profile.rules}
-    unknown = [i for i in rule_ids if i not in known]
+def _known(profile: CharacterDnaV2, rule_ids: Sequence[str]) -> None:
+    unknown = [i for i in rule_ids if i not in {r.rule_id for r in profile.rules}]
     if unknown:
         raise DnaEditError(f"unknown rule '{unknown[0]}'")
+
+
+def approve_rules(profile: CharacterDnaV2, rule_ids: Sequence[str], *, now: str) -> CharacterDnaV2:
+    _known(profile, rule_ids)
     wanted = set(rule_ids)
     return _with_rules(profile, [{**r.model_dump(mode="json"), **({"status": "approved"} if r.rule_id in wanted else {})}
-                                 for r in profile.rules])
+                                 for r in profile.rules], now)
 
 
-def delete_rules(profile: CharacterDnaV2, rule_ids: Sequence[str]) -> CharacterDnaV2:
-    known = {r.rule_id for r in profile.rules}
-    unknown = [i for i in rule_ids if i not in known]
-    if unknown:
-        raise DnaEditError(f"unknown rule '{unknown[0]}'")
-    return _with_rules(profile, [r.model_dump(mode="json") for r in profile.rules if r.rule_id not in set(rule_ids)])
+def delete_rules(profile: CharacterDnaV2, rule_ids: Sequence[str], *, now: str) -> CharacterDnaV2:
+    _known(profile, rule_ids)
+    return _with_rules(profile, [r.model_dump(mode="json") for r in profile.rules if r.rule_id not in set(rule_ids)], now)
 
 
 # --- applicability (spec 9.2: not_applicable only from conditions, outfit or shot state) ---------
@@ -262,15 +286,26 @@ class Applied:
     # The prop expectation after the story state moved it (spec 9.1); else the rule's own.
     expected: Any
     forbidden: list[Any]
+    # Where the expectation can be seen: the rule's regions, or the moved prop's.
+    visible_when: tuple[str, ...] = ()
+
+    @property
+    def regions(self) -> tuple[str, ...]:
+        return self.visible_when or tuple(self.rule.visible_when)
+
+
+def _says(text: str, words: str) -> bool:
+    """Whether ``text`` names ``words`` as whole words ("rain" is not in "terrain", "sit" not in "visit")."""
+    return re.search(rf"(?<!\S){re.escape(_norm(words))}(?!\S)", _norm(text)) is not None
 
 
 def _condition_holds(condition: Any, scope: RuleScope) -> bool:
     if condition.type == "weather":
-        return _norm(condition.equals) in _norm(scope.weather)
+        return _says(scope.weather, condition.equals)
     if condition.type == "action":
-        return _norm(condition.keyword) in _norm(scope.action)
-    clauses = [_norm(c) for c in re.split(r"[;\n]", scope.continuity)]
-    return any(_norm(condition.subject) in c and _norm(condition.state) in c for c in clauses)
+        return _says(scope.action, condition.keyword)
+    clauses = re.split(r"[;\n]", scope.continuity)
+    return any(_says(c, condition.subject) and _says(c, condition.state) for c in clauses)
 
 
 def _rule_outfits(rule: Rule) -> list[str] | None:
@@ -300,9 +335,19 @@ def apply_rule(rule: Rule, scope: RuleScope) -> Applied | str:
             place.body_part, place.side) != (expected.body_part, expected.side):
             if place.body_part in ("pocket", "back", "waist"):
                 return "the prop is carried out of sight in this shot"
-            expected = PropAt(type="prop_at", prop_id=expected.prop_id, body_part=place.body_part, side=place.side)
-            forbidden = []
+            # A hand-off may not say which hand: then either side holds it ("none").
+            side = place.side if place.side in ("left", "right", "center", "none") else "none"
+            expected = PropAt(type="prop_at", prop_id=expected.prop_id, body_part=place.body_part, side=side)
+            return Applied(rule, expected, [], tuple(moved_regions(place.body_part, side)))
     return Applied(rule, expected, forbidden)
+
+
+def moved_regions(body_part: str | None, side: str | None) -> list[str]:
+    """The regions that show a prop at ``body_part`` on ``side`` (the character's own sides)."""
+    if body_part in ("wrist", "hand"):
+        sides = [side] if side in ("left", "right") else ["left", "right"]
+        return [f"{s}_{body_part}" for s in sides]
+    return _ANCHOR_REGIONS.get(body_part or "", ["full_body"])
 
 
 # --- prompt lines (spec 8.5) --------------------------------------------------------------------
@@ -357,7 +402,7 @@ def prompt_lines(
     for applied in sorted(rules, key=lambda x: ("critical", "major").index(x.rule.severity)
                           if x.rule.severity in ("critical", "major") else 2):
         rule = applied.rule
-        if rule.status != "approved" or rule.severity == "minor" or not set(rule.visible_when) & regions:
+        if rule.status != "approved" or rule.severity == "minor" or not set(applied.regions) & regions:
             continue
         if rule.prompt_keep:
             keep.append(rule.prompt_keep)
