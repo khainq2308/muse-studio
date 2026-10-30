@@ -22,7 +22,8 @@ QC_FACINGS = (*FACINGS, "unknown")
 # Version 2 checks the frame item by item (a checklist built from the shot's text, the expected
 # shot size and camera angle, the set) instead of asking for one "framing_ok": the one-word
 # judgement passed frames with the wrong size, a missing prop or another set (2026-10-30 dry run).
-QC_VERSION = 2
+# Version 3 adds the identity group of the character rules (step 1D, ``apply_identity``).
+QC_VERSION = 3
 SHOT_SIZE_ORDER = ("extreme_wide", "wide", "medium_wide", "medium", "medium_close_up", "close_up", "extreme_close_up")
 CAMERA_ANGLES = ("eye_level", "low", "high", "overhead", "dutch", "pov")
 _SIZE_TOLERANCE = 1
@@ -345,3 +346,21 @@ def parse_verdict(
         "minor_issues": list(dict.fromkeys(minor_issues)),
         "issues": list(dict.fromkeys(issues)),
     }
+
+
+def apply_identity(verdict: dict[str, Any], identity: Mapping[str, Any]) -> dict[str, Any]:
+    """The verdict with the identity group (spec 9.4): a critical or major fail, a critical
+    ``uncertain`` (listed apart as "needs a look"), a missing cast member or an unexpected person
+    sends the frame to review; a minor fail is a warning. A failed identity check is review too."""
+    out = {**verdict, "identity": dict(identity)}
+    if identity.get("error"):
+        out["verdict"] = "review"
+        out["issues"] = [*verdict.get("issues", []), f"The identity check did not finish: {identity['error']}"]
+        return out
+    out["warnings"] = list(identity.get("warnings") or [])
+    out["needs_a_look"] = list(identity.get("needs_a_look") or [])
+    if identity.get("review"):
+        out["verdict"] = "review"
+        out["issues"] = list(dict.fromkeys([*verdict.get("issues", []), *(identity.get("issues") or []),
+                                            *(f"Needs a look: {x}." for x in out["needs_a_look"])]))
+    return out

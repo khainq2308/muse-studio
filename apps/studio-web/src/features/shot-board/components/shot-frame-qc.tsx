@@ -129,7 +129,8 @@ export function ShotFrameQc({
       {showResult && characters.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label={t("qc.charactersLabel")}>
           {characters.map((character) => {
-            const ok = character.present && character.matches_reference;
+            // null: no identity image was sent, so nothing contradicts the character.
+            const ok = character.present && character.matches_reference !== false;
             return (
               <li
                 key={character.code}

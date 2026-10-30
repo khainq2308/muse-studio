@@ -564,11 +564,53 @@ async def upsert_story_bible_entry(
 class QcCharacterOut(BaseModel):
     code: str
     present: bool
-    matches_reference: bool
+    # Null when no identity image of the character was sent: the check cannot say it matches one.
+    matches_reference: bool | None
     screen_side: Literal["left", "center", "right", "absent"]
     # Screen side the face points to; checks made before 0015 have none.
     facing: Literal["left", "right", "camera", "away", "unknown"] = "unknown"
     notes: str = ""
+
+
+class QcRuleResultOut(BaseModel):
+    """One rule judged on the frame (docs/CHARACTER_DNA_SPEC.md 9.2–9.3)."""
+
+    rule_id: str
+    character: str
+    status: Literal["not_applicable", "not_visible", "uncertain", "pass", "fail"]
+    category: str | None = None
+    severity: Literal["critical", "major", "minor"] | None = None
+    seen: str = ""
+    regions_seen: list[str] = Field(default_factory=list)
+    timing_note: str = ""
+    # Why the rule does not apply (not_applicable only).
+    reason: str = ""
+    # True until the rule's category is measured reliable (spec 13.4): a fail is advisory.
+    unconfirmed: bool = True
+    # The status of each independent description (two for a critical rule).
+    calls: list[str] = Field(default_factory=list)
+    coverage: str = ""
+
+
+class QcPresenceOut(BaseModel):
+    code: str
+    observed: Literal["present", "absent", "unclear"]
+    planned: Literal["in_frame", "out_of_frame"]
+
+
+class QcUnexpectedOut(BaseModel):
+    code: Literal["UNEXPECTED_CHARACTER_PRESENT", "UNEXPECTED_PERSON_PRESENT"]
+    character: str | None = None
+    description: str | None = None
+
+
+class QcIdentityOut(BaseModel):
+    """The identity group of the check (step 1D): absent when no character in reach has rules."""
+
+    rules: list[QcRuleResultOut] = Field(default_factory=list)
+    presence: list[QcPresenceOut] = Field(default_factory=list)
+    unexpected: list[QcUnexpectedOut] = Field(default_factory=list)
+    error: str | None = None
 
 
 class FirstFrameQcResultOut(BaseModel):
@@ -586,6 +628,11 @@ class FirstFrameQcResultOut(BaseModel):
     continuity_ok: bool | None = None
     direction_ok: bool | None = None
     issues: list[str] = Field(default_factory=list)
+    # Minor rule fails: shown on the frame, the verdict unchanged (spec 9.4).
+    warnings: list[str] = Field(default_factory=list)
+    # Critical rules the check could not judge on a visible region: the reason for review.
+    needs_a_look: list[str] = Field(default_factory=list)
+    identity: QcIdentityOut | None = None
     error: str | None = None
     queued_at: str | None = None
     checked_at: str | None = None
@@ -596,7 +643,7 @@ def _qc_out(s: ShotRecord) -> dict[str, Any] | None:
     if not isinstance(qc, dict) or qc.get("state") not in ("queued", "running", "done", "failed"):
         return None
     keys = ("state", "asset_id", "verdict", "characters", "framing_ok", "continuity_ok", "direction_ok",
-            "issues", "error", "queued_at", "checked_at")
+            "issues", "warnings", "needs_a_look", "identity", "error", "queued_at", "checked_at")
     out = {key: qc[key] for key in keys if key in qc}
     out["current"] = bool(s.first_frame_asset_id) and qc.get("asset_id") == s.first_frame_asset_id
     out["outdated"] = qc.get("state") == "done" and qc.get("qc_version", 1) != QC_VERSION

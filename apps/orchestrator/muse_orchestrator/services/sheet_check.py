@@ -84,14 +84,18 @@ def comparison_pairs(
     return pairs
 
 
-def compare_prompt(pairs: list[dict[str, str]]) -> str:
-    """Text only: no image, so nothing but the two texts leads the answer."""
+def compare_prompt(pairs: list[dict[str, str]], *, omissions_match: bool = False) -> str:
+    """Text only: no image, so nothing but the two texts leads the answer. ``omissions_match``: an
+    expected feature the description does not mention is no mismatch (a frame check judges what a
+    blind description contradicts, spec 9.2)."""
     items = "\n".join(f'{i}. expected: "{p["expected"]}" | described: "{p["seen"]}"' for i, p in enumerate(pairs, 1))
+    omission = (" An expected feature the description does not mention is NOT a mismatch: match is false only when "
+                "the description contradicts the expected text." if omissions_match else "")
     return (
         "Compare each pair of texts about the same attribute of a cartoon character: does the described value "
         "match the expected one? Be strict about colour shades (navy is not royal blue, black is not dark brown) "
         "and about clear differences of shape or item; ignore wording, word order and extra detail that does not "
-        "contradict.\n"
+        f"contradict.{omission}\n"
         f"{items}\n"
         'Answer ONLY with JSON: {"results": [{"n": 1, "match": true|false, "why": "..."}]}'
     )

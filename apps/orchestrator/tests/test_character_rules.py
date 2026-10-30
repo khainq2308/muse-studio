@@ -129,22 +129,25 @@ def test_operator_rules_are_approved_and_unknown_ids_are_refused() -> None:
 # --- vocabulary (stage B of the QC reliability pilot) ----------------------------------------------
 
 @pytest.mark.parametrize(
-    ("value", "seen", "ok"),
+    ("value", "seen", "status"),
     [
-        ("black", "black", True),
-        ("black", "dark brown (near-black)", False),
-        ("navy blazer", "navy blue blazer", True),
-        ("navy blazer", "royal-blue blazer", False),
-        ("grey shorts", "light gray shorts", True),
-        ("grey shorts", "blue-grey shorts", False),
-        ("white shirt, red bow tie", "white shirt with a red bow tie", True),
-        ("white shirt, red bow tie", "white shirt", False),
+        ("black", "black", "pass"),
+        ("black", "dark brown (near-black)", "fail"),
+        ("navy blazer", "navy blue blazer", "pass"),
+        ("navy blazer", "royal-blue blazer", "fail"),
+        ("navy blazer", "green blazer", "fail"),
+        ("grey shorts", "light gray shorts", "pass"),
+        ("grey shorts", "blue-grey shorts", "fail"),
+        ("white shirt, red bow tie", "white shirt with a red bow tie", "pass"),
+        # The bow tie is left out of the description (seen from the side): no contradiction.
+        ("white shirt, red bow tie", "white collared shirt", "uncertain"),
+        ("white shirt, red bow tie", "white shirt with a green tie", "fail"),
     ],
 )
-def test_vocabulary_decides_colours_by_word(value: str, seen: str, ok: bool) -> None:
+def test_vocabulary_decides_colours_by_word(value: str, seen: str, status: str) -> None:
     accept, reject = cr.vocabulary(value)
     predicate = dna.AttributeEquals(type="attribute_equals", path="hair.color", accept=accept, reject=reject)
-    assert cr.matches_vocabulary(predicate, seen) is ok
+    assert cr.vocabulary_status(predicate, seen) == status
 
 
 # --- applicability (9.2: not_applicable only from conditions, outfit or story state) ----------------

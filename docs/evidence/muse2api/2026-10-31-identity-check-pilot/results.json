@@ -1,0 +1,2207 @@
+{
+ "first_frames": {
+  "sht_58cad7c1": {
+   "rules": [
+    {
+     "rule_id": "CONAN_FACE",
+     "character": "char_conan_edogawa",
+     "category": "identity",
+     "severity": "major",
+     "status": "not_visible",
+     "seen": "",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "planned at this moment but not shown: the action may not have happened yet",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "not_visible"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EYE_COLOR",
+     "character": "char_conan_edogawa",
+     "category": "identity",
+     "severity": "minor",
+     "status": "pass",
+     "seen": "light blue",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "character": "char_conan_edogawa",
+     "category": "hair",
+     "severity": "major",
+     "status": "fail",
+     "seen": "dark brown",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "fail"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_STYLE",
+     "character": "char_conan_edogawa",
+     "category": "hair",
+     "severity": "major",
+     "status": "pass",
+     "seen": "short and spiky, fringe across the forehead with pointed strands, several strands sticking up at the top and one longer strand sticking out at the back",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_SCALE",
+     "character": "char_conan_edogawa",
+     "category": "proportion",
+     "severity": "critical",
+     "status": "not_visible",
+     "seen": "",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "not_visible",
+      "not_visible"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_GLASSES",
+     "character": "char_conan_edogawa",
+     "category": "signature_prop",
+     "severity": "critical",
+     "status": "pass",
+     "seen": "face, left side",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass",
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_WATCH",
+     "character": "char_conan_edogawa",
+     "category": "signature_prop",
+     "severity": "critical",
+     "status": "uncertain",
+     "seen": "left wrist",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass",
+      "fail"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_OUTERWEAR",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "major",
+     "status": "fail",
+     "seen": "royal blue blazer with one gold button visible",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "fail"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_UPPER",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "major",
+     "status": "pass",
+     "seen": "white collared shirt with a bright red bow tie at the neck",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_LOWER",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "minor",
+     "status": "fail",
+     "seen": "light blue-grey shorts",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "fail"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_FOOTWEAR",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "minor",
+     "status": "not_visible",
+     "seen": "",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "right_hand",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_fca9e72eb4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "not_visible"
+     ],
+     "unconfirmed": true
+    }
+   ],
+   "presence": [
+    {
+     "code": "char_conan_edogawa",
+     "observed": "present",
+     "planned": "in_frame"
+    }
+   ],
+   "unexpected": [],
+   "review": true,
+   "needs_a_look": [
+    "Conan Edogawa: CONAN_WATCH"
+   ],
+   "warnings": [
+    "Conan Edogawa: CONAN_EPISODE_LOWER — seen: light blue-grey shorts."
+   ],
+   "issues": [
+    "Conan Edogawa: CONAN_HAIR_COLOR fails — seen: dark brown (unconfirmed).",
+    "Conan Edogawa: CONAN_EPISODE_OUTERWEAR fails — seen: royal blue blazer with one gold button visible (unconfirmed)."
+   ],
+   "descriptions": 2,
+   "text_pairs": 1
+  },
+  "sht_ca5db93a": {
+   "rules": [
+    {
+     "rule_id": "CONAN_FACE",
+     "character": "char_conan_edogawa",
+     "category": "identity",
+     "severity": "major",
+     "status": "uncertain",
+     "seen": "round child face with large round eyes, small nose, and mouth uncertain",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "uncertain"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EYE_COLOR",
+     "character": "char_conan_edogawa",
+     "category": "identity",
+     "severity": "minor",
+     "status": "pass",
+     "seen": "bright blue",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "character": "char_conan_edogawa",
+     "category": "hair",
+     "severity": "major",
+     "status": "fail",
+     "seen": "dark brown",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "fail"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_STYLE",
+     "character": "char_conan_edogawa",
+     "category": "hair",
+     "severity": "major",
+     "status": "pass",
+     "seen": "short spiky hair, fringe across forehead, pointed strands sticking upward and outward, and a longer pointed strand at the back top of the head",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_SCALE",
+     "character": "char_conan_edogawa",
+     "category": "proportion",
+     "severity": "critical",
+     "status": "not_visible",
+     "seen": "",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "not_visible",
+      "not_visible"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_GLASSES",
+     "character": "char_conan_edogawa",
+     "category": "signature_prop",
+     "severity": "critical",
+     "status": "pass",
+     "seen": "face",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass",
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_WATCH",
+     "character": "char_conan_edogawa",
+     "category": "signature_prop",
+     "severity": "critical",
+     "status": "fail",
+     "seen": "right_wrist",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "fail",
+      "fail"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_OUTERWEAR",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "major",
+     "status": "fail",
+     "seen": "dark royal blue single-button blazer",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "fail"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_UPPER",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "major",
+     "status": "pass",
+     "seen": "white collared shirt with a bright red bow tie at the neck",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_LOWER",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "minor",
+     "status": "not_visible",
+     "seen": "",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "not_visible"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_FOOTWEAR",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "minor",
+     "status": "not_visible",
+     "seen": "",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "right_hand",
+      "right_wrist",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_0b23ed46f4",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "not_visible"
+     ],
+     "unconfirmed": true
+    }
+   ],
+   "presence": [
+    {
+     "code": "char_conan_edogawa",
+     "observed": "present",
+     "planned": "in_frame"
+    }
+   ],
+   "unexpected": [],
+   "review": true,
+   "needs_a_look": [],
+   "warnings": [],
+   "issues": [
+    "Conan Edogawa: CONAN_HAIR_COLOR fails — seen: dark brown (unconfirmed).",
+    "Conan Edogawa: CONAN_WATCH fails — seen: right_wrist (unconfirmed).",
+    "Conan Edogawa: CONAN_EPISODE_OUTERWEAR fails — seen: dark royal blue single-button blazer (unconfirmed)."
+   ],
+   "descriptions": 2,
+   "text_pairs": 1
+  },
+  "sht_0ec485e6": {
+   "rules": [
+    {
+     "rule_id": "CONAN_FACE",
+     "character": "char_conan_edogawa",
+     "category": "identity",
+     "severity": "major",
+     "status": "fail",
+     "seen": "round child face with large eyes and a small serious mouth",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "fail"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EYE_COLOR",
+     "character": "char_conan_edogawa",
+     "category": "identity",
+     "severity": "minor",
+     "status": "pass",
+     "seen": "light blue",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "character": "char_conan_edogawa",
+     "category": "hair",
+     "severity": "major",
+     "status": "fail",
+     "seen": "dark brown",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "fail"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_STYLE",
+     "character": "char_conan_edogawa",
+     "category": "hair",
+     "severity": "major",
+     "status": "pass",
+     "seen": "short spiky hair with swept fringe and a pointed cowlick sticking out at the top",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_SCALE",
+     "character": "char_conan_edogawa",
+     "category": "proportion",
+     "severity": "critical",
+     "status": "not_visible",
+     "seen": "",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "not_visible",
+      "not_visible"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_GLASSES",
+     "character": "char_conan_edogawa",
+     "category": "signature_prop",
+     "severity": "critical",
+     "status": "pass",
+     "seen": "face",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass",
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_WATCH",
+     "character": "char_conan_edogawa",
+     "category": "signature_prop",
+     "severity": "critical",
+     "status": "uncertain",
+     "seen": "left_wrist",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "fail",
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_OUTERWEAR",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "major",
+     "status": "fail",
+     "seen": "royal blue blazer with a gold button",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "fail"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_UPPER",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "major",
+     "status": "pass",
+     "seen": "white shirt with a red bow tie",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_LOWER",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "minor",
+     "status": "pass",
+     "seen": "light grey shorts",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    },
+    {
+     "rule_id": "CONAN_EPISODE_FOOTWEAR",
+     "character": "char_conan_edogawa",
+     "category": "outfit",
+     "severity": "minor",
+     "status": "pass",
+     "seen": "red sneakers with white stripes and white laces, white socks",
+     "regions_seen": [
+      "face",
+      "face_eyes",
+      "face_mouth",
+      "feet",
+      "hair_back",
+      "hair_front",
+      "hair_side",
+      "left_hand",
+      "left_wrist",
+      "lower_body",
+      "upper_body"
+     ],
+     "timing_note": "",
+     "frame_asset_id": "ast_59a50ebd39",
+     "timestamp_s": 0.0,
+     "model_id": "muse-chat",
+     "references_sent": [],
+     "coverage": "full_reference",
+     "calls": [
+      "pass"
+     ],
+     "unconfirmed": true
+    }
+   ],
+   "presence": [
+    {
+     "code": "char_conan_edogawa",
+     "observed": "present",
+     "planned": "in_frame"
+    },
+    {
+     "code": "char_kogoro_mori",
+     "observed": "present",
+     "planned": "in_frame"
+    }
+   ],
+   "unexpected": [],
+   "review": true,
+   "needs_a_look": [
+    "Conan Edogawa: CONAN_WATCH"
+   ],
+   "warnings": [],
+   "issues": [
+    "Conan Edogawa: CONAN_FACE fails — seen: round child face with large eyes and a small serious mouth (unconfirmed).",
+    "Conan Edogawa: CONAN_HAIR_COLOR fails — seen: dark brown (unconfirmed).",
+    "Conan Edogawa: CONAN_EPISODE_OUTERWEAR fails — seen: royal blue blazer with a gold button (unconfirmed)."
+   ],
+   "descriptions": 2,
+   "text_pairs": 2
+  }
+ },
+ "clip": {
+  "take_id": "tke_aa05a85773",
+  "shot_id": "sht_e92a5d07",
+  "model_id": "muse-chat",
+  "samples": [
+   {
+    "time": 0.0,
+    "reason": "first_frame",
+    "beat": "0–5s"
+   },
+   {
+    "time": 2.5,
+    "reason": "middle",
+    "beat": "0–5s"
+   },
+   {
+    "time": 5.0,
+    "reason": "last_frame",
+    "beat": "0–5s"
+   }
+  ],
+  "coverage": "full",
+  "not_sampled": [],
+  "results": [
+   {
+    "time": 0.0,
+    "reason": "first_frame",
+    "frame_index": 0,
+    "beat": "0–5s",
+    "rules": [
+     {
+      "rule_id": "CONAN_FACE",
+      "character": "char_conan_edogawa",
+      "category": "identity",
+      "severity": "major",
+      "status": "pass",
+      "seen": "round child face, small closed mouth in a straight line, serious expression",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EYE_COLOR",
+      "character": "char_conan_edogawa",
+      "category": "identity",
+      "severity": "minor",
+      "status": "pass",
+      "seen": "blue",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_HAIR_COLOR",
+      "character": "char_conan_edogawa",
+      "category": "hair",
+      "severity": "major",
+      "status": "fail",
+      "seen": "dark brown",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_HAIR_STYLE",
+      "character": "char_conan_edogawa",
+      "category": "hair",
+      "severity": "major",
+      "status": "pass",
+      "seen": "short rounded hair with spiky fringe across the forehead, pointed strands sticking out on the front and side, and a single small upright tuft at the back top",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_SCALE",
+      "character": "char_conan_edogawa",
+      "category": "proportion",
+      "severity": "critical",
+      "status": "pass",
+      "seen": "child build, about four heads tall, short legs",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass",
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_GLASSES",
+      "character": "char_conan_edogawa",
+      "category": "signature_prop",
+      "severity": "critical",
+      "status": "pass",
+      "seen": "face",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass",
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_WATCH",
+      "character": "char_conan_edogawa",
+      "category": "signature_prop",
+      "severity": "critical",
+      "status": "fail",
+      "seen": "left_wrist",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail",
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_OUTERWEAR",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "major",
+      "status": "fail",
+      "seen": "bright royal blue blazer with gold buttons",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_UPPER",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "major",
+      "status": "pass",
+      "seen": "white shirt with a red bow tie at the neck",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_LOWER",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "minor",
+      "status": "fail",
+      "seen": "light blue-grey shorts",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_FOOTWEAR",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "minor",
+      "status": "pass",
+      "seen": "white socks and red and white high-top sneakers with white laces, white toe caps and white soles",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "feet",
+       "full_body",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "left_hand",
+       "left_wrist",
+       "lower_body",
+       "right_hand",
+       "right_wrist",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 0.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass"
+      ],
+      "unconfirmed": true
+     }
+    ],
+    "presence": [
+     {
+      "code": "char_conan_edogawa",
+      "observed": "present",
+      "planned": "in_frame"
+     },
+     {
+      "code": "char_daiki_kurosawa",
+      "observed": "unclear",
+      "planned": "in_frame"
+     }
+    ],
+    "unexpected": [
+     {
+      "code": "UNEXPECTED_PERSON_PRESENT",
+      "description": "unknown",
+      "severity": "major"
+     }
+    ],
+    "review": true,
+    "needs_a_look": [],
+    "warnings": [
+     "Conan Edogawa: CONAN_EPISODE_LOWER — seen: light blue-grey shorts."
+    ],
+    "issues": [
+     "Conan Edogawa: CONAN_HAIR_COLOR fails — seen: dark brown (unconfirmed).",
+     "Conan Edogawa: CONAN_WATCH fails — seen: left_wrist (unconfirmed).",
+     "Conan Edogawa: CONAN_EPISODE_OUTERWEAR fails — seen: bright royal blue blazer with gold buttons (unconfirmed).",
+     "An unexpected person is in the frame (unknown)."
+    ],
+    "descriptions": 2,
+    "text_pairs": 4
+   },
+   {
+    "time": 2.5,
+    "reason": "middle",
+    "frame_index": 60,
+    "beat": "0–5s",
+    "rules": [
+     {
+      "rule_id": "CONAN_FACE",
+      "character": "char_conan_edogawa",
+      "category": "identity",
+      "severity": "major",
+      "status": "fail",
+      "seen": "round child face in profile, small pointed nose, small chin, one angled eyebrow, small straight downturned mouth",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EYE_COLOR",
+      "character": "char_conan_edogawa",
+      "category": "identity",
+      "severity": "minor",
+      "status": "pass",
+      "seen": "blue",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_HAIR_COLOR",
+      "character": "char_conan_edogawa",
+      "category": "hair",
+      "severity": "major",
+      "status": "fail",
+      "seen": "dark brown",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_HAIR_STYLE",
+      "character": "char_conan_edogawa",
+      "category": "hair",
+      "severity": "major",
+      "status": "pass",
+      "seen": "short spiky hair with pointed fringe across the forehead and pointed strands sticking up and back at the back of the head",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_SCALE",
+      "character": "char_conan_edogawa",
+      "category": "proportion",
+      "severity": "critical",
+      "status": "not_visible",
+      "seen": "",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "not_visible",
+       "not_visible"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_GLASSES",
+      "character": "char_conan_edogawa",
+      "category": "signature_prop",
+      "severity": "critical",
+      "status": "pass",
+      "seen": "on face, over the visible eye",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass",
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_WATCH",
+      "character": "char_conan_edogawa",
+      "category": "signature_prop",
+      "severity": "critical",
+      "status": "not_visible",
+      "seen": "",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "not_visible",
+       "not_visible"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_OUTERWEAR",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "major",
+      "status": "fail",
+      "seen": "bright royal blue blazer",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_UPPER",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "major",
+      "status": "pass",
+      "seen": "white collared shirt with a red bow tie at the neck",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_LOWER",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "minor",
+      "status": "not_visible",
+      "seen": "",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "not_visible"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_FOOTWEAR",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "minor",
+      "status": "not_visible",
+      "seen": "",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 2.5,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "not_visible"
+      ],
+      "unconfirmed": true
+     }
+    ],
+    "presence": [
+     {
+      "code": "char_conan_edogawa",
+      "observed": "present",
+      "planned": "in_frame"
+     },
+     {
+      "code": "char_daiki_kurosawa",
+      "observed": "present",
+      "planned": "in_frame"
+     }
+    ],
+    "unexpected": [],
+    "review": true,
+    "needs_a_look": [],
+    "warnings": [],
+    "issues": [
+     "Conan Edogawa: CONAN_FACE fails — seen: round child face in profile, small pointed nose, small chin, one angled eyebrow, small straight downturned mouth (unconfirmed).",
+     "Conan Edogawa: CONAN_HAIR_COLOR fails — seen: dark brown (unconfirmed).",
+     "Conan Edogawa: CONAN_EPISODE_OUTERWEAR fails — seen: bright royal blue blazer (unconfirmed)."
+    ],
+    "descriptions": 2,
+    "text_pairs": 2
+   },
+   {
+    "time": 5.0,
+    "reason": "last_frame",
+    "frame_index": 119,
+    "beat": "0–5s",
+    "rules": [
+     {
+      "rule_id": "CONAN_FACE",
+      "character": "char_conan_edogawa",
+      "category": "identity",
+      "severity": "major",
+      "status": "fail",
+      "seen": "round child face in side profile, small pointed nose, closed eyes, slight smile, visible ear",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EYE_COLOR",
+      "character": "char_conan_edogawa",
+      "category": "identity",
+      "severity": "minor",
+      "status": "not_visible",
+      "seen": "",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "planned at this moment but not shown: the action may not have happened yet",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "not_visible"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_HAIR_COLOR",
+      "character": "char_conan_edogawa",
+      "category": "hair",
+      "severity": "major",
+      "status": "fail",
+      "seen": "very dark brown",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_HAIR_STYLE",
+      "character": "char_conan_edogawa",
+      "category": "hair",
+      "severity": "major",
+      "status": "pass",
+      "seen": "short, fringe over forehead, spiky strands, one prominent strand sticking up at the back of the head",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_SCALE",
+      "character": "char_conan_edogawa",
+      "category": "proportion",
+      "severity": "critical",
+      "status": "not_visible",
+      "seen": "",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "not_visible",
+       "not_visible"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_GLASSES",
+      "character": "char_conan_edogawa",
+      "category": "signature_prop",
+      "severity": "critical",
+      "status": "pass",
+      "seen": "face",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "pass",
+       "pass"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_WATCH",
+      "character": "char_conan_edogawa",
+      "category": "signature_prop",
+      "severity": "critical",
+      "status": "not_visible",
+      "seen": "",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "not_visible",
+       "not_visible"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_OUTERWEAR",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "major",
+      "status": "fail",
+      "seen": "bright royal blue blazer",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_UPPER",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "major",
+      "status": "fail",
+      "seen": "white collared shirt",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "fail"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_LOWER",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "minor",
+      "status": "not_visible",
+      "seen": "",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "not_visible"
+      ],
+      "unconfirmed": true
+     },
+     {
+      "rule_id": "CONAN_EPISODE_FOOTWEAR",
+      "character": "char_conan_edogawa",
+      "category": "outfit",
+      "severity": "minor",
+      "status": "not_visible",
+      "seen": "",
+      "regions_seen": [
+       "face",
+       "face_eyes",
+       "face_mouth",
+       "hair_back",
+       "hair_front",
+       "hair_side",
+       "upper_body"
+      ],
+      "timing_note": "",
+      "frame_asset_id": null,
+      "timestamp_s": 5.0,
+      "model_id": "muse-chat",
+      "references_sent": [],
+      "coverage": "full_reference",
+      "calls": [
+       "not_visible"
+      ],
+      "unconfirmed": true
+     }
+    ],
+    "presence": [
+     {
+      "code": "char_conan_edogawa",
+      "observed": "present",
+      "planned": "in_frame"
+     },
+     {
+      "code": "char_daiki_kurosawa",
+      "observed": "unclear",
+      "planned": "in_frame"
+     }
+    ],
+    "unexpected": [
+     {
+      "code": "UNEXPECTED_PERSON_PRESENT",
+      "description": "unknown",
+      "severity": "major"
+     }
+    ],
+    "review": true,
+    "needs_a_look": [],
+    "warnings": [],
+    "issues": [
+     "Conan Edogawa: CONAN_FACE fails — seen: round child face in side profile, small pointed nose, closed eyes, slight smile, visible ear (unconfirmed).",
+     "Conan Edogawa: CONAN_HAIR_COLOR fails — seen: very dark brown (unconfirmed).",
+     "Conan Edogawa: CONAN_EPISODE_OUTERWEAR fails — seen: bright royal blue blazer (unconfirmed).",
+     "Conan Edogawa: CONAN_EPISODE_UPPER fails — seen: white collared shirt (unconfirmed).",
+     "An unexpected person is in the frame (unknown)."
+    ],
+    "descriptions": 2,
+    "text_pairs": 2
+   }
+  ],
+  "drift": [
+   {
+    "character": "char_conan_edogawa",
+    "rule_id": "CONAN_FACE",
+    "passed_at": 0.0,
+    "failed_at": 2.5
+   },
+   {
+    "character": "char_conan_edogawa",
+    "rule_id": "CONAN_EPISODE_UPPER",
+    "passed_at": 0.0,
+    "failed_at": 5.0
+   }
+  ],
+  "review": true
+ }
+}

@@ -2935,8 +2935,11 @@ export interface components {
             error?: string | null;
             /** Framing Ok */
             framing_ok?: boolean | null;
+            identity?: components["schemas"]["QcIdentityOut"] | null;
             /** Issues */
             issues?: string[];
+            /** Needs A Look */
+            needs_a_look?: string[];
             /** Outdated */
             outdated: boolean;
             /** Queued At */
@@ -2948,6 +2951,8 @@ export interface components {
             state: "queued" | "running" | "done" | "failed";
             /** Verdict */
             verdict?: ("pass" | "review") | null;
+            /** Warnings */
+            warnings?: string[];
         };
         /** HealthOut */
         HealthOut: {
@@ -3437,7 +3442,7 @@ export interface components {
              */
             facing: "left" | "right" | "camera" | "away" | "unknown";
             /** Matches Reference */
-            matches_reference: boolean;
+            matches_reference: boolean | null;
             /**
              * Notes
              * @default
@@ -3451,6 +3456,83 @@ export interface components {
              */
             screen_side: "left" | "center" | "right" | "absent";
         };
+        /**
+         * QcIdentityOut
+         * @description The identity group of the check (step 1D): absent when no character in reach has rules.
+         */
+        QcIdentityOut: {
+            /** Error */
+            error?: string | null;
+            /** Presence */
+            presence?: components["schemas"]["QcPresenceOut"][];
+            /** Rules */
+            rules?: components["schemas"]["QcRuleResultOut"][];
+            /** Unexpected */
+            unexpected?: components["schemas"]["QcUnexpectedOut"][];
+        };
+        /** QcPresenceOut */
+        QcPresenceOut: {
+            /** Code */
+            code: string;
+            /**
+             * Observed
+             * @enum {string}
+             */
+            observed: "present" | "absent" | "unclear";
+            /**
+             * Planned
+             * @enum {string}
+             */
+            planned: "in_frame" | "out_of_frame";
+        };
+        /**
+         * QcRuleResultOut
+         * @description One rule judged on the frame (docs/CHARACTER_DNA_SPEC.md 9.2–9.3).
+         */
+        QcRuleResultOut: {
+            /** Calls */
+            calls?: string[];
+            /** Category */
+            category?: string | null;
+            /** Character */
+            character: string;
+            /**
+             * Coverage
+             * @default
+             */
+            coverage: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Regions Seen */
+            regions_seen?: string[];
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Seen
+             * @default
+             */
+            seen: string;
+            /** Severity */
+            severity?: ("critical" | "major" | "minor") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_applicable" | "not_visible" | "uncertain" | "pass" | "fail";
+            /**
+             * Timing Note
+             * @default
+             */
+            timing_note: string;
+            /**
+             * Unconfirmed
+             * @default true
+             */
+            unconfirmed: boolean;
+        };
         /** QcSkippedShotOut */
         QcSkippedShotOut: {
             /**
@@ -3460,6 +3542,18 @@ export interface components {
             reason: "no_first_frame" | "check_in_progress" | "already_checked" | "not_found";
             /** Shot Id */
             shot_id: string;
+        };
+        /** QcUnexpectedOut */
+        QcUnexpectedOut: {
+            /** Character */
+            character?: string | null;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "UNEXPECTED_CHARACTER_PRESENT" | "UNEXPECTED_PERSON_PRESENT";
+            /** Description */
+            description?: string | null;
         };
         /** QueueMetricsOut */
         QueueMetricsOut: {

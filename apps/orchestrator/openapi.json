@@ -3449,11 +3449,28 @@
             ],
             "title": "Framing Ok"
           },
+          "identity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QcIdentityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "issues": {
             "items": {
               "type": "string"
             },
             "title": "Issues",
+            "type": "array"
+          },
+          "needs_a_look": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Needs A Look",
             "type": "array"
           },
           "outdated": {
@@ -3495,6 +3512,13 @@
               }
             ],
             "title": "Verdict"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -4835,8 +4859,15 @@
             "type": "string"
           },
           "matches_reference": {
-            "title": "Matches Reference",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matches Reference"
           },
           "notes": {
             "default": "",
@@ -4867,6 +4898,174 @@
         "title": "QcCharacterOut",
         "type": "object"
       },
+      "QcIdentityOut": {
+        "description": "The identity group of the check (step 1D): absent when no character in reach has rules.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "presence": {
+            "items": {
+              "$ref": "#/components/schemas/QcPresenceOut"
+            },
+            "title": "Presence",
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/QcRuleResultOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "unexpected": {
+            "items": {
+              "$ref": "#/components/schemas/QcUnexpectedOut"
+            },
+            "title": "Unexpected",
+            "type": "array"
+          }
+        },
+        "title": "QcIdentityOut",
+        "type": "object"
+      },
+      "QcPresenceOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "observed": {
+            "enum": [
+              "present",
+              "absent",
+              "unclear"
+            ],
+            "title": "Observed",
+            "type": "string"
+          },
+          "planned": {
+            "enum": [
+              "in_frame",
+              "out_of_frame"
+            ],
+            "title": "Planned",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "observed",
+          "planned"
+        ],
+        "title": "QcPresenceOut",
+        "type": "object"
+      },
+      "QcRuleResultOut": {
+        "description": "One rule judged on the frame (docs/CHARACTER_DNA_SPEC.md 9.2–9.3).",
+        "properties": {
+          "calls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Calls",
+            "type": "array"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "character": {
+            "title": "Character",
+            "type": "string"
+          },
+          "coverage": {
+            "default": "",
+            "title": "Coverage",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "regions_seen": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Regions Seen",
+            "type": "array"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "seen": {
+            "default": "",
+            "title": "Seen",
+            "type": "string"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "critical",
+                  "major",
+                  "minor"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "status": {
+            "enum": [
+              "not_applicable",
+              "not_visible",
+              "uncertain",
+              "pass",
+              "fail"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "timing_note": {
+            "default": "",
+            "title": "Timing Note",
+            "type": "string"
+          },
+          "unconfirmed": {
+            "default": true,
+            "title": "Unconfirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rule_id",
+          "character",
+          "status"
+        ],
+        "title": "QcRuleResultOut",
+        "type": "object"
+      },
       "QcSkippedShotOut": {
         "properties": {
           "reason": {
@@ -4889,6 +5088,45 @@
           "reason"
         ],
         "title": "QcSkippedShotOut",
+        "type": "object"
+      },
+      "QcUnexpectedOut": {
+        "properties": {
+          "character": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character"
+          },
+          "code": {
+            "enum": [
+              "UNEXPECTED_CHARACTER_PRESENT",
+              "UNEXPECTED_PERSON_PRESENT"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "QcUnexpectedOut",
         "type": "object"
       },
       "QueueMetricsOut": {

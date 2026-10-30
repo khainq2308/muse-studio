@@ -102,10 +102,21 @@ def vocabulary(value: str) -> tuple[list[list[str]], list[str]]:
     return accept, [w for w in reject if w not in words]
 
 
-def matches_vocabulary(predicate: AttributeEquals, seen: str) -> bool:
+def vocabulary_status(predicate: AttributeEquals, seen: str) -> str:
+    """``pass`` when every ``accept`` group has a word and no ``reject`` word appears; ``fail`` on a
+    rejected word or a colour outside the accepted ones; ``uncertain`` when a group is only missing
+    (the description left that part out: "white shirt" for "white shirt, red bow tie" seen from the
+    side, live pilot 2026-10-31). A fail needs a contradiction (spec 9.2)."""
     text = f" {_norm(seen)} "
     has = lambda word: re.search(rf"(?<=\s){re.escape(_norm(word))}(?=\s)", text) is not None  # noqa: E731
-    return all(any(has(w) for w in group) for group in predicate.accept) and not any(has(w) for w in predicate.reject)
+    if any(has(w) for w in predicate.reject):
+        return "fail"
+    if all(any(has(w) for w in group) for group in predicate.accept):
+        return "pass"
+    accepted = {_norm(w) for group in predicate.accept for w in group}
+    bases = {base for term, base in _COLOURS if _norm(term) in accepted}
+    foreign = [term for term, base in colour_terms(seen) if _norm(term) not in accepted and base not in bases]
+    return "fail" if foreign else "uncertain"
 
 
 # --- proposals ----------------------------------------------------------------------------------
@@ -346,7 +357,7 @@ def prompt_lines(
     for applied in sorted(rules, key=lambda x: ("critical", "major").index(x.rule.severity)
                           if x.rule.severity in ("critical", "major") else 2):
         rule = applied.rule
-        if rule.status != "approved" or rule.severity == "minor" or not expand_regions(rule.visible_when) & regions:
+        if rule.status != "approved" or rule.severity == "minor" or not set(rule.visible_when) & regions:
             continue
         if rule.prompt_keep:
             keep.append(rule.prompt_keep)

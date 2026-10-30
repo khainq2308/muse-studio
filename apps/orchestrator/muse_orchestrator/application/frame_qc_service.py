@@ -3,6 +3,10 @@
 Staging marks each shot's ``first_frame_qc`` as queued for its current first frame; one ARQ job then
 checks the shots one after another (chat shares the gateway account with image and video work).
 A result describes only the frame it checked: a new first frame makes it stale.
+
+Version 3 adds the ``identity`` group (spec 9.2–9.4, step 1D) when a character in the frame's reach
+has approved rules: one or two blind descriptions of the frame alone, a text comparison for shapes,
+then rule results, presence and unexpected people (``services/rule_check.py``).
 """
 from __future__ import annotations
 
@@ -24,9 +28,11 @@ from muse_orchestrator.models.domain import ShotRecord
 from muse_orchestrator.providers.base import ProviderFailure
 from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
 from muse_orchestrator.services.screen_direction import for_cast
-from muse_orchestrator.services.shot_context import check_selection, load_shot_context
+from muse_orchestrator.services import rule_check
+from muse_orchestrator.services.shot_context import applied_rules, check_selection, load_shot_context, ready_profiles
 from muse_orchestrator.services.frame_qc import (
     QC_VERSION,
+    apply_identity,
     parse_verdict,
     qc_cast,
     qc_checklist,
@@ -174,7 +180,7 @@ class FrameQcService:
         continuity_state, screen_direction = await scene_carried(self.repository, shot)
         # The shot state's own position, eyeline and movement win over the carried text (spec 14.4).
         characters = [(c, e.display_name) for c, e in entries.items() if e.entry_type == "character"]
-        context, _profiles, _names = await load_shot_context(
+        context, profiles, _names = await load_shot_context(
             self.repository, shot, entries,
             for_cast(screen_direction, [(c, n) for c, n in characters if c in (shot.subject_codes or [])], characters),
         )
@@ -219,6 +225,21 @@ class FrameQcService:
             return await self._fail(shot_id, SecretRedactor.redact_text(f"[{exc.category.value}] {exc.message}", secrets))
         except ValueError as exc:
             return await self._fail(shot_id, str(exc))
+        for character in verdict["characters"]:
+            # Without an identity image the check cannot say the character matches one (spec 13.2).
+            coverage = selection.coverage.get(character["code"], {}).get("reference")
+            if character["matches_reference"] and coverage not in ("full_reference", "group_reference"):
+                character["matches_reference"] = None
+        people = self.identity_people(shot, context, entries, profiles, selection)
+        plan = rule_check.plan(people, shot.composition or "", shot.action or "")
+        if plan is not None:
+            try:
+                identity = await self.identity(provider, plan, images[0], str(qc["model_id"]), shot.first_frame_asset_id)
+            except ProviderFailure as exc:
+                return await self._fail(shot_id, SecretRedactor.redact_text(f"[{exc.category.value}] {exc.message}", secrets))
+            except ValueError as exc:
+                identity = {"error": f"identity check: {exc}"[:300]}
+            verdict = apply_identity(verdict, identity)
         shot = await session.get(ShotRecord, shot_id)
         if shot is None:
             return "missing"
@@ -226,6 +247,61 @@ class FrameQcService:
                                "reference_selection": selection.record()}
         await session.commit()
         return "done"
+
+    @staticmethod
+    def identity_people(
+        shot: Any, context: Any, entries: dict[str, Any], profiles: dict[str, Any], selection: Any,
+        *, opening: bool = True,
+    ) -> list[rule_check.Person]:
+        """The cast (ready characters with their applied rules, the others for presence only) and the
+        ready Story Bible characters outside the cast, whose rules are judged if they appear (9.2).
+        ``opening``: the first frame (the props as the shot starts), else any moment of the clip."""
+        people: list[rule_check.Person] = []
+        cast = [c for c in shot.subject_codes or [] if c in entries]
+        for code in cast:
+            entry, profile = entries[code], profiles.get(code)
+            character = context.effective.characters.get(code)
+            coverage = selection.coverage.get(code, {})
+            people.append(rule_check.Person(
+                code=code, name=str(entry.display_name), who=rule_check.who(profile, str(entry.display_name)),
+                in_cast=True, profile=profile,
+                rules=applied_rules(context, code, profile, opening=opening) if profile is not None else (),
+                planned=(character.opening_regions if opening else character.clip_regions) if character is not None else (),
+                planned_in_frame=coverage.get("planned", "in_frame") != "out_of_frame",
+                coverage=str(coverage.get("reference", "")),
+            ))
+        for code, profile in ready_profiles(list(entries.values())).items():
+            if code in cast:
+                continue
+            name = str(entries[code].display_name)
+            people.append(rule_check.Person(code=code, name=name, who=rule_check.who(profile, name), in_cast=False,
+                                            profile=profile, rules=rule_check.outside_cast_rules(profile),
+                                            planned_in_frame=False))
+        return people
+
+    async def identity(self, provider: Any, plan: rule_check.Plan, frame: str, model_id: str,
+                       frame_asset_id: str | None, timestamp_s: float | None = 0.0) -> dict[str, Any]:
+        """Stage A once or twice on the image alone, then the text comparison when shapes need it.
+        Raises ProviderFailure, or ValueError when a description has no usable JSON."""
+        content = [{"type": "text", "text": rule_check.describe_prompt(plan.people, plan.allow_extras)},
+                   {"type": "image_url", "image_url": {"url": frame}}]
+        descriptions = []
+        for _ in range(plan.calls):
+            messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
+            reply = await self._chat(provider, messages, model_id)
+            try:
+                descriptions.append(rule_check.parse_description(reply))
+            except ValueError:
+                messages += [{"role": "assistant", "content": reply}, {"role": "user", "content": QC_JSON_ONLY_RETRY}]
+                descriptions.append(rule_check.parse_description(await self._chat(provider, messages, model_id)))
+        pairs = rule_check.text_pairs(plan, descriptions)
+        mismatched: set[tuple[str, str, str]] = set()
+        if pairs:
+            reply = await self._chat(provider, [{"role": "user", "content": rule_check.text_compare_prompt(pairs)}], model_id)
+            mismatched = rule_check.parse_text_compare(reply, pairs)
+        result = rule_check.judge(plan, descriptions, mismatched, frame_asset_id=frame_asset_id, model_id=model_id,
+                                  timestamp_s=timestamp_s)
+        return {**result.record(), "descriptions": len(descriptions), "text_pairs": len(pairs)}
 
     async def _chat(self, provider: Any, messages: list[dict[str, Any]], model_id: str) -> str:
         for delay in (*BUSY_RETRY_DELAYS_SECONDS, None):

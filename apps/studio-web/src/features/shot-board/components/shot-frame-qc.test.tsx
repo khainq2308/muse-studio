@@ -108,6 +108,27 @@ describe("ShotFrameQc", () => {
     expect(issues).toHaveTextContent("Conan Edogawa holds the watch in the wrong hand.");
   });
 
+  it("does not flag a character the check had no identity image for", async () => {
+    stubApi();
+    const textOnly: FirstFrameQc = {
+      ...REVIEW,
+      characters: [
+        {
+          code: "char_conan",
+          present: true,
+          matches_reference: null,
+          screen_side: "right",
+          facing: "left",
+          notes: "",
+        },
+      ],
+    };
+    renderQc(textOnly);
+    const characters = await screen.findByRole("list", { name: "Nhân vật trong khung" });
+    const chip = within(characters).getByText(/Conan Edogawa/).closest("li");
+    expect(chip?.className).not.toContain("text-warning");
+  });
+
   it("checks this shot, and every unchecked frame on request", async () => {
     const calls = stubApi();
     renderQc(null, 12);
