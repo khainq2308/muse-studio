@@ -47,6 +47,9 @@ def _task_view(task: Task) -> dict:
         "progress": task.progress,
         "created_at": int(task.created_at),
         "model": task.request.get("model"),
+        # How many reference images the task took: a client can tell that its references
+        # arrived (unknown body fields are ignored, so a misnamed field would drop them silently).
+        "references": task.request.get("references", 0),
         "result": task.result,
         "error": task.error,
         "question": task.question,

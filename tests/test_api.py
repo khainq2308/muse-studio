@@ -366,3 +366,16 @@ def test_non_stream_chat_replaces_a_re_rendered_reply(client, auth, monkeypatch)
                     json={"model": "muse-chat", "messages": [{"role": "user", "content": "x"}]})
     assert r.status_code == 200, r.text
     assert r.json()["choices"][0]["message"]["content"] == '[{"a": 1}] '
+
+
+
+def test_an_async_image_task_reports_the_references_it_took(client, auth, monkeypatch):
+    _capture_image_requests(client, monkeypatch)
+    png = base64.b64encode(b"\x89PNG fake").decode()
+    with_refs = client.post("/v1/images/generations", headers=auth, json={
+        "prompt": "p", "async": True, "image": [f"data:image/png;base64,{png}"] * 2})
+    misnamed = client.post("/v1/images/generations", headers=auth, json={
+        "prompt": "p", "async": True, "reference_images": [f"data:image/png;base64,{png}"]})
+    assert with_refs.status_code == 200 and with_refs.json()["references"] == 2
+    # An unknown field is ignored: the client sees that nothing arrived.
+    assert misnamed.status_code == 200 and misnamed.json()["references"] == 0
