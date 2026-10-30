@@ -243,3 +243,15 @@ def test_the_identity_image_follows_the_mode_the_size_and_the_view() -> None:
     assert refs.reference_mode(only_face) == "typed"
     entry = SimpleNamespace(mutable_attributes={"dna": only_face.model_dump(mode="json")}, reference_asset_ids=[])
     assert _identity(entry, seen, ["full_body"], "wide") == ("ast_face", "face_sheet")
+
+
+
+def test_a_rejected_reference_keeps_only_its_status_and_checks_are_bounded() -> None:
+    p = refs.add_candidate(_typed(), "ast_extra", "face_sheet", now=NOW)
+    p = refs.record_check(p, "ast_extra", description={"hair_color": "dark brown"},
+                          disagreements=[{"path": "hair.color", "why": "x" * 500}] * 30, model_id="m", now=NOW)
+    item = next(r for r in p.references if r.asset_id == "ast_extra")
+    assert len(item.check["disagreements"]) == 12 and len(item.check["disagreements"][0]["why"]) == 160
+    p = refs.reject_reference(p, "ast_extra", sha_of=sha_of)
+    item = next(r for r in p.references if r.asset_id == "ast_extra")
+    assert (item.status, item.description, item.check) == ("rejected", None, None)

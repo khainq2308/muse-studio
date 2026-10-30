@@ -122,6 +122,12 @@ def _find(data: dict[str, Any], asset_id: str) -> dict[str, Any]:
 
 
 def _validated(data: dict[str, Any]) -> CharacterDnaV2:
+    # A rejected image keeps only its status: its description and check are no use any more, and the
+    # profile must stay within the Story Bible's attribute size (Conan, 2026-10-31).
+    for item in data.get("references") or []:
+        if item.get("status") == "rejected":
+            item["description"] = None
+            item["check"] = None
     try:
         return CharacterDnaV2.model_validate(data)
     except ValueError as exc:
@@ -282,8 +288,11 @@ def record_check(
     item = _find(data, asset_id)
     if description is not None:
         item["description"] = dict(description)
-    item["check"] = {"checked_at": now, "model_id": model_id, "disagreements": [dict(d) for d in disagreements][:20],
-                     **({"error": error[:300]} if error else {})}
+    item["check"] = {
+        "checked_at": now, "model_id": model_id,
+        "disagreements": [{k: str(v)[:160] for k, v in d.items()} for d in disagreements][:12],
+        **({"error": error[:300]} if error else {}),
+    }
     return _validated(data)
 
 
