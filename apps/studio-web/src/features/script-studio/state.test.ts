@@ -5,6 +5,8 @@ import {
   buildScriptImportRequest,
   composeCharacterTraits,
   emptyCharacterDna,
+  isCharacterDnaV2,
+  readCharacterDna,
   filterStoryBibleEntries,
   mapBibleEntryError,
   mapScriptImportError,
@@ -405,5 +407,42 @@ describe("character DNA", () => {
       mutable_attributes: { current_outfit: "blue blazer", dna: { face: "round" } },
     });
     expect(summarizeMutableAttributes(entry).map((item) => item.value)).toEqual(["blue blazer"]);
+  });
+});
+
+describe("DNA version 2 entries", () => {
+  const profile = { schema_version: 2, outfits: [{ id: "episode" }], active_outfit_id: "episode" };
+  const entry = {
+    id: "sbe_1",
+    entry_type: "character" as const,
+    code_name: "char_conan_edogawa",
+    display_name: "Conan Edogawa",
+    immutable_traits: "small boy detective; face: round child face; acting: calm",
+    mutable_attributes: {
+      dna: profile,
+      dna_v1: { face: "round child face" },
+      current_outfit: "navy blazer",
+    },
+    reference_asset_ids: ["ast_1"],
+    requires_reference_lock: false,
+  };
+
+  it("are recognised and show no version-1 fields", () => {
+    expect(isCharacterDnaV2(entry.mutable_attributes)).toBe(true);
+    expect(isCharacterDnaV2({ dna: { face: "round" } })).toBe(false);
+    expect(readCharacterDna(entry.mutable_attributes)).toEqual(emptyCharacterDna());
+  });
+
+  it("keep the profile and the traits unchanged when the entry is saved", () => {
+    const request = buildBibleEntryCreateRequest(bibleEntryFormDefaults(entry), entry);
+    // The API refuses an upsert that changes a version-2 profile; the editor sends it back as is.
+    expect(request.mutable_attributes?.dna).toEqual(profile);
+    expect(request.mutable_attributes?.dna_v1).toEqual({ face: "round child face" });
+    expect(request.immutable_traits).toBe(entry.immutable_traits);
+  });
+
+  it("do not list the kept version-1 DNA among the card attributes", () => {
+    const values = summarizeMutableAttributes(entry).map((item) => item.value);
+    expect(values).toEqual(["navy blazer"]);
   });
 });

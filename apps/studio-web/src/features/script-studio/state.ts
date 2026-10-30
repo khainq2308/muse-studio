@@ -213,13 +213,30 @@ export function emptyCharacterDna(): CharacterDna {
   return Object.fromEntries(CHARACTER_DNA_FIELDS.map(({ key }) => [key, ""])) as CharacterDna;
 }
 
+/**
+ * Whether the entry holds a DNA version-2 profile (docs/CHARACTER_DNA_SPEC.md). Its fields are not
+ * the seven text fields below; it is edited through `/story-bible/{code}/dna`, and the editor here
+ * must keep it untouched (the API refuses an upsert that changes it).
+ */
+export function isCharacterDnaV2(
+  attrs: StoryBibleEntry["mutable_attributes"] | undefined,
+): boolean {
+  const raw = attrs?.dna;
+  return (
+    !!raw &&
+    typeof raw === "object" &&
+    !Array.isArray(raw) &&
+    (raw as Record<string, unknown>).schema_version === 2
+  );
+}
+
 /** The DNA stored on an entry; missing or non-string fields are empty. */
 export function readCharacterDna(
   attrs: StoryBibleEntry["mutable_attributes"] | undefined,
 ): CharacterDna {
   const raw = attrs?.dna;
   const dna = emptyCharacterDna();
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return dna;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || isCharacterDnaV2(attrs)) return dna;
   for (const { key } of CHARACTER_DNA_FIELDS) {
     const value = (raw as Record<string, unknown>)[key];
     if (typeof value === "string") dna[key] = value;
@@ -334,11 +351,14 @@ export function buildBibleEntryCreateRequest(
     const outfit = values.current_outfit.trim();
     if (outfit) mutableAttributes.current_outfit = outfit;
     else delete mutableAttributes.current_outfit;
-    const dna = Object.fromEntries(
-      CHARACTER_DNA_FIELDS.map(({ key }) => [key, values.dna[key].trim()]).filter(([, v]) => v),
-    );
-    if (Object.keys(dna).length > 0) mutableAttributes.dna = dna;
-    else delete mutableAttributes.dna;
+    // A version-2 profile was copied above and stays exactly as stored.
+    if (!isCharacterDnaV2(existingEntry?.mutable_attributes)) {
+      const dna = Object.fromEntries(
+        CHARACTER_DNA_FIELDS.map(({ key }) => [key, values.dna[key].trim()]).filter(([, v]) => v),
+      );
+      if (Object.keys(dna).length > 0) mutableAttributes.dna = dna;
+      else delete mutableAttributes.dna;
+    }
   } else if (values.entry_type === "location") {
     const timeOfDay = values.time_of_day.trim();
     if (timeOfDay) mutableAttributes.time_of_day = timeOfDay;
@@ -391,7 +411,7 @@ export function summarizeMutableAttributes(entry: StoryBibleEntry): MutableAttri
   const items: MutableAttributeSummaryItem[] = [];
   for (const [key, rawValue] of Object.entries(entry.mutable_attributes ?? {})) {
     // The character DNA has its own display (badge on the card, fields in the editor).
-    if (rawValue === null || rawValue === undefined || key === "dna") continue;
+    if (rawValue === null || rawValue === undefined || key === "dna" || key === "dna_v1") continue;
     const label = mutableAttributeLabel(key);
     if (Array.isArray(rawValue)) {
       const text = rawValue

@@ -39,6 +39,7 @@ from muse_orchestrator.services.prompt_compiler import (
 )
 from muse_orchestrator.services.generation_guards import prompt_version_of
 from muse_orchestrator.services.continuity_state import carry_forward
+from muse_orchestrator.services.character_dna import is_v2 as is_dna_v2
 from muse_orchestrator.services.screen_direction import for_cast
 from muse_orchestrator.services.script_v2 import InheritedBible, analyze_v2, is_v2
 from muse_orchestrator.services.script_parser import (
@@ -112,6 +113,31 @@ class ScriptImportResult:
     revision: ScriptRevision
     proposal: ParsedScriptProposal
     generated_shots: int
+
+
+def _guard_dna_v2(existing: StoryBibleEntry | None, values: dict[str, Any]) -> None:
+    """A Story Bible upsert may carry a DNA version-2 profile only unchanged.
+
+    The version-2 profile is edited through ``/story-bible/{code}/dna`` (docs/CHARACTER_DNA_SPEC.md
+    step 1A), where provenance and approvals are enforced. An editor that still writes the seven
+    version-1 fields would otherwise overwrite the profile.
+    """
+    incoming = values.get("mutable_attributes") or {}
+    current = (existing.mutable_attributes or {}) if existing is not None else {}
+    if is_dna_v2(current) and incoming.get("dna") != current.get("dna"):
+        raise ApplicationError(
+            409,
+            "Nhân vật dùng DNA v2; sửa DNA qua /story-bible/{code}/dna.",
+            category="dna_v2_protected",
+            retryable=False,
+        )
+    if not is_dna_v2(current) and is_dna_v2(incoming):
+        raise ApplicationError(
+            422,
+            "DNA v2 được tạo bằng /story-bible/{code}/dna/upgrade, không qua upsert.",
+            category="dna_v2_protected",
+            retryable=False,
+        )
 
 
 class PipelineService:
@@ -801,6 +827,7 @@ class PipelineService:
             existing = await self.repository.get_story_bible_entry(
                 project_id, values["code_name"]
             )
+            _guard_dna_v2(existing, values)
             if existing is not None:
                 if existing.entry_type != values["entry_type"]:
                     raise ApplicationError(

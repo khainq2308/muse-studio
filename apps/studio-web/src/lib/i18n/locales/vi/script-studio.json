@@ -135,7 +135,8 @@
       "editAria": "Chỉnh sửa {{name}} ({{code}})",
       "referenceAssets": "{{count}} ảnh tham chiếu",
       "dnaBadge": "DNA {{count}}/{{total}}",
-      "dnaAria": "DNA nhân vật: {{count}} trên {{total}} trường"
+      "dnaAria": "DNA nhân vật: {{count}} trên {{total}} trường",
+      "dnaV2Badge": "DNA v2"
     },
     "editor": {
       "editTitle": "Chỉnh sửa mục: {{codeName}}",
@@ -233,7 +234,8 @@
             "label": "Phụ kiện nhận diện",
             "placeholder": "Kính tròn gọng đen to — một chi tiết nhận ra ngay"
           }
-        }
+        },
+        "v2Notice": "Nhân vật này dùng hồ sơ DNA v2 (có nguồn và trạng thái duyệt cho từng trường). Hồ sơ được sửa qua API /story-bible/{code}/dna; trình sửa hồ sơ trong Studio có ở bước 1E. Lưu mục này không thay đổi hồ sơ."
       }
     }
   },

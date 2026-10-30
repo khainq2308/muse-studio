@@ -147,7 +147,8 @@
       "locked": "Reference lock required",
       "editAria": "Edit {{name}} ({{code}})",
       "dnaBadge": "DNA {{count}}/{{total}}",
-      "dnaAria": "Character DNA: {{count}} of {{total}} fields"
+      "dnaAria": "Character DNA: {{count}} of {{total}} fields",
+      "dnaV2Badge": "DNA v2"
     },
     "editor": {
       "editTitle": "Edit entry: {{codeName}}",
@@ -245,7 +246,8 @@
             "label": "Signature detail",
             "placeholder": "Large round black-rimmed glasses — one detail recognised at a glance"
           }
-        }
+        },
+        "v2Notice": "This character uses a DNA v2 profile (a source and an approval state for every field). The profile is edited through the /story-bible/{code}/dna API; the Studio profile editor comes in step 1E. Saving this entry leaves the profile unchanged."
       }
     }
   },

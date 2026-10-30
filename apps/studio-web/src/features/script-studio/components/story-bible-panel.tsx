@@ -28,6 +28,7 @@ import {
   STORY_BIBLE_ENTRY_TYPES,
   characterDnaFilledCount,
   filterStoryBibleEntries,
+  isCharacterDnaV2,
   readCharacterDna,
   splitCharacterTraits,
   isKnownStoryBibleEntryType,
@@ -259,6 +260,7 @@ function EntryCard({
   const missing = isBlockingMissingReference(entry);
   const isCharacter = entry.entry_type === "character";
   const dna = readCharacterDna(entry.mutable_attributes);
+  const dnaV2 = isCharacter && isCharacterDnaV2(entry.mutable_attributes);
   const dnaCount = isCharacter ? characterDnaFilledCount(dna) : 0;
   const dnaTotal = CHARACTER_DNA_FIELDS.length;
   // With a DNA, the compiled "face: …; eyes: …" text is too long for a card: show the free
@@ -310,6 +312,15 @@ function EntryCard({
             <Icon className="size-7" aria-hidden="true" />
             <span className="text-xs">{t("storyBible.noReference")}</span>
           </div>
+        )}
+        {dnaV2 && (
+          <span
+            data-testid={`story-bible-dna-${entry.code_name}`}
+            className="pointer-events-none absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-xs text-white backdrop-blur"
+          >
+            <Fingerprint className="size-3" aria-hidden="true" />
+            {t("bible.card.dnaV2Badge")}
+          </span>
         )}
         {dnaCount > 0 && (
           <span

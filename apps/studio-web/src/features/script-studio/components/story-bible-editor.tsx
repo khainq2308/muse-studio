@@ -22,6 +22,7 @@ import {
   STORY_BIBLE_ENTRY_TYPES,
   bibleEntryFormDefaults,
   buildBibleEntryCreateRequest,
+  isCharacterDnaV2,
   parseListText,
   storyBibleEntryLabel,
   type BibleEntryCreateRequest,
@@ -716,7 +717,15 @@ export function StoryBibleEditor({
           {renderFieldError("display_name")}
         </div>
 
-        {entryType === "character" && (
+        {entryType === "character" && isCharacterDnaV2(entry?.mutable_attributes) && (
+          <p
+            data-testid="character-dna-v2-notice"
+            className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground md:col-span-2"
+          >
+            {t("bible.editor.dna.v2Notice")}
+          </p>
+        )}
+        {entryType === "character" && !isCharacterDnaV2(entry?.mutable_attributes) && (
           <CharacterDnaPanel
             idPrefix={idPrefix}
             dna={dna}
