@@ -20,7 +20,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from muse_orchestrator.services.character_dna import CharacterDnaV2, approved_values, is_v2, readiness
+from muse_orchestrator.services.character_dna import CharacterDnaV2, approved_values, eyes_phrase, is_v2, readiness
 from muse_orchestrator.services.shot_state import EffectiveCharacter, view_sentence
 
 
@@ -125,14 +125,12 @@ def _region_parts(
     face_shown = bool(r & {"face", "face_eyes", "face_mouth"}) and character.face_view.view != "none"
     parts: list[tuple[str, str]] = []
     if face_shown and "face" in r:
-        eyes = " ".join(p for p in (a.get("face.eyes.shape", ""), a.get("face.eyes.color", "")) if p)
-        parts.append(("face", _join(a.get("face.signature"), f"{eyes} eyes" if eyes else "")))
+        parts.append(("face", _join(a.get("face.signature"), eyes_phrase(a))))
         parts.append(("face_details", _join(a.get("face.brows"), a.get("face.nose"), a.get("face.mouth"),
                                             a.get("face.jaw_chin"), a.get("face.ears"), a.get("face.marks"))))
     else:
         if face_shown and "face_eyes" in r:
-            eyes = " ".join(p for p in (a.get("face.eyes.shape", ""), a.get("face.eyes.color", "")) if p)
-            parts.append(("face_eyes", f"{eyes} eyes" if eyes else ""))
+            parts.append(("face_eyes", eyes_phrase(a)))
         if face_shown and "face_mouth" in r:
             parts.append(("face_mouth", _join(a.get("face.mouth"))))
     hair_view = next((v for region, v in (("hair_front", "front"), ("hair_side", "profile"), ("hair_back", "back"))

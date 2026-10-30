@@ -618,6 +618,16 @@ def derived_traits(profile: CharacterDnaV2) -> str:
     return text + (f"; acting: {acting}" if acting else "")
 
 
+def eyes_phrase(a: Mapping[str, Any]) -> str:
+    """Eye shape and colour from approved values, without saying "eyes" or the colour twice
+    ("large round wide-open eyes" + "blue" -> "large round wide-open eyes, blue eyes")."""
+    shape, color = str(a.get("face.eyes.shape") or "").strip(), str(a.get("face.eyes.color") or "").strip()
+    if shape and "eye" in shape.casefold():
+        return shape if not color or color.casefold() in shape.casefold() else f"{shape}, {color} eyes"
+    eyes = " ".join(p for p in (shape, color) if p)
+    return f"{eyes} eyes" if eyes else ""
+
+
 def readiness(profile: CharacterDnaV2) -> list[str]:
     """Unmet items of the readiness gate (spec 13.1); empty means ready."""
     a = approved_values(profile)

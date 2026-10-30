@@ -215,7 +215,8 @@ def test_keep_and_avoid_follow_the_view_before_the_region_parts() -> None:
 
 # --- shot context: story state of the prop, lint -----------------------------------------------------
 
-def _context(profile: dna.CharacterDnaV2, props: dict | None = None, *, ready: bool = True, shot_size: str = "wide"):
+def _context(profile: dna.CharacterDnaV2, props: dict | None = None, *, ready: bool = True, shot_size: str = "wide",
+             extra: dict | None = None):
     entry = SimpleNamespace(code_name=CONAN, entry_type="character", display_name="Conan Edogawa",
                             mutable_attributes={"dna": profile.model_dump(mode="json")}, reference_asset_ids=[])
     watch = next(p for p in profile.signature_props if p.id == "watch")
@@ -229,7 +230,7 @@ def _context(profile: dna.CharacterDnaV2, props: dict | None = None, *, ready: b
     values = {"subject_codes": [CONAN], "shot_size": shot_size, "camera_angle": "eye_level", "composition": "",
               "action": "Conan waits", "action_start": "", "outfit_overrides": {}, "dialogue_lines": [],
               "prop_codes": [], "shot_state": {"props": props or {}}}
-    return build_context(shot=shot, values=values, direction="", names=NAMES, entries={CONAN: entry},
+    return build_context(shot=shot, values=values, direction="", names=NAMES, entries={CONAN: entry, **(extra or {})},
                          timeline=timeline, profiles={CONAN: profile} if ready else {}), definition
 
 
@@ -371,3 +372,17 @@ def test_a_long_hair_view_never_pushes_the_hair_colour_out_of_a_tight_budget() -
                                 has_dialogue=False, prop_words=[]).characters[CONAN]
     block = first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=40, avoid="Avoid: brown hair")
     assert "Avoid: brown hair" in block.text and "hair: black" in block.text and "hair_view" in block.omitted
+
+
+def test_a_held_prop_is_named_in_the_character_block_and_the_eyes_are_said_once() -> None:
+    profile = dna.apply_changes(_with_rules(), [{"path": "face.eyes.shape", "value": "large round wide-open eyes"}],
+                                source=None, now=NOW)
+    watch = SimpleNamespace(code_name="prop_tranq_watch", entry_type="prop", display_name="Tranq Watch",
+                            mutable_attributes={}, reference_asset_ids=[])
+    context, _definition = _context(profile, shot_size="wide", extra={"prop_tranq_watch": watch})
+    block = dna_blocks(context, {CONAN: profile}, NAMES, PromptBudget(200, 400), kind="first_frame")[CONAN]
+    assert "Tranq Watch worn by Conan Edogawa on the left wrist" in block
+    close, _ = _context(profile, shot_size="close_up", extra={"prop_tranq_watch": watch})
+    text = dna_blocks(close, {CONAN: profile}, NAMES, PromptBudget(200, 400), kind="first_frame")[CONAN]
+    assert "large round wide-open eyes, blue eyes" in text and "eyes blue eyes" not in text
+    assert dna.eyes_phrase({"face.eyes.shape": "large, round", "face.eyes.color": "blue"}) == "large, round blue eyes"

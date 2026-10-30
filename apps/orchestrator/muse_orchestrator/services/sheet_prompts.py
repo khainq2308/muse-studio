@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from muse_orchestrator.services.character_dna import CharacterDnaV2, approved_values
+from muse_orchestrator.services.character_dna import CharacterDnaV2, approved_values, eyes_phrase
 
 FACE_PANELS: dict[str, str] = {
     "front": "front view: the face looks straight at the viewer",
@@ -49,22 +49,13 @@ def _join(*values: Any) -> str:
     return ", ".join(out)
 
 
-def _eyes(a: Mapping[str, Any]) -> str:
-    """Eye shape and colour, without repeating a colour or "eyes" the shape already says."""
-    shape, color = str(a.get("face.eyes.shape") or "").strip(), str(a.get("face.eyes.color") or "").strip()
-    if shape and "eye" in shape.casefold():
-        return shape if not color or color.casefold() in shape.casefold() else f"{shape}, {color} eyes"
-    eyes = " ".join(p for p in (shape, color) if p)
-    return f"{eyes} eyes" if eyes else ""
-
-
 def _name(profile: CharacterDnaV2, a: Mapping[str, Any], fallback: str) -> str:
     return str(a.get("identity.canonical_name") or fallback)
 
 
 def _look(a: Mapping[str, Any]) -> list[str]:
     lines = []
-    face = _join(a.get("face.signature"), _eyes(a), a.get("face.brows"), a.get("face.nose"),
+    face = _join(a.get("face.signature"), eyes_phrase(a), a.get("face.brows"), a.get("face.nose"),
                  a.get("face.mouth"), a.get("face.jaw_chin"), a.get("face.marks"))
     if face:
         lines.append(f"Face: {face}.")

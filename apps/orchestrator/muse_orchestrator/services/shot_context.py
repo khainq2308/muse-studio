@@ -182,6 +182,18 @@ def _relevant(states: Mapping[str, Any], props: ShotProps, cast: Sequence[str], 
     )
 
 
+def _prop_name(definition: str, entries: Mapping[str, Any]) -> str:
+    """What a prop definition is: the Story Bible prop's name, or the signature prop's description
+    (``char_conan_edogawa.glasses`` -> "large black-rimmed glasses")."""
+    entry = entries.get(definition)
+    if entry is not None and getattr(entry, "entry_type", "") == "prop":
+        return str(entry.display_name or "").strip()
+    code, _, prop_id = definition.partition(".")
+    profile = _profile(entries[code]) if prop_id and code in entries else None
+    prop = next((p for p in profile.signature_props if p.id == prop_id), None) if profile is not None else None
+    return prop.description.strip() if prop is not None else ""
+
+
 def build_context(
     *,
     shot: Any,
@@ -239,7 +251,9 @@ def build_context(
                 target[iid] = text
                 holder = holder_of(states[iid]) or states[iid].holder
                 if holder in cast:
-                    by_holder.setdefault(holder, []).append(text)
+                    # The character block lists it among other things: say what it is.
+                    named = _prop_name(definition_of(iid), entries)
+                    by_holder.setdefault(holder, []).append(f"{named} {text}" if named else text)
                     props_by_holder.setdefault(holder, set()).add(definition_of(iid))
     continuity = str(values.get("continuity_state") or "") if continuity is None else continuity
     context = ShotContext(
