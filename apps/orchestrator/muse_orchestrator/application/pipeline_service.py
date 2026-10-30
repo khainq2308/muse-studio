@@ -326,13 +326,12 @@ class PipelineService:
         # Shot state (docs/CHARACTER_DNA_SPEC.md 8): the prop timeline runs over the whole project,
         # so a dry run sees the would-be state of its shot in every later shot.
         scenes = await self.repository.list_project_scenes(project_id)
-        scene_entries = {scene.id: scene.entry_state for scene in scenes}
         entries_by_code = {b.code_name: b for b in bible_rows}
         names = {code: lock.name for code, lock in characters.items()}
         profiles = ready_profiles(bible_rows)
         budget = budget_for(settings.prompt_budgets)
         timeline = project_timeline(
-            scenes, shots, profiles,
+            scenes, shots, bible_rows,
             overrides={dry_run_shot_id: dry_run_overrides} if dry_run_shot_id and dry_run_overrides is not None else None,
         )
         busy_shot_ids = (
@@ -386,7 +385,7 @@ class PipelineService:
             effective_directions = carry_forward(directions)
             context = build_context(
                 shot=s, values=values, names=names, entries=entries_by_code,
-                scene_entry=scene_entries.get(s.scene_id), timeline=timeline, profiles=profiles,
+                timeline=timeline, profiles=profiles,
                 direction=for_cast(
                     effective_directions[-1],
                     [(c, characters[c].name) for c in values["subject_codes"] or [] if c in characters],
@@ -1031,9 +1030,8 @@ class PipelineService:
         entries = await repo.list_story_bible_entries(project_id)
         scenes = await repo.list_project_scenes(project_id)
         shots = await repo.list_project_shots(project_id) or []
-        profiles = ready_profiles(entries)
-        before = set(project_timeline(scenes, shots, profiles).errors)
-        after = project_timeline(scenes, shots, profiles, overrides=overrides, scene_overrides=scene_overrides).errors
+        before = set(project_timeline(scenes, shots, entries).errors)
+        after = project_timeline(scenes, shots, entries, overrides=overrides, scene_overrides=scene_overrides).errors
         new = [error for error in after if error not in before]
         if new:
             raise ApplicationError(422, new[0], category="prop_state_invalid", retryable=False)
@@ -1078,7 +1076,7 @@ class PipelineService:
         repo = self.repository
         scenes = await repo.list_project_scenes(project_id)
         entries = await repo.list_story_bible_entries(project_id)
-        timeline = project_timeline(scenes, await repo.list_project_shots(project_id) or [], ready_profiles(entries))
+        timeline = project_timeline(scenes, await repo.list_project_shots(project_id) or [], entries)
         return scenes, timeline
 
     async def update_scene_entry_state(

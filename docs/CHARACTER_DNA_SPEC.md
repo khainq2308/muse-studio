@@ -1,7 +1,8 @@
 # Character DNA specification
 
-Status: **architecture frozen** (version 3.4, 2026-10-30). Decisions D1–D45 are final for Phase 1;
-no new design requirement is added before step 1A. Specification only: nothing here is implemented
+Status: **architecture frozen** (version 3.4, 2026-10-30), **amended 3.5** (2026-10-30, operator
+decisions D46–D47 after step 1B: face sides stated explicitly, outfits inherited across scenes).
+Decisions D1–D47 are final for Phase 1; no new design requirement is added before step 1A. Specification only: nothing here is implemented
 unless it is marked **(exists)** with a file reference. Section 14.1 was re-verified against the code
 and the Conan v3 data on the freeze day (gate D33). Section 12 records every decision and what changed.
 
@@ -63,8 +64,8 @@ A character is identified by its Story Bible `code_name` (`char_conan_edogawa`),
 | `shot_size` | shot | framing (exists) | `extreme_wide` … `extreme_close_up` |
 | `intent` | shot | what the shot is for (8.1) | `environment_establishing`, `character_group`, `action_wide`, `dialogue`, `close_up`, `prop_insert` |
 | `camera_view.angle` | character | which side of the character's **body** the camera sees | `front`, `three_quarter`, `profile`, `back`, `unknown` |
-| `camera_view.visible_side` | character | for `three_quarter` and `profile`: which side of the **character's** body faces the camera | `character_left`, `character_right`, `none` |
-| `head_turn` | character | where the head points relative to the body | `forward`, `toward_character_left`, `toward_character_right`, `over_shoulder_left`, `over_shoulder_right`, `unknown` |
+| `camera_view.visible_side` | character | for `three_quarter` and `profile`: which **anatomical** side of the character's body faces the camera (`character_left` = the character's own left side) | `character_left`, `character_right`, `none` |
+| `head_turn` | character | where the nose and face point, **relative to the character's own body**: `toward_character_left` = the face turns toward the character's own left | `forward`, `toward_character_left`, `toward_character_right`, `over_shoulder_left`, `over_shoulder_right`, `unknown` |
 | `screen_position` | character | where the character stands in the frame, viewer's left/right | `screen_left`, `center`, `screen_right`, `unknown` |
 | `eyeline.direction` | character | where the eyes point in the frame | `screen_left`, `screen_right`, `camera`, `up`, `down`, `unknown` |
 | `eyeline.target` | character | what the eyes look at | a character code, a prop id, a set element (text), `none` or `unknown` |
@@ -77,7 +78,14 @@ A character is identified by its Story Bible `code_name` (`char_conan_edogawa`),
 - **Left and right** are the character's own sides for body parts, props and `visible_side`; they are
   the viewer's sides (`screen_*`) for position, eyeline and movement. Field names say which.
 - Body orientation is given by `camera_view` (`front` = body toward the camera, `back` = away); there is
-  no second "facing" field.
+  no second "facing" field. `camera_view` states the body relative to the camera, `head_turn` the head
+  relative to the body; the face view (8.4) is derived from both.
+- **Face sides (D46).** The side of a face view is the **anatomical side of the face that the camera
+  sees** (`character_left` = the character's left cheek), never the way the nose points and never a side
+  of the screen. A character whose body faces the camera and who turns toward their own left shows the
+  camera their right cheek (`three_quarter`, `character_right`); turning toward their own right shows the
+  left cheek. Face-sheet panels are named by the same anatomical side: `left_profile`,
+  `right_profile`, `left_three_quarter`, `right_three_quarter` (6.2).
 - **Unknown stays unknown.** Nothing infers `camera_view` or `head_turn` from `screen_direction`; a value
   that the data does not establish is `unknown`, never a guessed default.
 
@@ -330,6 +338,11 @@ Conan v3 Ran's is a pink hoodie, not her school uniform.
 | `group` | recurring cast set | up to four members side by side at the same scale, full body, each in a named outfit | each member's turnaround fingerprint + member list |
 | `prop_sheet` | signature prop | the prop alone, front and side | the prop's design fields |
 | `legacy` | — | a version-1 reference not yet classified (14.3); exists only during migration | none (never outdated) |
+
+Face-sheet panels are named by the anatomical side of the face they show (D46): `front`,
+`left_three_quarter`, `right_three_quarter`, `left_profile` (the character's left cheek toward the
+viewer), `right_profile`; which sides a sheet shows is decided with the sheet prompts (step 1C). A panel
+is never mirrored to stand in for the other side.
 
 `reference.status`: `candidate`, `approved`, `rejected`, `needs_revalidation`. A `legacy` item is
 `approved` (it is what the project uses today) until it is reclassified or rejected.
@@ -586,6 +599,18 @@ are capped at `uncertain` unless the frame clearly contradicts an approved value
 | `continues_previous` | later scenes; the default | the end state of the previous scene, carried over |
 | `new_sequence` | later scenes, set by the operator | `entry_state.props` and `outfits`; other instances as below |
 
+- **Outfits (D47)** carry like story facts; only an explicit change changes them:
+
+| Link or event | Outfit of each character |
+|---|---|
+| `story_start` | the outfit the first scene's `entry_state.outfits` declares; a character it does not declare starts in the project's active outfit (`active_outfit_id`, 4.1) |
+| `continues_previous` | the outfit known at the end of the previous scene |
+| `new_sequence` | still the outfit known at the end of the previous scene; only places and spatial state reset |
+| an outfit change | only when declared: the scene's `entry_state.outfits`, or a shot's `shot_state.characters[code].outfit_id`, which holds in later shots and scenes until the next declared change |
+
+  An inherited outfit never falls back to `active_outfit_id`; a character with no known outfit is
+  `unknown`, never guessed. A legacy `outfit_overrides` text stays a per-shot override (14.4). Other
+  shot-state fields are per shot and do not carry.
 - **Story facts always carry, whatever the link:** a `destroyed` instance stays destroyed; a replacement
   instance (8.3) stays the current one. `new_sequence` resets positions, never existence.
 - **Signature props on `new_sequence`:** the owner's current instance is placed at its default anchor
@@ -651,27 +676,39 @@ prompt. Which rules are judged depends on what the image shows (9.2).**
 | `face_eyes` / `face_mouth` | the matching face fields only |
 | `hair_front` / `hair_side` / `hair_back` | `hair.views.front` / `profile` / `back`, plus colour and style |
 | `upper_body` | shoulders, outfit upper and outerwear, props on chest or neck |
-| `left_wrist`, `right_wrist`, `left_hand`, `right_hand` | props anchored there, with side; props `in_hand` on that side |
+| `left_wrist`, `right_wrist`, `left_hand`, `right_hand` | props anchored there, with side; props `in_hand` in the same hand (`left_hand`: the character's own left hand) |
 | `full_body` | `height_cm`, `head_to_body`, `height_relations` to other cast in frame, body type, posture, full outfit; `back_view` of the outfit when `camera_view.angle` is `back` |
 
 **Face view.** The face angle is derived (never stored) from the body view and the head turn, and
 chooses both the face-sheet panel named in the prompt ("match the profile panel of image 3") and the
 face fields used:
 
-| `camera_view.angle` | `head_turn` | Face view |
-|---|---|---|
-| `front` | `forward` | `front` |
-| `front` | `toward_character_left` / `right` | `three_quarter` (that side) |
-| `three_quarter` (side X) | `forward` | `three_quarter` (X) |
-| `three_quarter` (side X) | turned toward the camera side | `front` |
-| `three_quarter` (side X) | turned away from the camera side | `profile` (X) |
-| `profile` (side X) | `forward` | `profile` (X) |
-| `profile` (side X) | turned toward the camera side | `three_quarter` (X) |
-| `profile` (side X) | turned away | none (no face) |
-| `back` | `forward`, `toward_character_left`, `toward_character_right` | none (no face) |
-| `back` | `over_shoulder_left` | `profile` (`character_left`) |
-| `back` | `over_shoulder_right` | `profile` (`character_right`) |
-| any `unknown` | any | `unknown` |
+The table takes the body's orientation to the camera (`camera_view`: angle and visible side) and the
+head's turn relative to the body; the face view's side is the anatomical side of the face the camera
+sees (D46).
+
+| `camera_view.angle` | `visible_side` | `head_turn` | Face view | Side seen |
+|---|---|---|---|---|
+| `front` | — | `forward` | `front` | — |
+| `front` | — | `toward_character_left` | `three_quarter` | `character_right` |
+| `front` | — | `toward_character_right` | `three_quarter` | `character_left` |
+| `three_quarter` | `character_left` | `forward` | `three_quarter` | `character_left` |
+| `three_quarter` | `character_left` | `toward_character_left` (toward the camera) | `front` | — |
+| `three_quarter` | `character_left` | `toward_character_right` (away from the camera) | `profile` | `character_left` |
+| `three_quarter` | `character_right` | `forward` | `three_quarter` | `character_right` |
+| `three_quarter` | `character_right` | `toward_character_right` (toward the camera) | `front` | — |
+| `three_quarter` | `character_right` | `toward_character_left` (away from the camera) | `profile` | `character_right` |
+| `profile` | `character_left` | `forward` | `profile` | `character_left` |
+| `profile` | `character_left` | `toward_character_left` (toward the camera) | `three_quarter` | `character_left` |
+| `profile` | `character_left` | `toward_character_right` (away) | none (no face) | — |
+| `profile` | `character_right` | `forward` | `profile` | `character_right` |
+| `profile` | `character_right` | `toward_character_right` (toward the camera) | `three_quarter` | `character_right` |
+| `profile` | `character_right` | `toward_character_left` (away) | none (no face) | — |
+| `back` | — | `forward`, `toward_character_left`, `toward_character_right` | none (no face) | — |
+| `back` | — | `over_shoulder_left` | `profile` | `character_left` |
+| `back` | — | `over_shoulder_right` | `profile` | `character_right` |
+| `front`, `three_quarter`, `profile` | any | `over_shoulder_left`, `over_shoulder_right` | `unknown` | — |
+| `unknown`, or any with `head_turn` `unknown` | any | any | `unknown` | — |
 
 - Face view none → no face fields in the prompt; face rules are `not_visible` unless the image shows the
   face. A face region planned with face view none is a validation error.
@@ -910,6 +947,12 @@ Batch first-frame generation of Conan v3 stays paused until the pilot passes.
 | D43 | Prop definition (Story Bible `prop` entry or inline signature prop), project-unique instances `<definition>#<n>`, owner on the instance, holder derived from state; prop states keyed by instance at shot level | **3.4** |
 | D44 | `shot_state.pov` names the viewpoint of a `pov` shot, set only by the operator; missing it blocks generation | **3.4** |
 | D45 | `stated_at` only from a stored record, else `null`; `captured_at` required | **3.4** |
+| D46 | A face view's side is the anatomical side of the face the camera sees; `head_turn` is relative to the body; face-sheet panels are named by anatomical side and never mirrored | **3.5** |
+| D47 | Outfits are inherited through every scene link and change only by a declared change; no fallback to the active outfit once one is inherited; unknown stays unknown | **3.5** |
+
+Changes in 3.5 (operator decisions after step 1B, 2026-10-30): the face-view table states every side as
+`character_left`/`character_right` (the wording "that side" is removed); face-sheet panel names; outfit
+inheritance across scene links (8.2); the muse.ai view-following experiment (14.6). No new migration.
 
 Changes in 3.4 (final pre-freeze request, 2026-10-30): budget enforcement without cutting; prop definitions, instances, owners and holders, with prop states keyed by instance; `pov` source; wording of proposed vs missing fields; the `stated_at` rule. No new migration: `shot_state` and `entry_state` already come in the single step-1B migration.
 
@@ -946,6 +989,7 @@ face sheet and active-outfit turnaround, none `needs_revalidation`; no field in 
 | Selection | caps per request type never exceeded; `operator_shot` images first after `style`, never dropped or cut; style + operator images over 4 (still) or operator images over 3 (video) → `OPERATOR_REFERENCES_EXCEED_BUDGET` and nothing sent; exactly at the cap → `OPERATOR_REFERENCES_FILL_BUDGET` and sent; automatic references left out only by priority, recorded with reason `budget`; role tags respected; order by intent (6.4); intent defaults; group substitution only under 6.8; asset ids, reasons and coverage recorded |
 | Shot state | a shot with no `shot_state` compiles and is checked; derived planned and opening regions; `face` with `back` and `forward` rejected; legacy adapter mapping of 14.4 |
 | Prop states | transitions and propagation of 8.3 within and across scenes; `destroyed` then used is a lint error; hand-off gives the target an `in_hand` state; nothing returns to its owner by default |
+| Outfit inheritance | `story_start` takes the declared outfit, else the active one; `continues_previous` and `new_sequence` both keep the outfit known at the end of the previous scene; a declared change (entry state or a shot's `outfit_id`) holds in later shots and scenes; no fallback to `active_outfit_id` once an outfit is inherited; no known outfit stays `unknown` |
 | Prop lifecycle | instance ids unique per project; a hand-off changes the holder of the same instance, not its owner; a destroyed instance stays destroyed through `continues_previous` and `new_sequence`; a replacement must name a destroyed instance and creates the next one; `dropped` with `surface: unknown` leaves the place unknown and a later planned showing warns `PROP_LOCATION_UNKNOWN`; the first scene of a project must be `story_start`; signature props are not re-anchored when their last state is terminal |
 | Face view | every row of the face-view table of 8.4, including `unknown` and face view none with a planned `face` region (rejected) |
 | Sampling | candidate order of 9.6 with ties by time; more candidates than the cap gives `coverage: partial` and the list of beats not sampled |
@@ -980,6 +1024,7 @@ face sheet and active-outfit turnaround, none `needs_revalidation`; no field in 
 | Face sheet regenerated | only references depending on it become `needs_revalidation` |
 | Restore a backup with version-2 entries | profile asset ids remapped, sheets resolvable |
 | Legacy `CONAN: screen-right, looks screen-left` | position `screen_right`, eyeline `screen_left`, movement `unknown`, view `unknown` |
+| Ran changes into her school uniform in scene 2 (shot `outfit_id`), scene 3 is `new_sequence` | scene 3 starts with Ran in the uniform, not her active outfit |
 | Conan's watch destroyed in scene 3, scene 4 is `new_sequence` | no watch in scene 4; `CONAN_WATCH_LEFT` `not_applicable`; an entry state that puts it back is `PROP_DESTROYED` |
 | Agasa gives Conan a new watch | `prop_tranq_watch#2` with `replaces: prop_tranq_watch#1` (destroyed); the watch rule applies to #2 |
 | Replacement of a watch that is not destroyed | rejected; two coexisting watches need two ids without `replaces` |
@@ -1108,7 +1153,11 @@ When `shot_state` and a legacy override both give an outfit, `shot_state` wins a
 
 - That the muse.ai image model follows a view sentence ("seen from behind, head turned over his left
   shoulder") and a turnaround sheet better than today's single front reference: to be measured in the
-  Conan pilot.
+  Conan pilot. **View-following experiment (operator decision 2026-10-30):** front, head turned left,
+  head turned right, three-quarter and profile, several images per case under the same conditions,
+  judged independently for the face side and the gaze; recorded per model, version and configuration.
+  One good image is no evidence. If the model does not follow, the prompt, the references or the check
+  improve; the `visible_side` rule (D46) is never reversed to match the model.
 - That the vision chat model can report regions seen and the five statuses reliably: to be measured on
   the labelled set (13.4).
 - That actual clip timing follows the action beats closely enough for sampling and timing notes: to be

@@ -164,7 +164,7 @@ def test_the_pov_character_has_only_its_visible_regions_and_no_face() -> None:
 
 def _effective(stored: ShotState, direction: str = "", **kw):
     args = dict(cast=[CONAN], names=NAMES, shot_size="medium", composition="", action="", action_start="",
-                direction=direction, outfit_overrides={}, scene_outfits={}, active_outfits={}, has_dialogue=False,
+                direction=direction, outfit_overrides={}, outfits={}, has_dialogue=False,
                 prop_words=[])
     args.update(kw)
     return effective_state(stored, **args)
@@ -482,3 +482,51 @@ def test_a_profile_drives_prompts_only_when_ready() -> None:
     # Readiness needs the reference sheets of step 1C, so no profile qualifies in step 1B.
     assert character_prompt.profile_for_prompts(attributes) is None
     assert character_prompt.profile_for_prompts({"dna": {"face": "x"}}) is None
+
+
+# --- outfit inheritance (8.2, D47) --------------------------------------------------------------
+
+RAN = "char_ran_mori"
+ACTIVE = {CONAN: "episode", RAN: "hoodie"}
+
+
+def _outfits(t, shot: str) -> dict:
+    return t.shots[shot].outfits
+
+
+def test_story_start_takes_the_declared_outfit_else_the_active_one() -> None:
+    t = build_timeline([SceneInput("scn_1", SceneEntryState(link="story_start", outfits={RAN: "uniform"}),
+                                   [ShotPropsInput("s1", {})])], active_outfits=ACTIVE)
+    assert _outfits(t, "s1") == {CONAN: ("episode", "active"), RAN: ("uniform", "scene_entry")}
+    assert t.scene_outfits["scn_1"] == {CONAN: "episode", RAN: "uniform"}
+
+
+def test_continues_previous_and_new_sequence_inherit_a_declared_change() -> None:
+    for link in ("continues_previous", "new_sequence"):
+        t = build_timeline([
+            SceneInput("scn_1", None, [ShotPropsInput("s1", {}, outfits={RAN: "uniform"}), ShotPropsInput("s2", {})]),
+            SceneInput("scn_2", SceneEntryState(link=link), [ShotPropsInput("s3", {})]),
+        ], active_outfits=ACTIVE)
+        assert _outfits(t, "s1")[RAN] == ("hoodie", "active")       # the shot's own change applies from it on
+        assert _outfits(t, "s2")[RAN] == ("uniform", "carried")
+        assert _outfits(t, "s3")[RAN] == ("uniform", "carried"), link  # never back to the active outfit
+
+
+def test_an_entry_state_change_holds_in_later_scenes() -> None:
+    t = build_timeline([
+        SceneInput("scn_1", None, [ShotPropsInput("s1", {})]),
+        SceneInput("scn_2", SceneEntryState(link="new_sequence", outfits={RAN: "pajamas"}), [ShotPropsInput("s2", {})]),
+        SceneInput("scn_3", None, [ShotPropsInput("s3", {})]),
+    ], active_outfits=ACTIVE)
+    assert _outfits(t, "s2")[RAN] == ("pajamas", "scene_entry")
+    assert _outfits(t, "s3")[RAN] == ("pajamas", "carried")
+    assert _outfits(t, "s3")[CONAN] == ("episode", "active")
+
+
+def test_a_character_without_a_known_outfit_stays_unknown() -> None:
+    t = build_timeline([SceneInput("scn_1", None, [ShotPropsInput("s1", {})])], active_outfits={})
+    c = _effective(ShotState(), outfits=_outfits(t, "s1")).characters[CONAN]
+    assert (c.outfit_id, c.outfit_source) == (None, "none")
+    own = ShotState.model_validate({"characters": {CONAN: {"outfit_id": "pajamas"}}})
+    c = _effective(own, outfits={CONAN: ("episode", "active")}).characters[CONAN]
+    assert (c.outfit_id, c.outfit_source) == ("pajamas", "shot_state")

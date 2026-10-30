@@ -210,3 +210,18 @@ async def test_leaving_the_cast_drops_the_characters_state(client: AsyncClient) 
     assert (await _patch(client, pid, stairs["id"], {"subject_codes": cast})).status_code == 200
     listed = {s["id"]: s for s in (await client.get(f"/api/v1/projects/{pid}/shots")).json()}
     assert list(listed[stairs["id"]]["shot_state"]["characters"]) == ["char_ran_mori"]
+
+
+
+async def test_outfits_start_from_the_active_one_and_carry_through_scenes(client: AsyncClient) -> None:  # noqa: F811
+    pid, shots = await _project(client)
+    ran = "char_ran_mori"
+    upgraded = await client.post(f"/api/v1/projects/{pid}/story-bible/{ran}/dna/upgrade", json={"dry_run": False})
+    assert upgraded.status_code == 200, upgraded.text
+    scenes = (await client.get(f"/api/v1/projects/{pid}/scenes")).json()
+    assert [s["outfits"] for s in scenes] == [{ran: "episode"}, {ran: "episode"}]
+    view = (await client.get(f"/api/v1/projects/{pid}/shots/{shots[3]['id']}/state")).json()
+    assert next((c["outfit_id"], c["outfit_source"]) for c in view["characters"] if c["code"] == ran) == ("episode", "active")
+    # Version-1 characters have no outfit ids: their outfit stays unknown (the legacy text still applies).
+    conan = next(c for c in view["characters"] if c["code"] == CONAN)
+    assert (conan["outfit_id"], conan["outfit_source"]) == (None, "none")

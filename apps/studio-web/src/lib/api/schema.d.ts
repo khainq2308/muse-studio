@@ -2051,7 +2051,7 @@ export interface components {
              * Outfit Source
              * @enum {string}
              */
-            outfit_source: "shot_state" | "scene_entry" | "active" | "none";
+            outfit_source: "shot_state" | "scene_entry" | "carried" | "active" | "none";
             /**
              * Regions Source
              * @enum {string}
@@ -3441,6 +3441,10 @@ export interface components {
             link_source: "operator" | "default";
             /** Location Code */
             location_code: string;
+            /** Outfits */
+            outfits: {
+                [key: string]: string;
+            };
             /** Scene Index */
             scene_index: number;
             /** Title */

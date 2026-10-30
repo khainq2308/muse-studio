@@ -116,12 +116,22 @@ def signature_defaults(profiles: Mapping[str, CharacterDnaV2]) -> list[Signature
     return defaults
 
 
+def active_outfit_ids(entries: Sequence[Any]) -> dict[str, str]:
+    """Each version-2 character's active outfit id: where its outfit starts (D47)."""
+    result: dict[str, str] = {}
+    for entry in entries:
+        profile = _profile(entry) if entry.entry_type == "character" else None
+        if profile is not None:
+            result[entry.code_name] = profile.active_outfit_id
+    return result
+
+
 def project_timeline(
-    scenes: Sequence[Any], shots: Sequence[Any], profiles: Mapping[str, CharacterDnaV2],
+    scenes: Sequence[Any], shots: Sequence[Any], entries: Sequence[Any],
     overrides: Mapping[str, Mapping[str, Any]] | None = None,
     scene_overrides: Mapping[str, Mapping[str, Any] | None] | None = None,
 ) -> Timeline:
-    """Prop timeline of a project. ``overrides`` replace a shot's fields (``shot_state``,
+    """Prop and outfit timeline of a project. ``overrides`` replace a shot's fields (``shot_state``,
     ``prop_codes``) and ``scene_overrides`` a scene's ``entry_state``, for a would-be write."""
     overrides = overrides or {}
     scene_overrides = scene_overrides or {}
@@ -137,9 +147,10 @@ def project_timeline(
             stored = stored_shot_state(values.get("shot_state", shot.shot_state))
             shot_inputs.append(ShotPropsInput(
                 shot.id, dict(stored.props), list(values.get("prop_codes", shot.prop_codes) or []),
+                {code: c.outfit_id for code, c in stored.characters.items() if c.outfit_id is not None},
             ))
         inputs.append(SceneInput(scene.id, stored_entry_state(entry_data), shot_inputs))
-    return build_timeline(inputs, signature_defaults(profiles))
+    return build_timeline(inputs, signature_defaults(ready_profiles(entries)), active_outfit_ids(entries))
 
 
 def _relevant(states: Mapping[str, Any], props: ShotProps, cast: Sequence[str], shows: Sequence[str]) -> list[str]:
@@ -158,7 +169,6 @@ def build_context(
     direction: str,
     names: Mapping[str, str],
     entries: Mapping[str, Any],
-    scene_entry: Any,
     timeline: Timeline | None,
     profiles: Mapping[str, CharacterDnaV2],
 ) -> ShotContext:
@@ -166,7 +176,7 @@ def build_context(
     direction for the cast; ``names`` every character's display name by code."""
     stored = stored_shot_state(values.get("shot_state", getattr(shot, "shot_state", None)))
     cast = [c for c in values.get("subject_codes") or [] if c in names]
-    entry_state = stored_entry_state(scene_entry)
+    props = timeline.shots.get(shot.id) if timeline is not None else None
     prop_words = [
         str(getattr(entries.get(code), "display_name", "") or code.removeprefix("prop_").replace("_", " "))
         for code in values.get("prop_codes") or []
@@ -176,8 +186,7 @@ def build_context(
         composition=values.get("composition") or "", action=values.get("action") or "",
         action_start=values.get("action_start") or "", direction=direction,
         outfit_overrides=values.get("outfit_overrides") or {},
-        scene_outfits=dict(entry_state.outfits) if entry_state is not None else {},
-        active_outfits={code: p.active_outfit_id for code, p in profiles.items()},
+        outfits=props.outfits if props is not None else {},
         has_dialogue=bool(values.get("dialogue_lines")),
         prop_words=prop_words,
     )
@@ -190,7 +199,6 @@ def build_context(
         shot_size=values.get("shot_size") or "", composition=values.get("composition") or "",
         action=values.get("action") or "", outfit_overrides=values.get("outfit_overrides") or {}, names=names,
     )
-    props = timeline.shots.get(shot.id) if timeline is not None else None
     opening: dict[str, str] = {}
     whole: dict[str, str] = {}
     held: tuple[dict[str, list[str]], dict[str, list[str]]] = ({}, {})
@@ -287,10 +295,9 @@ async def load_shot_context(
     scenes = await repository.list_project_scenes(shot.project_id)
     profiles = ready_profiles(list(entries.values()))
     names = {code: e.display_name for code, e in entries.items() if e.entry_type == "character"}
-    scene = next((s for s in scenes if s.id == shot.scene_id), None)
     context = build_context(
         shot=shot, values={name: getattr(shot, name, None) for name in _SHOT_FIELDS}, direction=direction,
-        names=names, entries=entries, scene_entry=scene.entry_state if scene is not None else None,
-        timeline=project_timeline(scenes, shots, profiles), profiles=profiles,
+        names=names, entries=entries,
+        timeline=project_timeline(scenes, shots, list(entries.values())), profiles=profiles,
     )
     return context, profiles, names

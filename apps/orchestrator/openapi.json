@@ -1327,6 +1327,7 @@
             "enum": [
               "shot_state",
               "scene_entry",
+              "carried",
               "active",
               "none"
             ],
@@ -5338,6 +5339,13 @@
             "title": "Location Code",
             "type": "string"
           },
+          "outfits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Outfits",
+            "type": "object"
+          },
           "scene_index": {
             "title": "Scene Index",
             "type": "integer"
@@ -5355,6 +5363,7 @@
           "entry_state",
           "link",
           "link_source",
+          "outfits",
           "issues"
         ],
         "title": "SceneOut",

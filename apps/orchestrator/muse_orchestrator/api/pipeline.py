@@ -690,7 +690,7 @@ class CharacterStateOut(BaseModel):
 
     code: str
     outfit_id: str | None
-    outfit_source: Literal["shot_state", "scene_entry", "active", "none"]
+    outfit_source: Literal["shot_state", "scene_entry", "carried", "active", "none"]
     unlinked_outfit: str
     expression: str | None
     camera_view: CameraView
@@ -769,6 +769,8 @@ class SceneOut(BaseModel):
     # The link in effect: the operator's, else story_start for the first scene, else continues_previous.
     link: Literal["story_start", "continues_previous", "new_sequence"]
     link_source: Literal["operator", "default"]
+    # Each character's outfit id when the scene starts (inherited through every link, D47).
+    outfits: dict[str, str]
     issues: list[PipelineLintIssueOut]
 
 
@@ -784,6 +786,7 @@ def _scene_out(scene: SceneRecord, timeline: Timeline) -> SceneOut:
     return SceneOut(
         id=scene.id, scene_index=scene.scene_index, title=scene.title, location_code=scene.location_code,
         entry_state=stored_entry_state(scene.entry_state), link=link, link_source=source,
+        outfits=timeline.scene_outfits.get(scene.id, {}),
         issues=[{"code": i.code, "severity": i.severity, "message": i.message, "field": i.field}
                 for i in timeline.scene_issues.get(scene.id, [])],
     )

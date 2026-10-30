@@ -221,7 +221,7 @@ _TOWARD = {"toward_character_left": "character_left", "toward_character_right": 
 
 
 def face_view(view: CameraView | None, head_turn: str | None) -> FaceView:
-    """The face angle from the body view and the head turn: the table of spec 8.4.
+    """The face angle from the body view and the head turn: the table of spec 8.4 (D46).
 
     A head turned toward one side of the body shows the other side of the face: a character seen
     from the front who turns toward their own left shows the camera their right cheek.
@@ -438,7 +438,7 @@ def direction_part(direction: str, code: str, name: str) -> str | None:
 class EffectiveCharacter:
     code: str
     outfit_id: str | None
-    outfit_source: str               # shot_state | scene_entry | active | none
+    outfit_source: str               # shot_state | scene_entry | carried | active | none
     unlinked_outfit: str             # a legacy ``outfit_overrides`` text not linked to an outfit id
     expression: str | None
     camera_view: CameraView
@@ -475,16 +475,15 @@ def effective_state(
     action_start: str,
     direction: str,
     outfit_overrides: Mapping[str, str],
-    scene_outfits: Mapping[str, str],
-    active_outfits: Mapping[str, str | None],
+    outfits: Mapping[str, tuple[str, str]],
     has_dialogue: bool,
     prop_words: Sequence[str],
 ) -> EffectiveShotState:
     """A field set in the shot state wins; legacy data maps where proven; the rest is a default.
 
-    ``direction`` is the scene-carried screen direction of the shot. ``scene_outfits`` are the
-    scene entry state's outfit ids, ``active_outfits`` each version-2 character's active outfit id
-    (None for version 1).
+    ``direction`` is the scene-carried screen direction of the shot. ``outfits`` are each
+    character's ``(outfit id, source)`` when the shot starts, from the story timeline
+    (``services/prop_states.py``, D47); a character without one has no known outfit.
     """
     pairs = [(c, names.get(c, c)) for c in names]
     characters: dict[str, EffectiveCharacter] = {}
@@ -514,10 +513,8 @@ def effective_state(
         movement = pick("movement_direction", own.movement_direction, legacy.movement_direction)
         if own.outfit_id is not None:
             outfit_id, outfit_source = own.outfit_id, "shot_state"
-        elif code in scene_outfits:
-            outfit_id, outfit_source = scene_outfits[code], "scene_entry"
-        elif active_outfits.get(code):
-            outfit_id, outfit_source = active_outfits[code], "active"
+        elif code in outfits:
+            outfit_id, outfit_source = outfits[code]
         else:
             outfit_id, outfit_source = None, "none"
         unlinked = "" if own.outfit_id is not None else str(outfit_overrides.get(code) or "")

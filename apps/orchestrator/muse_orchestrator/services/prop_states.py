@@ -1,4 +1,4 @@
-"""Prop instances and their states through a project's scenes and shots (spec 8.2–8.3, step 1B).
+"""Prop instances and outfits through a project's scenes and shots (spec 8.2–8.3, step 1B).
 
 A prop *definition* is a Story Bible ``prop`` entry (``prop_teacup``) or a signature prop without one
 (``char_conan_edogawa.glasses``); an *instance* is one physical object, ``<definition>#<n>``. Its
@@ -12,6 +12,11 @@ shots until one changes it:
   at their owner's default anchor, ``continues_previous`` carries the end state over,
   ``new_sequence`` resets places but never existence: a destroyed instance stays destroyed;
 - only an explicit replacement (``replaces`` a destroyed instance) brings a kind of prop back.
+
+Outfits carry the same way through every link (D47): ``story_start`` takes the first scene's declared
+outfits, else each character's active outfit; later scenes, ``new_sequence`` included, keep the outfit
+known at the end of the previous one; only a declared change (a scene's ``entry_state.outfits``, a
+shot's ``outfit_id``) changes it. No fallback to the active outfit later; unknown stays unknown.
 
 Pure: the caller passes the scenes in order with their shots in order.
 """
@@ -61,6 +66,8 @@ class ShotPropsInput:
     props: Mapping[str, PropState]
     # Prop definitions the shot plans to show (its ``prop_codes``).
     shows: Sequence[str] = ()
+    # Declared outfit changes of the shot (``shot_state.characters[code].outfit_id``).
+    outfits: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -87,6 +94,9 @@ class ShotProps:
     own: dict[str, PropState]
     end: dict[str, PropState | None]
     owners: dict[str, str | None]
+    # Character code -> (outfit id, source) when the shot starts, before its own change. Source:
+    # ``active`` (story start default), ``scene_entry`` (this scene's entry state), ``carried``.
+    outfits: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 
 @dataclass
@@ -95,6 +105,8 @@ class Timeline:
     scene_links: dict[str, tuple[str, str]] = field(default_factory=dict)   # scene id -> (link, source)
     issues: dict[str, list[StateIssue]] = field(default_factory=dict)      # shot id -> lint
     scene_issues: dict[str, list[StateIssue]] = field(default_factory=dict)
+    # Scene id -> each character's outfit id when the scene starts.
+    scene_outfits: dict[str, dict[str, str]] = field(default_factory=dict)
     # Write-time rejections (an invalid replacement, story_start on a later scene).
     errors: list[str] = field(default_factory=list)
 
@@ -123,7 +135,11 @@ def _place_unknown(state: PropState | None) -> bool:
 
 
 class _Builder:
-    def __init__(self, signatures: Sequence[SignatureDefault]) -> None:
+    def __init__(self, signatures: Sequence[SignatureDefault], active_outfits: Mapping[str, str]) -> None:
+        self.active_outfits = dict(active_outfits)
+        # Character code -> (outfit id, kind, where): kind ``active``, ``scene_entry`` or ``shot_state``.
+        self.outfits: dict[str, tuple[str, str, str]] = {}
+        self.scene_id = ""
         self.signatures = list(signatures)
         self.signature_owner = {s.definition: s.owner for s in self.signatures}
         self.known: dict[str, Instance] = {}
@@ -178,7 +194,24 @@ class _Builder:
     def snapshot(self) -> dict[str, PropState | None]:
         return {iid: copy.copy(i.state) for iid, i in self.known.items()}
 
+    def start_outfits(self, index: int, scene: SceneInput) -> None:
+        self.scene_id = scene.scene_id
+        if index == 0:
+            self.outfits = {code: (oid, "active", scene.scene_id) for code, oid in self.active_outfits.items() if oid}
+        if scene.entry is not None:
+            for code, oid in scene.entry.outfits.items():
+                self.outfits[code] = (oid, "scene_entry", scene.scene_id)
+        self.timeline.scene_outfits[scene.scene_id] = {code: oid for code, (oid, _k, _w) in self.outfits.items()}
+
+    def outfit_view(self) -> dict[str, tuple[str, str]]:
+        def source(kind: str, where: str) -> str:
+            if kind == "active":
+                return "active"
+            return "scene_entry" if kind == "scene_entry" and where == self.scene_id else "carried"
+        return {code: (oid, source(kind, where)) for code, (oid, kind, where) in self.outfits.items()}
+
     def start_scene(self, index: int, scene: SceneInput, first_shot: str | None) -> None:
+        self.start_outfits(index, scene)
         entry = scene.entry
         if index == 0:
             link, source = "story_start", (entry.source if entry is not None else "default")
@@ -240,6 +273,9 @@ class _Builder:
         return sig is not None and inst.state == _at_anchor(sig.owner, sig.anchor)
 
     def run_shot(self, shot: ShotPropsInput) -> None:
+        outfits = self.outfit_view()
+        for code, oid in shot.outfits.items():
+            self.outfits[code] = (oid, "shot_state", shot.shot_id)
         start = self.snapshot()
         owners_before = {iid: i.owner for iid, i in self.known.items()}
         report = (self.timeline.issues, shot.shot_id)
@@ -260,11 +296,16 @@ class _Builder:
         self.timeline.shots[shot.shot_id] = ShotProps(
             start=start, own=own, end=self.snapshot(),
             owners={**owners_before, **{iid: i.owner for iid, i in self.known.items()}},
+            outfits=outfits,
         )
 
 
-def build_timeline(scenes: Sequence[SceneInput], signatures: Sequence[SignatureDefault] = ()) -> Timeline:
-    builder = _Builder(signatures)
+def build_timeline(
+    scenes: Sequence[SceneInput], signatures: Sequence[SignatureDefault] = (),
+    active_outfits: Mapping[str, str] | None = None,
+) -> Timeline:
+    """``active_outfits``: each version-2 character's active outfit id, the story-start default."""
+    builder = _Builder(signatures, active_outfits or {})
     for index, scene in enumerate(scenes):
         builder.start_scene(index, scene, scene.shots[0].shot_id if scene.shots else None)
         for shot in scene.shots:
