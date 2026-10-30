@@ -26,6 +26,8 @@ from muse_orchestrator.services.asset_storage import AssetStorageError, media_re
 from muse_orchestrator.services.generation_queue import GenerationQueueService, verify_downloaded_artifact
 from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
 from muse_orchestrator.services.screen_direction import for_cast
+from muse_orchestrator.services.shot_context import dna_blocks, load_shot_context, prop_lines
+from muse_orchestrator.services.character_prompt import budget_for
 from muse_orchestrator.services.image_framing import crop_to_aspect
 from muse_orchestrator.services.reference_prompts import (
     MAX_REFERENCE_IMAGES,
@@ -119,6 +121,18 @@ def _redacted_question(question: dict[str, Any] | None, secrets: list[str]) -> d
     }
 
 
+
+# Shot-state lint that blocks every generation of the shot, its first frame included
+# (docs/CHARACTER_DNA_SPEC.md 8.1.1, 8.3). Other linter blockers keep their own paths.
+FIRST_FRAME_BLOCKERS = frozenset({"POV_SOURCE_MISSING", "PROP_DESTROYED"})
+
+
+def first_frame_blockers(shot: Any) -> list[str]:
+    return [
+        str(issue.get("code")) for issue in shot.lint_report_json or []
+        if isinstance(issue, dict) and issue.get("severity") == "blocker" and issue.get("code") in FIRST_FRAME_BLOCKERS
+    ]
+
 class _JobFailed(Exception):
     def __init__(self, message: str, question: dict[str, Any] | None = None) -> None:
         super().__init__(message)
@@ -198,6 +212,14 @@ class ReferenceImageService:
                 category="first_frame_from_upstream",
                 retryable=False,
             )
+        blockers = first_frame_blockers(shot)
+        if blockers:
+            raise ApplicationError(
+                422,
+                f"Shot còn lỗi chặn từ shot state ({', '.join(blockers)}); sửa trước khi tạo khung đầu.",
+                category="shot_state_blocked",
+                retryable=False,
+            )
         entries, style = await self._bible(project_id)
         return await self._stage_first_frame(project, connection, model_id, shot, entries, style, prompt)
 
@@ -213,7 +235,8 @@ class ReferenceImageService:
         """Stage one first-frame job per eligible shot, in shot order; return (jobs, skipped).
 
         Skipped: chained shots (their first frame comes from the previous shot), shots that
-        already have a first frame when ``only_missing``, and shots with a job still running.
+        already have a first frame when ``only_missing``, shots with a job still running, and
+        shots whose shot state has a blocker (``first_frame_blockers``).
         The worker renders the batch one image at a time (see ``run_batch``).
         """
         project = await self._project(project_id)
@@ -239,6 +262,8 @@ class ReferenceImageService:
                 skipped.append({"shot_id": shot.id, "reason": "has_first_frame"})
             elif shot.id in busy:
                 skipped.append({"shot_id": shot.id, "reason": "job_running"})
+            elif first_frame_blockers(shot):
+                skipped.append({"shot_id": shot.id, "reason": "shot_state_blocker"})
             else:
                 eligible.append(shot)
         if len(eligible) > MAX_BATCH_JOBS:
@@ -269,8 +294,13 @@ class ReferenceImageService:
         previous_end, master_frame = await scene_neighbours(self.repository, shot)
         characters = [(c, e.display_name) for c, e in entries.items() if e.entry_type == "character"]
         cast = [(c, n) for c, n in characters if c in (shot.subject_codes or [])]
+        context, profiles, names = await load_shot_context(
+            self.repository, shot, entries, for_cast(direction, cast, characters)
+        )
         text = (prompt or "").strip() or shot_first_frame_prompt(
-            shot, entries, style, continuity_state, for_cast(direction, cast, characters), previous_end
+            shot, entries, style, continuity_state, context.direction, previous_end,
+            views=context.views, prop_states=prop_lines(context.opening_props),
+            dna_blocks=dna_blocks(context, profiles, names, budget_for(settings.prompt_budgets), kind="first_frame"),
         )
         text, refs = with_style_reference(text, shot_reference_asset_ids(shot, entries, master_frame), style)
         note = master_frame_note(refs, master_frame)

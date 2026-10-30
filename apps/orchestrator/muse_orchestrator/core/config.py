@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +16,13 @@ MOCK_PROVIDER_DISABLED_MESSAGE = (
     "explicitly (offline demos only)."
 )
 MOCK_PROVIDER_DISABLED_CATEGORY = "mock_provider_disabled"
+
+
+class PromptBudgetSetting(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    character_words: int = Field(default=60, ge=10, le=400)
+    total_words: int = Field(default=240, ge=20, le=2000)
 
 
 class Settings(BaseSettings):
@@ -78,6 +85,16 @@ class Settings(BaseSettings):
     # validation). It is always available in development/test and refused elsewhere
     # unless explicitly enabled, e.g. for an offline demo or the ARQ end-to-end CI job.
     allow_mock_provider: bool = False
+
+    # Character DNA prompt lengths per model id (docs/CHARACTER_DNA_SPEC.md 8.5): words per character
+    # block and for all character blocks of one prompt. "default" applies where the model is not known
+    # yet, which is the case when prompts are compiled. JSON in PROMPT_BUDGETS. Initial values, to be
+    # tuned in the Conan pilot.
+    prompt_budgets: dict[str, PromptBudgetSetting] = Field(
+        default_factory=lambda: {"default": PromptBudgetSetting()}
+    )
+    # Identity, appearance and state locks in image-to-video prompts (D7): off until an extended A/B run.
+    video_identity_locks: bool = False
 
     # Process logging (stdout). Format "keyvalue" or "json"; messages are redacted.
     log_level: str = "INFO"

@@ -19,10 +19,21 @@ from muse_orchestrator.application.script_normalization_service import (
 )
 from muse_orchestrator.application.script_normalization_service import is_stale as is_normalization_stale
 from muse_orchestrator.services.frame_qc import QC_VERSION
+from muse_orchestrator.services.prop_states import Timeline
+from muse_orchestrator.services.shot_state import (
+    CameraView,
+    PovSource,
+    PropState,
+    SceneEntryState,
+    ShotState,
+    stored_entry_state,
+    stored_shot_state,
+)
 from muse_orchestrator.services.script_v2 import V2_EXAMPLE
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.core.security import verify_single_admin
 from muse_orchestrator.models.domain import (
+    SceneRecord,
     ShotRecord,
     ShotApprovalState,
     ShotGenerationState,
@@ -182,6 +193,10 @@ class ShotUpdateIn(BaseModel):
     screen_direction: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
     # Make this shot's first frame the scene's master frame (clears the scene's other master).
     is_scene_master: bool | None = None
+    # What the operator sets for the shot (docs/CHARACTER_DNA_SPEC.md 8.1): intent, point of view,
+    # each character's view and regions, prop states, reference role tags. Replaces the stored
+    # state; null or {} clears it. Validated against the shot (422 shot_state_invalid).
+    shot_state: ShotState | None = None
     # Spoken lines (MuseFlow v2 "Thoại"); replaces the shot's lines. [] removes them.
     dialogue_lines: list[DialogueLineIn] | None = Field(default=None, max_length=12)
     duration_seconds: float | None = Field(
@@ -372,6 +387,7 @@ class ProjectShotOut(BaseModel):
     continuity_state: str
     screen_direction: str
     is_scene_master: bool
+    shot_state: ShotState | None = None
     first_frame_qc: "FirstFrameQcResultOut | None" = None
     first_frame_prompt: str
     dialogue_lines: list[DialogueLineOut]
@@ -624,6 +640,8 @@ def _serialize_project_shot(s: ShotRecord) -> dict[str, Any]:
         "continuity_state": s.continuity_state or "",
         "screen_direction": s.screen_direction or "",
         "is_scene_master": bool(s.is_scene_master),
+        # A stored state that no longer validates is shown as none (write paths validate).
+        "shot_state": stored_shot_state(s.shot_state) if s.shot_state else None,
         "first_frame_qc": _qc_out(s),
         "first_frame_prompt": s.first_frame_prompt or "",
         "dialogue_lines": list(s.dialogue_lines or []),
@@ -664,6 +682,131 @@ async def update_and_review_shot(
         "approval_state": shot.approval_state,
         "generation_state": shot.generation_state,
     }
+
+
+class CharacterStateOut(BaseModel):
+    """One cast member as the shot's prompts and checks see them; ``sources`` says, per field,
+    whether it comes from the shot state, the legacy screen direction or a default."""
+
+    code: str
+    outfit_id: str | None
+    outfit_source: Literal["shot_state", "scene_entry", "active", "none"]
+    unlinked_outfit: str
+    expression: str | None
+    camera_view: CameraView
+    head_turn: str
+    face_view: Literal["front", "three_quarter", "profile", "none", "unknown"]
+    face_side: Literal["character_left", "character_right"] | None
+    view_sentence: str
+    screen_position: str
+    eyeline_direction: str
+    eyeline_target: str | None
+    movement_direction: str
+    clip_regions: list[str]
+    regions_source: Literal["shot_state", "derived", "pov"]
+    opening_regions: list[str]
+    sources: dict[str, str]
+
+
+class ShotStateViewOut(BaseModel):
+    shot_id: str
+    stored: ShotState
+    intent: str
+    intent_source: Literal["operator", "default"]
+    pov: PovSource | None
+    characters: list[CharacterStateOut]
+    # The screen direction the prompts use: carried in the scene, with the shot state applied.
+    screen_direction: str
+    # Prop instance states when the shot starts, the shot's own, and when it ends (null = unknown).
+    props_start: dict[str, PropState | None]
+    props_own: dict[str, PropState]
+    props_end: dict[str, PropState | None]
+    prop_owners: dict[str, str | None]
+    issues: list[PipelineLintIssueOut]
+
+
+@router.get("/shots/{shot_id}/state", response_model=ShotStateViewOut)
+async def get_shot_state(
+    project_id: str, shot_id: str, service: PipelineService = Depends(get_pipeline_service)
+) -> ShotStateViewOut:
+    """The shot's stored state and everything derived from it (read-only, nothing is written)."""
+    shot, context = await service.shot_state_view(project_id, shot_id)
+    effective = context.effective
+    props = context.props
+    return ShotStateViewOut(
+        shot_id=shot.id,
+        stored=context.stored,
+        intent=effective.intent,
+        intent_source=effective.intent_source,
+        pov=effective.pov,
+        characters=[
+            CharacterStateOut(
+                code=c.code, outfit_id=c.outfit_id, outfit_source=c.outfit_source, unlinked_outfit=c.unlinked_outfit,
+                expression=c.expression, camera_view=c.camera_view, head_turn=c.head_turn,
+                face_view=c.face_view.view, face_side=c.face_view.side, view_sentence=context.views.get(c.code, ""),
+                screen_position=c.screen_position, eyeline_direction=c.eyeline_direction,
+                eyeline_target=c.eyeline_target, movement_direction=c.movement_direction,
+                clip_regions=c.clip_regions, regions_source=c.regions_source, opening_regions=c.opening_regions,
+                sources=c.sources,
+            )
+            for c in effective.characters.values()
+        ],
+        screen_direction=context.direction,
+        props_start=props.start if props else {},
+        props_own=props.own if props else {},
+        props_end=props.end if props else {},
+        prop_owners=props.owners if props else {},
+        issues=[{"code": i.code, "severity": i.severity, "message": i.message, "field": i.field} for i in context.issues],
+    )
+
+
+class SceneOut(BaseModel):
+    id: str
+    scene_index: int
+    title: str
+    location_code: str
+    entry_state: SceneEntryState | None
+    # The link in effect: the operator's, else story_start for the first scene, else continues_previous.
+    link: Literal["story_start", "continues_previous", "new_sequence"]
+    link_source: Literal["operator", "default"]
+    issues: list[PipelineLintIssueOut]
+
+
+class SceneUpdateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # How the scene starts (docs/CHARACTER_DNA_SPEC.md 8.2), with an explicit link; null returns to the default link.
+    entry_state: SceneEntryState | None = None
+
+
+def _scene_out(scene: SceneRecord, timeline: Timeline) -> SceneOut:
+    link, source = timeline.scene_links.get(scene.id, ("continues_previous", "default"))
+    return SceneOut(
+        id=scene.id, scene_index=scene.scene_index, title=scene.title, location_code=scene.location_code,
+        entry_state=stored_entry_state(scene.entry_state), link=link, link_source=source,
+        issues=[{"code": i.code, "severity": i.severity, "message": i.message, "field": i.field}
+                for i in timeline.scene_issues.get(scene.id, [])],
+    )
+
+
+@router.get("/scenes", response_model=list[SceneOut])
+async def list_scenes(project_id: str, service: PipelineService = Depends(get_pipeline_service)) -> list[SceneOut]:
+    scenes, timeline = await service.list_scenes(project_id)
+    return [_scene_out(scene, timeline) for scene in scenes]
+
+
+@router.patch("/scenes/{scene_id}", response_model=SceneOut)
+async def update_scene(
+    project_id: str,
+    scene_id: str,
+    payload: SceneUpdateIn,
+    service: PipelineService = Depends(get_pipeline_service),
+    actor: str = Depends(verify_single_admin),
+) -> SceneOut:
+    entry_state = payload.entry_state.model_dump(mode="json", exclude_none=True) if payload.entry_state else None
+    await service.update_scene_entry_state(project_id, scene_id, entry_state)
+    scenes, timeline = await service.list_scenes(project_id)
+    return _scene_out(next(s for s in scenes if s.id == scene_id), timeline)
 
 
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")

@@ -247,6 +247,9 @@ class SceneRecord(Base):
     time_of_day: Mapped[str] = mapped_column(String(64), default="day")
     lighting_mood: Mapped[str] = mapped_column(String(255), default="cinematic natural light")
     summary: Mapped[str] = mapped_column(Text, default="")
+    # How the scene starts: link to the previous scene, prop states, outfits (services/shot_state.py,
+    # docs/CHARACTER_DNA_SPEC.md 8.2, migration 0017). NULL = the default link.
+    entry_state: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
@@ -289,6 +292,10 @@ class ShotRecord(Base):
     # This shot's first frame is its scene's master frame: the set reference of the scene's other
     # first frames (services/reference_prompts.py, migration 0016). At most one per scene.
     is_scene_master: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    # What the operator set for the shot: intent, point of view, each character's view and planned
+    # regions, prop instance states, reference role tags (services/shot_state.py,
+    # docs/CHARACTER_DNA_SPEC.md 8.1, migration 0017). Everything else is derived; NULL = empty.
+    shot_state: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Latest quality check of the first frame by a vision chat model (services/frame_qc.py,
     # migration 0014): {"state", "asset_id", "verdict", "characters", "issues", ...}.
     first_frame_qc: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)

@@ -35,7 +35,10 @@ async def test_v2_import_builds_bible_and_compiles_v2_prompts(client: AsyncClien
     assert bible["style_global"]["mutable_attributes"]["audio_in_video"] is True
 
     clock, stairs = (await client.get(f"/api/v1/projects/{pid}/shots")).json()
-    assert clock["lint_report"] == [] and stairs["lint_report"] == []
+    assert clock["lint_report"] == []
+    # Mori, Ran and Conan have their backs to the camera ("away") with no camera_view set (spec 14.4).
+    assert [(i["code"], i["severity"]) for i in stairs["lint_report"]] == [("CHARACTER_VIEW_UNSPECIFIED", "warning")]
+    assert "Kogoro Mori, Ran Mori, Conan Edogawa" in stairs["lint_report"][0]["message"]
     assert clock["negative_prompt"].endswith(", wrong clock time")
     assert 'Narrator (calm adult male narrator, low warm voice, Vietnamese) says in Vietnamese, chậm' in clock["prompt_final"]
     assert "Sound: three deep clock chimes, rain on the windows." in clock["prompt_final"]

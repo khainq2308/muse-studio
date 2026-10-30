@@ -23,6 +23,8 @@ from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models.domain import ShotRecord
 from muse_orchestrator.providers.base import ProviderFailure
 from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
+from muse_orchestrator.services.screen_direction import for_cast
+from muse_orchestrator.services.shot_context import load_shot_context
 from muse_orchestrator.services.frame_qc import (
     QC_VERSION,
     parse_verdict,
@@ -177,6 +179,13 @@ class FrameQcService:
         except ProviderFailure as exc:
             return await self._fail(shot_id, f"Could not load the images: {exc.message}")
         continuity_state, screen_direction = await scene_carried(self.repository, shot)
+        # The shot state's own position, eyeline and movement win over the carried text (spec 14.4).
+        characters = [(c, e.display_name) for c, e in entries.items() if e.entry_type == "character"]
+        context, _profiles, _names = await load_shot_context(
+            self.repository, shot, entries,
+            for_cast(screen_direction, [(c, n) for c, n in characters if c in (shot.subject_codes or [])], characters),
+        )
+        screen_direction = context.direction
         expected = qc_expected_directions(cast, screen_direction)
         checklist = qc_checklist(shot, continuity_state, location[1] if location else None, previous_end)
         content: list[dict[str, Any]] = [{

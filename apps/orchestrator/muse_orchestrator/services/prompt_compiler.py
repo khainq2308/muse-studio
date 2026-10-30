@@ -111,6 +111,13 @@ class ShotSpec:
     previous_screen_direction: str = ""
     own_screen_direction: str = ""
     negative_extra: str = ""
+    # Shot state (services/shot_context.py, docs/CHARACTER_DNA_SPEC.md 8): empty values keep the
+    # pre-1B prompt and hash. Each cast member's view sentence; each prop definition's state text.
+    character_views: dict[str, str] = field(default_factory=dict)
+    prop_states: dict[str, str] = field(default_factory=dict)
+    # Character blocks and image-to-video locks from ready DNA version-2 profiles (none before 1C).
+    dna_blocks: dict[str, str] = field(default_factory=dict)
+    video_locks: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -350,6 +357,10 @@ MOTION_PROMPT_OPENING = (
     "Keep every character, face, hair, outfit, the setting, the lighting and the drawing style exactly as "
     "they are in the frame; describe nothing new."
 )
+VIDEO_CONTINUITY_LINE = (
+    "Keep each face, costume and prop exactly as in the frame; do not mirror the frame; no character or "
+    "action beyond the shot's cast and action."
+)
 MOTION_PROMPT_RULES = (
     "Characters keep their screen positions and facing; nobody enters or leaves unless the action says so."
 )
@@ -387,6 +398,9 @@ def motion_prompt(shot: ShotSpec, audio: str, negatives: list[str], interior: bo
     are written into the prompt as an Avoid line.
     """
     parts = [MOTION_PROMPT_OPENING, _motion_camera(shot)]
+    if shot.video_locks:
+        # Identity, appearance and state per visible character (spec 8.5), behind a setting (D7).
+        parts.append(f"Characters: {'; '.join(shot.video_locks)}.")
     action = _action_section(shot.action, "", "")
     if action.strip() != "Action:":
         parts.append(action)
@@ -396,6 +410,8 @@ def motion_prompt(shot: ShotSpec, audio: str, negatives: list[str], interior: bo
     if interior:
         parts.append(INTERIOR_WEATHER_RULE)
     parts.append(MOTION_PROMPT_RULES)
+    if shot.video_locks:
+        parts.append(VIDEO_CONTINUITY_LINE)
     if screen_direction_sentence(shot.screen_direction):
         parts.append(screen_direction_sentence(shot.screen_direction))
     if audio:
@@ -505,12 +521,17 @@ class PromptCompiler:
                         "subject_ids",
                     )
                 )
+            if shot.dna_blocks.get(cid):
+                char_descriptions.append(shot.dna_blocks[cid])
+                continue
             outfit = shot.outfit_overrides.get(cid, c.current_outfit)
+            # The view sentence exists only when the shot state sets a body view.
+            view = f"; {shot.character_views[cid]}" if shot.character_views.get(cid) else ""
             if outfit.strip():
-                char_descriptions.append(f"{c.name} ({c.immutable_traits}, wearing {outfit})")
+                char_descriptions.append(f"{c.name} ({c.immutable_traits}, wearing {outfit}{view})")
             else:
                 # The lock describes the costume itself (no separate outfit text).
-                char_descriptions.append(f"{c.name} ({c.immutable_traits})")
+                char_descriptions.append(f"{c.name} ({c.immutable_traits}{view})")
 
         loc = locations.get(shot.location_id)
         loc_text = _location_text(loc) if loc else shot.location_id
@@ -564,10 +585,16 @@ class PromptCompiler:
         }
         prop_texts: list[str] = []
         for pid in shot.prop_ids:
+            state = f": {shot.prop_states[pid]}" if shot.prop_states.get(pid) else ""
             if pid in (props or {}):
-                prop_texts.append(f"{pid.removeprefix('prop_').replace('_', ' ')} ({props[pid]})")
+                prop_texts.append(f"{pid.removeprefix('prop_').replace('_', ' ')} ({props[pid]}){state}")
             else:
                 issues.append(LintIssue("UNKNOWN_PROP", "warning", f"Đạo cụ '{pid}' chưa có trong Bible.", "prop_codes"))
+        # Props a cast member holds although the shot does not list them (spec 8.3).
+        for pid, state in shot.prop_states.items():
+            if pid not in shot.prop_ids:
+                description = f" ({props[pid]})" if pid in (props or {}) else ""
+                prop_texts.append(f"{pid.removeprefix('prop_').replace('_', ' ').replace('.', ' ')}{description}: {state}")
         # Sections exist only when the shot uses them, so pre-v2 shots keep their hash.
         if shot.emotion.strip():
             sections["EMOTION"] = _sentence("Emotion", shot.emotion)

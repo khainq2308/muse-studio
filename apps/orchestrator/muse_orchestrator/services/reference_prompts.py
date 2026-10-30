@@ -141,13 +141,19 @@ def _entry_for(code: str, entries: Mapping[str, Any]) -> Any | None:
 
 def shot_first_frame_prompt(
     shot: Any, entries: Mapping[str, Any], style: Any | None, continuity_state: str = "",
-    screen_direction: str = "", previous_end: str = "",
+    screen_direction: str = "", previous_end: str = "", *, views: Mapping[str, str] | None = None,
+    prop_states: Mapping[str, str] | None = None, dna_blocks: Mapping[str, str] | None = None,
 ) -> str:
     """The still that opens ``shot``: its explicit first-frame prompt, or one built from its fields.
 
     The built prompt names every cast member with their locked look and the shot's outfit, so
-    the image model sees the same descriptions as the reference images it receives.
+    the image model sees the same descriptions as the reference images it receives. ``views``,
+    ``prop_states`` (by prop definition) and ``dna_blocks`` come from the shot state
+    (``services/shot_context.py``); left empty, the prompt is the pre-1B text.
     """
+    views = views or {}
+    prop_states = prop_states or {}
+    dna_blocks = dna_blocks or {}
     explicit = _clean(getattr(shot, "first_frame_prompt", ""))
     lines: list[str] = []
     framing = ", ".join(
@@ -184,11 +190,16 @@ def shot_first_frame_prompt(
         entry = _entry_for(code, entries)
         if entry is None:
             continue
+        if dna_blocks.get(code):
+            lines.append(f"{dna_blocks[code]}.")
+            continue
         outfit = _clean(outfits.get(code)) or _clean((entry.mutable_attributes or {}).get("current_outfit"))
         look = _clean(entry.immutable_traits)
         line = f"{_clean(entry.display_name)}: {look}"
         if outfit:
             line += f"; wearing {outfit}"
+        if views.get(code):
+            line += f"; {views[code]}"
         lines.append(line + ".")
     location = _entry_for(shot.location_code or "", entries)
     if location is not None:
@@ -209,7 +220,16 @@ def shot_first_frame_prompt(
     for code in shot.prop_codes or []:
         prop = _entry_for(code, entries)
         if prop is not None:
-            lines.append(f"Prop, {_clean(prop.display_name)}: {_clean(prop.immutable_traits)}.")
+            state = f"; {prop_states[code]}" if prop_states.get(code) else ""
+            lines.append(f"Prop, {_clean(prop.display_name)}: {_clean(prop.immutable_traits)}{state}.")
+    # Props a cast member holds at the start although the shot does not list them (spec 8.3).
+    for code, state in prop_states.items():
+        if code in (shot.prop_codes or []):
+            continue
+        prop = _entry_for(code, entries)
+        label = _clean(prop.display_name) if prop is not None else code.split(".")[-1].replace("_", " ")
+        details = f"{_clean(prop.immutable_traits)}; " if prop is not None else ""
+        lines.append(f"Prop, {label}: {details}{state}.")
     # Facts carried from earlier shots of the scene (a broken door, a prop in a pocket).
     if _clean(continuity_state):
         lines.append(f"State that must hold: {_clean(continuity_state)}.")

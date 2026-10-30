@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import delete, func, select
+from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
 from muse_orchestrator.application.services import ApplicationError
@@ -29,8 +30,11 @@ from muse_orchestrator.models.domain import (
     ShotTakeRecord,
     StoryBibleEntry,
 )
+from muse_orchestrator.core.config import settings
+from muse_orchestrator.services.character_prompt import budget_for
 from muse_orchestrator.services.prompt_compiler import (
     CharacterLock,
+    LintIssue,
     LocationLock,
     PromptCompiler,
     ShotSpec,
@@ -41,6 +45,28 @@ from muse_orchestrator.services.generation_guards import prompt_version_of
 from muse_orchestrator.services.continuity_state import carry_forward
 from muse_orchestrator.services.character_dna import is_v2 as is_dna_v2
 from muse_orchestrator.services.screen_direction import for_cast
+from muse_orchestrator.services.continuity_state import scene_carried
+from muse_orchestrator.services.prop_states import Timeline
+from muse_orchestrator.services.shot_context import (
+    ShotContext,
+    build_context,
+    dna_blocks,
+    identity_locks,
+    load_shot_context,
+    outfit_and_expression_ids,
+    project_timeline,
+    prop_lines,
+    ready_profiles,
+)
+from muse_orchestrator.services.shot_state import (
+    SceneEntryState,
+    ShotState,
+    ShotStateError,
+    check_props,
+    check_shot_state,
+    parse_shot_state,
+    pruned_shot_state,
+)
 from muse_orchestrator.services.script_v2 import InheritedBible, analyze_v2, is_v2
 from muse_orchestrator.services.script_parser import (
     ParsedScriptProposal,
@@ -297,6 +323,18 @@ class PipelineService:
         shots = await self.repository.list_project_shots(project_id)
         if shots is None:
             raise ApplicationError(404, "Project không tồn tại.")
+        # Shot state (docs/CHARACTER_DNA_SPEC.md 8): the prop timeline runs over the whole project,
+        # so a dry run sees the would-be state of its shot in every later shot.
+        scenes = await self.repository.list_project_scenes(project_id)
+        scene_entries = {scene.id: scene.entry_state for scene in scenes}
+        entries_by_code = {b.code_name: b for b in bible_rows}
+        names = {code: lock.name for code, lock in characters.items()}
+        profiles = ready_profiles(bible_rows)
+        budget = budget_for(settings.prompt_budgets)
+        timeline = project_timeline(
+            scenes, shots, profiles,
+            overrides={dry_run_shot_id: dry_run_overrides} if dry_run_shot_id and dry_run_overrides is not None else None,
+        )
         busy_shot_ids = (
             set()
             if dry_run_overrides is not None
@@ -334,6 +372,7 @@ class PipelineService:
                 "continuity_state": s.continuity_state,
                 "screen_direction": s.screen_direction,
                 "shot_negative_prompt": s.shot_negative_prompt,
+                "shot_state": s.shot_state,
             }
             if dry_run_overrides is not None and s.id == dry_run_shot_id:
                 values.update(
@@ -345,6 +384,15 @@ class PipelineService:
             directions = scene_directions.setdefault(s.scene_id, [])
             directions.append(values["screen_direction"] or "")
             effective_directions = carry_forward(directions)
+            context = build_context(
+                shot=s, values=values, names=names, entries=entries_by_code,
+                scene_entry=scene_entries.get(s.scene_id), timeline=timeline, profiles=profiles,
+                direction=for_cast(
+                    effective_directions[-1],
+                    [(c, characters[c].name) for c in values["subject_codes"] or [] if c in characters],
+                    [(c, lock.name) for c, lock in characters.items()],
+                ),
+            )
             spec = ShotSpec(
                 shot_id=s.id,
                 scene_id=s.scene_id,
@@ -370,14 +418,17 @@ class PipelineService:
                 emotion=values["emotion"] or "",
                 lighting=values["lighting"] or "",
                 continuity_state=effective_state,
-                screen_direction=for_cast(
-                    effective_directions[-1],
-                    [(c, characters[c].name) for c in values["subject_codes"] or [] if c in characters],
-                    [(c, lock.name) for c, lock in characters.items()],
-                ),
+                screen_direction=context.direction,
                 previous_screen_direction=effective_directions[-2] if len(effective_directions) > 1 else "",
                 own_screen_direction=values["screen_direction"] or "",
                 negative_extra=values["shot_negative_prompt"] or "",
+                character_views=context.views,
+                prop_states=prop_lines(context.shot_props),
+                dna_blocks=dna_blocks(context, profiles, names, budget, kind="full_shot"),
+                video_locks=(
+                    identity_locks(context, profiles, names, budget, effective_state)
+                    if settings.video_identity_locks else []
+                ),
             )
             compiled = PromptCompiler.compile_and_lint(
                 shot=spec,
@@ -387,6 +438,9 @@ class PipelineService:
                 available_assets=available_assets,
                 previous_shot=previous_spec,
                 props=props,
+            )
+            compiled.lint_issues.extend(
+                LintIssue(i.code, i.severity, i.message, i.field) for i in context.issues
             )
             previous_spec = spec
             lint = [
@@ -880,7 +934,7 @@ class PipelineService:
         if not shot or shot.project_id != project_id:
             raise ApplicationError(404, "Không tìm thấy Shot trong dự án.")
 
-        nullable_fields = {"previous_shot_id", "first_frame_asset_id"}
+        nullable_fields = {"previous_shot_id", "first_frame_asset_id", "shot_state"}
         invalid_null_fields = [
             k for k, v in updates.items() if v is None and k not in nullable_fields
         ]
@@ -902,6 +956,16 @@ class PipelineService:
             await self.validate_project_asset_references(
                 project_id, updates["reference_asset_ids"]
             )
+        if "shot_state" in updates:
+            updates = {**updates, "shot_state": await self._valid_shot_state(project_id, shot, updates)}
+        elif isinstance(shot.shot_state, dict) and ("reference_asset_ids" in updates or "subject_codes" in updates):
+            pruned = pruned_shot_state(
+                shot.shot_state,
+                cast=updates.get("subject_codes", shot.subject_codes) or [],
+                reference_asset_ids=updates.get("reference_asset_ids", shot.reference_asset_ids) or [],
+            )
+            if pruned != shot.shot_state:
+                updates = {**updates, "shot_state": pruned}
         if updates.get("first_frame_asset_id") is not None:
             ff_asset = await repo.get_asset(updates["first_frame_asset_id"])
             if not ff_asset or ff_asset.project_id != project_id:
@@ -951,6 +1015,127 @@ class PipelineService:
         await repo.commit_pipeline_changes()
         await repo.refresh_pipeline_entity(shot)
         return shot
+
+    # --- shot state and scene entry state (docs/CHARACTER_DNA_SPEC.md 8, step 1B) ------
+
+    async def _prop_errors(
+        self, project_id: str, *, overrides: dict[str, dict[str, Any]] | None = None,
+        scene_overrides: dict[str, dict[str, Any] | None] | None = None,
+    ) -> None:
+        """Reject a write whose prop states break the instance rules (an invalid replacement …).
+
+        Only errors the write itself introduces count, so an earlier inconsistency never blocks an
+        unrelated edit; clearing a state is checked too (it can orphan a later replacement).
+        """
+        repo = self.repository
+        entries = await repo.list_story_bible_entries(project_id)
+        scenes = await repo.list_project_scenes(project_id)
+        shots = await repo.list_project_shots(project_id) or []
+        profiles = ready_profiles(entries)
+        before = set(project_timeline(scenes, shots, profiles).errors)
+        after = project_timeline(scenes, shots, profiles, overrides=overrides, scene_overrides=scene_overrides).errors
+        new = [error for error in after if error not in before]
+        if new:
+            raise ApplicationError(422, new[0], category="prop_state_invalid", retryable=False)
+
+    async def _valid_shot_state(
+        self, project_id: str, shot: ShotRecord, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """The shot state of an update, validated against its shot; None for an empty one."""
+        raw = updates["shot_state"]
+        if not raw:
+            await self._prop_errors(project_id, overrides={shot.id: {"shot_state": None}})
+            return None
+        try:
+            state = parse_shot_state(raw)
+        except ValidationError as exc:
+            raise ApplicationError(422, f"shot_state không hợp lệ: {exc.errors()[0]['msg']}",
+                                   category="shot_state_invalid", retryable=False) from exc
+        if state == ShotState():
+            await self._prop_errors(project_id, overrides={shot.id: {"shot_state": None}})
+            return None
+        entries = await self.repository.list_story_bible_entries(project_id)
+        outfits, expressions = outfit_and_expression_ids(entries)
+        try:
+            check_shot_state(
+                state,
+                cast=list(updates.get("subject_codes", shot.subject_codes) or []),
+                camera_angle=shot.camera_angle,
+                reference_asset_ids=list(updates.get("reference_asset_ids", shot.reference_asset_ids) or []),
+                outfit_ids=outfits,
+                expression_ids=expressions,
+                characters=[e.code_name for e in entries if e.entry_type == "character"],
+            )
+        except ShotStateError as exc:
+            raise ApplicationError(422, f"shot_state: {exc}", category="shot_state_invalid", retryable=False) from exc
+        stored = state.model_dump(mode="json", exclude_none=True)
+        await self._prop_errors(project_id, overrides={shot.id: {"shot_state": stored}})
+        return stored
+
+    async def list_scenes(self, project_id: str) -> tuple[list[SceneRecord], Timeline]:
+        """The project's scenes and the prop timeline (each scene's effective link and its lint)."""
+        await self.require_project(project_id)
+        repo = self.repository
+        scenes = await repo.list_project_scenes(project_id)
+        entries = await repo.list_story_bible_entries(project_id)
+        timeline = project_timeline(scenes, await repo.list_project_shots(project_id) or [], ready_profiles(entries))
+        return scenes, timeline
+
+    async def update_scene_entry_state(
+        self, project_id: str, scene_id: str, entry_state: dict[str, Any] | None
+    ) -> SceneRecord:
+        """Set how a scene starts (spec 8.2); None returns it to the default link."""
+        repo = self.repository
+        scene = await repo.get_scene(scene_id)
+        if scene is None or scene.project_id != project_id:
+            raise ApplicationError(404, "Không tìm thấy Scene trong dự án.")
+        stored: dict[str, Any] | None = None
+        if entry_state:
+            try:
+                state = SceneEntryState.model_validate(entry_state)
+            except ValidationError as exc:
+                raise ApplicationError(422, f"entry_state không hợp lệ: {exc.errors()[0]['msg']}",
+                                       category="entry_state_invalid", retryable=False) from exc
+            scenes = await repo.list_project_scenes(project_id)
+            first = bool(scenes) and scenes[0].id == scene_id
+            if first and state.link != "story_start":
+                raise ApplicationError(422, "Cảnh đầu tiên của dự án bắt đầu câu chuyện: link phải là story_start.",
+                                       category="entry_state_invalid", retryable=False)
+            if not first and state.link == "story_start":
+                raise ApplicationError(422, "Chỉ cảnh đầu tiên của dự án có link story_start.",
+                                       category="entry_state_invalid", retryable=False)
+            entries = await repo.list_story_bible_entries(project_id)
+            try:
+                check_props(state.props, [e.code_name for e in entries if e.entry_type == "character"])
+            except ShotStateError as exc:
+                raise ApplicationError(422, f"entry_state: {exc}", category="entry_state_invalid", retryable=False) from exc
+            outfits, _expressions = outfit_and_expression_ids(entries)
+            for code, outfit_id in state.outfits.items():
+                known = outfits.get(code)
+                if known is None or outfit_id not in known:
+                    raise ApplicationError(422, f"entry_state: '{code}' không có trang phục '{outfit_id}' (cần DNA v2).",
+                                           category="entry_state_invalid", retryable=False)
+            stored = state.model_dump(mode="json", exclude_none=True)
+        await self._prop_errors(project_id, scene_overrides={scene_id: stored})
+        scene.entry_state = stored
+        await repo.session.flush()
+        await self.recompile_project_shots(project_id, commit=False)
+        await repo.commit_pipeline_changes()
+        await repo.refresh_pipeline_entity(scene)
+        return scene
+
+    async def shot_state_view(self, project_id: str, shot_id: str) -> tuple[ShotRecord, ShotContext]:
+        """A shot's stored and effective state, as its prompts and checks use it."""
+        repo = self.repository
+        shot = await repo.get_shot(shot_id)
+        if shot is None or shot.project_id != project_id:
+            raise ApplicationError(404, "Không tìm thấy Shot trong dự án.")
+        entries = {e.code_name: e for e in await repo.list_story_bible_entries(project_id)}
+        _continuity, direction = await scene_carried(repo, shot)
+        characters = [(c, e.display_name) for c, e in entries.items() if e.entry_type == "character"]
+        cast = [(c, n) for c, n in characters if c in (shot.subject_codes or [])]
+        context, _profiles, _names = await load_shot_context(repo, shot, entries, for_cast(direction, cast, characters))
+        return shot, context
 
     async def _validate_new_predecessor(
         self, shot: ShotRecord, prev_id: str

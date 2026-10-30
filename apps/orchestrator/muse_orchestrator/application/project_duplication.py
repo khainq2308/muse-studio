@@ -31,6 +31,7 @@ from muse_orchestrator.services.asset_storage import (
     LocalAssetStorage,
     SavedAssetFile,
 )
+from muse_orchestrator.services.shot_state import remap_reference_tags
 
 # Reference images the provider path can load (see GenerationQueueService.load_reference_data_uris).
 REFERENCE_IMAGE_MIME_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
@@ -187,6 +188,7 @@ class ProjectContentDuplicator:
                         previous_shot_id=shot_map.get(row.previous_shot_id or ""),
                         next_shot_id=shot_map.get(row.next_shot_id or ""),
                         reference_asset_ids=_mapped_list(asset_map, row.reference_asset_ids),
+                        shot_state=remap_reference_tags(row.shot_state, asset_map),
                         # Generated history is not copied (takes, frames, conditioning frame).
                         selected_take_id=None,
                         first_frame_asset_id=None,

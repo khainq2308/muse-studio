@@ -53,7 +53,7 @@ class FirstFrameBatchIn(BaseModel):
 
 class SkippedShotOut(BaseModel):
     shot_id: str
-    reason: Literal["chained", "has_first_frame", "job_running"]
+    reason: Literal["chained", "has_first_frame", "job_running", "shot_state_blocker"]
 
 
 class ProviderQuestionOut(BaseModel):

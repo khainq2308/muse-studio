@@ -44,6 +44,7 @@ from muse_orchestrator.services.asset_storage import (
     LocalAssetStorage,
 )
 from muse_orchestrator.infrastructure.repositories import StudioRepository
+from muse_orchestrator.services.shot_state import pruned_shot_state
 from muse_orchestrator.application.project_duplication import (
     DuplicatedContentCounts,
     ProjectContentDuplicator,
@@ -767,6 +768,10 @@ class AssetService:
                     shot.generation_state = ShotGenerationState.NOT_STARTED
             if asset.id in (shot.reference_asset_ids or []):
                 shot.reference_asset_ids = [ref for ref in shot.reference_asset_ids if ref != asset.id]
+                # Its role tag goes with it (shot_state.reference_tags).
+                shot.shot_state = pruned_shot_state(
+                    shot.shot_state, cast=shot.subject_codes or [], reference_asset_ids=shot.reference_asset_ids
+                )
             if shot.first_frame_asset_id == asset.id:
                 shot.first_frame_asset_id = None
             if shot.last_frame_asset_id == asset.id:

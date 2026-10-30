@@ -997,6 +997,41 @@
         "title": "Body_upload_asset_api_v1_assets_upload_post",
         "type": "object"
       },
+      "CameraView": {
+        "additionalProperties": false,
+        "properties": {
+          "angle": {
+            "default": "unknown",
+            "enum": [
+              "front",
+              "three_quarter",
+              "profile",
+              "back",
+              "unknown"
+            ],
+            "title": "Angle",
+            "type": "string"
+          },
+          "visible_side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "character_left",
+                  "character_right",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visible Side"
+          }
+        },
+        "title": "CameraView",
+        "type": "object"
+      },
       "CharacterDnaOut": {
         "properties": {
           "code_name": {
@@ -1052,6 +1087,302 @@
           "readiness"
         ],
         "title": "CharacterDnaOut",
+        "type": "object"
+      },
+      "CharacterShotState": {
+        "additionalProperties": false,
+        "properties": {
+          "camera_view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CameraView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clip_regions": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "face",
+                    "face_eyes",
+                    "face_mouth",
+                    "hair_front",
+                    "hair_side",
+                    "hair_back",
+                    "upper_body",
+                    "lower_body",
+                    "left_wrist",
+                    "right_wrist",
+                    "left_hand",
+                    "right_hand",
+                    "feet",
+                    "full_body"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 14,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Regions"
+          },
+          "expression": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expression"
+          },
+          "eyeline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Eyeline"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "head_turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "forward",
+                  "toward_character_left",
+                  "toward_character_right",
+                  "over_shoulder_left",
+                  "over_shoulder_right",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Turn"
+          },
+          "movement_direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "screen_left",
+                  "screen_right",
+                  "toward_camera",
+                  "away_from_camera",
+                  "stationary",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Movement Direction"
+          },
+          "outfit_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Id"
+          },
+          "screen_position": {
+            "anyOf": [
+              {
+                "enum": [
+                  "screen_left",
+                  "center",
+                  "screen_right",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen Position"
+          }
+        },
+        "title": "CharacterShotState",
+        "type": "object"
+      },
+      "CharacterStateOut": {
+        "description": "One cast member as the shot's prompts and checks see them; ``sources`` says, per field,\nwhether it comes from the shot state, the legacy screen direction or a default.",
+        "properties": {
+          "camera_view": {
+            "$ref": "#/components/schemas/CameraView"
+          },
+          "clip_regions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Clip Regions",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expression": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expression"
+          },
+          "eyeline_direction": {
+            "title": "Eyeline Direction",
+            "type": "string"
+          },
+          "eyeline_target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eyeline Target"
+          },
+          "face_side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "character_left",
+                  "character_right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Face Side"
+          },
+          "face_view": {
+            "enum": [
+              "front",
+              "three_quarter",
+              "profile",
+              "none",
+              "unknown"
+            ],
+            "title": "Face View",
+            "type": "string"
+          },
+          "head_turn": {
+            "title": "Head Turn",
+            "type": "string"
+          },
+          "movement_direction": {
+            "title": "Movement Direction",
+            "type": "string"
+          },
+          "opening_regions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Opening Regions",
+            "type": "array"
+          },
+          "outfit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Id"
+          },
+          "outfit_source": {
+            "enum": [
+              "shot_state",
+              "scene_entry",
+              "active",
+              "none"
+            ],
+            "title": "Outfit Source",
+            "type": "string"
+          },
+          "regions_source": {
+            "enum": [
+              "shot_state",
+              "derived",
+              "pov"
+            ],
+            "title": "Regions Source",
+            "type": "string"
+          },
+          "screen_position": {
+            "title": "Screen Position",
+            "type": "string"
+          },
+          "sources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "object"
+          },
+          "unlinked_outfit": {
+            "title": "Unlinked Outfit",
+            "type": "string"
+          },
+          "view_sentence": {
+            "title": "View Sentence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "outfit_id",
+          "outfit_source",
+          "unlinked_outfit",
+          "expression",
+          "camera_view",
+          "head_turn",
+          "face_view",
+          "face_side",
+          "view_sentence",
+          "screen_position",
+          "eyeline_direction",
+          "eyeline_target",
+          "movement_direction",
+          "clip_regions",
+          "regions_source",
+          "opening_regions",
+          "sources"
+        ],
+        "title": "CharacterStateOut",
         "type": "object"
       },
       "ClipEditItemIn": {
@@ -2611,6 +2942,38 @@
         "title": "ExportMetricsOut",
         "type": "object"
       },
+      "Eyeline": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "default": "unknown",
+            "enum": [
+              "screen_left",
+              "screen_right",
+              "camera",
+              "up",
+              "down",
+              "unknown"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "title": "Eyeline",
+        "type": "object"
+      },
       "FirstFrameBatchIn": {
         "additionalProperties": false,
         "properties": {
@@ -2932,6 +3295,34 @@
           "admin_token_required"
         ],
         "title": "HealthOut",
+        "type": "object"
+      },
+      "IntentValue": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "const": "operator",
+            "default": "operator",
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "enum": [
+              "environment_establishing",
+              "character_group",
+              "action_wide",
+              "dialogue",
+              "close_up",
+              "prop_insert"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "IntentValue",
         "type": "object"
       },
       "LogCreateIn": {
@@ -3269,6 +3660,106 @@
           "message"
         ],
         "title": "PipelineLintIssueOut",
+        "type": "object"
+      },
+      "Placement": {
+        "additionalProperties": false,
+        "properties": {
+          "body_part": {
+            "enum": [
+              "face",
+              "head",
+              "neck",
+              "chest",
+              "wrist",
+              "hand",
+              "waist",
+              "back",
+              "pocket",
+              "none"
+            ],
+            "title": "Body Part",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right",
+              "center",
+              "none",
+              "unknown"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body_part",
+          "side"
+        ],
+        "title": "Placement",
+        "type": "object"
+      },
+      "PovSource": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "const": "unnamed",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "source": {
+            "const": "operator",
+            "default": "operator",
+            "title": "Source",
+            "type": "string"
+          },
+          "visible_regions": {
+            "items": {
+              "enum": [
+                "face",
+                "face_eyes",
+                "face_mouth",
+                "hair_front",
+                "hair_side",
+                "hair_back",
+                "upper_body",
+                "lower_body",
+                "left_wrist",
+                "right_wrist",
+                "left_hand",
+                "right_hand",
+                "feet",
+                "full_body"
+              ],
+              "type": "string"
+            },
+            "maxItems": 14,
+            "title": "Visible Regions",
+            "type": "array"
+          }
+        },
+        "title": "PovSource",
         "type": "object"
       },
       "ProjectCreateIn": {
@@ -3759,6 +4250,16 @@
             "title": "Shot Size",
             "type": "string"
           },
+          "shot_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShotState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "subject_codes": {
             "items": {
               "type": "string"
@@ -3932,6 +4433,118 @@
           }
         },
         "title": "ProjectUpdateIn",
+        "type": "object"
+      },
+      "PropState": {
+        "additionalProperties": false,
+        "properties": {
+          "container": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Container"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "placement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Placement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^[a-z0-9_]+(?:\\.[a-z0-9_]+)?#[1-9][0-9]{0,3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
+          },
+          "state": {
+            "enum": [
+              "worn",
+              "carried",
+              "in_hand",
+              "on_surface",
+              "handed_to",
+              "stored",
+              "dropped",
+              "destroyed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "surface": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surface"
+          },
+          "target_character": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Character"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "PropState",
         "type": "object"
       },
       "ProviderQuestionOut": {
@@ -4629,6 +5242,141 @@
         "title": "RevisionOut",
         "type": "object"
       },
+      "SceneEntryState": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "enum": [
+              "story_start",
+              "continues_previous",
+              "new_sequence"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "outfits": {
+            "additionalProperties": {
+              "maxLength": 64,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "propertyNames": {
+              "maxLength": 128,
+              "minLength": 1
+            },
+            "title": "Outfits",
+            "type": "object"
+          },
+          "props": {
+            "maxProperties": 32,
+            "patternProperties": {
+              "^[a-z0-9_]+(?:\\.[a-z0-9_]+)?#[1-9][0-9]{0,3}$": {
+                "$ref": "#/components/schemas/PropState"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 200
+            },
+            "title": "Props",
+            "type": "object"
+          },
+          "source": {
+            "const": "operator",
+            "default": "operator",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "title": "SceneEntryState",
+        "type": "object"
+      },
+      "SceneOut": {
+        "properties": {
+          "entry_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneEntryState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/PipelineLintIssueOut"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "link": {
+            "enum": [
+              "story_start",
+              "continues_previous",
+              "new_sequence"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "link_source": {
+            "enum": [
+              "operator",
+              "default"
+            ],
+            "title": "Link Source",
+            "type": "string"
+          },
+          "location_code": {
+            "title": "Location Code",
+            "type": "string"
+          },
+          "scene_index": {
+            "title": "Scene Index",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scene_index",
+          "title",
+          "location_code",
+          "entry_state",
+          "link",
+          "link_source",
+          "issues"
+        ],
+        "title": "SceneOut",
+        "type": "object"
+      },
+      "SceneUpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "entry_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneEntryState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "SceneUpdateIn",
+        "type": "object"
+      },
       "ScriptImportIn": {
         "properties": {
           "auto_apply_proposal": {
@@ -5187,6 +5935,187 @@
         "title": "ShotReviewOut",
         "type": "object"
       },
+      "ShotState": {
+        "additionalProperties": false,
+        "properties": {
+          "characters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CharacterShotState"
+            },
+            "maxProperties": 32,
+            "propertyNames": {
+              "maxLength": 128,
+              "minLength": 1
+            },
+            "title": "Characters",
+            "type": "object"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntentValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pov": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PovSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "props": {
+            "maxProperties": 32,
+            "patternProperties": {
+              "^[a-z0-9_]+(?:\\.[a-z0-9_]+)?#[1-9][0-9]{0,3}$": {
+                "$ref": "#/components/schemas/PropState"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 200
+            },
+            "title": "Props",
+            "type": "object"
+          },
+          "reference_tags": {
+            "additionalProperties": {
+              "pattern": "^(?:pose|layout|character:[A-Za-z0-9_]{1,128}|prop:[a-z0-9_.#]{1,200})$",
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Reference Tags",
+            "type": "object"
+          }
+        },
+        "title": "ShotState",
+        "type": "object"
+      },
+      "ShotStateViewOut": {
+        "properties": {
+          "characters": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterStateOut"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "intent": {
+            "title": "Intent",
+            "type": "string"
+          },
+          "intent_source": {
+            "enum": [
+              "operator",
+              "default"
+            ],
+            "title": "Intent Source",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/PipelineLintIssueOut"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "pov": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PovSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prop_owners": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Prop Owners",
+            "type": "object"
+          },
+          "props_end": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PropState"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Props End",
+            "type": "object"
+          },
+          "props_own": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PropState"
+            },
+            "title": "Props Own",
+            "type": "object"
+          },
+          "props_start": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PropState"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Props Start",
+            "type": "object"
+          },
+          "screen_direction": {
+            "title": "Screen Direction",
+            "type": "string"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "stored": {
+            "$ref": "#/components/schemas/ShotState"
+          }
+        },
+        "required": [
+          "shot_id",
+          "stored",
+          "intent",
+          "intent_source",
+          "pov",
+          "characters",
+          "screen_direction",
+          "props_start",
+          "props_own",
+          "props_end",
+          "prop_owners",
+          "issues"
+        ],
+        "title": "ShotStateViewOut",
+        "type": "object"
+      },
       "ShotTakeOut": {
         "properties": {
           "account_used": {
@@ -5592,6 +6521,16 @@
             ],
             "title": "Shot Size"
           },
+          "shot_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShotState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "subject_codes": {
             "anyOf": [
               {
@@ -5619,7 +6558,8 @@
             "enum": [
               "chained",
               "has_first_frame",
-              "job_running"
+              "job_running",
+              "shot_state_blocker"
             ],
             "title": "Reason",
             "type": "string"
@@ -14300,6 +15240,365 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/scenes": {
+      "get": {
+        "operationId": "list_scenes_api_v1_projects__project_id__scenes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SceneOut"
+                  },
+                  "title": "Response List Scenes Api V1 Projects  Project Id  Scenes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "List Scenes",
+        "tags": [
+          "M2 Script-to-Shot Pipeline"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/scenes/{scene_id}": {
+      "patch": {
+        "operationId": "update_scene_api_v1_projects__project_id__scenes__scene_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Update Scene",
+        "tags": [
+          "M2 Script-to-Shot Pipeline"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/script-revisions": {
       "get": {
         "operationId": "list_project_script_revisions_api_v1_projects__project_id__script_revisions_get",
@@ -16469,6 +17768,184 @@
         "summary": "Generate Shot First Frame Image",
         "tags": [
           "Reference Images"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/shots/{shot_id}/state": {
+      "get": {
+        "description": "The shot's stored state and everything derived from it (read-only, nothing is written).",
+        "operationId": "get_shot_state_api_v1_projects__project_id__shots__shot_id__state_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "shot_id",
+            "required": true,
+            "schema": {
+              "title": "Shot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotStateViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Get Shot State",
+        "tags": [
+          "M2 Script-to-Shot Pipeline"
         ]
       }
     },

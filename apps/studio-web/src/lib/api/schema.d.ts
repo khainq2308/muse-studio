@@ -644,6 +644,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/scenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Scenes */
+        get: operations["list_scenes_api_v1_projects__project_id__scenes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/scenes/{scene_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Scene */
+        patch: operations["update_scene_api_v1_projects__project_id__scenes__scene_id__patch"];
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/script-revisions": {
         parameters: {
             query?: never;
@@ -866,6 +900,26 @@ export interface paths {
          *     generation on the provider.
          */
         post: operations["generate_shot_first_frame_image_api_v1_projects__project_id__shots__shot_id__first_frame_image_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/shots/{shot_id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shot State
+         * @description The shot's stored state and everything derived from it (read-only, nothing is written).
+         */
+        get: operations["get_shot_state_api_v1_projects__project_id__shots__shot_id__state_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1912,6 +1966,17 @@ export interface components {
             /** Project Id */
             project_id: string;
         };
+        /** CameraView */
+        CameraView: {
+            /**
+             * Angle
+             * @default unknown
+             * @enum {string}
+             */
+            angle: "front" | "three_quarter" | "profile" | "back" | "unknown";
+            /** Visible Side */
+            visible_side?: ("character_left" | "character_right" | "none") | null;
+        };
         /** CharacterDnaOut */
         CharacterDnaOut: {
             /** Code Name */
@@ -1932,6 +1997,76 @@ export interface components {
              * @enum {integer}
              */
             schema_version: 1 | 2;
+        };
+        /** CharacterShotState */
+        CharacterShotState: {
+            camera_view?: components["schemas"]["CameraView"] | null;
+            /** Clip Regions */
+            clip_regions?: ("face" | "face_eyes" | "face_mouth" | "hair_front" | "hair_side" | "hair_back" | "upper_body" | "lower_body" | "left_wrist" | "right_wrist" | "left_hand" | "right_hand" | "feet" | "full_body")[] | null;
+            /** Expression */
+            expression?: string | null;
+            eyeline?: components["schemas"]["Eyeline"] | null;
+            /** Head Turn */
+            head_turn?: ("forward" | "toward_character_left" | "toward_character_right" | "over_shoulder_left" | "over_shoulder_right" | "unknown") | null;
+            /** Movement Direction */
+            movement_direction?: ("screen_left" | "screen_right" | "toward_camera" | "away_from_camera" | "stationary" | "unknown") | null;
+            /** Outfit Id */
+            outfit_id?: string | null;
+            /** Screen Position */
+            screen_position?: ("screen_left" | "center" | "screen_right" | "unknown") | null;
+        };
+        /**
+         * CharacterStateOut
+         * @description One cast member as the shot's prompts and checks see them; ``sources`` says, per field,
+         *     whether it comes from the shot state, the legacy screen direction or a default.
+         */
+        CharacterStateOut: {
+            camera_view: components["schemas"]["CameraView"];
+            /** Clip Regions */
+            clip_regions: string[];
+            /** Code */
+            code: string;
+            /** Expression */
+            expression: string | null;
+            /** Eyeline Direction */
+            eyeline_direction: string;
+            /** Eyeline Target */
+            eyeline_target: string | null;
+            /** Face Side */
+            face_side: ("character_left" | "character_right") | null;
+            /**
+             * Face View
+             * @enum {string}
+             */
+            face_view: "front" | "three_quarter" | "profile" | "none" | "unknown";
+            /** Head Turn */
+            head_turn: string;
+            /** Movement Direction */
+            movement_direction: string;
+            /** Opening Regions */
+            opening_regions: string[];
+            /** Outfit Id */
+            outfit_id: string | null;
+            /**
+             * Outfit Source
+             * @enum {string}
+             */
+            outfit_source: "shot_state" | "scene_entry" | "active" | "none";
+            /**
+             * Regions Source
+             * @enum {string}
+             */
+            regions_source: "shot_state" | "derived" | "pov";
+            /** Screen Position */
+            screen_position: string;
+            /** Sources */
+            sources: {
+                [key: string]: string;
+            };
+            /** Unlinked Outfit */
+            unlinked_outfit: string;
+            /** View Sentence */
+            view_sentence: string;
         };
         /** ClipEditItemIn */
         ClipEditItemIn: {
@@ -2472,6 +2607,17 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Eyeline */
+        Eyeline: {
+            /**
+             * Direction
+             * @default unknown
+             * @enum {string}
+             */
+            direction: "screen_left" | "screen_right" | "camera" | "up" | "down" | "unknown";
+            /** Target */
+            target?: string | null;
+        };
         /** FirstFrameBatchIn */
         FirstFrameBatchIn: {
             /** Connection Id */
@@ -2564,6 +2710,20 @@ export interface components {
             service: string;
             /** Status */
             status: string;
+        };
+        /** IntentValue */
+        IntentValue: {
+            /**
+             * Source
+             * @default operator
+             * @constant
+             */
+            source: "operator";
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "environment_establishing" | "character_group" | "action_wide" | "dialogue" | "close_up" | "prop_insert";
         };
         /** LogCreateIn */
         LogCreateIn: {
@@ -2689,6 +2849,34 @@ export interface components {
              * @enum {string}
              */
             severity: "blocker" | "warning" | "info";
+        };
+        /** Placement */
+        Placement: {
+            /**
+             * Body Part
+             * @enum {string}
+             */
+            body_part: "face" | "head" | "neck" | "chest" | "wrist" | "hand" | "waist" | "back" | "pocket" | "none";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "left" | "right" | "center" | "none" | "unknown";
+        };
+        /** PovSource */
+        PovSource: {
+            /** Character */
+            character?: string | null;
+            /** Kind */
+            kind?: "unnamed" | null;
+            /**
+             * Source
+             * @default operator
+             * @constant
+             */
+            source: "operator";
+            /** Visible Regions */
+            visible_regions?: ("face" | "face_eyes" | "face_mouth" | "hair_front" | "hair_side" | "hair_back" | "upper_body" | "lower_body" | "left_wrist" | "right_wrist" | "left_hand" | "right_hand" | "feet" | "full_body")[];
         };
         /** ProjectCreateIn */
         ProjectCreateIn: {
@@ -2917,6 +3105,7 @@ export interface components {
             shot_negative_prompt: string;
             /** Shot Size */
             shot_size: string;
+            shot_state?: components["schemas"]["ShotState"] | null;
             /** Subject Codes */
             subject_codes: string[];
             /** Title */
@@ -2948,6 +3137,27 @@ export interface components {
             output_profile?: string | null;
             /** Style Preset */
             style_preset?: string | null;
+        };
+        /** PropState */
+        PropState: {
+            /** Container */
+            container?: string | null;
+            /** Holder */
+            holder?: string | null;
+            /** Owner */
+            owner?: string | null;
+            placement?: components["schemas"]["Placement"] | null;
+            /** Replaces */
+            replaces?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "worn" | "carried" | "in_hand" | "on_surface" | "handed_to" | "stored" | "dropped" | "destroyed";
+            /** Surface */
+            surface?: string | null;
+            /** Target Character */
+            target_character?: string | null;
         };
         /**
          * ProviderQuestionOut
@@ -3190,6 +3400,56 @@ export interface components {
                 [key: string]: components["schemas"]["muse_orchestrator__api__response_types__JsonValue-Output"];
             };
         };
+        /** SceneEntryState */
+        SceneEntryState: {
+            /**
+             * Link
+             * @enum {string}
+             */
+            link: "story_start" | "continues_previous" | "new_sequence";
+            /** Outfits */
+            outfits?: {
+                [key: string]: string;
+            };
+            /** Props */
+            props?: {
+                [key: string]: components["schemas"]["PropState"];
+            };
+            /**
+             * Source
+             * @default operator
+             * @constant
+             */
+            source: "operator";
+        };
+        /** SceneOut */
+        SceneOut: {
+            entry_state: components["schemas"]["SceneEntryState"] | null;
+            /** Id */
+            id: string;
+            /** Issues */
+            issues: components["schemas"]["PipelineLintIssueOut"][];
+            /**
+             * Link
+             * @enum {string}
+             */
+            link: "story_start" | "continues_previous" | "new_sequence";
+            /**
+             * Link Source
+             * @enum {string}
+             */
+            link_source: "operator" | "default";
+            /** Location Code */
+            location_code: string;
+            /** Scene Index */
+            scene_index: number;
+            /** Title */
+            title: string;
+        };
+        /** SceneUpdateIn */
+        SceneUpdateIn: {
+            entry_state?: components["schemas"]["SceneEntryState"] | null;
+        };
         /** ScriptImportIn */
         ScriptImportIn: {
             /**
@@ -3412,6 +3672,59 @@ export interface components {
             /** Prompt Hash */
             prompt_hash: string;
         };
+        /** ShotState */
+        ShotState: {
+            /** Characters */
+            characters?: {
+                [key: string]: components["schemas"]["CharacterShotState"];
+            };
+            intent?: components["schemas"]["IntentValue"] | null;
+            pov?: components["schemas"]["PovSource"] | null;
+            /** Props */
+            props?: {
+                [key: string]: components["schemas"]["PropState"];
+            };
+            /** Reference Tags */
+            reference_tags?: {
+                [key: string]: string;
+            };
+        };
+        /** ShotStateViewOut */
+        ShotStateViewOut: {
+            /** Characters */
+            characters: components["schemas"]["CharacterStateOut"][];
+            /** Intent */
+            intent: string;
+            /**
+             * Intent Source
+             * @enum {string}
+             */
+            intent_source: "operator" | "default";
+            /** Issues */
+            issues: components["schemas"]["PipelineLintIssueOut"][];
+            pov: components["schemas"]["PovSource"] | null;
+            /** Prop Owners */
+            prop_owners: {
+                [key: string]: string | null;
+            };
+            /** Props End */
+            props_end: {
+                [key: string]: components["schemas"]["PropState"] | null;
+            };
+            /** Props Own */
+            props_own: {
+                [key: string]: components["schemas"]["PropState"];
+            };
+            /** Props Start */
+            props_start: {
+                [key: string]: components["schemas"]["PropState"] | null;
+            };
+            /** Screen Direction */
+            screen_direction: string;
+            /** Shot Id */
+            shot_id: string;
+            stored: components["schemas"]["ShotState"];
+        };
         /** ShotTakeOut */
         ShotTakeOut: {
             /** Account Used */
@@ -3500,6 +3813,7 @@ export interface components {
             shot_negative_prompt?: string | null;
             /** Shot Size */
             shot_size?: string | null;
+            shot_state?: components["schemas"]["ShotState"] | null;
             /** Subject Codes */
             subject_codes?: string[] | null;
         };
@@ -3509,7 +3823,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "chained" | "has_first_frame" | "job_running";
+            reason: "chained" | "has_first_frame" | "job_running" | "shot_state_blocker";
             /** Shot Id */
             shot_id: string;
         };
@@ -9158,6 +9472,275 @@ export interface operations {
             };
         };
     };
+    list_scenes_api_v1_projects__project_id__scenes_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_scene_api_v1_projects__project_id__scenes__scene_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_project_script_revisions_api_v1_projects__project_id__script_revisions_get: {
         parameters: {
             query?: never;
@@ -10665,6 +11248,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferenceImageJobOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_shot_state_api_v1_projects__project_id__shots__shot_id__state_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                shot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotStateViewOut"];
                 };
             };
             /** @description Invalid request */
