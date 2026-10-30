@@ -155,6 +155,7 @@ def fast(monkeypatch):
     real_sleep = asyncio.sleep
     monkeypatch.setattr(mod.asyncio, "sleep", lambda s: real_sleep(0))
     monkeypatch.setattr(BrowserDriver, "_MEDIA_GRACE", {"image": 0.0, "video": 0.0})
+    monkeypatch.setattr(BrowserDriver, "_ATTACH_AFTER_SILENCE", {"image": 0.0, "video": 0.0})
 
 
 def _media_tab(states):

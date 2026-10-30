@@ -56,6 +56,7 @@ def _driver(tmp_path, monkeypatch, page, session):
     monkeypatch.setattr(d, "_send", send)
     monkeypatch.setattr(d, "_deny_approvals", deny)
     monkeypatch.setattr(d, "_MEDIA_GRACE", {"video": 0.0})
+    monkeypatch.setattr(d, "_ATTACH_AFTER_SILENCE", {"video": 0.0, "image": 0.0})
     monkeypatch.setattr(drv.asyncio, "sleep", lambda _s: _real_sleep(0))
     tab = drv._Tab(account_id="a", context_id="c", target_id="t", session=session)
     return d, tab, sent, denied
@@ -171,3 +172,46 @@ async def test_a_slow_but_delivered_render_is_not_mistaken_for_an_unsent_message
     d, tab, _, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
     _clock(monkeypatch, 5.0)
     assert await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 1200, None, None) == VIDEO
+
+
+async def test_a_progress_note_is_not_answered_with_the_attach_nudge(tmp_path, monkeypatch):
+    # muse.ai writes what it is about to do, then works on (no stop button between steps).
+    note = _text(1, "Generating this Conan close-up for you — matching the style reference.")
+    page = Page([note] * 30 + [{"agentCount": 1, "attachments": [VIDEO]}])
+    d, tab, sent, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    monkeypatch.setattr(d, "_ATTACH_AFTER_SILENCE", {"video": 1000.0})
+    _clock(monkeypatch, 5.0)
+    assert await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 1200, None, None) == VIDEO
+    assert sent == []
+
+
+async def test_a_long_silent_progress_note_still_gets_the_nudge(tmp_path, monkeypatch):
+    note = _text(1, "I need to load the media namespace.")
+    page = Page([note] * 200)
+    d, tab, sent, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    monkeypatch.setattr(d, "_ATTACH_AFTER_SILENCE", {"video": 60.0})
+    _clock(monkeypatch, 5.0)
+    with pytest.raises((UpstreamRefused, UpstreamTimeout)):
+        await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 600, None, None)
+    assert len(sent) == 1 and "attach the final video" in sent[0]
+
+
+async def test_each_new_message_restarts_the_quiet_time(tmp_path, monkeypatch):
+    notes = [_text(1, "Generating."), _text(2, "Still generating, adding the room."), _text(3, "Finishing the line art.")]
+    # Each note stands about 40 s, all three about 120 s: only a restarting quiet time stays under 60 s.
+    page = Page([n for n in notes for _ in range(10)] + [{"agentCount": 3, "attachments": [VIDEO]}])
+    d, tab, sent, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    monkeypatch.setattr(d, "_ATTACH_AFTER_SILENCE", {"video": 60.0})
+    _clock(monkeypatch, 1.0)
+    assert await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 1200, None, None) == VIDEO
+    assert sent == []
+
+
+def test_final_and_progress_replies_are_told_apart() -> None:
+    assert drv.looks_final("Done — the sheet passed QC.")
+    assert drv.looks_final("Here is the close-up of Conan.")
+    assert drv.looks_final("Sorry, I can't generate that image.")
+    assert not drv.looks_final("Generating this Conan close-up for you — matching the style reference.")
+    assert not drv.looks_final("This brief matches a frame already in the workspace, so I'll verify that file before generating a duplicate.")
+    assert not drv.looks_final("Bạn muốn một khung hình anime kiểu Conan — mình sẽ dựng đúng phong cách và bố cục đó.")
+    assert not drv.looks_final("User wants image generation. Need to load media namespace.")

@@ -69,6 +69,29 @@ def looks_like_question(text: str) -> bool:
     tail = (text or "").strip()[-400:]
     return "?" in tail or "\uff1f" in tail
 
+
+# A reply that reads as finished or refused ("Here is the frame", "Done", "I can't …"), as opposed
+# to a progress note muse.ai posts between steps while it still works ("Generating this close-up
+# now", "I need to load the media namespace", "mình sẽ dựng …"). Only the first may get the
+# "please attach" nudge right away: sent after a progress note it lands in the middle of the
+# render (2026-10-30, eight times in one day).
+_FINAL_RE = re.compile(
+    r"\b(?:here(?:'s| is| are)|done|finished|completed?|i(?:'ve| have) (?:generated|created|made|rendered|"
+    r"finished|saved)|saved|attached|passed qc|can(?:no|')t|unable|not able|sorry|policy)\b"
+    r"|đã (?:tạo|xong|lưu|hoàn thành)|xong rồi|đây là|không thể|xin lỗi",
+    re.IGNORECASE,
+)
+_PROGRESS_RE = re.compile(
+    r"\b(?:generating|creating|rendering|drawing|working on|i'll|i will|i'm going to|i am going to|"
+    r"let me|i need to|need to|going to|about to|on it|before generating)\b|mình sẽ|tôi sẽ|để mình|đang\s",
+    re.IGNORECASE,
+)
+
+
+def looks_final(text: str) -> bool:
+    """muse.ai's reply reads as finished or refused, not as a note between two steps."""
+    return bool(_FINAL_RE.search(text or "")) and not _PROGRESS_RE.search(text or "")
+
 POLL_INTERVAL = 0.15
 STABLE_POLLS_DONE = 4
 STABLE_POLLS_FORCE = 12
@@ -611,6 +634,9 @@ class BrowserDriver(MuseDriver):
     # only" right now may still be finalising. Keep waiting this long for the
     # attachment to appear/load before treating the reply as a refusal.
     _MEDIA_GRACE = {"video": 90.0, "image": 8.0}
+    # A text-only reply that does not read as finished (a progress note) gets the "please attach"
+    # nudge only after it has stood unchanged this long.
+    _ATTACH_AFTER_SILENCE = {"video": 240.0, "image": 120.0}
     # The timeout is soft while muse.ai is visibly still working (stop button
     # shown or attachment loading): giving up then threw away images that landed
     # a minute later, and the failover started the whole generation over.
@@ -650,6 +676,7 @@ class BrowserDriver(MuseDriver):
         grace = self._MEDIA_GRACE.get(kind, 8.0)
         started = time.monotonic()
         text_done_at: float | None = None
+        seen: tuple[int, str] | None = None
         denied = asked_to_attach = busy = False
         answered: set[str] = set()
         stall_prompts = 0
@@ -712,6 +739,9 @@ class BrowserDriver(MuseDriver):
             # No attachment yet. The reply may be genuinely text-only (a refusal),
             # or the attachment may simply lag the completion sentence.
             text = st.get("lastText", "")
+            if (st.get("agentCount", 0), text) != seen:
+                # A new or longer message: muse.ai is still talking, the quiet time starts again.
+                seen, text_done_at = (st.get("agentCount", 0), text), None
             if st.get("agentCount", 0) > base_count and text and not st.get("generating"):
                 if text_done_at is None:
                     text_done_at = time.monotonic()
@@ -725,6 +755,10 @@ class BrowserDriver(MuseDriver):
                         await self._send(tab, answer.get("text") or answer.get("choice") or "")
                         base_count, text_done_at = st.get("agentCount", 0), None
                         continue
+                    quiet = time.monotonic() - text_done_at
+                    if (not asked_to_attach and not denied and not looks_final(text)
+                            and quiet < self._ATTACH_AFTER_SILENCE.get(kind, 120.0)):
+                        continue  # a progress note: muse.ai is between two steps
                     if not asked_to_attach:
                         # The agent often finishes with the file only in its workspace:
                         # after a denied upload, after post-processing that it shows as
