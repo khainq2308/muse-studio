@@ -22,6 +22,17 @@ from muse_orchestrator.services.character_prompt import (
     profile_for_prompts,
     video_locks,
 )
+from muse_orchestrator.services.character_references import reference_mode, stored_profile
+from muse_orchestrator.services.reference_selection import (
+    CLOSE_SIZES,
+    CastMember,
+    Selection,
+    importance,
+    select_check,
+    select_still,
+    select_video,
+)
+from muse_orchestrator.services.screen_direction import _names
 from muse_orchestrator.services.prop_states import (
     SceneInput,
     ShotProps,
@@ -61,6 +72,9 @@ class ShotContext:
     # Character code -> state texts of the instances they hold (opening frame, whole shot).
     opening_held: dict[str, list[str]] = field(default_factory=dict)
     shot_held: dict[str, list[str]] = field(default_factory=dict)
+    # Character code -> prop definitions they hold (opening frame, whole shot).
+    opening_held_props: dict[str, set[str]] = field(default_factory=dict)
+    shot_held_props: dict[str, set[str]] = field(default_factory=dict)
     issues: list[StateIssue] = field(default_factory=list)
     props: ShotProps | None = None
 
@@ -202,10 +216,13 @@ def build_context(
     opening: dict[str, str] = {}
     whole: dict[str, str] = {}
     held: tuple[dict[str, list[str]], dict[str, list[str]]] = ({}, {})
+    held_props: tuple[dict[str, set[str]], dict[str, set[str]]] = ({}, {})
     if props is not None:
         issues.extend(timeline.issues.get(shot.id, []) if timeline is not None else [])
         shows = list(values.get("prop_codes") or [])
-        for target, by_holder, opening_flag in ((opening, held[0], True), (whole, held[1], False)):
+        for target, by_holder, props_by_holder, opening_flag in (
+            (opening, held[0], held_props[0], True), (whole, held[1], held_props[1], False)
+        ):
             states = shot_prop_states(props, opening=opening_flag)
             for iid in _relevant(states, props, cast, shows):
                 text = prop_state_text(states[iid], names)
@@ -215,10 +232,12 @@ def build_context(
                 holder = holder_of(states[iid]) or states[iid].holder
                 if holder in cast:
                     by_holder.setdefault(holder, []).append(text)
+                    props_by_holder.setdefault(holder, set()).add(definition_of(iid))
     return ShotContext(
         stored=stored, effective=effective,
         direction=merged_direction(direction, stored, effective, names),
         views=views, opening_props=opening, shot_props=whole, opening_held=held[0], shot_held=held[1],
+        opening_held_props=held_props[0], shot_held_props=held_props[1],
         issues=issues, props=props,
     )
 
@@ -296,8 +315,110 @@ async def load_shot_context(
     profiles = ready_profiles(list(entries.values()))
     names = {code: e.display_name for code, e in entries.items() if e.entry_type == "character"}
     context = build_context(
-        shot=shot, values={name: getattr(shot, name, None) for name in _SHOT_FIELDS}, direction=direction,
+        shot=shot, values=shot_values(shot), direction=direction,
         names=names, entries=entries,
         timeline=project_timeline(scenes, shots, list(entries.values())), profiles=profiles,
     )
     return context, profiles, names
+
+
+# --- reference selection inputs (spec 6.3–6.6, step 1C) ---------------------------------------------
+
+def _identity(entry: Any, character: Any, regions: Sequence[str], shot_size: str) -> tuple[str | None, str]:
+    """The image of a character's identity slot: in typed mode the face sheet when the face is the main
+    planned region (a close size), else the turnaround of the outfit worn (with the view unknown, the
+    turnaround, which shows every angle); in legacy mode the entry's first image, as before."""
+    attrs = entry.mutable_attributes if isinstance(entry.mutable_attributes, Mapping) else None
+    profile = stored_profile(attrs)
+    if profile is None or reference_mode(profile) != "typed":
+        first = next((r for r in entry.reference_asset_ids or [] if r), None)
+        return first, "legacy"
+    approved = [r for r in profile.references if r.status == "approved"]
+    face = next((r for r in approved if r.kind == "face_sheet"), None)
+    outfit = getattr(character, "outfit_id", None) or profile.active_outfit_id
+    turnaround = next((r for r in approved if r.kind == "turnaround" and r.outfit_id == outfit), None)
+    canonical = next((r for r in approved if r.kind == "canonical"), None)
+    face_main = "face" in regions and shot_size in CLOSE_SIZES
+    view_known = character is not None and character.camera_view.angle != "unknown"
+    if face is not None and face_main and view_known:
+        return face.asset_id, "face_sheet"
+    if turnaround is not None:
+        return turnaround.asset_id, "turnaround"
+    if face is not None and face_main:
+        return face.asset_id, "face_sheet"
+    if canonical is not None:
+        return canonical.asset_id, "canonical"
+    return (face.asset_id, "face_sheet") if face is not None else (None, "none")
+
+
+_COMMON_WORDS = frozenset({"ran", "will", "may", "rose", "mark", "bill", "grace", "hope", "joy", "sky", "sun",
+                           "ray", "art", "jack", "kit", "pat", "bob", "sue", "dawn", "summer"})
+
+
+def selection_cast(
+    context: ShotContext, entries: Mapping[str, Any], values: Mapping[str, Any], *, opening: bool
+) -> list[CastMember]:
+    """The cast as the reference selection sees it: importance (6.3) and identity image.
+
+    ``opening`` uses the opening regions (the first frame), else the planned clip regions (video)."""
+    cast = [c for c in values.get("subject_codes") or [] if c in entries]
+    # A first name that is also a common English word ("Ran" in "Yuka ran down") is not a mention.
+    words = {c: sorted(_names(c, getattr(entries[c], "display_name", c)) - _COMMON_WORDS) for c in cast}
+    speakers = [str(line.get("speaker")) for line in values.get("dialogue_lines") or [] if isinstance(line, Mapping)]
+    held = context.opening_held_props if opening else context.shot_held_props
+    key_props = set(values.get("prop_codes") or [])
+    pov = context.effective.pov.character if context.effective.pov is not None else None
+    shot_size = values.get("shot_size") or ""
+    members: list[CastMember] = []
+    for code in cast:
+        character = context.effective.characters.get(code)
+        regions = (character.opening_regions if opening else character.clip_regions) if character else []
+        score, acts = importance(
+            code, words[code], cast=cast, cast_words=words, action=values.get("action_start" if opening else "action") or values.get("action") or "",
+            composition=values.get("composition") or "", speakers=speakers, face_planned="face" in regions,
+            shot_size=shot_size, holds_key_prop=bool(held.get(code, set()) & key_props),
+        )
+        identity, kind = _identity(entries[code], character, regions, shot_size)
+        # The point-of-view character is the camera: no identity slot (8.1.1).
+        members.append(CastMember(code, score, identity, kind, speaks=code in speakers, acts=acts, in_frame=code != pov))
+    return members
+
+
+def entry_first_reference(entries: Mapping[str, Any], code: str | None) -> str | None:
+    entry = entries.get(code or "")
+    return next((r for r in getattr(entry, "reference_asset_ids", None) or [] if r), None) if entry is not None else None
+
+
+def shot_values(shot: Any) -> dict[str, Any]:
+    return {name: getattr(shot, name, None) for name in _SHOT_FIELDS}
+
+
+def still_selection(context: ShotContext, shot: Any, entries: Mapping[str, Any], style_id: str | None,
+                    master: str | None) -> Selection:
+    """The images of a first frame (6.4, still image)."""
+    values = shot_values(shot)
+    return select_still(
+        intent=context.effective.intent, style=style_id, operator=list(shot.reference_asset_ids or []),
+        tags=context.effective.reference_tags, cast=selection_cast(context, entries, values, opening=True),
+        master=master, location=entry_first_reference(entries, shot.location_code),
+        prop_sheets=[r for r in (entry_first_reference(entries, p) for p in shot.prop_codes or []) if r],
+    )
+
+
+def video_selection(context: ShotContext, shot: Any, entries: Mapping[str, Any], first_frame: str | None) -> Selection:
+    """The images of a video next to its first frame (6.4, video)."""
+    values = shot_values(shot)
+    return select_video(
+        intent=context.effective.intent, first_frame=first_frame, operator=list(shot.reference_asset_ids or []),
+        tags=context.effective.reference_tags, cast=selection_cast(context, entries, values, opening=False),
+        prop_sheets=[r for r in (entry_first_reference(entries, p) for p in shot.prop_codes or []) if r],
+    )
+
+
+def check_selection(context: ShotContext, shot: Any, entries: Mapping[str, Any], master: str | None,
+                    set_checked: bool) -> Selection:
+    """The images of a first-frame check (6.4, checks)."""
+    return select_check(
+        cast=selection_cast(context, entries, shot_values(shot), opening=True), master=master,
+        location=entry_first_reference(entries, shot.location_code), set_checked=set_checked,
+    )

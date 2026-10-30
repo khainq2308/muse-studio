@@ -26,7 +26,8 @@ from muse_orchestrator.services.asset_storage import AssetStorageError, media_re
 from muse_orchestrator.services.generation_queue import GenerationQueueService, verify_downloaded_artifact
 from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
 from muse_orchestrator.services.screen_direction import for_cast
-from muse_orchestrator.services.shot_context import dna_blocks, load_shot_context, prop_lines
+from muse_orchestrator.services.reference_selection import STILL_FIELD
+from muse_orchestrator.services.shot_context import dna_blocks, load_shot_context, prop_lines, still_selection
 from muse_orchestrator.services.character_prompt import budget_for
 from muse_orchestrator.services.character_references import add_candidate, migrating, stored_profile
 from muse_orchestrator.services.image_framing import crop_to_aspect
@@ -36,7 +37,8 @@ from muse_orchestrator.services.reference_prompts import (
     bible_reference_prompt,
     shot_first_frame_prompt,
     master_frame_note,
-    shot_reference_asset_ids,
+    style_reference_id,
+    with_style_note,
     with_style_reference,
 )
 
@@ -189,6 +191,14 @@ class ReferenceImageService:
         text, refs = with_style_reference(
             text, list(dict.fromkeys(a for a in (reference_asset_ids or []) if a)), style
         )
+        if len(refs) > MAX_REFERENCE_IMAGES:
+            # The operator's images are never cut (spec 6.4): the request is refused instead.
+            raise ApplicationError(
+                422,
+                f"Ảnh style và ảnh tham chiếu đã chọn vượt giới hạn {MAX_REFERENCE_IMAGES} ảnh; bỏ bớt ảnh.",
+                category="operator_references_exceed_budget",
+                retryable=False,
+            )
         await self._validate_references(project_id, refs)
         return await self._stage(project, connection, model_id, TARGET_BIBLE_ENTRY, entry.id, text, refs)
 
@@ -237,7 +247,8 @@ class ReferenceImageService:
 
         Skipped: chained shots (their first frame comes from the previous shot), shots that
         already have a first frame when ``only_missing``, shots with a job still running, and
-        shots whose shot state has a blocker (``first_frame_blockers``).
+        shots whose shot state has a blocker (``first_frame_blockers``) and shots whose own images exceed
+        the still-image budget (spec 6.4).
         The worker renders the batch one image at a time (see ``run_batch``).
         """
         project = await self._project(project_id)
@@ -265,6 +276,9 @@ class ReferenceImageService:
                 skipped.append({"shot_id": shot.id, "reason": "job_running"})
             elif first_frame_blockers(shot):
                 skipped.append({"shot_id": shot.id, "reason": "shot_state_blocker"})
+            elif any(isinstance(i, dict) and i.get("code") == "OPERATOR_REFERENCES_EXCEED_BUDGET"
+                     and i.get("field") == STILL_FIELD for i in shot.lint_report_json or []):
+                skipped.append({"shot_id": shot.id, "reason": "operator_references_exceed_budget"})
             else:
                 eligible.append(shot)
         if len(eligible) > MAX_BATCH_JOBS:
@@ -273,12 +287,17 @@ class ReferenceImageService:
                 category="batch_too_large", retryable=False,
             )
         batch_id = f"rib_{uuid.uuid4().hex[:10]}"
-        staged = [
-            await self._stage_first_frame(
-                project, connection, model_id, shot, entries, style, None, commit=False, batch_id=batch_id
-            )
-            for shot in eligible
-        ]
+        staged = []
+        for shot in eligible:
+            try:
+                staged.append(await self._stage_first_frame(
+                    project, connection, model_id, shot, entries, style, None, commit=False, batch_id=batch_id
+                ))
+            except ApplicationError as exc:
+                # A shot whose stored lint predates the budget check: skipped, not the whole batch.
+                if exc.category != "operator_references_exceed_budget":
+                    raise
+                skipped.append({"shot_id": shot.id, "reason": "operator_references_exceed_budget"})
         await self.repository.commit_pipeline_changes()
         return staged, skipped
 
@@ -303,15 +322,31 @@ class ReferenceImageService:
             views=context.views, prop_states=prop_lines(context.opening_props),
             dna_blocks=dna_blocks(context, profiles, names, budget_for(settings.prompt_budgets), kind="first_frame"),
         )
-        text, refs = with_style_reference(text, shot_reference_asset_ids(shot, entries, master_frame), style)
+        # Style, the operator's images, then the slots of the shot's intent (spec 6.4).
+        selection = still_selection(context, shot, entries, style_reference_id(style), master_frame)
+        if selection.error:
+            raise ApplicationError(
+                422,
+                f"OPERATOR_REFERENCES_EXCEED_BUDGET: {len(shot.reference_asset_ids or [])} ảnh tham chiếu của shot"
+                + (" cùng ảnh style" if style_reference_id(style) else "")
+                + f" vượt giới hạn {MAX_REFERENCE_IMAGES} ảnh của khung đầu; bỏ bớt ảnh.",
+                category="operator_references_exceed_budget",
+                retryable=False,
+            )
+        refs = selection.asset_ids
+        text = with_style_note(text, refs, style)
         note = master_frame_note(refs, master_frame)
         if note:
             text = f"{text}\n{note}"
         await self._validate_references(project.id, refs)
-        return await self._stage(
+        job = await self._stage(
             project, connection, model_id, TARGET_SHOT_FIRST_FRAME, shot.id, text, refs,
-            commit=commit, batch_id=batch_id,
+            commit=False, batch_id=batch_id,
         )
+        job.reference_selection = selection.record()
+        if commit:
+            await self.repository.commit_pipeline_changes()
+        return job
 
     async def list_jobs(self, project_id: str, *, target_kind: str | None, limit: int) -> list[ReferenceImageJob]:
         await self._project(project_id)

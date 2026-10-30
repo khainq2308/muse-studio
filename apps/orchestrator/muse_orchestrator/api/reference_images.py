@@ -53,7 +53,7 @@ class FirstFrameBatchIn(BaseModel):
 
 class SkippedShotOut(BaseModel):
     shot_id: str
-    reason: Literal["chained", "has_first_frame", "job_running", "shot_state_blocker"]
+    reason: Literal["chained", "has_first_frame", "job_running", "shot_state_blocker", "operator_references_exceed_budget"]
 
 
 class ProviderQuestionOut(BaseModel):
@@ -62,6 +62,26 @@ class ProviderQuestionOut(BaseModel):
     kind: Literal["question", "approval", "stalled"]
     text: str
     options: list[str]
+
+
+class ReferenceSlotOut(BaseModel):
+    asset_id: str
+    slot_class: Literal["style", "operator_shot", "character", "scene_master", "location", "prop", "group"]
+    reason: str
+    character: str | None = None
+
+
+class ReferenceCoverageOut(BaseModel):
+    reference: Literal["full_reference", "group_reference", "text_only"]
+    reason: str
+    planned: Literal["in_frame", "out_of_frame"]
+
+
+class ReferenceSelectionOut(BaseModel):
+    slots: list[ReferenceSlotOut]
+    coverage: dict[str, ReferenceCoverageOut]
+    warning: str | None = None
+    error: str | None = None
 
 
 class ReferenceImageJobOut(BaseModel):
@@ -78,6 +98,10 @@ class ReferenceImageJobOut(BaseModel):
     aspect_ratio: str
     prompt: str
     reference_asset_ids: list[str]
+    # Why each image was sent (slot class, reason) and each cast member's coverage
+    # (full_reference, group_reference, text_only); docs/CHARACTER_DNA_SPEC.md 6.4, 6.6. Null on
+    # Story Bible reference jobs and on jobs staged before migration 0018.
+    reference_selection: ReferenceSelectionOut | None = None
     external_task_id: str | None
     result_asset_id: str | None
     error_message: str | None
@@ -89,6 +113,15 @@ class ReferenceImageJobOut(BaseModel):
     stale: bool
     created_at: str
     finished_at: str | None
+
+
+def _selection_out(record: Any) -> ReferenceSelectionOut | None:
+    if not isinstance(record, dict):
+        return None
+    try:
+        return ReferenceSelectionOut.model_validate(record)
+    except ValueError:
+        return None  # a record this version does not read is shown as none
 
 
 def _serialize(job: Any, stale: set[str] | frozenset[str] = frozenset()) -> ReferenceImageJobOut:
@@ -103,6 +136,7 @@ def _serialize(job: Any, stale: set[str] | frozenset[str] = frozenset()) -> Refe
         aspect_ratio=job.aspect_ratio,
         prompt=job.prompt,
         reference_asset_ids=list(job.reference_asset_ids or []),
+        reference_selection=_selection_out(getattr(job, "reference_selection", None)),
         external_task_id=job.external_task_id,
         result_asset_id=job.result_asset_id,
         error_message=job.error_message_redacted,

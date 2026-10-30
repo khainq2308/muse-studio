@@ -220,3 +220,26 @@ async def test_classifying_references_switches_the_entry_to_a_derived_list(env) 
     copied_refs = [r["asset_id"] for r in copied["mutable_attributes"]["dna"]["references"]]
     assert len(copied_refs) == 3 and not set(copied_refs) & {first, second, third}
     assert copied["reference_asset_ids"] == [copied_refs[0]]
+
+
+
+def test_the_identity_image_follows_the_mode_the_size_and_the_view() -> None:
+    from types import SimpleNamespace
+
+    from muse_orchestrator.services.shot_context import _identity
+    from muse_orchestrator.services.shot_state import CameraView
+
+    typed = SimpleNamespace(mutable_attributes={"dna": _typed().model_dump(mode="json")}, reference_asset_ids=[])
+    seen = SimpleNamespace(outfit_id="episode", camera_view=CameraView(angle="front"))
+    unknown = SimpleNamespace(outfit_id="episode", camera_view=CameraView())
+    assert _identity(typed, seen, ["face", "hair_front"], "close_up") == ("ast_face", "face_sheet")
+    assert _identity(typed, unknown, ["face"], "close_up") == ("ast_turn", "turnaround")   # view unknown
+    assert _identity(typed, seen, ["full_body"], "wide") == ("ast_turn", "turnaround")
+    legacy = SimpleNamespace(mutable_attributes={}, reference_asset_ids=["v1_first", "v1_second"])
+    assert _identity(legacy, seen, ["face"], "close_up") == ("v1_first", "legacy")
+    # Only a face sheet approved (no turnaround, no canonical): it is the last resort, never nothing.
+    only_face = refs.classify(refs.import_legacy(_profile(), ["ast_face"], now=NOW), "ast_face", "face_sheet",
+                              sha_of=sha_of, now=NOW)
+    assert refs.reference_mode(only_face) == "typed"
+    entry = SimpleNamespace(mutable_attributes={"dna": only_face.model_dump(mode="json")}, reference_asset_ids=[])
+    assert _identity(entry, seen, ["full_body"], "wide") == ("ast_face", "face_sheet")

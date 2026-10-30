@@ -79,15 +79,22 @@ def style_reference_id(style: Any | None) -> str | None:
 
 
 def with_style_reference(prompt: str, references: Sequence[str], style: Any | None) -> tuple[str, list[str]]:
-    """Put the style image first (keeping the four-image cap) and say what it is for.
+    """Put the style image first and say what it is for. Nothing is cut: a caller whose images exceed
+    the cap refuses the request (``OPERATOR_REFERENCES_EXCEED_BUDGET``, spec 6.4).
 
     The note is added to every prompt, built or operator-written, because the image is attached either way.
     """
     style_ref = style_reference_id(style)
     if style_ref is None:
         return prompt, list(references)
-    refs = [style_ref, *(r for r in references if r != style_ref)][:MAX_REFERENCE_IMAGES]
+    refs = [style_ref, *(r for r in references if r != style_ref)]
     return f"{STYLE_REFERENCE_NOTE}\n{prompt}", refs
+
+
+def with_style_note(prompt: str, references: Sequence[str], style: Any | None) -> str:
+    """The style note, when the selection attached the style image (it comes first)."""
+    style_ref = style_reference_id(style)
+    return f"{STYLE_REFERENCE_NOTE}\n{prompt}" if style_ref and style_ref in references else prompt
 
 
 def _negative_line(style: Any | None) -> str:
@@ -248,30 +255,3 @@ def shot_first_frame_prompt(
     negative = _negative_line(style)
     lines.append(f"Avoid: {negative}, text, captions, watermark." if negative else "No text, captions or watermark.")
     return "\n".join(lines)
-
-
-def shot_reference_asset_ids(
-    shot: Any, entries: Mapping[str, Any], master_frame: str | None = None
-) -> list[str]:
-    """Reference images for a shot's first frame, most important first, at most four.
-
-    The shot's own references come first, then the scene's master frame, then the first
-    reference of each cast member in order, then the location (only without a master frame, which
-    shows the same place as it really looks in this scene), then props. Duplicates are skipped.
-    """
-    picked: list[str] = []
-
-    def add(asset_ids: Sequence[str] | None) -> None:
-        for asset_id in asset_ids or []:
-            if asset_id and asset_id not in picked and len(picked) < MAX_REFERENCE_IMAGES:
-                picked.append(asset_id)
-
-    add(shot.reference_asset_ids)
-    if master_frame:
-        add([master_frame])
-    location = [] if master_frame else [shot.location_code or ""]
-    for code in [*(shot.subject_codes or []), *location, *(shot.prop_codes or [])]:
-        entry = _entry_for(code, entries)
-        if entry is not None and entry.reference_asset_ids:
-            add(entry.reference_asset_ids[:1])
-    return picked

@@ -149,10 +149,16 @@ class GenerationGuardError(ValueError):
         return self.decision.code
 
 
+# A blocker about the still image's reference budget refuses first frames only, never the video
+# (``services/reference_selection.STILL_FIELD``).
+_STILL_ONLY_FIELDS = frozenset({"reference_asset_ids.still"})
+
+
 def lint_blockers(shot: Any) -> list[dict[str, Any]]:
     return [
         issue for issue in (getattr(shot, "lint_report_json", None) or [])
         if isinstance(issue, dict) and issue.get("severity") == "blocker"
+        and issue.get("field") not in _STILL_ONLY_FIELDS
     ]
 
 

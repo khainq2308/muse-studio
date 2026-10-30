@@ -51,7 +51,6 @@ from muse_orchestrator.services.reference_prompts import (  # noqa: E402
     STYLE_REFERENCE_NOTE,
     bible_reference_prompt,
     shot_first_frame_prompt,
-    shot_reference_asset_ids,
     with_style_reference,
 )
 from muse_orchestrator.services.script_v2 import V2_EXAMPLE  # noqa: E402
@@ -261,8 +260,16 @@ async def test_shot_first_frame_uses_bible_references_and_never_creates_a_take(e
     assert response.status_code == 202, response.text
     job = response.json()
     assert job["target_kind"] == "shot_first_frame" and job["target_id"] == shot["id"]
-    assert job["reference_asset_ids"] == [conan, room]
+    # The stairs shot is action_wide (Yuka runs): the acting character (no image yet), the set, then
+    # the rest of the cast by importance (spec 6.4); every choice is recorded with its reason.
+    assert job["reference_asset_ids"] == [room, conan]
     assert job["prompt"].startswith("Opening frame of a film shot")
+    async with maker() as session:
+        record = (await session.get(ReferenceImageJob, job["id"])).reference_selection
+    assert [(s["slot_class"], s["reason"]) for s in record["slots"]] == [
+        ("location", "location sheet (no scene master)"), ("character", "cast by importance: legacy")]
+    assert record["coverage"]["char_conan_edogawa"]["reference"] == "full_reference"
+    assert record["coverage"]["char_yuka_kobayashi"] == {"reference": "text_only", "reason": "no_reference", "planned": "in_frame"}
 
     provider = FakeImageProvider([DONE])
     assert await _run(maker, job["id"], provider) == "succeeded"
@@ -682,17 +689,6 @@ def _entry(code: str, kind: str, refs: list[str], **attrs: Any) -> SimpleNamespa
                            mutable_attributes=attrs, reference_asset_ids=refs)
 
 
-def test_shot_references_keep_order_skip_duplicates_and_cap_at_four() -> None:
-    entries = {
-        "a": _entry("a", "character", ["r_a", "r_a2"]), "b": _entry("b", "character", ["r_b"]),
-        "c": _entry("c", "character", ["r_shot"]), "loc": _entry("loc", "location", ["r_loc"]),
-        "p": _entry("p", "prop", ["r_p"]),
-    }
-    shot = SimpleNamespace(reference_asset_ids=["r_shot"], subject_codes=["a", "b", "c"], location_code="loc",
-                           prop_codes=["p"])
-    assert shot_reference_asset_ids(shot, entries) == ["r_shot", "r_a", "r_b", "r_loc"]
-
-
 def test_prompts_carry_the_locked_look_outfit_and_style() -> None:
     style = _entry("style_global", "style", [], color_palette="navy", negative_constraints=["3D CGI"])
     char = _entry("hero", "character", [], current_outfit="red bow tie")
@@ -709,13 +705,14 @@ def test_prompts_carry_the_locked_look_outfit_and_style() -> None:
     assert prompt.endswith("Avoid: 3D CGI, text, captions, watermark.")
 
 
-def test_style_reference_is_first_noted_and_kept_within_the_cap() -> None:
+def test_style_reference_is_first_noted_and_never_cut() -> None:
     assert with_style_reference("p", ["a"], None) == ("p", ["a"])
     no_image = _entry("style_global", "style", [])
     assert with_style_reference("p", ["a"], no_image) == ("p", ["a"])
     style = _entry("style_global", "style", ["s"])
     text, refs = with_style_reference("p", ["a", "s", "b", "c", "d"], style)
-    assert (text, refs) == (f"{STYLE_REFERENCE_NOTE}\np", ["s", "a", "b", "c"])
+    # Over the cap the caller refuses the request (spec 6.4); nothing is cut here.
+    assert (text, refs) == (f"{STYLE_REFERENCE_NOTE}\np", ["s", "a", "b", "c", "d"])
 
 
 # --- batch of first frames ---------------------------------------------------------------------
@@ -1162,3 +1159,71 @@ async def test_an_image_already_in_the_project_is_refused_as_a_duplicate(env) ->
         job = await session.get(ReferenceImageJob, second)
         assert "duplicate_result" in (job.error_message_redacted or "") and job.result_asset_id is None
         assert (await session.execute(select(func.count(Asset.id)).where(Asset.sha256 == hashlib.sha256(_png(9_999)).hexdigest()))).scalar_one() == 1
+
+
+async def test_operator_images_over_the_cap_block_the_first_frame(env) -> None:
+    """Spec 6.4: the operator's images are never cut; over a cap that request sends nothing."""
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    images = [await _bible_reference(client, maker, pid, cid, "char_conan_edogawa") for _ in range(5)]
+    shot = next(s for s in await _shots(client, pid) if "char_conan_edogawa" in s["subject_codes"])
+
+    async def lint_for(refs: list[str]) -> set[tuple[str, str, str]]:
+        patched = await client.patch(f"/api/v1/projects/{pid}/shots/{shot['id']}", json={"reference_asset_ids": refs})
+        assert patched.status_code == 200, patched.text
+        return {(i["code"], i["severity"], i["field"]) for i in patched.json()["lint_report"] if i["code"].startswith("OPERATOR_")}
+
+    exceed, fill = "OPERATOR_REFERENCES_EXCEED_BUDGET", "OPERATOR_REFERENCES_FILL_BUDGET"
+    assert await lint_for(images) == {(exceed, "blocker", "reference_asset_ids.still"), (exceed, "blocker", "reference_asset_ids.video")}
+    single = await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image", json={"connection_id": cid})
+    assert single.status_code == 422 and single.json()["category"] == "operator_references_exceed_budget"
+    batch = await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid, "shot_ids": [shot["id"]]})
+    assert batch.json()["skipped"] == [{"shot_id": shot["id"], "reason": "operator_references_exceed_budget"}]
+
+    # Four untagged images: exactly the still cap (no style image here) but over the video cap. The
+    # first frame is sent; only the video is blocked.
+    assert await lint_for(images[:4]) == {(fill, "warning", "reference_asset_ids.still"), (exceed, "blocker", "reference_asset_ids.video")}
+    job = (await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image", json={"connection_id": cid})).json()
+    assert job["reference_asset_ids"] == images[:4]
+    # Retagging two as pose (still images only) lets the video run (spec 13.3).
+    tags = {"shot_state": {"reference_tags": {images[2]: "pose", images[3]: "pose"}}}
+    patched = await client.patch(f"/api/v1/projects/{pid}/shots/{shot['id']}", json=tags)
+    assert not [i for i in patched.json()["lint_report"] if i["code"] == exceed]
+
+
+
+async def test_a_story_bible_request_over_the_cap_is_refused(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    style_image, *chosen = [await _bible_reference(client, maker, pid, cid, "char_conan_edogawa") for _ in range(5)]
+    async with maker() as session:  # the style image goes first in every image request
+        style = (await session.execute(select(StoryBibleEntry).where(
+            StoryBibleEntry.project_id == pid, StoryBibleEntry.entry_type == "style"))).scalar_one()
+        style.reference_asset_ids = [style_image]
+        await session.commit()
+    url = f"/api/v1/projects/{pid}/story-bible/char_ran_mori/reference-images"
+    refused = await client.post(url, json={"connection_id": cid, "reference_asset_ids": chosen})
+    assert refused.status_code == 422 and refused.json()["category"] == "operator_references_exceed_budget"
+    accepted = await client.post(url, json={"connection_id": cid, "reference_asset_ids": chosen[:3]})
+    assert accepted.status_code == 202 and len(accepted.json()["reference_asset_ids"]) == 4
+
+
+def test_check_images_are_labelled_in_the_order_they_are_sent() -> None:
+    from muse_orchestrator.services.frame_qc import qc_prompt, qc_selected_images
+    from muse_orchestrator.services.reference_selection import CastMember, select_check
+
+    entries = {"char_a": _entry("char_a", "character", ["ra"]), "char_b": _entry("char_b", "character", ["rb"]),
+               "loc": _entry("loc", "location", ["rl"])}
+    location = ("loc", entries["loc"], "master")
+    shot = SimpleNamespace(composition="hero on the left; window behind him", action_start="", shot_size="medium", camera_angle="eye_level",
+                           subject_codes=["char_a", "char_b"], first_frame_prompt="", location_code="loc")
+    two = select_check(cast=[CastMember("char_a", 3, "ra"), CastMember("char_b", 1, "rb")], master="master",
+                       location="rl", set_checked=True)
+    labelled = qc_selected_images(two, entries, location)
+    assert [ref for _label, ref in labelled] == ["ra", "rb"]  # no master with two characters
+    prompt = qc_prompt(shot, [], images=labelled)
+    assert "(or the master frame)" not in prompt
+    one = select_check(cast=[CastMember("char_a", 3, "ra")], master="master", location="rl", set_checked=True)
+    labelled = qc_selected_images(one, entries, location)
+    assert [ref for _label, ref in labelled] == ["ra", "master"] and "master frame" in labelled[1][0]
+    assert "(or the master frame)" in qc_prompt(shot, [], images=labelled)

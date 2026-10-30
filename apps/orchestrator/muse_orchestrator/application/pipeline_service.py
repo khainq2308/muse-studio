@@ -32,6 +32,8 @@ from muse_orchestrator.models.domain import (
 )
 from muse_orchestrator.core.config import settings
 from muse_orchestrator.services.character_prompt import budget_for
+from muse_orchestrator.services.reference_prompts import style_reference_id
+from muse_orchestrator.services.reference_selection import budget_issues
 from muse_orchestrator.services.prompt_compiler import (
     CharacterLock,
     LintIssue,
@@ -342,6 +344,8 @@ class PipelineService:
         names = {code: lock.name for code, lock in characters.items()}
         profiles = ready_profiles(bible_rows)
         budget = budget_for(settings.prompt_budgets)
+        style_entry = next((b for b in bible_rows if b.entry_type == "style"), None)
+        style_image = style_reference_id(style_entry)
         timeline = project_timeline(
             scenes, shots, bible_rows,
             overrides={dry_run_shot_id: dry_run_overrides} if dry_run_shot_id and dry_run_overrides is not None else None,
@@ -452,6 +456,13 @@ class PipelineService:
             )
             compiled.lint_issues.extend(
                 LintIssue(i.code, i.severity, i.message, i.field) for i in context.issues
+            )
+            compiled.lint_issues.extend(
+                LintIssue(code, severity, message, lint_field)
+                for code, severity, message, lint_field in budget_issues(
+                    style=style_image, operator=list(values["reference_asset_ids"] or []),
+                    tags=context.effective.reference_tags,
+                )
             )
             previous_spec = spec
             lint = [

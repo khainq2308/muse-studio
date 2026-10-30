@@ -5056,6 +5056,38 @@
         "title": "ReadinessOut",
         "type": "object"
       },
+      "ReferenceCoverageOut": {
+        "properties": {
+          "planned": {
+            "enum": [
+              "in_frame",
+              "out_of_frame"
+            ],
+            "title": "Planned",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reference": {
+            "enum": [
+              "full_reference",
+              "group_reference",
+              "text_only"
+            ],
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "reason",
+          "planned"
+        ],
+        "title": "ReferenceCoverageOut",
+        "type": "object"
+      },
       "ReferenceImageGenerateIn": {
         "additionalProperties": false,
         "properties": {
@@ -5201,6 +5233,16 @@
             "title": "Reference Asset Ids",
             "type": "array"
           },
+          "reference_selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceSelectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "result_asset_id": {
             "anyOf": [
               {
@@ -5260,6 +5302,95 @@
           "finished_at"
         ],
         "title": "ReferenceImageJobOut",
+        "type": "object"
+      },
+      "ReferenceSelectionOut": {
+        "properties": {
+          "coverage": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReferenceCoverageOut"
+            },
+            "title": "Coverage",
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceSlotOut"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "slots",
+          "coverage"
+        ],
+        "title": "ReferenceSelectionOut",
+        "type": "object"
+      },
+      "ReferenceSlotOut": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "character": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "slot_class": {
+            "enum": [
+              "style",
+              "operator_shot",
+              "character",
+              "scene_master",
+              "location",
+              "prop",
+              "group"
+            ],
+            "title": "Slot Class",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "slot_class",
+          "reason"
+        ],
+        "title": "ReferenceSlotOut",
         "type": "object"
       },
       "RetryFailedTasksOut": {
@@ -6650,7 +6781,8 @@
               "chained",
               "has_first_frame",
               "job_running",
-              "shot_state_blocker"
+              "shot_state_blocker",
+              "operator_references_exceed_budget"
             ],
             "title": "Reason",
             "type": "string"

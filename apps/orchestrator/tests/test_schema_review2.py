@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
-HEAD_REVISION = "0017_shot_state_entry_state"
+HEAD_REVISION = "0018_reference_image_job_selection"
 
 
 def _config(database_path: Path) -> Config:

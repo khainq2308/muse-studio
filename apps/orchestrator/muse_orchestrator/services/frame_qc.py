@@ -126,13 +126,29 @@ def qc_expected_directions(
     return expected
 
 
+def qc_selected_images(selection: Any, entries: Mapping[str, Any], location: tuple[str, Any, str | None] | None) -> list[tuple[str, str]]:
+    """``(label, asset id)`` of a check's reference selection (spec 6.4, checks), in its order."""
+    images: list[tuple[str, str]] = []
+    for slot in selection.slots:
+        if slot.slot_class == "scene_master":
+            label = "the master frame of this place (the same room; camera, time of day and lighting may differ)"
+        elif slot.slot_class == "location" and location is not None:
+            label = f"the set {_clean(location[1].display_name)}"
+        else:
+            entry = entries.get(slot.character or "")
+            label = f"{_clean(entry.display_name)} ({slot.character})" if entry is not None else str(slot.character)
+        images.append((label, slot.asset_id))
+    return images
+
+
 def qc_prompt(
     shot: Any, cast: Sequence[tuple[str, Any, str | None]], continuity_state: str = "",
     screen_direction: str = "", location: tuple[str, Any, str | None] | None = None,
-    previous_end: str = "", master_frame: str | None = None,
+    previous_end: str = "", master_frame: str | None = None, images: Sequence[tuple[str, str]] | None = None,
 ) -> str:
-    """The instruction; the images follow it: the frame first, then ``qc_images`` in order."""
-    images = qc_images(cast, location, master_frame)
+    """The instruction; the images follow it: the frame first, then ``images`` (by default
+    ``qc_images``) in order."""
+    images = list(images) if images is not None else qc_images(cast, location, master_frame)
     lines = [
         "You are a strict continuity supervisor checking one AI-generated anime frame against the film's script "
         "and Story Bible. Judge only what you can see in the frame.",
@@ -173,7 +189,8 @@ def qc_prompt(
             "Checklist. For EVERY numbered item, first write what you actually see in image 1 for it, then "
             "ok = true only when it is clearly visible and correct; missing, different or unclear is false. "
             "Exception, [set] and [previous] items: ok = false only when that part is visible and contradicts "
-            "the description (or the master frame); a part out of view, hidden or too small to judge is ok = true."
+            "the description" + (" (or the master frame)" if any("master frame" in label for label, _ in images) else "")
+            + "; a part out of view, hidden or too small to judge is ok = true."
         )
         lines += [f"{i}. [{c['group']}] {c['item']}" for i, c in enumerate(checklist, 1)]
     lines.append(

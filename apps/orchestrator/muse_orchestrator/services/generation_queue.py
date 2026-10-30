@@ -38,7 +38,10 @@ from muse_orchestrator.providers.base import (
 )
 from muse_orchestrator.services.arq_dispatch import generation_step_token
 from muse_orchestrator.services.prompt_compiler import MOTION_PROMPT_VERSION
-from muse_orchestrator.services.reference_prompts import shot_reference_asset_ids
+from muse_orchestrator.services.continuity_state import scene_carried
+from muse_orchestrator.services.reference_selection import Selection
+from muse_orchestrator.services.screen_direction import for_cast
+from muse_orchestrator.services.shot_context import load_shot_context, video_selection
 from muse_orchestrator.services.asset_storage import (
     AssetStorageError,
     LocalAssetStorage,
@@ -124,6 +127,20 @@ GENERATION_STEP_JOB_TIMEOUT_SECONDS = 360
 
 # Structured history marker recording the first frame actually sent as video conditioning.
 _CONDITIONING_MARKER = "conditioning_first_frame="
+# The video's reference selection (slot classes, reasons, cast coverage; spec 6.4, 6.6).
+_REFERENCE_SELECTION_MARKER = "reference_selection="
+
+
+def _recorded_reference_ids(task: Any) -> list[str]:
+    """The asset ids of the task's latest recorded reference selection."""
+    for entry in reversed(task.history_log or []):
+        if isinstance(entry, str) and entry.startswith(_REFERENCE_SELECTION_MARKER):
+            try:
+                record = json.loads(entry[len(_REFERENCE_SELECTION_MARKER):])
+            except ValueError:
+                return []
+            return [str(slot.get("asset_id")) for slot in record.get("slots") or [] if isinstance(slot, dict)]
+    return []
 _CONDITIONING_NONE = "none"
 _LEGACY_ENQUEUE_FRAME_PREFIX = "first_frame="
 
@@ -587,6 +604,19 @@ class GenerationQueueService:
             )
         encoded = base64.b64encode(content).decode("ascii")
         return f"data:{asset.mime_type};base64,{encoded}"
+
+    @staticmethod
+    async def _video_selection(db: AsyncSession, shot: Any, first_frame: str | None) -> Selection:
+        """The reference images of a shot's video (spec 6.4), from its effective shot state."""
+        from muse_orchestrator.infrastructure.repositories import StudioRepository
+
+        entries = await GenerationQueueService._story_bible_by_code(db, shot.project_id)
+        repo = StudioRepository(db)
+        _continuity, direction = await scene_carried(repo, shot)
+        characters = [(c, e.display_name) for c, e in entries.items() if e.entry_type == "character"]
+        cast = [(c, n) for c, n in characters if c in (shot.subject_codes or [])]
+        context, _profiles, _names = await load_shot_context(repo, shot, entries, for_cast(direction, cast, characters))
+        return video_selection(context, shot, entries, first_frame)
 
     @staticmethod
     async def _story_bible_by_code(db: AsyncSession, project_id: str) -> dict[str, StoryBibleEntry]:
@@ -1553,6 +1583,32 @@ class GenerationQueueService:
                 ),
                 ended_state=ShotGenerationState.NOT_STARTED,
             )
+        return await GenerationQueueService._select_video_references(db, task, shot, planned)
+
+    @staticmethod
+    async def _select_video_references(
+        db: AsyncSession, task: GenerationTaskRecord, shot: ShotRecord, planned: str | None
+    ) -> GenerationTaskRecord | str | None:
+        """Choose the video's reference images (spec 6.4) before any lease or network I/O, and record
+        the choice in the task history, so a failed dispatch still shows what was to be sent."""
+        selection = await GenerationQueueService._video_selection(db, shot, planned)
+        if selection.error:
+            return await GenerationQueueService._fail_task(
+                db, task, shot,
+                category="operator_references_exceed_budget",
+                message=(
+                    "OPERATOR_REFERENCES_EXCEED_BUDGET: the shot's own reference images exceed the "
+                    f"{MAX_VIDEO_REFERENCE_IMAGES} a video can take; nothing was sent. Remove images or "
+                    "tag them pose/layout (still images only)."
+                ),
+                ended_state=ShotGenerationState.BLOCKED_REFERENCE,
+            )
+        marker = _REFERENCE_SELECTION_MARKER + json.dumps(selection.record(), sort_keys=True)
+        latest = next((e for e in reversed(task.history_log or [])
+                       if isinstance(e, str) and e.startswith(_REFERENCE_SELECTION_MARKER)), None)
+        if marker != latest:
+            # The guard re-runs on every check while a task waits for a slot: record a change once.
+            task.history_log = list(task.history_log or []) + [marker]
         return planned
 
     @staticmethod
@@ -1655,15 +1711,8 @@ class GenerationQueueService:
             # otherwise the history says so instead of implying they were applied.
             references: list[str] = []
             if task.task_type == "video":
-                # A video takes the same references as its first frame (the shot's own, then
-                # the cast, location and props from the Story Bible), minus the frame itself.
-                reference_ids = [
-                    asset_id
-                    for asset_id in shot_reference_asset_ids(
-                        shot, await GenerationQueueService._story_bible_by_code(db, shot.project_id)
-                    )
-                    if asset_id != planned_frame
-                ][:MAX_VIDEO_REFERENCE_IMAGES]
+                # The video policy of spec 6.4, chosen by the dispatch guard before the lease.
+                reference_ids = _recorded_reference_ids(task)
             else:
                 reference_ids = [a for a in (shot.reference_asset_ids or []) if a]
             if reference_ids:

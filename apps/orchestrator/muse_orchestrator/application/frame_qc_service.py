@@ -24,14 +24,14 @@ from muse_orchestrator.models.domain import ShotRecord
 from muse_orchestrator.providers.base import ProviderFailure
 from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
 from muse_orchestrator.services.screen_direction import for_cast
-from muse_orchestrator.services.shot_context import load_shot_context
+from muse_orchestrator.services.shot_context import check_selection, load_shot_context
 from muse_orchestrator.services.frame_qc import (
     QC_VERSION,
     parse_verdict,
     qc_cast,
     qc_checklist,
     qc_expected_directions,
-    qc_images,
+    qc_selected_images,
     qc_location,
     qc_prompt,
 )
@@ -171,13 +171,6 @@ class FrameQcService:
         cast = qc_cast(shot, entries)
         previous_end, master_frame = await scene_neighbours(self.repository, shot)
         location = qc_location(shot, entries, master_frame)
-        references = [ref for _label, ref in qc_images(cast, location, master_frame)]
-        try:
-            images = await GenerationQueueService.load_reference_data_uris(
-                session, shot, [shot.first_frame_asset_id, *references]
-            )
-        except ProviderFailure as exc:
-            return await self._fail(shot_id, f"Could not load the images: {exc.message}")
         continuity_state, screen_direction = await scene_carried(self.repository, shot)
         # The shot state's own position, eyeline and movement win over the carried text (spec 14.4).
         characters = [(c, e.display_name) for c, e in entries.items() if e.entry_type == "character"]
@@ -186,11 +179,22 @@ class FrameQcService:
             for_cast(screen_direction, [(c, n) for c, n in characters if c in (shot.subject_codes or [])], characters),
         )
         screen_direction = context.direction
+        # The check policy of spec 6.4: identity images by importance; the scene master only when the
+        # set is checked and at most one character is.
+        selection = check_selection(context, shot, entries, master_frame, set_checked=location is not None)
+        labelled = qc_selected_images(selection, entries, location)
+        try:
+            images = await GenerationQueueService.load_reference_data_uris(
+                session, shot, [shot.first_frame_asset_id, *(ref for _label, ref in labelled)]
+            )
+        except ProviderFailure as exc:
+            return await self._fail(shot_id, f"Could not load the images: {exc.message}")
         expected = qc_expected_directions(cast, screen_direction)
         checklist = qc_checklist(shot, continuity_state, location[1] if location else None, previous_end)
         content: list[dict[str, Any]] = [{
             "type": "text",
-            "text": qc_prompt(shot, cast, continuity_state, screen_direction, location, previous_end, master_frame),
+            "text": qc_prompt(shot, cast, continuity_state, screen_direction, location, previous_end, master_frame,
+                              images=labelled),
         }]
         content += [{"type": "image_url", "image_url": {"url": uri}} for uri in images]
 
@@ -218,7 +222,8 @@ class FrameQcService:
         shot = await session.get(ShotRecord, shot_id)
         if shot is None:
             return "missing"
-        shot.first_frame_qc = {**qc, "state": "done", "checked_at": _now(), **verdict}
+        shot.first_frame_qc = {**qc, "state": "done", "checked_at": _now(), **verdict,
+                               "reference_selection": selection.record()}
         await session.commit()
         return "done"
 

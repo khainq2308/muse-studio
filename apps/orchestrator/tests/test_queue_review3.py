@@ -3,6 +3,8 @@
 # ruff: noqa: F811
 from __future__ import annotations
 
+import json
+
 import struct
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -269,10 +271,38 @@ async def test_video_sends_the_cast_references_after_the_shots_own_up_to_three(c
 
     task = await _drive_until_dispatched(tid)
 
-    # The shot's own reference first, then the cast in order, capped at three for the gateway.
+    # The shot's own reference first, then the cast by importance, capped at three for the gateway.
     (request,) = provider.requests
     assert len(own) == 1 and len(request.reference_image_urls) == 3
     assert "Reference images sent: 3." in task.history_log
+    # The choice is recorded before the lease: each image's slot class and each cast member's coverage.
+    record = json.loads(next(e for e in task.history_log if e.startswith("reference_selection="))[len("reference_selection="):])
+    assert [s["slot_class"] for s in record["slots"]] == ["operator_shot", "character", "character"]
+    assert record["coverage"]["char_cast_2"] == {"reference": "text_only", "reason": "budget", "planned": "in_frame"}
+
+
+@pytest.mark.asyncio
+async def test_operator_video_references_over_the_cap_fail_before_the_gateway(client: AsyncClient, monkeypatch):
+    """Spec 6.4: a stored lint that predates the budget check does not let four untagged images through."""
+    pid, cid, s1 = await _shot_with_reference(client)
+    extra = []
+    for index in range(3):
+        upload = await client.post("/api/v1/assets/upload", data={"project_id": pid, "asset_type": "reference"},
+                                   files={"file": (f"o{index}.png", _png(), "image/png")})
+        extra.append(upload.json()["id"])
+    provider = _RecordingProvider(supports_video_references=True)
+    monkeypatch.setattr(generation_queue, "build_provider", lambda conn, account=None: provider)
+    tid = (await client.post("/api/v1/queue/tasks", json={"shot_id": s1["id"], "connection_id": cid})).json()["id"]
+    async with STATE["maker"]() as db:
+        shot = await db.get(ShotRecord, s1["id"])
+        shot.reference_asset_ids = [*shot.reference_asset_ids, *extra]  # no recompile: the lint is stale
+        await db.commit()
+
+    task = await _drive_until_dispatched(tid)
+
+    assert provider.requests == []
+    assert task.state.value == "failed" and task.error_category == "operator_references_exceed_budget"
+    assert "OPERATOR_REFERENCES_EXCEED_BUDGET" in (task.error_message_redacted or "")
 
 
 @pytest.mark.asyncio

@@ -3410,6 +3410,21 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** ReferenceCoverageOut */
+        ReferenceCoverageOut: {
+            /**
+             * Planned
+             * @enum {string}
+             */
+            planned: "in_frame" | "out_of_frame";
+            /** Reason */
+            reason: string;
+            /**
+             * Reference
+             * @enum {string}
+             */
+            reference: "full_reference" | "group_reference" | "text_only";
+        };
         /** ReferenceImageGenerateIn */
         ReferenceImageGenerateIn: {
             /** Connection Id */
@@ -3449,6 +3464,7 @@ export interface components {
             question: components["schemas"]["ProviderQuestionOut"] | null;
             /** Reference Asset Ids */
             reference_asset_ids: string[];
+            reference_selection?: components["schemas"]["ReferenceSelectionOut"] | null;
             /** Result Asset Id */
             result_asset_id: string | null;
             /** Stale */
@@ -3465,6 +3481,33 @@ export interface components {
              * @enum {string}
              */
             target_kind: "bible_entry" | "shot_first_frame";
+        };
+        /** ReferenceSelectionOut */
+        ReferenceSelectionOut: {
+            /** Coverage */
+            coverage: {
+                [key: string]: components["schemas"]["ReferenceCoverageOut"];
+            };
+            /** Error */
+            error?: string | null;
+            /** Slots */
+            slots: components["schemas"]["ReferenceSlotOut"][];
+            /** Warning */
+            warning?: string | null;
+        };
+        /** ReferenceSlotOut */
+        ReferenceSlotOut: {
+            /** Asset Id */
+            asset_id: string;
+            /** Character */
+            character?: string | null;
+            /** Reason */
+            reason: string;
+            /**
+             * Slot Class
+             * @enum {string}
+             */
+            slot_class: "style" | "operator_shot" | "character" | "scene_master" | "location" | "prop" | "group";
         };
         /** RetryFailedTasksOut */
         RetryFailedTasksOut: {
@@ -3920,7 +3963,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "chained" | "has_first_frame" | "job_running" | "shot_state_blocker";
+            reason: "chained" | "has_first_frame" | "job_running" | "shot_state_blocker" | "operator_references_exceed_budget";
             /** Shot Id */
             shot_id: string;
         };
