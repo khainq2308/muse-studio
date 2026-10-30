@@ -135,7 +135,9 @@ def test_derived_traits_use_approved_values_only() -> None:
     assert dna.derived_traits(profile) == ""
     approved = dna.approve(profile, ["hair.color"], now=NOW)
     assert dna.derived_traits(approved) == "hair: black"
-    assert any("step 1C" in item for item in dna.readiness(approved))
+    missing = dna.readiness(approved)
+    assert "an approved canonical image" in missing and "an approved face sheet" in missing
+    assert any(item.startswith("an approved turnaround of the active outfit") for item in missing)
 
 
 # --- upgrade from version 1 ---------------------------------------------------------------------

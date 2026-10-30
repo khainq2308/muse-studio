@@ -1,8 +1,9 @@
 """Use cases of Character DNA version 2 (docs/CHARACTER_DNA_SPEC.md, step 1A).
 
 Upgrade a character from DNA version 1, edit fields with a source, approve proposed values and read
-readiness. A version-2 profile reaches no prompt in step 1A: ``immutable_traits`` and
-``reference_asset_ids`` are never written here, so every shot compiles exactly as before.
+readiness (step 1A); import, classify, approve and reject typed reference images (step 1C).
+``immutable_traits`` is never written here. ``reference_asset_ids`` is written only in typed mode,
+where it is derived from the approved references (spec 6.7); in legacy mode it stays untouched.
 """
 from __future__ import annotations
 
@@ -13,6 +14,15 @@ from typing import Any
 from muse_orchestrator.application.services import ApplicationError
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models.domain import StoryBibleEntry
+from muse_orchestrator.services.character_references import (
+    approve_reference,
+    classify,
+    derived_reference_ids,
+    import_legacy,
+    reference_mode,
+    refresh,
+    reject_reference,
+)
 from muse_orchestrator.services.character_dna import (
     CharacterDnaV2,
     DnaEditError,
@@ -53,6 +63,19 @@ class CharacterDnaService:
             )
         return CharacterDnaV2.model_validate(entry.mutable_attributes["dna"])
 
+    async def _sha_of(self, project_id: str, profile: CharacterDnaV2) -> Any:
+        """asset id -> file hash, for the profile's references (fingerprints, spec 7)."""
+        ids = [r.asset_id for r in profile.references]
+        assets = await self.repository.list_project_assets_by_ids(project_id, ids) if ids else []
+        hashes = {a.id: a.sha256 for a in assets}
+        return hashes.get
+
+    async def _save_profile(self, entry: StoryBibleEntry, profile: CharacterDnaV2) -> None:
+        """Store the profile; in typed mode the entry's reference list is derived from it."""
+        if reference_mode(profile) == "typed":
+            entry.reference_asset_ids = derived_reference_ids(profile)
+        await self._save(entry, {**entry.mutable_attributes, "dna": profile.model_dump(mode="json")})
+
     async def _save(self, entry: StoryBibleEntry, attributes: dict[str, Any]) -> None:
         if len(json.dumps(attributes, ensure_ascii=False)) > MAX_ATTRIBUTES_CHARS:
             raise ApplicationError(
@@ -92,7 +115,8 @@ class CharacterDnaService:
             profile = apply_changes(self._profile(entry), changes, source=source, now=_now())
         except DnaEditError as exc:
             raise ApplicationError(422, str(exc), category="dna_invalid", retryable=False) from exc
-        await self._save(entry, {**entry.mutable_attributes, "dna": profile.model_dump(mode="json")})
+        profile = refresh(profile, await self._sha_of(project_id, profile))
+        await self._save_profile(entry, profile)
         return profile
 
     async def approve(self, project_id: str, code_name: str, paths: list[str]) -> CharacterDnaV2:
@@ -101,8 +125,51 @@ class CharacterDnaService:
             profile = approve(self._profile(entry), paths, now=_now())
         except DnaEditError as exc:
             raise ApplicationError(422, str(exc), category="dna_invalid", retryable=False) from exc
-        await self._save(entry, {**entry.mutable_attributes, "dna": profile.model_dump(mode="json")})
+        profile = refresh(profile, await self._sha_of(project_id, profile))
+        await self._save_profile(entry, profile)
         return profile
+
+    # --- typed references (spec 6.2, 6.7, 14.3; step 1C) ------------------------------------
+
+    async def _references_edit(self, project_id: str, code_name: str, edit: Any) -> CharacterDnaV2:
+        entry = await self._character(project_id, code_name)
+        profile = self._profile(entry)
+        try:
+            profile = edit(profile, await self._sha_of(project_id, profile))
+        except DnaEditError as exc:
+            raise ApplicationError(422, str(exc), category="dna_reference_invalid", retryable=False) from exc
+        await self._save_profile(entry, profile)
+        return profile
+
+    async def import_legacy_references(self, project_id: str, code_name: str) -> CharacterDnaV2:
+        """The entry's version-1 reference ids become ``legacy`` references, order kept (14.3)."""
+        entry = await self._character(project_id, code_name)
+        ids = list(entry.reference_asset_ids or [])
+        return await self._references_edit(
+            project_id, code_name, lambda profile, _sha: import_legacy(profile, ids, now=_now())
+        )
+
+    async def classify_reference(
+        self, project_id: str, code_name: str, asset_id: str, kind: str, *,
+        outfit_id: str | None, prop_id: str | None, panels: list[str] | None,
+    ) -> CharacterDnaV2:
+        return await self._references_edit(project_id, code_name, lambda profile, sha: classify(
+            profile, asset_id, kind, sha_of=sha, now=_now(), outfit_id=outfit_id, prop_id=prop_id, panels=panels,
+        ))
+
+    async def approve_reference(self, project_id: str, code_name: str, asset_id: str) -> CharacterDnaV2:
+        return await self._references_edit(
+            project_id, code_name, lambda profile, sha: approve_reference(profile, asset_id, sha_of=sha, now=_now())
+        )
+
+    async def reject_reference(self, project_id: str, code_name: str, asset_id: str) -> CharacterDnaV2:
+        return await self._references_edit(
+            project_id, code_name, lambda profile, sha: reject_reference(profile, asset_id, sha_of=sha)
+        )
+
+    @staticmethod
+    def reference_mode(profile: CharacterDnaV2) -> str:
+        return reference_mode(profile)
 
     @staticmethod
     def readiness(profile: CharacterDnaV2) -> list[str]:

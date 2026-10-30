@@ -28,6 +28,7 @@ from muse_orchestrator.services.continuity_state import scene_carried, scene_nei
 from muse_orchestrator.services.screen_direction import for_cast
 from muse_orchestrator.services.shot_context import dna_blocks, load_shot_context, prop_lines
 from muse_orchestrator.services.character_prompt import budget_for
+from muse_orchestrator.services.character_references import add_candidate, migrating, stored_profile
 from muse_orchestrator.services.image_framing import crop_to_aspect
 from muse_orchestrator.services.reference_prompts import (
     MAX_REFERENCE_IMAGES,
@@ -673,6 +674,13 @@ class ReferenceImageService:
             entry = await session.get(StoryBibleEntry, job.target_id)
             if entry is None:
                 raise _JobFailed("The Story Bible entry was deleted while the image was rendering.")
+            if migrating(entry.mutable_attributes):
+                # A version-2 entry with typed references: the image waits for the operator to classify
+                # it; the id list is derived and has a single writer (spec 6.7).
+                profile = add_candidate(stored_profile(entry.mutable_attributes), asset.id, "legacy",
+                                        now=datetime.now(timezone.utc).isoformat())
+                entry.mutable_attributes = {**entry.mutable_attributes, "dna": profile.model_dump(mode="json")}
+                return
             entry.reference_asset_ids = [*(entry.reference_asset_ids or []), asset.id]
             return
         shot = await session.get(ShotRecord, job.target_id)

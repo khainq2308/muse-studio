@@ -44,6 +44,7 @@ from muse_orchestrator.services.prompt_compiler import (
 from muse_orchestrator.services.generation_guards import prompt_version_of
 from muse_orchestrator.services.continuity_state import carry_forward
 from muse_orchestrator.services.character_dna import is_v2 as is_dna_v2
+from muse_orchestrator.services.character_references import typed_reference_mode
 from muse_orchestrator.services.screen_direction import for_cast
 from muse_orchestrator.services.continuity_state import scene_carried
 from muse_orchestrator.services.prop_states import Timeline
@@ -154,6 +155,17 @@ def _guard_dna_v2(existing: StoryBibleEntry | None, values: dict[str, Any]) -> N
         raise ApplicationError(
             409,
             "Nhân vật dùng DNA v2; sửa DNA qua /story-bible/{code}/dna.",
+            category="dna_v2_protected",
+            retryable=False,
+        )
+    if (
+        existing is not None and "reference_asset_ids" in values
+        and list(values["reference_asset_ids"] or []) != list(existing.reference_asset_ids or [])
+        and typed_reference_mode(current)
+    ):
+        raise ApplicationError(
+            409,
+            "Ảnh tham chiếu của nhân vật này được quản lý theo loại; sửa qua /story-bible/{code}/dna/references.",
             category="dna_v2_protected",
             retryable=False,
         )

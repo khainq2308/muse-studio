@@ -32,6 +32,7 @@ from muse_orchestrator.services.asset_storage import (
     SavedAssetFile,
 )
 from muse_orchestrator.services.shot_state import remap_reference_tags
+from muse_orchestrator.services.character_references import profile_asset_ids, remap_profile_assets
 
 # Reference images the provider path can load (see GenerationQueueService.load_reference_data_uris).
 REFERENCE_IMAGE_MIME_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
@@ -124,6 +125,11 @@ class ProjectContentDuplicator:
             for value in row.reference_asset_ids or []:
                 if isinstance(value, str) and value not in referenced:
                     referenced.append(value)
+        for row in entries:
+            # Typed references of a version-2 profile, candidates and rejected ones included.
+            for value in profile_asset_ids(row.mutable_attributes if isinstance(row.mutable_attributes, dict) else None):
+                if value not in referenced:
+                    referenced.append(value)
         # Project scoping: only this project's assets can be copied.
         candidates = {
             asset.id: asset
@@ -167,6 +173,7 @@ class ProjectContentDuplicator:
                     id=_new_id("sbe"),
                     project_id=new_project_id,
                     reference_asset_ids=_mapped_list(asset_map, row.reference_asset_ids),
+                    mutable_attributes=remap_profile_assets(row.mutable_attributes, asset_map),
                 )
                 for row in entries
             ]

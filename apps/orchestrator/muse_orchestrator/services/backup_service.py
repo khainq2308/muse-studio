@@ -60,6 +60,7 @@ from muse_orchestrator.services.asset_storage import (
     media_rel_path,
 )
 from muse_orchestrator.services.shot_state import remap_reference_tags
+from muse_orchestrator.services.character_references import remap_profile_assets
 from muse_orchestrator.services.workflow_engine import (
     WorkflowEngine,
     WorkflowValidationError,
@@ -1340,6 +1341,8 @@ class BackupService:
             obj.shot_state = remap_reference_tags(original_row.get("shot_state"), assets)
         for original_row, obj in restored_rows.get("story_bible_entries", []):
             obj.reference_asset_ids = _mapped_ids(assets, original_row.get("reference_asset_ids"))
+            if isinstance(original_row.get("mutable_attributes"), dict):
+                obj.mutable_attributes = remap_profile_assets(original_row["mutable_attributes"], assets)
         for original_row, obj in restored_rows.get("generation_tasks", []):
             obj.result_asset_id = _mapped_id(assets, original_row.get("result_asset_id"))
             obj.take_id = _mapped_id(takes, original_row.get("take_id"))

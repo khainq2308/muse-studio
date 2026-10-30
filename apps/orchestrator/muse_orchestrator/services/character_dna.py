@@ -252,6 +252,41 @@ class Fingerprints(_Strict):
     outfits: dict[Ident, str | None] = Field(default_factory=dict)
 
 
+ReferenceKind = Literal["canonical", "face_sheet", "turnaround", "group", "prop_sheet", "legacy"]
+ReferenceStatus = Literal["candidate", "approved", "rejected", "needs_revalidation"]
+# Face-sheet panels are named by the anatomical side of the face they show (D46).
+FacePanel = Literal["front", "left_three_quarter", "right_three_quarter", "left_profile", "right_profile"]
+
+
+class Reference(_Strict):
+    """A typed reference image of the character (spec 6.2). ``legacy`` is a version-1 reference not yet
+    classified; it exists only while the entry migrates (14.3)."""
+
+    asset_id: Annotated[str, Field(min_length=1, max_length=64)]
+    kind: ReferenceKind
+    status: ReferenceStatus
+    outfit_id: Ident | None = None          # turnaround: the outfit it shows
+    prop_id: Ident | None = None            # prop_sheet: the signature prop it shows
+    panels: list[FacePanel] | None = None   # face_sheet: the views it shows
+    members: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = None  # group
+    # Inputs the sheet was approved against (spec 7); legacy items carry none and are never outdated.
+    fingerprint: Annotated[str, Field(max_length=80)] | None = None
+    created_at: Annotated[str, Field(max_length=40)]
+    approved_at: Annotated[str, Field(max_length=40)] | None = None
+
+    @model_validator(mode="after")
+    def _fields_of_kind(self) -> "Reference":
+        if self.kind == "turnaround" and not self.outfit_id:
+            raise ValueError(f"turnaround {self.asset_id} names no outfit")
+        if self.kind == "prop_sheet" and not self.prop_id:
+            raise ValueError(f"prop sheet {self.asset_id} names no signature prop")
+        if self.kind == "group" and len(self.members or []) < 2:
+            raise ValueError(f"group sheet {self.asset_id} needs two or more members")
+        if self.kind == "legacy" and self.fingerprint is not None:
+            raise ValueError("a legacy reference carries no fingerprint")
+        return self
+
+
 class CharacterDnaV2(_Strict):
     schema_version: Literal[2]
     versions: Versions = Field(default_factory=Versions)
@@ -266,9 +301,10 @@ class CharacterDnaV2(_Strict):
     outfits: list[Outfit] = Field(min_length=1, max_length=12)
     active_outfit_id: Ident
     signature_props: list[SignatureProp] = Field(default_factory=list, max_length=12)
-    # Typed rules arrive in step 1D, typed references in step 1C; until then both stay empty.
+    # Typed rules arrive in step 1D; until then they stay empty.
     rules: list[Any] = Field(default_factory=list, max_length=0)
-    references: list[Any] = Field(default_factory=list, max_length=0)
+    # Typed references (spec 6.2, step 1C); empty until the entry's legacy references are imported.
+    references: list[Reference] = Field(default_factory=list, max_length=32)
     sources: dict[Annotated[str, Field(pattern=r"^[a-z0-9_]{1,64}$")], Source] = Field(default_factory=dict, max_length=40)
     provenance: dict[str, ProvenanceRecord] = Field(default_factory=dict)
     history: list[HistoryItem] = Field(default_factory=list, max_length=MAX_HISTORY)
@@ -287,10 +323,30 @@ class CharacterDnaV2(_Strict):
             unknown = [o for o in prop.outfit_ids or [] if o not in outfit_ids]
             if unknown:
                 raise ValueError(f"signature prop '{prop.id}' names unknown outfits: {', '.join(unknown)}")
+        _check_references(self.references, outfit_ids, prop_ids)
         errors = provenance_errors(self)
         if errors:
             raise ValueError("; ".join(errors[:10]))
         return self
+
+
+def _check_references(refs: list[Reference], outfit_ids: list[str], prop_ids: list[str]) -> None:
+    """One item per asset; one approved canonical and face sheet, one per outfit and per prop."""
+    assets = [r.asset_id for r in refs]
+    if len(assets) != len(set(assets)):
+        raise ValueError("a reference image is listed twice")
+    slots: dict[tuple[str, str | None], str] = {}
+    for ref in refs:
+        if ref.outfit_id and ref.outfit_id not in outfit_ids:
+            raise ValueError(f"reference {ref.asset_id} names unknown outfit '{ref.outfit_id}'")
+        if ref.prop_id and ref.prop_id not in prop_ids:
+            raise ValueError(f"reference {ref.asset_id} names unknown signature prop '{ref.prop_id}'")
+        if ref.status != "approved" or ref.kind in ("legacy", "group"):
+            continue
+        slot = (ref.kind, ref.outfit_id or ref.prop_id)
+        if slot in slots:
+            raise ValueError(f"two approved {ref.kind} references ({slots[slot]}, {ref.asset_id})")
+        slots[slot] = ref.asset_id
 
 
 # --- field paths (spec 5.1) ---------------------------------------------------------------------
@@ -464,9 +520,16 @@ def readiness(profile: CharacterDnaV2) -> list[str]:
         missing.append(f"an approved active outfit ({profile.active_outfit_id})")
     if any(r.status == "conflict" for r in profile.provenance.values()):
         missing.append("no field in conflict")
-    # Step 1D and 1C items cannot be met before those steps exist.
+    approved = [r for r in profile.references if r.status == "approved"]
+    for kind, label in (("canonical", "canonical image"), ("face_sheet", "face sheet")):
+        if not any(r.kind == kind for r in approved):
+            missing.append(f"an approved {label}")
+    if not any(r.kind == "turnaround" and r.outfit_id == profile.active_outfit_id for r in approved):
+        missing.append(f"an approved turnaround of the active outfit ({profile.active_outfit_id})")
+    if any(r.status == "needs_revalidation" for r in profile.references):
+        missing.append("no reference needing revalidation")
+    # Step 1D items cannot be met before that step exists.
     missing.append("rules covering the critical paths and every signature prop (step 1D)")
-    missing.append("an approved canonical image, face sheet and active-outfit turnaround (step 1C)")
     return missing
 
 

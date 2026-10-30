@@ -1,4 +1,4 @@
-"""Character DNA version 2 endpoints (docs/CHARACTER_DNA_SPEC.md, step 1A)."""
+"""Character DNA version 2 endpoints (docs/CHARACTER_DNA_SPEC.md, steps 1A and 1C)."""
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal
@@ -25,6 +25,9 @@ class CharacterDnaOut(BaseModel):
     profile: dict[str, JsonValue] | None
     # Unmet readiness items (spec 13.1); empty means ready. Null for version 1.
     readiness: list[str] | None
+    # legacy: the entry's reference_asset_ids is authoritative; typed: it is derived from the
+    # approved references (spec 6.7). Null for version 1.
+    reference_mode: Literal["legacy", "typed"] | None = None
     # True when the profile was only computed (upgrade dry run) and not stored.
     dry_run: bool = False
 
@@ -72,6 +75,16 @@ class DnaFieldsIn(BaseModel):
     source: DnaSourceIn | None = None
 
 
+class DnaReferenceClassifyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["canonical", "face_sheet", "turnaround", "prop_sheet"]
+    outfit_id: Annotated[str, Field(pattern=r"^[a-z0-9_]+$", max_length=64)] | None = None    # turnaround
+    prop_id: Annotated[str, Field(pattern=r"^[a-z0-9_]+$", max_length=64)] | None = None      # prop_sheet
+    # face_sheet: the views it shows, named by the anatomical side (D46).
+    panels: list[Literal["front", "left_three_quarter", "right_three_quarter", "left_profile", "right_profile"]] | None = None
+
+
 class DnaApproveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -84,6 +97,7 @@ def _out(code_name: str, profile: CharacterDnaV2 | None, *, dry_run: bool = Fals
     return {
         "code_name": code_name, "schema_version": 2, "profile": profile.model_dump(mode="json"),
         "readiness": CharacterDnaService.readiness(profile), "dry_run": dry_run,
+        "reference_mode": CharacterDnaService.reference_mode(profile),
     }
 
 
@@ -132,3 +146,54 @@ async def approve_character_dna_fields(
 ) -> dict[str, Any]:
     profile = await service.approve(project_id, code_name, list(payload.paths))
     return _out(code_name, profile)
+
+
+@router.post("/references/import-legacy", response_model=CharacterDnaOut)
+async def import_legacy_references(
+    project_id: str,
+    code_name: str,
+    service: CharacterDnaService = Depends(get_character_dna_service),
+    actor: str = Depends(verify_single_admin),
+) -> dict[str, Any]:
+    """The entry's reference images become ``legacy`` references, order kept (spec 14.3)."""
+    return _out(code_name, await service.import_legacy_references(project_id, code_name))
+
+
+@router.post("/references/{asset_id}/classify", response_model=CharacterDnaOut)
+async def classify_character_reference(
+    project_id: str,
+    code_name: str,
+    asset_id: str,
+    payload: DnaReferenceClassifyIn,
+    service: CharacterDnaService = Depends(get_character_dna_service),
+    actor: str = Depends(verify_single_admin),
+) -> dict[str, Any]:
+    """The operator classifies a legacy reference after the bootstrap checklist (spec 6.5)."""
+    profile = await service.classify_reference(
+        project_id, code_name, asset_id, payload.kind,
+        outfit_id=payload.outfit_id, prop_id=payload.prop_id, panels=payload.panels,
+    )
+    return _out(code_name, profile)
+
+
+@router.post("/references/{asset_id}/approve", response_model=CharacterDnaOut)
+async def approve_character_reference(
+    project_id: str,
+    code_name: str,
+    asset_id: str,
+    service: CharacterDnaService = Depends(get_character_dna_service),
+    actor: str = Depends(verify_single_admin),
+) -> dict[str, Any]:
+    """Approve a candidate, or re-approve a reference that needs revalidation."""
+    return _out(code_name, await service.approve_reference(project_id, code_name, asset_id))
+
+
+@router.post("/references/{asset_id}/reject", response_model=CharacterDnaOut)
+async def reject_character_reference(
+    project_id: str,
+    code_name: str,
+    asset_id: str,
+    service: CharacterDnaService = Depends(get_character_dna_service),
+    actor: str = Depends(verify_single_admin),
+) -> dict[str, Any]:
+    return _out(code_name, await service.reject_reference(project_id, code_name, asset_id))

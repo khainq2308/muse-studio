@@ -45,6 +45,12 @@ from muse_orchestrator.services.asset_storage import (
 )
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.services.shot_state import pruned_shot_state
+from muse_orchestrator.services.character_references import (
+    derived_reference_ids,
+    reference_mode,
+    remove_asset,
+    stored_profile,
+)
 from muse_orchestrator.application.project_duplication import (
     DuplicatedContentCounts,
     ProjectContentDuplicator,
@@ -778,6 +784,16 @@ class AssetService:
                 shot.last_frame_asset_id = None
         for entry in bible:
             entry.reference_asset_ids = [ref for ref in entry.reference_asset_ids if ref != asset.id]
+            profile = stored_profile(entry.mutable_attributes)
+            if profile is not None and any(r.asset_id == asset.id for r in profile.references):
+                # The deleted image leaves the typed references too (a deleted canonical outdates
+                # the sheets); in typed mode the id list is derived again.
+                ids = [r.asset_id for r in profile.references if r.asset_id != asset.id]
+                hashes = {a.id: a.sha256 for a in await self.repository.list_project_assets_by_ids(asset.project_id, ids)}
+                profile = remove_asset(profile, asset.id, sha_of=hashes.get)
+                entry.mutable_attributes = {**entry.mutable_attributes, "dna": profile.model_dump(mode="json")}
+                if reference_mode(profile) == "typed":
+                    entry.reference_asset_ids = derived_reference_ids(profile)
         if deleted_take_ids:
             tasks = (
                 await session.execute(
