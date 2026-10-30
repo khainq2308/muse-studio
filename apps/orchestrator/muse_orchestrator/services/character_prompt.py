@@ -11,7 +11,8 @@ Only approved values are read (spec 5.3), and only for a character that passes r
 of step 1D; until a character passes it, its prompts keep their version-1 text. Lengths come from the
 ``prompt_budgets`` setting: parts are added by priority while they fit, never cut mid-part.
 ``Keep:``/``Avoid:`` lines come from the character's approved rules (step 1D,
-``services/character_rules.py``): ``Keep:`` right after the view, ``Avoid:`` after the region parts.
+``services/character_rules.py``), right after the view so a tight budget keeps them: they say what
+the generated frames got wrong (brown hair, a royal blue blazer, the watch on the other wrist).
 """
 from __future__ import annotations
 
@@ -137,8 +138,12 @@ def _region_parts(
     hair_view = next((v for region, v in (("hair_front", "front"), ("hair_side", "profile"), ("hair_back", "back"))
                       if region in r), None)
     if hair_view or "full_body" in r:
-        hair = _join(a.get("hair.color"), a.get("hair.style"), a.get(f"hair.views.{hair_view}") if hair_view else None)
+        # Colour and style first, the (long) view description apart: a budget that cannot take the
+        # view must still say the colour (Conan, 2026-10-31: "Avoid: brown hair" without "black").
+        hair = _join(a.get("hair.color"), a.get("hair.style"))
         parts.append(("hair", f"hair: {hair}" if hair else ""))
+        view = a.get(f"hair.views.{hair_view}") if hair_view else None
+        parts.append(("hair_view", f"hair from the {hair_view}: {view}" if view else ""))
     upper, full = _outfit(profile, a, character.outfit_id, back=character.camera_view.angle == "back")
     if "full_body" in r:
         others = [c for c in cast if c != character.code]
@@ -167,8 +172,9 @@ def first_frame_block(
 ) -> CharacterBlock:
     a = approved_values(profile)
     view = view_sentence(character.camera_view, character.head_turn)
-    parts = [("view", view), ("keep", keep), *_region_parts(profile, a, character, character.opening_regions, cast, props),
-             ("avoid", avoid), ("expression", _expression(a, character.expression))]
+    parts = [("view", view), ("keep", keep), ("avoid", avoid),
+             *_region_parts(profile, a, character, character.opening_regions, cast, props),
+             ("expression", _expression(a, character.expression))]
     block = _fit(parts, words)
     return CharacterBlock(f"{name}: {block.text}" if block.text else name, block.omitted)
 
@@ -180,9 +186,9 @@ def full_shot_block(
     a = approved_values(profile)
     movement = a.get("performance.movement")
     moves = _join(*(movement.get(k) for k in ("posture", "walk")), movement.get("gestures")) if isinstance(movement, Mapping) else ""
-    parts = [("view", view_sentence(character.camera_view, character.head_turn)), ("keep", keep),
+    parts = [("view", view_sentence(character.camera_view, character.head_turn)), ("keep", keep), ("avoid", avoid),
              *_region_parts(profile, a, character, character.clip_regions, cast, props),
-             ("avoid", avoid), ("expression", _expression(a, character.expression)),
+             ("expression", _expression(a, character.expression)),
              ("movement", f"moves: {moves}" if moves else ""),
              ("acting", f"acting: {a['performance.acting']}" if a.get("performance.acting") else "")]
     block = _fit(parts, words)

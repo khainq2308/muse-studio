@@ -201,14 +201,14 @@ def test_prompt_lines_follow_planned_regions_and_skip_minor_rules() -> None:
     assert "wristwatch" not in keep  # the prop state line already names it
 
 
-def test_keep_follows_the_view_and_avoid_follows_the_region_parts() -> None:
+def test_keep_and_avoid_follow_the_view_before_the_region_parts() -> None:
     profile = _with_rules()
     character = effective_state(ShotState(), cast=[CONAN], names=NAMES, shot_size="close_up", composition="", action="",
                                 action_start="", direction="", outfit_overrides={}, outfits={CONAN: ("episode", "active")},
                                 has_dialogue=False, prop_words=[]).characters[CONAN]
     text = first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=400,
                              keep="Keep: glasses", avoid="Avoid: brown hair").text
-    assert text.index("Keep: glasses") < text.index("black") < text.index("Avoid: brown hair")
+    assert text.index("Keep: glasses") < text.index("Avoid: brown hair") < text.index("hair: black")
     assert first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=400).text == \
         first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=400, keep="", avoid="").text
 
@@ -361,3 +361,13 @@ def test_conditions_match_whole_words() -> None:
     rule = dna.Rule.model_validate(data)
     assert isinstance(cr.apply_rule(rule, cr.RuleScope(outfit_id="episode", weather="heavy rain at night")), cr.Applied)
     assert isinstance(cr.apply_rule(rule, cr.RuleScope(outfit_id="episode", weather="rocky terrain")), str)
+
+
+def test_a_long_hair_view_never_pushes_the_hair_colour_out_of_a_tight_budget() -> None:
+    long_view = "a fringe of separate pointed locks " * 8
+    profile = dna.apply_changes(_with_rules(), [{"path": "hair.views.front", "value": long_view.strip()}], source=None, now=NOW)
+    character = effective_state(ShotState(), cast=[CONAN], names=NAMES, shot_size="close_up", composition="", action="",
+                                action_start="", direction="", outfit_overrides={}, outfits={CONAN: ("episode", "active")},
+                                has_dialogue=False, prop_words=[]).characters[CONAN]
+    block = first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=40, avoid="Avoid: brown hair")
+    assert "Avoid: brown hair" in block.text and "hair: black" in block.text and "hair_view" in block.omitted
