@@ -69,12 +69,26 @@ the gaze in 20.
   points toward the right side of the image; we see his right cheek"), which the compiler can compute
   from the face view without changing any rule, then repeat this experiment under the same conditions.
 
-## Round 2 (stopped)
+## Round 2: screen-term view sentence, no references
 
 The view sentence also in screen terms ("…; the face points toward the right side of the image, the
 character's right cheek toward the camera", `services/shot_state.screen_terms`), still without
-references because the fix was not yet running. Stopped at the operator's request after the front and
-"head to own left" images; 8 images kept (`round2_*.png`, not in the repository), not yet scored.
+references because the fix was not yet running (`references: 0`). Stopped at the operator's request
+after the front and "head to own left" cases: 8 images (`results_round2.json`, images not in the
+repository). **Labels by the operator**, blind, the two cases shuffled together (`key2.json`,
+`labels_human_round2.json`); the four "head to own left" images were re-checked against the images
+and agree.
+
+| Case | Face angle | Correct side | Gaze along the face |
+|---|---|---|---|
+| front | 4/4 | 4/4 (at the camera) | 4/4 |
+| front, head to own left | 4/4 | **4/4** (face toward screen-right) | 4/4 |
+
+The "head to own left" case is the one round 1 drew mostly toward screen-left (1/4 right, AI
+pre-labels). With the same conditions and only the screen terms added, it is 4/4: **the wording
+alone fixes the side** (four images, 95% interval 51–100%). Without references the room changes from
+image to image (window, fireplace and staircase move), unlike round 3, where every image follows the
+master frame: the references keep the set, the screen terms keep the side.
 
 ## Round 3: screen-term view sentence and the three reference images
 
@@ -95,9 +109,8 @@ shuffled, `key3.json`); eight of them were re-checked independently against the 
 | profile, right | 0/4 | 4/4 | 4/4 |
 | **all** | 21/28 (57–87%) | **28/28 (88–100%)**, none mirrored | 24/28 (69–94%) |
 
-- **Side:** no mirrored frame, against 13–15 of 23 in round 1. Round 1's figures are AI pre-labels
-  and round 3 changed two things at once (the wording and the references), so the share of each is not
-  separated yet; round 2's "head to own left" images (wording only) can separate it without new renders.
+- **Side:** no mirrored frame, against 13–15 of 23 in round 1 (AI pre-labels). Round 2 separates the
+  two changes: the screen terms alone already give the right side.
 - **Profile** is not followed: 7 of 8 profile requests come back three-quarter, in the right direction.
 - The set follows the master frame in every image (staircase screen-left, fireplace and clock
   screen-right), which also shows the references arrived.
@@ -106,5 +119,4 @@ shuffled, `key3.json`); eight of them were re-checked independently against the 
 
 - Round 1: AI pre-labels until a person confirms them (`gen_confirm.py`), the nine images where the
   two disagree first.
-- Which of the two changes of round 3 fixed the side.
 - Any other character, size, camera angle, set or model; four images per case only.

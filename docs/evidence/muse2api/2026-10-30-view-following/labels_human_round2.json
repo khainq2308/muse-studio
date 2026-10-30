@@ -1,0 +1,45 @@
+{
+ "labeller": "operator (human)",
+ "labels": {
+  "img_01": {
+   "face": "front",
+   "nose": "camera",
+   "gaze": "camera"
+  },
+  "img_02": {
+   "face": "three_quarter",
+   "nose": "screen_right",
+   "gaze": "screen_right"
+  },
+  "img_03": {
+   "face": "three_quarter",
+   "nose": "screen_right",
+   "gaze": "screen_right"
+  },
+  "img_04": {
+   "face": "front",
+   "nose": "camera",
+   "gaze": "camera"
+  },
+  "img_05": {
+   "face": "three_quarter",
+   "nose": "screen_right",
+   "gaze": "screen_right"
+  },
+  "img_06": {
+   "face": "three_quarter",
+   "nose": "screen_right",
+   "gaze": "screen_right"
+  },
+  "img_07": {
+   "face": "front",
+   "nose": "camera",
+   "gaze": "camera"
+  },
+  "img_08": {
+   "face": "front",
+   "nose": "camera",
+   "gaze": "camera"
+  }
+ }
+}
