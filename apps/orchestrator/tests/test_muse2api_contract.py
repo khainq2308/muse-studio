@@ -461,3 +461,35 @@ async def test_live_image_round_trip(www222fff, tmp_path) -> None:
     assert status.status == "succeeded", status.error_message
     media = await adapter.download_result(status.result_media_url, str(tmp_path))
     assert media.mime_type.startswith("image/") and media.size_bytes > 0
+
+
+
+async def test_compat_profile_sends_image_references_in_the_field_the_gateway_reads(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "video_payload_profile", "compat")
+    seen: list[httpx.Request] = []
+    adapter = _adapter(lambda _r: httpx.Response(200, json={**IMAGE_TASK_QUEUED, "references": 1}), seen)
+    await adapter.generate_image(ImageGenerationRequest(
+        shot_id="sht", prompt="frame", model_id="muse-image", aspect_ratio="16:9",
+        reference_image_urls=[PNG_DATA_URI],
+    ))
+    body = json.loads(seen[0].content)
+    assert body["image"] == [PNG_DATA_URI] and "reference_images" not in body
+
+
+async def test_references_the_gateway_did_not_take_cancel_the_task(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "video_payload_profile", "compat")
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/cancel"):
+            return httpx.Response(200, json={**IMAGE_TASK_QUEUED, "status": "cancelled"})
+        return httpx.Response(200, json={**IMAGE_TASK_QUEUED, "references": 0})
+
+    adapter = _adapter(handler, seen)
+    with pytest.raises(Exception) as excinfo:
+        await adapter.generate_image(ImageGenerationRequest(
+            shot_id="sht", prompt="frame", model_id="muse-image", reference_image_urls=[PNG_DATA_URI, PNG_DATA_URI],
+        ))
+    assert getattr(excinfo.value, "category", None).value == "invalid_request"
+    assert "0 of 2 reference images" in str(excinfo.value)
+    assert seen[-1].url.path == "/v1/images/generations/task_i1/cancel"

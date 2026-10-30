@@ -619,11 +619,31 @@ def check_props(props: Mapping[str, PropState], characters: Sequence[str] | None
 _SIDE_WORD = {"character_left": "left", "character_right": "right"}
 
 
+# The face view in screen terms (D46, camera in front of the scene): the side of the face the
+# camera sees is the side of the image the face points to. The muse-image model mirrored 13–15 of
+# 23 sided frames when only the character's own side was named (2026-10-30, view-following
+# experiment), so both are said.
+_SCREEN_SIDE = {"character_left": "left", "character_right": "right"}
+
+
+def screen_terms(view: CameraView, head_turn: str) -> str:
+    """Where the face points on screen and which cheek the camera sees ('' when not known)."""
+    fv = face_view(view, head_turn)
+    if fv.view == "front":
+        return "the face points straight at the camera"
+    if fv.view in ("three_quarter", "profile") and fv.side in _SCREEN_SIDE:
+        side = _SCREEN_SIDE[fv.side]
+        return f"the face points toward the {side} side of the image, the character's {side} cheek toward the camera"
+    if fv.view == "none":
+        return "the face is not visible"
+    return ""
+
+
 def view_sentence(view: CameraView, head_turn: str) -> str:
     """The one view sentence of a character (spec 8.4); '' when the body view is unknown.
 
     Left and right are the character's own sides, said explicitly because image models read them
-    as the viewer's.
+    as the viewer's, and followed by the same view in screen terms (``screen_terms``).
     """
     angle = view.angle
     if angle == "unknown":
@@ -641,7 +661,9 @@ def view_sentence(view: CameraView, head_turn: str) -> str:
         "over_shoulder_left": "head turned back over the left shoulder (the character's own left)",
         "over_shoulder_right": "head turned back over the right shoulder (the character's own right)",
     }.get(head_turn, "")
-    return f"{body}, {turn}" if turn else body
+    text = f"{body}, {turn}" if turn else body
+    screen = screen_terms(view, head_turn)
+    return f"{text}; {screen}" if screen else text
 
 
 _POSITION_TEXT = {"screen_left": "screen-left", "center": "center", "screen_right": "screen-right"}
@@ -790,5 +812,5 @@ __all__ = [
     "INTENTS", "PROP_STATES", "PropState", "REGIONS", "SceneEntryState", "ShotState", "ShotStateError",
     "check_props", "check_shot_state", "default_intent", "derived_regions", "effective_state", "face_view", "legacy_orientation",
     "lint_shot_state", "merged_direction", "named_regions", "orientation_text", "parse_shot_state", "pruned_shot_state",
-    "remap_reference_tags", "stored_entry_state", "stored_shot_state", "view_sentence",
+    "remap_reference_tags", "screen_terms", "stored_entry_state", "stored_shot_state", "view_sentence",
 ]

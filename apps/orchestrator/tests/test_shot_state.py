@@ -192,8 +192,14 @@ def test_shot_state_wins_over_the_legacy_direction() -> None:
 
 def test_one_view_sentence_with_the_characters_own_side() -> None:
     assert view_sentence(view("back"), "over_shoulder_left") == (
-        "seen from behind, head turned back over the left shoulder (the character's own left)"
+        "seen from behind, head turned back over the left shoulder (the character's own left); "
+        "the face points toward the left side of the image, the character's left cheek toward the camera"
     )
+    # Turning toward one's own left points the face to the right of the image (D46), said in both terms.
+    assert view_sentence(view("front"), "toward_character_left").endswith(
+        "the face points toward the right side of the image, the character's right cheek toward the camera"
+    )
+    assert view_sentence(view("back"), "forward") == "seen from behind; the face is not visible"
     assert view_sentence(view("unknown"), "forward") == ""
     assert view_sentence(view("three_quarter", L), "forward").startswith("seen in three-quarter view, the left side")
 

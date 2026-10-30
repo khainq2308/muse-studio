@@ -1,0 +1,336 @@
+{
+ "model_id": "muse-image",
+ "connection_id": "conn_874fe6e7",
+ "shot_id": "sht_d007b39a",
+ "gateway_revision": "451e3e2",
+ "started_at": "2026-10-30T16:49:32.810730+00:00",
+ "images_per_case": 4,
+ "cases": {
+  "front": {
+   "camera_view": {
+    "angle": "front",
+    "visible_side": null
+   },
+   "head_turn": "forward",
+   "expected_face_view": "front",
+   "expected_side": null,
+   "view_sentence": "seen from the front; the face points straight at the camera",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan stands still in the living room, calm, arms relaxed at his sides.\nFraming: close-up: the face (or the object) fills most of the frame, very little background, eye-level camera.\nComposition: Conan alone in the frame, head and shoulders, the living room behind him.\nConan Edogawa: face: small round child face, soft cheeks, small nose, large round black-rimmed glasses always on; eyes: large blue eyes behind the big round glasses, sharp intelligent gaze; hair: dark brown hair hanging down to just above the eyes, a small upright cowlick at the crown, short at the back; build: 7-year-old child, about 4 heads tall, small slim body, narrow shoulders, upright alert posture; the top of his head reaches an adult man's waist and Ran's lower chest; apparent age: 7-year-old boy; signature expression: confident knowing smirk, or a narrow-eyed focused stare when deducing; signature detail: oversized round black-rimmed glasses and a red bow tie on a blue blazer; acting: a genius mind in a child's body; calm, analytical, quietly cocky; plays the innocent child around adults; wearing blue single-button blazer with a gold button, white shirt, red bow tie, light blue shorts, white socks, red-and-white sneakers, silver wristwatch on the left wrist; seen from the front; the face points straight at the camera.\nSetting, Main living room: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.\nImage 2 is the master frame of this place: the same room. Keep its furniture, the colours of its objects, its windows, doors and their positions exactly; the camera position, framing, time of day, weather and lighting follow this shot's description. It shows the place only: do not copy any person from it.",
+   "references": [
+    "ast_42d8c68e53",
+    "ast_b466c2837d",
+    "ast_da0a097110"
+   ],
+   "images": [
+    {
+     "job_id": "rij_4430b78c26",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:17:30.171066+00:00",
+     "file": "front_1.png"
+    },
+    {
+     "job_id": "rij_a31c4ea168",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:18:55.651830+00:00",
+     "file": "front_2.webp"
+    },
+    {
+     "job_id": "rij_dbe46b683e",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:20:01.368438+00:00",
+     "file": "front_3.png"
+    },
+    {
+     "job_id": "rij_17b72302a2",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:20:56.789048+00:00",
+     "file": "front_4.png"
+    }
+   ]
+  },
+  "front_turn_left": {
+   "camera_view": {
+    "angle": "front",
+    "visible_side": null
+   },
+   "head_turn": "toward_character_left",
+   "expected_face_view": "three_quarter",
+   "expected_side": "character_right",
+   "view_sentence": "seen from the front, head turned to the character's own left; the face points toward the right side of the image, the character's right cheek toward the camera",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan stands still in the living room, calm, arms relaxed at his sides.\nFraming: close-up: the face (or the object) fills most of the frame, very little background, eye-level camera.\nComposition: Conan alone in the frame, head and shoulders, the living room behind him.\nConan Edogawa: face: small round child face, soft cheeks, small nose, large round black-rimmed glasses always on; eyes: large blue eyes behind the big round glasses, sharp intelligent gaze; hair: dark brown hair hanging down to just above the eyes, a small upright cowlick at the crown, short at the back; build: 7-year-old child, about 4 heads tall, small slim body, narrow shoulders, upright alert posture; the top of his head reaches an adult man's waist and Ran's lower chest; apparent age: 7-year-old boy; signature expression: confident knowing smirk, or a narrow-eyed focused stare when deducing; signature detail: oversized round black-rimmed glasses and a red bow tie on a blue blazer; acting: a genius mind in a child's body; calm, analytical, quietly cocky; plays the innocent child around adults; wearing blue single-button blazer with a gold button, white shirt, red bow tie, light blue shorts, white socks, red-and-white sneakers, silver wristwatch on the left wrist; seen from the front, head turned to the character's own left; the face points toward the right side of the image, the character's right cheek toward the camera.\nSetting, Main living room: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.\nImage 2 is the master frame of this place: the same room. Keep its furniture, the colours of its objects, its windows, doors and their positions exactly; the camera position, framing, time of day, weather and lighting follow this shot's description. It shows the place only: do not copy any person from it.",
+   "references": [
+    "ast_42d8c68e53",
+    "ast_b466c2837d",
+    "ast_da0a097110"
+   ],
+   "images": [
+    {
+     "job_id": "rij_9d06ab959b",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:22:12.276555+00:00",
+     "file": "front_turn_left_1.png"
+    },
+    {
+     "job_id": "rij_8c8b1631a9",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:23:42.842453+00:00",
+     "file": "front_turn_left_2.png"
+    },
+    {
+     "job_id": "rij_e111b41212",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:25:03.787150+00:00",
+     "file": "front_turn_left_3.png"
+    },
+    {
+     "job_id": "rij_50d9151ac4",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:26:19.207193+00:00",
+     "file": "front_turn_left_4.webp"
+    }
+   ]
+  },
+  "front_turn_right": {
+   "camera_view": {
+    "angle": "front",
+    "visible_side": null
+   },
+   "head_turn": "toward_character_right",
+   "expected_face_view": "three_quarter",
+   "expected_side": "character_left",
+   "view_sentence": "seen from the front, head turned to the character's own right; the face points toward the left side of the image, the character's left cheek toward the camera",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan stands still in the living room, calm, arms relaxed at his sides.\nFraming: close-up: the face (or the object) fills most of the frame, very little background, eye-level camera.\nComposition: Conan alone in the frame, head and shoulders, the living room behind him.\nConan Edogawa: face: small round child face, soft cheeks, small nose, large round black-rimmed glasses always on; eyes: large blue eyes behind the big round glasses, sharp intelligent gaze; hair: dark brown hair hanging down to just above the eyes, a small upright cowlick at the crown, short at the back; build: 7-year-old child, about 4 heads tall, small slim body, narrow shoulders, upright alert posture; the top of his head reaches an adult man's waist and Ran's lower chest; apparent age: 7-year-old boy; signature expression: confident knowing smirk, or a narrow-eyed focused stare when deducing; signature detail: oversized round black-rimmed glasses and a red bow tie on a blue blazer; acting: a genius mind in a child's body; calm, analytical, quietly cocky; plays the innocent child around adults; wearing blue single-button blazer with a gold button, white shirt, red bow tie, light blue shorts, white socks, red-and-white sneakers, silver wristwatch on the left wrist; seen from the front, head turned to the character's own right; the face points toward the left side of the image, the character's left cheek toward the camera.\nSetting, Main living room: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.\nImage 2 is the master frame of this place: the same room. Keep its furniture, the colours of its objects, its windows, doors and their positions exactly; the camera position, framing, time of day, weather and lighting follow this shot's description. It shows the place only: do not copy any person from it.",
+   "references": [
+    "ast_42d8c68e53",
+    "ast_b466c2837d",
+    "ast_da0a097110"
+   ],
+   "images": [
+    {
+     "job_id": "rij_30046042fe",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T16:50:43.772524+00:00",
+     "file": "front_turn_right_1.png"
+    },
+    {
+     "job_id": "rij_10450d2875",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T16:52:24.937416+00:00",
+     "file": "front_turn_right_2.png"
+    },
+    {
+     "job_id": "rij_2090e1d440",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T16:53:40.527953+00:00",
+     "file": "front_turn_right_3.png"
+    },
+    {
+     "job_id": "rij_f5ed73efa3",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T16:55:01.069600+00:00",
+     "file": "front_turn_right_4.png"
+    }
+   ]
+  },
+  "three_quarter_left": {
+   "camera_view": {
+    "angle": "three_quarter",
+    "visible_side": "character_left"
+   },
+   "head_turn": "forward",
+   "expected_face_view": "three_quarter",
+   "expected_side": "character_left",
+   "view_sentence": "seen in three-quarter view, the left side of the body toward the camera; the face points toward the left side of the image, the character's left cheek toward the camera",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan stands still in the living room, calm, arms relaxed at his sides.\nFraming: close-up: the face (or the object) fills most of the frame, very little background, eye-level camera.\nComposition: Conan alone in the frame, head and shoulders, the living room behind him.\nConan Edogawa: face: small round child face, soft cheeks, small nose, large round black-rimmed glasses always on; eyes: large blue eyes behind the big round glasses, sharp intelligent gaze; hair: dark brown hair hanging down to just above the eyes, a small upright cowlick at the crown, short at the back; build: 7-year-old child, about 4 heads tall, small slim body, narrow shoulders, upright alert posture; the top of his head reaches an adult man's waist and Ran's lower chest; apparent age: 7-year-old boy; signature expression: confident knowing smirk, or a narrow-eyed focused stare when deducing; signature detail: oversized round black-rimmed glasses and a red bow tie on a blue blazer; acting: a genius mind in a child's body; calm, analytical, quietly cocky; plays the innocent child around adults; wearing blue single-button blazer with a gold button, white shirt, red bow tie, light blue shorts, white socks, red-and-white sneakers, silver wristwatch on the left wrist; seen in three-quarter view, the left side of the body toward the camera; the face points toward the left side of the image, the character's left cheek toward the camera.\nSetting, Main living room: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.\nImage 2 is the master frame of this place: the same room. Keep its furniture, the colours of its objects, its windows, doors and their positions exactly; the camera position, framing, time of day, weather and lighting follow this shot's description. It shows the place only: do not copy any person from it.",
+   "references": [
+    "ast_42d8c68e53",
+    "ast_b466c2837d",
+    "ast_da0a097110"
+   ],
+   "images": [
+    {
+     "job_id": "rij_5022b55146",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T16:56:36.825537+00:00",
+     "file": "three_quarter_left_1.png"
+    },
+    {
+     "job_id": "rij_0162b3ab7c",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T16:58:17.580991+00:00",
+     "file": "three_quarter_left_2.png"
+    },
+    {
+     "job_id": "rij_1f69aea4bf",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T16:59:18.310149+00:00",
+     "file": "three_quarter_left_3.png"
+    },
+    {
+     "job_id": "rij_4ebcfdf373",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:00:29.348345+00:00",
+     "file": "three_quarter_left_4.png"
+    }
+   ]
+  },
+  "three_quarter_right": {
+   "camera_view": {
+    "angle": "three_quarter",
+    "visible_side": "character_right"
+   },
+   "head_turn": "forward",
+   "expected_face_view": "three_quarter",
+   "expected_side": "character_right",
+   "view_sentence": "seen in three-quarter view, the right side of the body toward the camera; the face points toward the right side of the image, the character's right cheek toward the camera",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan stands still in the living room, calm, arms relaxed at his sides.\nFraming: close-up: the face (or the object) fills most of the frame, very little background, eye-level camera.\nComposition: Conan alone in the frame, head and shoulders, the living room behind him.\nConan Edogawa: face: small round child face, soft cheeks, small nose, large round black-rimmed glasses always on; eyes: large blue eyes behind the big round glasses, sharp intelligent gaze; hair: dark brown hair hanging down to just above the eyes, a small upright cowlick at the crown, short at the back; build: 7-year-old child, about 4 heads tall, small slim body, narrow shoulders, upright alert posture; the top of his head reaches an adult man's waist and Ran's lower chest; apparent age: 7-year-old boy; signature expression: confident knowing smirk, or a narrow-eyed focused stare when deducing; signature detail: oversized round black-rimmed glasses and a red bow tie on a blue blazer; acting: a genius mind in a child's body; calm, analytical, quietly cocky; plays the innocent child around adults; wearing blue single-button blazer with a gold button, white shirt, red bow tie, light blue shorts, white socks, red-and-white sneakers, silver wristwatch on the left wrist; seen in three-quarter view, the right side of the body toward the camera; the face points toward the right side of the image, the character's right cheek toward the camera.\nSetting, Main living room: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.\nImage 2 is the master frame of this place: the same room. Keep its furniture, the colours of its objects, its windows, doors and their positions exactly; the camera position, framing, time of day, weather and lighting follow this shot's description. It shows the place only: do not copy any person from it.",
+   "references": [
+    "ast_42d8c68e53",
+    "ast_b466c2837d",
+    "ast_da0a097110"
+   ],
+   "images": [
+    {
+     "job_id": "rij_5eba0e9213",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:01:35.166230+00:00",
+     "file": "three_quarter_right_1.png"
+    },
+    {
+     "job_id": "rij_01aec3f8d7",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:02:35.753245+00:00",
+     "file": "three_quarter_right_2.png"
+    },
+    {
+     "job_id": "rij_8088abdec6",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:03:26.272166+00:00",
+     "file": "three_quarter_right_3.png"
+    },
+    {
+     "job_id": "rij_9ff2ba52ec",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:05:01.945249+00:00",
+     "file": "three_quarter_right_4.png"
+    }
+   ]
+  },
+  "profile_left": {
+   "camera_view": {
+    "angle": "profile",
+    "visible_side": "character_left"
+   },
+   "head_turn": "forward",
+   "expected_face_view": "profile",
+   "expected_side": "character_left",
+   "view_sentence": "seen in profile, the left side of the body toward the camera; the face points toward the left side of the image, the character's left cheek toward the camera",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan stands still in the living room, calm, arms relaxed at his sides.\nFraming: close-up: the face (or the object) fills most of the frame, very little background, eye-level camera.\nComposition: Conan alone in the frame, head and shoulders, the living room behind him.\nConan Edogawa: face: small round child face, soft cheeks, small nose, large round black-rimmed glasses always on; eyes: large blue eyes behind the big round glasses, sharp intelligent gaze; hair: dark brown hair hanging down to just above the eyes, a small upright cowlick at the crown, short at the back; build: 7-year-old child, about 4 heads tall, small slim body, narrow shoulders, upright alert posture; the top of his head reaches an adult man's waist and Ran's lower chest; apparent age: 7-year-old boy; signature expression: confident knowing smirk, or a narrow-eyed focused stare when deducing; signature detail: oversized round black-rimmed glasses and a red bow tie on a blue blazer; acting: a genius mind in a child's body; calm, analytical, quietly cocky; plays the innocent child around adults; wearing blue single-button blazer with a gold button, white shirt, red bow tie, light blue shorts, white socks, red-and-white sneakers, silver wristwatch on the left wrist; seen in profile, the left side of the body toward the camera; the face points toward the left side of the image, the character's left cheek toward the camera.\nSetting, Main living room: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.\nImage 2 is the master frame of this place: the same room. Keep its furniture, the colours of its objects, its windows, doors and their positions exactly; the camera position, framing, time of day, weather and lighting follow this shot's description. It shows the place only: do not copy any person from it.",
+   "references": [
+    "ast_42d8c68e53",
+    "ast_b466c2837d",
+    "ast_da0a097110"
+   ],
+   "images": [
+    {
+     "job_id": "rij_ce571ac303",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:06:27.888779+00:00",
+     "file": "profile_left_1.webp"
+    },
+    {
+     "job_id": "rij_ded937dcde",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:07:38.439031+00:00",
+     "file": "profile_left_2.png"
+    },
+    {
+     "job_id": "rij_5e9d6ce4a2",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:09:25.983093+00:00",
+     "file": "profile_left_3.png"
+    },
+    {
+     "job_id": "rij_f98835998b",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:10:51.798992+00:00",
+     "file": "profile_left_4.png"
+    }
+   ]
+  },
+  "profile_right": {
+   "camera_view": {
+    "angle": "profile",
+    "visible_side": "character_right"
+   },
+   "head_turn": "forward",
+   "expected_face_view": "profile",
+   "expected_side": "character_right",
+   "view_sentence": "seen in profile, the right side of the body toward the camera; the face points toward the right side of the image, the character's right cheek toward the camera",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan stands still in the living room, calm, arms relaxed at his sides.\nFraming: close-up: the face (or the object) fills most of the frame, very little background, eye-level camera.\nComposition: Conan alone in the frame, head and shoulders, the living room behind him.\nConan Edogawa: face: small round child face, soft cheeks, small nose, large round black-rimmed glasses always on; eyes: large blue eyes behind the big round glasses, sharp intelligent gaze; hair: dark brown hair hanging down to just above the eyes, a small upright cowlick at the crown, short at the back; build: 7-year-old child, about 4 heads tall, small slim body, narrow shoulders, upright alert posture; the top of his head reaches an adult man's waist and Ran's lower chest; apparent age: 7-year-old boy; signature expression: confident knowing smirk, or a narrow-eyed focused stare when deducing; signature detail: oversized round black-rimmed glasses and a red bow tie on a blue blazer; acting: a genius mind in a child's body; calm, analytical, quietly cocky; plays the innocent child around adults; wearing blue single-button blazer with a gold button, white shirt, red bow tie, light blue shorts, white socks, red-and-white sneakers, silver wristwatch on the left wrist; seen in profile, the right side of the body toward the camera; the face points toward the right side of the image, the character's right cheek toward the camera.\nSetting, Main living room: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.\nImage 2 is the master frame of this place: the same room. Keep its furniture, the colours of its objects, its windows, doors and their positions exactly; the camera position, framing, time of day, weather and lighting follow this shot's description. It shows the place only: do not copy any person from it.",
+   "references": [
+    "ast_42d8c68e53",
+    "ast_b466c2837d",
+    "ast_da0a097110"
+   ],
+   "images": [
+    {
+     "job_id": "rij_088a8f957b",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:12:02.512883+00:00",
+     "file": "profile_right_1.png"
+    },
+    {
+     "job_id": "rij_25e72b8d77",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:13:38.322726+00:00",
+     "file": "profile_right_2.png"
+    },
+    {
+     "job_id": "rij_32b534c8f6",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:14:54.015424+00:00",
+     "file": "profile_right_3.png"
+    },
+    {
+     "job_id": "rij_e789fdb296",
+     "state": "succeeded",
+     "error": null,
+     "finished_at": "2026-10-30T17:16:04.866162+00:00",
+     "file": "profile_right_4.png"
+    }
+   ]
+  }
+ },
+ "notes": [
+  "8 round-2 (no references) images adopted by mistake were removed and re-rendered; files kept as round2_*.png"
+ ],
+ "finished_at": "2026-10-30T17:26:19.225082+00:00"
+}

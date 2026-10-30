@@ -10,7 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(sys.argv[1])
-key = json.loads((HERE / "key.json").read_text())
+key = json.loads((HERE / (sys.argv[3] if len(sys.argv) > 3 else "key.json")).read_text())
 labels = json.loads(Path(sys.argv[2]).read_text())["labels"]
 # case -> (face view, nose direction on screen, side of the face seen)
 EXPECTED = {
@@ -38,7 +38,7 @@ rows = defaultdict(lambda: {"view": [0, 0], "side": [0, 0], "gaze": [0, 0], "fli
 detail = []
 # Not a render for its prompt: muse.ai attached the earlier "turned left" file after its own
 # render for "turned right" failed (same bytes as front_turn_left_4).
-EXCLUDED = {"front_turn_right_1.png"}
+EXCLUDED = {"front_turn_right_1.png"} if (sys.argv[3] if len(sys.argv) > 3 else "key.json") == "key.json" else set()
 for image_id, item in key.items():
     if item["file"] in EXCLUDED:
         continue

@@ -108,9 +108,13 @@ async def main() -> None:
                 continue
             recorded = {i["job_id"] for e in results["cases"].values() for i in e["images"]}
             # Jobs that finished before a crash of this script are adopted, never rendered again.
+            # Only jobs of this run (created after it started): an earlier round may have sent the
+            # same prompt under other conditions (round 2 had no reference images).
+            started = datetime.fromisoformat(results["started_at"])
             leftovers = [j for j in (await session.execute(select(ReferenceImageJob).where(
                 ReferenceImageJob.target_id == SHOT, ReferenceImageJob.prompt == text,
-                ReferenceImageJob.state == "succeeded"))).scalars() if j.id not in recorded]
+                ReferenceImageJob.state == "succeeded"))).scalars()
+                if j.id not in recorded and j.created_at.replace(tzinfo=timezone.utc) >= started]
             while len([i for i in entry["images"] if i.get("file")]) < IMAGES_PER_CASE:
                 if leftovers:
                     job = leftovers.pop(0)

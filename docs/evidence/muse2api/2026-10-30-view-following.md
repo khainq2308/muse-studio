@@ -1,4 +1,4 @@
-# muse.ai view-following experiment (2026-10-30) — provisional, AI pre-labels only
+# muse.ai view-following experiment (2026-10-30/31)
 
 Experiment of docs/CHARACTER_DNA_SPEC.md 14.6 (operator decision 2026-10-30): does the muse.ai image
 model draw the face view and the face side that the view sentence asks for? Data and scripts:
@@ -15,9 +15,15 @@ change after that confirmation.
   the experiment), connection `conn_874fe6e7`, 2026-10-30 14:37–15:30 UTC.
 - **Conditions held fixed:** Conan alone; shot `sht_d007b39a` of Conan v3 (close-up, eye level,
   living room) with a neutral opening ("stands still, calm, arms relaxed"), no screen direction, no
-  previous shot; the first-frame prompt and references exactly as the pipeline builds them (style
-  image, the living-room master frame, Conan's reference). Only the view sentence of step 1B changes
-  (`services/shot_state.view_sentence`). Run on a copy of the dev database (`run.py`).
+  previous shot; the first-frame prompt exactly as the pipeline builds it. Only the view sentence of
+  step 1B changes (`services/shot_state.view_sentence`). Run on a copy of the dev database (`run.py`).
+- **No reference image reached muse.ai.** The prompt names three attached images (style, the
+  living-room master frame, Conan's reference), but under the orchestrator's default `compat`
+  payload profile the adapter sent them as `reference_images`, a field the gateway's image route does
+  not read (it reads `image` and ignores unknown fields). The gateway's task log records
+  `references: 0` for all 28 tasks, and for every image task since 2026-10-29 01:12. So this round
+  measures the view sentence on **text alone**. Fixed afterwards: images go as `image`, the gateway
+  reports how many references it took, and a shortfall cancels the task (`invalid_request`).
 - **Cases (7 × 4 images):** front; front with the head turned to Conan's own left (expected: face
   toward screen-right, right cheek seen); the same to his own right; three-quarter with his left or
   right side toward the camera; profile, left or right.
@@ -63,8 +69,42 @@ the gaze in 20.
   points toward the right side of the image; we see his right cheek"), which the compiler can compute
   from the face view without changing any rule, then repeat this experiment under the same conditions.
 
+## Round 2 (stopped)
+
+The view sentence also in screen terms ("…; the face points toward the right side of the image, the
+character's right cheek toward the camera", `services/shot_state.screen_terms`), still without
+references because the fix was not yet running. Stopped at the operator's request after the front and
+"head to own left" images; 8 images kept (`round2_*.png`, not in the repository), not yet scored.
+
+## Round 3: screen-term view sentence and the three reference images
+
+Same conditions as round 1, two changes: the view sentence in screen terms and the references
+delivered (`references: 3` on all 28 gateway tasks, 28 distinct files; `results_round3.json`).
+Eight images first adopted by mistake from round 2 (same prompt, no references) were removed and
+rendered again with references. **Labels by the operator** (`labels_human_round3.json`, blind,
+shuffled, `key3.json`); eight of them were re-checked independently against the images and agree.
+
+| Case | Face angle | Correct side | Gaze along the face |
+|---|---|---|---|
+| front | 4/4 | 4/4 (at the camera) | 4/4 |
+| front, head to own left | 4/4 | **4/4** | 4/4 |
+| front, head to own right | 4/4 | 4/4 | 2/4 (2 at the camera) |
+| three-quarter, left side | 4/4 | 4/4 | 2/4 (2 at the camera) |
+| three-quarter, right side | 4/4 | 4/4 | 4/4 |
+| profile, left | 1/4 | 4/4 | 4/4 |
+| profile, right | 0/4 | 4/4 | 4/4 |
+| **all** | 21/28 (57–87%) | **28/28 (88–100%)**, none mirrored | 24/28 (69–94%) |
+
+- **Side:** no mirrored frame, against 13–15 of 23 in round 1. Round 1's figures are AI pre-labels
+  and round 3 changed two things at once (the wording and the references), so the share of each is not
+  separated yet; round 2's "head to own left" images (wording only) can separate it without new renders.
+- **Profile** is not followed: 7 of 8 profile requests come back three-quarter, in the right direction.
+- The set follows the master frame in every image (staircase screen-left, fireplace and clock
+  screen-right), which also shows the references arrived.
+
 ## Not proven here
 
-- The labels: AI pre-labels until a person confirms them, the nine images where the two disagree
-  first.
-- Any other character, size, angle or model; four images per case only.
+- Round 1: AI pre-labels until a person confirms them (`gen_confirm.py`), the nine images where the
+  two disagree first.
+- Which of the two changes of round 3 fixed the side.
+- Any other character, size, camera angle, set or model; four images per case only.

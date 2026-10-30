@@ -1,0 +1,114 @@
+{
+ "img_01": {
+  "file": "profile_right_4.png",
+  "case": "profile_right"
+ },
+ "img_02": {
+  "file": "front_turn_left_3.png",
+  "case": "front_turn_left"
+ },
+ "img_03": {
+  "file": "front_4.png",
+  "case": "front"
+ },
+ "img_04": {
+  "file": "front_turn_left_2.png",
+  "case": "front_turn_left"
+ },
+ "img_05": {
+  "file": "three_quarter_left_1.png",
+  "case": "three_quarter_left"
+ },
+ "img_06": {
+  "file": "profile_left_1.webp",
+  "case": "profile_left"
+ },
+ "img_07": {
+  "file": "front_1.png",
+  "case": "front"
+ },
+ "img_08": {
+  "file": "three_quarter_left_4.png",
+  "case": "three_quarter_left"
+ },
+ "img_09": {
+  "file": "profile_left_3.png",
+  "case": "profile_left"
+ },
+ "img_10": {
+  "file": "front_2.webp",
+  "case": "front"
+ },
+ "img_11": {
+  "file": "front_turn_left_4.webp",
+  "case": "front_turn_left"
+ },
+ "img_12": {
+  "file": "three_quarter_right_2.png",
+  "case": "three_quarter_right"
+ },
+ "img_13": {
+  "file": "front_turn_right_4.png",
+  "case": "front_turn_right"
+ },
+ "img_14": {
+  "file": "profile_left_2.png",
+  "case": "profile_left"
+ },
+ "img_15": {
+  "file": "three_quarter_right_1.png",
+  "case": "three_quarter_right"
+ },
+ "img_16": {
+  "file": "profile_right_2.png",
+  "case": "profile_right"
+ },
+ "img_17": {
+  "file": "three_quarter_right_4.png",
+  "case": "three_quarter_right"
+ },
+ "img_18": {
+  "file": "three_quarter_left_2.png",
+  "case": "three_quarter_left"
+ },
+ "img_19": {
+  "file": "front_turn_right_2.png",
+  "case": "front_turn_right"
+ },
+ "img_20": {
+  "file": "front_3.png",
+  "case": "front"
+ },
+ "img_21": {
+  "file": "three_quarter_left_3.png",
+  "case": "three_quarter_left"
+ },
+ "img_22": {
+  "file": "front_turn_left_1.png",
+  "case": "front_turn_left"
+ },
+ "img_23": {
+  "file": "front_turn_right_1.png",
+  "case": "front_turn_right"
+ },
+ "img_24": {
+  "file": "profile_right_3.png",
+  "case": "profile_right"
+ },
+ "img_25": {
+  "file": "front_turn_right_3.png",
+  "case": "front_turn_right"
+ },
+ "img_26": {
+  "file": "profile_right_1.png",
+  "case": "profile_right"
+ },
+ "img_27": {
+  "file": "three_quarter_right_3.png",
+  "case": "three_quarter_right"
+ },
+ "img_28": {
+  "file": "profile_left_4.png",
+  "case": "profile_left"
+ }
+}

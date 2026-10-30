@@ -13,11 +13,13 @@ from pathlib import Path
 from PIL import Image
 
 HERE = Path(sys.argv[1])
-results = json.loads((HERE / "out" / "results.json").read_text())
+ROUND = sys.argv[2] if len(sys.argv) > 2 else ""          # "" = round 1 (out/), "3" = out3/
+OUTDIR = HERE / f"out{ROUND}"
+results = json.loads((OUTDIR / "results.json").read_text())
 files = [(case, img["file"]) for case, entry in results["cases"].items() for img in entry["images"] if img.get("file")]
-random.Random(20261030).shuffle(files)
+random.Random(20261030 + int(ROUND or 0)).shuffle(files)
 key = {f"img_{i + 1:02d}": {"file": f, "case": c} for i, (c, f) in enumerate(files)}
-(HERE / "key.json").write_text(json.dumps(key, indent=1))
+(HERE / f"key{ROUND}.json").write_text(json.dumps(key, indent=1))
 
 QUESTIONS = [
     ("face", "Góc mặt của Conan", [("front", "Chính diện"), ("three_quarter", "3/4"), ("profile", "Nghiêng hẳn (profile)"),
@@ -29,7 +31,7 @@ QUESTIONS = [
 ]
 cards = []
 for image_id, item in key.items():
-    img = Image.open(HERE / "out" / item["file"]).convert("RGB")
+    img = Image.open(OUTDIR / item["file"]).convert("RGB")
     img.thumbnail((1200, 1200))
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=88)
@@ -51,9 +53,9 @@ main{{max-width:1100px;margin:0 auto;padding:16px}} .card{{background:var(--card
 img{{width:100%;height:auto;border-radius:8px}} .q{{border-top:1px solid var(--line);padding:10px 0}} .opts{{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}}
 .note{{width:60%;min-width:200px}} button{{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer}}
 </style></head><body>
-<header><b>Chấm hướng mặt: {len(key)} ảnh, thứ tự ngẫu nhiên, không cho biết ảnh được yêu cầu hướng nào</b>
+<header><b>Chấm hướng mặt{" (vòng " + ROUND + ")" if ROUND else ""}: {len(key)} ảnh, thứ tự ngẫu nhiên, không cho biết ảnh được yêu cầu hướng nào</b>
 <span>Trái/phải là trái/phải <b>màn hình</b> (của người xem).</span>
-<button id="dl" type="button">Tải view_labels.json</button></header>
+<button id="dl" type="button">Tải view_labels{ROUND and "_round" + ROUND}.json</button></header>
 <main>{''.join(cards)}</main>
 <script>
 document.getElementById("dl").addEventListener("click", () => {{
@@ -65,8 +67,8 @@ document.getElementById("dl").addEventListener("click", () => {{
     else if (el.checked) out[img][q] = el.value;
   }}
   const blob = new Blob([JSON.stringify({{labeller: "operator (human)", labels: out}}, null, 1)], {{type: "application/json"}});
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "view_labels.json"; a.click();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "view_labels{ROUND and "_round" + ROUND}.json"; a.click();
 }});
 </script></body></html>"""
-(HERE / "label.html").write_text(page, encoding="utf-8")
+(HERE / f"label{ROUND}.html").write_text(page, encoding="utf-8")
 print(len(key), "images")

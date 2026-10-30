@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+
 import asyncio
 import hashlib
 import ipaddress
@@ -593,15 +595,19 @@ class Muse2ApiAdapter(VideoProvider):
             "prompt": request.prompt,
             "async": True,
         }
-        if settings.video_payload_profile == "www222fff":
-            # www222fff names the ratio `size` and the references `image`.
+        profile = settings.video_payload_profile
+        if profile == "www222fff":
+            # www222fff names the ratio `size`.
             body["size"] = request.aspect_ratio
-            if request.reference_image_urls:
-                body["image"] = request.reference_image_urls
         else:
             body["aspect_ratio"] = request.aspect_ratio
-            if request.reference_image_urls:
-                body["reference_images"] = request.reference_image_urls
+        references = list(request.reference_image_urls or [])
+        if references:
+            # The muse2api image route reads references only from `image` (the OpenAI images
+            # field) and ignores unknown fields: under "compat" they went as `reference_images`
+            # and every image was rendered from the text alone (2026-10-30). Only czg86389-hub
+            # keeps its own field name.
+            body["reference_images" if profile == "czg86389-hub" else "image"] = references
         if request.negative_prompt:
             body["negative_prompt"] = request.negative_prompt
         data = await self._request_json(
@@ -619,6 +625,18 @@ class Muse2ApiAdapter(VideoProvider):
         task.external_task_id = f"{_IMAGE_TASK_PREFIX}{task.external_task_id}"
         if len(task.external_task_id) > _MAX_TASK_ID_CHARS:
             raise _dispatch_outcome_unknown("image task id too long to store")
+        received = data.get("references") if isinstance(data, dict) else None
+        if isinstance(received, int) and received < len(references):
+            # The gateway reports how many references it took: an image rendered without them
+            # would ignore the style, the set and the characters, so the task is cancelled.
+            with contextlib.suppress(ProviderFailure):
+                await self.cancel(task.external_task_id)
+            raise ProviderFailure(
+                ErrorCategory.INVALID_REQUEST,
+                f"The gateway received {received} of {len(references)} reference images; the task was cancelled.",
+                None,
+                False,
+            )
         return task
 
     def _build_video_payload(self, request: VideoGenerationRequest) -> dict[str, object]:
