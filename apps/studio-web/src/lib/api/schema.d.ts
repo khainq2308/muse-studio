@@ -521,6 +521,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/first-frame-qc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check First Frames
+         * @description Check shot first frames against the Story Bible with the vision chat model, one at a time.
+         *
+         *     Each shot's ``first_frame_qc`` becomes queued, then done (verdict pass/review, per-character
+         *     result, issues) or failed. Shots without a first frame, with a check in progress, or already
+         *     checked (``only_unchecked``) are skipped and listed. At most 100 per request; each
+         *     check is one chat turn on the provider and spends no image or video generation.
+         */
+        post: operations["check_first_frames_api_v1_projects__project_id__first_frame_qc_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/reference-image-jobs": {
         parameters: {
             query?: never;
@@ -2312,6 +2337,62 @@ export interface components {
             /** Skipped */
             skipped: components["schemas"]["SkippedShotOut"][];
         };
+        /** FirstFrameQcIn */
+        FirstFrameQcIn: {
+            /** Connection Id */
+            connection_id: string;
+            /** Model Id */
+            model_id?: string | null;
+            /**
+             * Only Unchecked
+             * @default true
+             */
+            only_unchecked: boolean;
+            /** Shot Ids */
+            shot_ids?: string[] | null;
+        };
+        /** FirstFrameQcOut */
+        FirstFrameQcOut: {
+            /** Queued */
+            queued: string[];
+            /** Skipped */
+            skipped: components["schemas"]["QcSkippedShotOut"][];
+        };
+        /**
+         * FirstFrameQcResultOut
+         * @description Latest check of the first frame (``application/frame_qc_service.py``).
+         */
+        FirstFrameQcResultOut: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Characters */
+            characters?: components["schemas"]["QcCharacterOut"][];
+            /** Checked At */
+            checked_at?: string | null;
+            /** Continuity Ok */
+            continuity_ok?: boolean | null;
+            /** Current */
+            current: boolean;
+            /** Direction Ok */
+            direction_ok?: boolean | null;
+            /** Error */
+            error?: string | null;
+            /** Framing Ok */
+            framing_ok?: boolean | null;
+            /** Issues */
+            issues?: string[];
+            /** Outdated */
+            outdated: boolean;
+            /** Queued At */
+            queued_at?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "done" | "failed";
+            /** Verdict */
+            verdict?: ("pass" | "review") | null;
+        };
         /** HealthOut */
         HealthOut: {
             /**
@@ -2512,6 +2593,17 @@ export interface components {
              * @default false
              */
             include_content: boolean;
+            /**
+             * Name
+             * @description Name of the copy; default '<name> (Copy)'.
+             */
+            name?: string | null;
+            /**
+             * Story Bible Only
+             * @description Start the next episode of a series: copy only the Story Bible with its reference images (and the project settings), no script revisions, scenes or shots.
+             * @default false
+             */
+            story_bible_only: boolean;
         };
         /** ProjectDuplicateOut */
         ProjectDuplicateOut: {
@@ -2607,21 +2699,30 @@ export interface components {
             composition: string;
             /** Continuity Mode */
             continuity_mode: string;
+            /** Continuity State */
+            continuity_state: string;
             /** Dialogue */
             dialogue: string;
             /** Dialogue Lines */
             dialogue_lines: components["schemas"]["DialogueLineOut"][];
             /** Duration Seconds */
             duration_seconds: number;
+            /** Emotion */
+            emotion: string;
             /** First Frame Asset Id */
             first_frame_asset_id: string | null;
             /** First Frame Prompt */
             first_frame_prompt: string;
+            first_frame_qc?: components["schemas"]["FirstFrameQcResultOut"] | null;
             generation_state: components["schemas"]["ShotGenerationState"];
             /** Id */
             id: string;
+            /** Is Scene Master */
+            is_scene_master: boolean;
             /** Last Frame Asset Id */
             last_frame_asset_id: string | null;
+            /** Lighting */
+            lighting: string;
             /** Lint Report */
             lint_report: components["schemas"]["PipelineLintIssueOut"][];
             /** Location Code */
@@ -2648,6 +2749,8 @@ export interface components {
             requires_reference_lock: boolean;
             /** Scene Id */
             scene_id: string;
+            /** Screen Direction */
+            screen_direction: string;
             /** Selected Take Id */
             selected_take_id: string | null;
             /** Sequence Index */
@@ -2702,6 +2805,41 @@ export interface components {
             options: string[];
             /** Text */
             text: string;
+        };
+        /** QcCharacterOut */
+        QcCharacterOut: {
+            /** Code */
+            code: string;
+            /**
+             * Facing
+             * @default unknown
+             * @enum {string}
+             */
+            facing: "left" | "right" | "camera" | "away" | "unknown";
+            /** Matches Reference */
+            matches_reference: boolean;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Present */
+            present: boolean;
+            /**
+             * Screen Side
+             * @enum {string}
+             */
+            screen_side: "left" | "center" | "right" | "absent";
+        };
+        /** QcSkippedShotOut */
+        QcSkippedShotOut: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "no_first_frame" | "check_in_progress" | "already_checked" | "not_found";
+            /** Shot Id */
+            shot_id: string;
         };
         /** QueueMetricsOut */
         QueueMetricsOut: {
@@ -2901,6 +3039,12 @@ export interface components {
              * @default false
              */
             auto_apply_proposal: boolean;
+            /**
+             * Keep Story Bible
+             * @description Keep the project's Story Bible (the next episode of a series): a MuseFlow v2 script may use the existing character, set and prop codes and style without defining them, and applying it replaces only scenes and shots.
+             * @default false
+             */
+            keep_story_bible: boolean;
             /** Raw Content */
             raw_content: string;
             /**
@@ -2996,6 +3140,12 @@ export interface components {
         };
         /** ScriptRevisionApplyIn */
         ScriptRevisionApplyIn: {
+            /**
+             * Keep Story Bible
+             * @description See ScriptImportIn.keep_story_bible.
+             * @default false
+             */
+            keep_story_bible: boolean;
             /**
              * Replace Existing
              * @default false
@@ -3166,18 +3316,28 @@ export interface components {
             composition?: string | null;
             /** Continuity Mode */
             continuity_mode?: ("standard" | "frame_chain") | null;
+            /** Continuity State */
+            continuity_state?: string | null;
             /** Dialogue Lines */
             dialogue_lines?: components["schemas"]["DialogueLineIn"][] | null;
             /** Duration Seconds */
             duration_seconds?: number | null;
+            /** Emotion */
+            emotion?: string | null;
             /** First Frame Asset Id */
             first_frame_asset_id?: string | null;
+            /** Is Scene Master */
+            is_scene_master?: boolean | null;
+            /** Lighting */
+            lighting?: string | null;
             /** Previous Shot Id */
             previous_shot_id?: string | null;
             /** Reference Asset Ids */
             reference_asset_ids?: string[] | null;
             /** Requires Reference Lock */
             requires_reference_lock?: boolean | null;
+            /** Screen Direction */
+            screen_direction?: string | null;
             /** Shot Negative Prompt */
             shot_negative_prompt?: string | null;
             /** Shot Size */
@@ -7922,6 +8082,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FirstFrameBatchOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    check_first_frames_api_v1_projects__project_id__first_frame_qc_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstFrameQcIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstFrameQcOut"];
                 };
             };
             /** @description Invalid request */

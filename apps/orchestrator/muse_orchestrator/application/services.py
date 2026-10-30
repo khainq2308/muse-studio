@@ -200,13 +200,16 @@ class ProjectService:
         project_id: str,
         *,
         include_content: bool = False,
+        story_bible_only: bool = False,
+        name: str | None = None,
         actor: str = "admin_operator",
     ) -> tuple[Project, DuplicatedContentCounts]:
         """Copy a project's settings; with ``include_content`` also its authored content.
 
         Content means the Story Bible, script revisions, scenes and shots, with remapped ids
-        and copied reference images. Takes, generated media, tasks, exports, timelines and
-        workflows are never copied.
+        and copied reference images. ``story_bible_only`` (the next episode of a series) copies
+        the Story Bible and its reference images but no script revisions, scenes or shots.
+        Takes, generated media, tasks, exports, timelines and workflows are never copied.
         """
         original = await self.repository.get_project(project_id)
         if original is None:
@@ -214,7 +217,7 @@ class ProjectService:
         project_id_new = f"proj_{uuid.uuid4().hex[:10]}"
         cloned = Project(
             id=project_id_new,
-            name=f"{original.name} (Copy)",
+            name=(name or f"{original.name} (Copy)")[:255],
             description=original.description,
             aspect_ratio=original.aspect_ratio,
             fps=original.fps,
@@ -228,11 +231,15 @@ class ProjectService:
             project_id=project_id_new,
             revision_number=1,
             commit_message=f"Duplicated from {original.id}",
-            snapshot_json={"duplicated_from": original.id, "include_content": include_content},
+            snapshot_json={
+                "duplicated_from": original.id,
+                "include_content": include_content or story_bible_only,
+                "story_bible_only": story_bible_only,
+            },
         )
-        if include_content:
+        if include_content or story_bible_only:
             return await ProjectContentDuplicator(self.repository, self.storage).duplicate(
-                original, cloned, revision, actor
+                original, cloned, revision, actor, story_bible_only=story_bible_only
             )
         return await self.repository.create_project_bundle(cloned, revision), DuplicatedContentCounts()
 

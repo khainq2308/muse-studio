@@ -434,7 +434,17 @@
     "noCharacters": "The Story Bible has no characters yet.",
     "subjectsHint": "Click to add or remove. Characters get their locked look in the prompt and their reference images for the first frame.",
     "audioNotes": "Audio in the shot",
-    "negative": "Shot negative prompt"
+    "negative": "Shot negative prompt",
+    "emotion": "Emotion",
+    "emotionPlaceholder": "Kenji: forced calm, sweat on his temple",
+    "lighting": "Shot lighting",
+    "lightingPlaceholder": "Only when it differs from the set, e.g. a white lightning flash fills the room",
+    "continuityState": "Continuity",
+    "continuityStatePlaceholder": "Library door: broken open; KENJI: coil of line in his vest pocket",
+    "continuityStateHint": "Later shots of the scene keep these facts. Write “subject: -” when a fact ends.",
+    "screenDirection": "Screen direction",
+    "screenDirectionPlaceholder": "CONAN: screen-right, looks screen-left at KENJI; KENJI: screen-left, looks screen-right",
+    "screenDirectionHint": "Each character’s screen side and where they look or move. Later shots of the scene keep it; a character changes side only when a shot says they walk there."
   },
   "states": {
     "approval": {
@@ -478,7 +488,11 @@
     "actionEndMaxChars": "Action end must be at most {{max}} characters.",
     "subjectsMax": "At most {{max}} characters.",
     "audioNotesMaxChars": "At most {{max}} characters.",
-    "negativeMaxChars": "At most {{max}} characters."
+    "negativeMaxChars": "At most {{max}} characters.",
+    "emotionMaxChars": "Emotion can be at most {{max}} characters.",
+    "lightingMaxChars": "Lighting can be at most {{max}} characters.",
+    "continuityStateMaxChars": "Continuity can be at most {{max}} characters.",
+    "screenDirectionMaxChars": "Screen direction can be at most {{max}} characters."
   },
   "errors": {
     "unknownError": "unknown error",
@@ -666,5 +680,48 @@
     "running": "Rendering first frame…",
     "queued": "Queued",
     "asking": "Asking you"
+  },
+  "qc": {
+    "title": "First-frame check",
+    "charactersLabel": "Characters in the frame",
+    "badge": {
+      "pass": "Pass",
+      "review": "Needs review",
+      "checking": "Checking",
+      "failed": "Check failed",
+      "stale": "Frame changed",
+      "unchecked": "Not checked",
+      "outdated": "Check again"
+    },
+    "side": {
+      "left": "left",
+      "center": "center",
+      "right": "right",
+      "absent": "absent"
+    },
+    "check": "Check",
+    "recheck": "Check again",
+    "checkAll": "Check {{count}} unchecked frames",
+    "cost": "Compares the frame with the reference sheets, DNA and framing using the chat model; spends no image or video generation.",
+    "noConnection": "An enabled muse2api connection is needed to check.",
+    "staleHint": "The previous result belongs to an older frame; check the current one.",
+    "action": "check the first frame",
+    "facing": {
+      "left": "looks left",
+      "right": "looks right",
+      "camera": "looks at camera",
+      "away": "back turned",
+      "unknown": ""
+    },
+    "outdatedHint": "This result comes from the older check, which did not compare each framing item, the shot size and the angle; check again."
+  },
+  "sceneMaster": {
+    "title": "Scene master frame",
+    "isMaster": "This first frame is the master: the scene's other first frames are drawn in this same room and checked against it.",
+    "usesMaster": "The scene uses the master frame of “{{title}}”: this shot's first frame is drawn in that same room.",
+    "none": "The scene has no master frame. Pick an approved wide frame so the other shots keep the same set.",
+    "set": "Use as the scene's master frame",
+    "unset": "Remove master frame",
+    "action": "set the master frame"
   }
 }

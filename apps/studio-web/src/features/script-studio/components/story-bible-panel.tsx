@@ -1,5 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { Box, CheckCircle2, ImageOff, Lock, MapPin, Palette, Plus, UserRound } from "lucide-react";
+import {
+  Box,
+  CheckCircle2,
+  Fingerprint,
+  ImageOff,
+  Lock,
+  MapPin,
+  Palette,
+  Plus,
+  UserRound,
+} from "lucide-react";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
@@ -14,8 +24,12 @@ import { ReferenceAssetPreview } from "@/features/script-studio/components/refer
 import { StoryBibleAttention } from "@/features/script-studio/components/story-bible-attention";
 import { entryUsage, type EntryUsage } from "@/features/script-studio/script-document";
 import {
+  CHARACTER_DNA_FIELDS,
   STORY_BIBLE_ENTRY_TYPES,
+  characterDnaFilledCount,
   filterStoryBibleEntries,
+  readCharacterDna,
+  splitCharacterTraits,
   isKnownStoryBibleEntryType,
   summarizeMutableAttributes,
   type StoryBibleEntry,
@@ -243,6 +257,16 @@ function EntryCard({
     .map((item) => item.value)
     .join(" · ");
   const missing = isBlockingMissingReference(entry);
+  const isCharacter = entry.entry_type === "character";
+  const dna = readCharacterDna(entry.mutable_attributes);
+  const dnaCount = isCharacter ? characterDnaFilledCount(dna) : 0;
+  const dnaTotal = CHARACTER_DNA_FIELDS.length;
+  // With a DNA, the compiled "face: …; eyes: …" text is too long for a card: show the free
+  // description, else the one detail that identifies the character.
+  const description =
+    dnaCount > 0
+      ? splitCharacterTraits(entry.immutable_traits, dna) || dna.signature_detail.trim()
+      : entry.immutable_traits.trim();
   const usedBy =
     usage?.kind === "all"
       ? t("storyBible.usedByAll")
@@ -287,6 +311,16 @@ function EntryCard({
             <span className="text-xs">{t("storyBible.noReference")}</span>
           </div>
         )}
+        {dnaCount > 0 && (
+          <span
+            data-testid={`story-bible-dna-${entry.code_name}`}
+            aria-label={t("bible.card.dnaAria", { count: dnaCount, total: dnaTotal })}
+            className="pointer-events-none absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-xs text-white backdrop-blur"
+          >
+            <Fingerprint className="size-3" aria-hidden="true" />
+            {t("bible.card.dnaBadge", { count: dnaCount, total: dnaTotal })}
+          </span>
+        )}
         {usedBy && (
           <span className="pointer-events-none absolute right-2 bottom-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-xs text-white backdrop-blur">
             {usedBy}
@@ -312,7 +346,7 @@ function EntryCard({
         </button>
         <p className="line-clamp-2 text-xs text-muted-foreground">
           {typeLabel}
-          {entry.immutable_traits.trim() && ` · ${entry.immutable_traits.trim()}`}
+          {description && ` · ${description}`}
         </p>
         {attributes && <p className="line-clamp-1 text-xs text-muted-foreground">{attributes}</p>}
         <p className="mt-auto flex items-center gap-2 text-xs text-muted-foreground/80">

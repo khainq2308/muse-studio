@@ -2417,6 +2417,215 @@
         "title": "FirstFrameBatchOut",
         "type": "object"
       },
+      "FirstFrameQcIn": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "only_unchecked": {
+            "default": true,
+            "title": "Only Unchecked",
+            "type": "boolean"
+          },
+          "shot_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 1000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot Ids"
+          }
+        },
+        "required": [
+          "connection_id"
+        ],
+        "title": "FirstFrameQcIn",
+        "type": "object"
+      },
+      "FirstFrameQcOut": {
+        "properties": {
+          "queued": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Queued",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/QcSkippedShotOut"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "queued",
+          "skipped"
+        ],
+        "title": "FirstFrameQcOut",
+        "type": "object"
+      },
+      "FirstFrameQcResultOut": {
+        "description": "Latest check of the first frame (``application/frame_qc_service.py``).",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "characters": {
+            "items": {
+              "$ref": "#/components/schemas/QcCharacterOut"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "continuity_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continuity Ok"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "direction_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction Ok"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "framing_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Framing Ok"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "outdated": {
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "queued_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queued At"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pass",
+                  "review"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "state",
+          "current",
+          "outdated"
+        ],
+        "title": "FirstFrameQcResultOut",
+        "type": "object"
+      },
       "HealthOut": {
         "properties": {
           "admin_token_required": {
@@ -2885,6 +3094,26 @@
             "description": "Also copy the Story Bible, script revisions, scenes and shots (new ids, remapped links, reference images stored again). Takes, generated media, tasks, exports, timelines and workflows are never copied.",
             "title": "Include Content",
             "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name of the copy; default '<name> (Copy)'.",
+            "title": "Name"
+          },
+          "story_bible_only": {
+            "default": false,
+            "description": "Start the next episode of a series: copy only the Story Bible with its reference images (and the project settings), no script revisions, scenes or shots.",
+            "title": "Story Bible Only",
+            "type": "boolean"
           }
         },
         "title": "ProjectDuplicateIn",
@@ -3076,6 +3305,10 @@
             "title": "Continuity Mode",
             "type": "string"
           },
+          "continuity_state": {
+            "title": "Continuity State",
+            "type": "string"
+          },
           "dialogue": {
             "title": "Dialogue",
             "type": "string"
@@ -3090,6 +3323,10 @@
           "duration_seconds": {
             "title": "Duration Seconds",
             "type": "number"
+          },
+          "emotion": {
+            "title": "Emotion",
+            "type": "string"
           },
           "first_frame_asset_id": {
             "anyOf": [
@@ -3106,12 +3343,26 @@
             "title": "First Frame Prompt",
             "type": "string"
           },
+          "first_frame_qc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstFrameQcResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "generation_state": {
             "$ref": "#/components/schemas/ShotGenerationState"
           },
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "is_scene_master": {
+            "title": "Is Scene Master",
+            "type": "boolean"
           },
           "last_frame_asset_id": {
             "anyOf": [
@@ -3123,6 +3374,10 @@
               }
             ],
             "title": "Last Frame Asset Id"
+          },
+          "lighting": {
+            "title": "Lighting",
+            "type": "string"
           },
           "lint_report": {
             "items": {
@@ -3198,6 +3453,10 @@
             "title": "Scene Id",
             "type": "string"
           },
+          "screen_direction": {
+            "title": "Screen Direction",
+            "type": "string"
+          },
           "selected_take_id": {
             "anyOf": [
               {
@@ -3266,6 +3525,11 @@
           "prop_codes",
           "shot_negative_prompt",
           "audio_notes",
+          "emotion",
+          "lighting",
+          "continuity_state",
+          "screen_direction",
+          "is_scene_master",
           "first_frame_prompt",
           "dialogue_lines",
           "outfit_overrides"
@@ -3421,6 +3685,81 @@
           "options"
         ],
         "title": "ProviderQuestionOut",
+        "type": "object"
+      },
+      "QcCharacterOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "facing": {
+            "default": "unknown",
+            "enum": [
+              "left",
+              "right",
+              "camera",
+              "away",
+              "unknown"
+            ],
+            "title": "Facing",
+            "type": "string"
+          },
+          "matches_reference": {
+            "title": "Matches Reference",
+            "type": "boolean"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "present": {
+            "title": "Present",
+            "type": "boolean"
+          },
+          "screen_side": {
+            "enum": [
+              "left",
+              "center",
+              "right",
+              "absent"
+            ],
+            "title": "Screen Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "present",
+          "matches_reference",
+          "screen_side"
+        ],
+        "title": "QcCharacterOut",
+        "type": "object"
+      },
+      "QcSkippedShotOut": {
+        "properties": {
+          "reason": {
+            "enum": [
+              "no_first_frame",
+              "check_in_progress",
+              "already_checked",
+              "not_found"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shot_id",
+          "reason"
+        ],
+        "title": "QcSkippedShotOut",
         "type": "object"
       },
       "QueueMetricsOut": {
@@ -4018,6 +4357,12 @@
             "title": "Auto Apply Proposal",
             "type": "boolean"
           },
+          "keep_story_bible": {
+            "default": false,
+            "description": "Keep the project's Story Bible (the next episode of a series): a MuseFlow v2 script may use the existing character, set and prop codes and style without defining them, and applying it replaces only scenes and shots.",
+            "title": "Keep Story Bible",
+            "type": "boolean"
+          },
           "raw_content": {
             "maxLength": 1000000,
             "minLength": 5,
@@ -4286,6 +4631,12 @@
       },
       "ScriptRevisionApplyIn": {
         "properties": {
+          "keep_story_bible": {
+            "default": false,
+            "description": "See ScriptImportIn.keep_story_bible.",
+            "title": "Keep Story Bible",
+            "type": "boolean"
+          },
           "replace_existing": {
             "default": false,
             "title": "Replace Existing",
@@ -4798,6 +5149,18 @@
             ],
             "title": "Continuity Mode"
           },
+          "continuity_state": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continuity State"
+          },
           "dialogue_lines": {
             "anyOf": [
               {
@@ -4826,6 +5189,18 @@
             ],
             "title": "Duration Seconds"
           },
+          "emotion": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emotion"
+          },
           "first_frame_asset_id": {
             "anyOf": [
               {
@@ -4838,6 +5213,29 @@
               }
             ],
             "title": "First Frame Asset Id"
+          },
+          "is_scene_master": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Scene Master"
+          },
+          "lighting": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lighting"
           },
           "previous_shot_id": {
             "anyOf": [
@@ -4877,6 +5275,18 @@
               }
             ],
             "title": "Requires Reference Lock"
+          },
+          "screen_direction": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen Direction"
           },
           "shot_negative_prompt": {
             "anyOf": [
@@ -12511,6 +12921,185 @@
           }
         },
         "summary": "Generate First Frame Images",
+        "tags": [
+          "Reference Images"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/first-frame-qc": {
+      "post": {
+        "description": "Check shot first frames against the Story Bible with the vision chat model, one at a time.\n\nEach shot's ``first_frame_qc`` becomes queued, then done (verdict pass/review, per-character\nresult, issues) or failed. Shots without a first frame, with a check in progress, or already\nchecked (``only_unchecked``) are skipped and listed. At most 100 per request; each\ncheck is one chat turn on the provider and spends no image or video generation.",
+        "operationId": "check_first_frames_api_v1_projects__project_id__first_frame_qc_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstFrameQcIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstFrameQcOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Check First Frames",
         "tags": [
           "Reference Images"
         ]

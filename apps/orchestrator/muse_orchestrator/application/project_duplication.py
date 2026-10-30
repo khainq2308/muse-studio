@@ -109,9 +109,13 @@ class ProjectContentDuplicator:
         self.storage = storage
 
     async def duplicate(
-        self, original: Project, cloned: Project, revision: ProjectRevision, actor: str
+        self, original: Project, cloned: Project, revision: ProjectRevision, actor: str,
+        *, story_bible_only: bool = False,
     ) -> tuple[Project, DuplicatedContentCounts]:
         entries, revisions, scenes, shots = await self.repository.list_project_duplicable_content(original.id)
+        if story_bible_only:
+            # The next episode keeps the series' Story Bible and starts with an empty script.
+            revisions, scenes, shots = [], [], []
         new_project_id = cloned.id
 
         referenced: list[str] = []
@@ -212,6 +216,7 @@ class ProjectContentDuplicator:
                 details_redacted={
                     "duplicated_from": original.id,
                     "include_content": True,
+                    "story_bible_only": story_bible_only,
                     "story_bible_entries": counts.story_bible_entries,
                     "script_revisions": counts.script_revisions,
                     "scenes": counts.scenes,

@@ -16,6 +16,7 @@ from muse_orchestrator.models.domain import ScriptNormalizationJob
 from muse_orchestrator.providers.base import ProviderFailure
 from muse_orchestrator.providers.muse2api_adapter import Muse2ApiAdapter
 from muse_orchestrator.services.script_normalizer import normalize_script
+from muse_orchestrator.services.script_v2 import InheritedBible
 from muse_orchestrator.services.script_parser import MAX_SCRIPT_CHARS
 
 logger = logging.getLogger(__name__)
@@ -116,6 +117,12 @@ class ScriptNormalizationService:
             return await self._fail(job, "Project hoặc connection không còn dùng được.")
         job.state = "running"
         await session.commit()
+        # A project with a Story Bible but no shots yet is a new episode of a series: the script
+        # reuses its codes instead of defining them again (docs/SCRIPT_FORMAT_V2.md, Series).
+        inherited = None
+        if not await self.repository.has_project_pipeline_records(job.project_id, include_story_bible=False):
+            entries = await self.repository.list_story_bible_entries(job.project_id)
+            inherited = InheritedBible.from_entries(entries) if entries else None
 
         provider = self.provider_factory(connection)
         secrets = [vault.decrypt(connection.encrypted_api_key) or ""]
@@ -145,6 +152,7 @@ class ScriptNormalizationService:
                 aspect_ratio=project.aspect_ratio,
                 fps=project.fps,
                 progress=progress,
+                inherited=inherited,
             )
         except ProviderFailure as exc:
             return await self._fail(job, SecretRedactor.redact_text(f"[{exc.category.value}] {exc.message}", secrets))

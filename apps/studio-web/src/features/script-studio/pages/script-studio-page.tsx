@@ -471,11 +471,11 @@ export function ScriptStudioPage({
             resetApplyRevision();
             importMutation.mutate(request);
           }}
-          onApplyRevision={(revisionId, replaceExisting) => {
+          onApplyRevision={(revisionId, replaceExisting, keepStoryBible) => {
             resetApplyRevision();
             applyRevisionMutation.mutate({
               revisionId,
-              request: { replace_existing: replaceExisting },
+              request: { replace_existing: replaceExisting, keep_story_bible: keepStoryBible },
             });
           }}
           onDismissResult={() => {

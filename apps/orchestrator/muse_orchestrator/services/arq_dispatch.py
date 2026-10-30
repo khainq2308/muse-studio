@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
 from typing import Any
 
@@ -111,5 +112,18 @@ async def enqueue_reference_image_batch(redis: Any, job_ids: list[str]) -> bool:
     """Schedule one worker job that renders the batch's images one after another."""
     job = await redis.enqueue_job(
         "reference_image_batch_job", job_ids, _job_id=f"reference-image-batch:{job_ids[0]}"
+    )
+    return job is not None
+
+
+async def enqueue_frame_qc_batch(redis: Any, project_id: str, shot_ids: list[str]) -> bool:
+    """Schedule one worker job that checks the shots' first frames one after another.
+
+    Every request gets its own job id: an id built from the shots alone matched the finished job
+    of an earlier check of the same shots, ARQ dropped the new job as a duplicate, and the shots
+    stayed queued.
+    """
+    job = await redis.enqueue_job(
+        "frame_qc_batch_job", project_id, shot_ids, _job_id=f"frame-qc:{project_id}:{uuid.uuid4().hex}"
     )
     return job is not None

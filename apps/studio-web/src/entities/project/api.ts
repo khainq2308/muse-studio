@@ -87,15 +87,24 @@ export function useDuplicateProject() {
     mutationFn: ({
       projectId,
       includeContent,
+      storyBibleOnly,
+      name,
     }: {
       projectId: string;
       includeContent: boolean;
+      storyBibleOnly: boolean;
+      name?: string;
       sessionVersion: number;
     }) =>
       apiPost(
         "/api/v1/projects/{project_id}/duplicate",
-        // Settings only stays body-less (the backend default); content is opted into explicitly.
-        includeContent ? { include_content: true } : undefined,
+        // Settings only stays body-less (the backend default); content and a new episode (only
+        // the Story Bible) are opted into explicitly.
+        storyBibleOnly
+          ? { include_content: false, story_bible_only: true, name: name?.trim() || null }
+          : includeContent
+            ? { include_content: true, story_bible_only: false }
+            : undefined,
         { pathParams: { project_id: projectId } },
       ),
     onSettled: (_data, _error, variables) =>
@@ -119,10 +128,16 @@ export function useDuplicateProject() {
         onSuccess?: (project: ProjectDuplicate) => void;
         onError?: (error: unknown) => void;
       },
-      options?: { includeContent?: boolean },
+      options?: { includeContent?: boolean; storyBibleOnly?: boolean; name?: string },
     ) =>
       rawMutate(
-        { projectId, includeContent: options?.includeContent ?? false, sessionVersion },
+        {
+          projectId,
+          includeContent: options?.includeContent ?? false,
+          storyBibleOnly: options?.storyBibleOnly ?? false,
+          name: options?.name,
+          sessionVersion,
+        },
         {
           onSuccess: (data) => callbacks?.onSuccess?.(data),
           onError: (error) => callbacks?.onError?.(error),

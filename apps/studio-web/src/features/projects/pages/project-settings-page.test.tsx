@@ -1,12 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nextEpisodeName } from "@/features/projects/episode";
 import { ProjectSettingsPage } from "@/features/projects/pages/project-settings-page";
 import { useSessionStore } from "@/lib/stores/session-store";
 
+const navigate = vi.fn();
+
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => navigate,
   Link: ({
     children,
     params,
@@ -174,7 +178,7 @@ describe("ProjectSettingsPage", () => {
     );
     expect(status).not.toHaveTextContent("Chỉ sao chép cấu hình cài đặt");
     expect(calls.filter((call) => call.url.endsWith("/duplicate")).map((c) => c.body)).toEqual([
-      { include_content: true },
+      { include_content: true, story_bible_only: false },
     ]);
   });
 
@@ -218,5 +222,41 @@ describe("ProjectSettingsPage", () => {
       ]),
     );
     expect(await screen.findByRole("button", { name: "Sửa cài đặt" })).toBeInTheDocument();
+  });
+
+  it("starts a new episode that keeps the Story Bible and opens its script import", async () => {
+    const calls = stubApi();
+    renderPage();
+    await screen.findByRole("region", { name: "Hồ sơ dự án đang hoạt động" });
+    await userEvent.click(screen.getByRole("button", { name: "Tạo tập mới" }));
+
+    const dialog = await screen.findByTestId("new-episode-dialog");
+    const name = within(dialog).getByLabelText("Tên tập");
+    expect(name).toHaveValue("Neon Horizon – Tập 2");
+    expect(within(dialog).getByRole("region", { name: "Giữ lại" })).toHaveTextContent(
+      "Ảnh tham chiếu và ảnh style",
+    );
+    await userEvent.clear(name);
+    await userEvent.type(name, "Neon Horizon – Tập 7");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Tạo tập" }));
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith({
+        to: "/projects/$projectId/$module",
+        params: { projectId: "proj_copy", module: "script-studio" },
+        search: { view: "import" },
+      }),
+    );
+    expect(calls.filter((call) => call.url.endsWith("/duplicate")).map((c) => c.body)).toEqual([
+      { include_content: false, story_bible_only: true, name: "Neon Horizon – Tập 7" },
+    ]);
+  });
+});
+
+describe("nextEpisodeName", () => {
+  it("counts up an episode number and starts at 2 otherwise", () => {
+    expect(nextEpisodeName("Conan – Tập 2", "Tập")).toBe("Conan – Tập 3");
+    expect(nextEpisodeName("Neon Episode 9", "Episode")).toBe("Neon Episode 10");
+    expect(nextEpisodeName("Conan TV (v3)", "Tập")).toBe("Conan TV (v3) – Tập 2");
   });
 });

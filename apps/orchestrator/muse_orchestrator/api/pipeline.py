@@ -18,6 +18,7 @@ from muse_orchestrator.application.script_normalization_service import (
     ScriptNormalizationService,
 )
 from muse_orchestrator.application.script_normalization_service import is_stale as is_normalization_stale
+from muse_orchestrator.services.frame_qc import QC_VERSION
 from muse_orchestrator.services.script_v2 import V2_EXAMPLE
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.core.security import verify_single_admin
@@ -66,6 +67,14 @@ class ScriptImportIn(BaseModel):
     auto_apply_proposal: bool = Field(default=False)
     # Required to re-apply a script over shots that already have generated takes.
     replace_existing: bool = Field(default=False)
+    keep_story_bible: bool = Field(
+        default=False,
+        description=(
+            "Keep the project's Story Bible (the next episode of a series): a MuseFlow v2 script "
+            "may use the existing character, set and prop codes and style without defining them, "
+            "and applying it replaces only scenes and shots."
+        ),
+    )
 
 
 class StyleMutableAttributesIn(BaseModel):
@@ -164,6 +173,15 @@ class ShotUpdateIn(BaseModel):
     )
     shot_negative_prompt: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
     audio_notes: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    # Emotion/expression and lighting of this shot (MuseFlow v2 "Cảm xúc" / "Ánh sáng"); "" clears.
+    emotion: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    lighting: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    # Facts that hold until a later shot changes them ("subject: state; …"); "" clears.
+    continuity_state: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    # Screen side and facing of each character ("CODE: screen-left, looks screen-right; …"); "" clears.
+    screen_direction: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    # Make this shot's first frame the scene's master frame (clears the scene's other master).
+    is_scene_master: bool | None = None
     # Spoken lines (MuseFlow v2 "Thoại"); replaces the shot's lines. [] removes them.
     dialogue_lines: list[DialogueLineIn] | None = Field(default=None, max_length=12)
     duration_seconds: float | None = Field(
@@ -212,6 +230,7 @@ class ScriptImportOut(BaseModel):
 
 class ScriptRevisionApplyIn(BaseModel):
     replace_existing: bool = Field(default=False)
+    keep_story_bible: bool = Field(default=False, description="See ScriptImportIn.keep_story_bible.")
 
 
 class ScriptRevisionOut(BaseModel):
@@ -348,6 +367,12 @@ class ProjectShotOut(BaseModel):
     prop_codes: list[str]
     shot_negative_prompt: str
     audio_notes: str
+    emotion: str
+    lighting: str
+    continuity_state: str
+    screen_direction: str
+    is_scene_master: bool
+    first_frame_qc: "FirstFrameQcResultOut | None" = None
     first_frame_prompt: str
     dialogue_lines: list[DialogueLineOut]
     outfit_overrides: dict[str, str]
@@ -395,6 +420,7 @@ async def import_and_analyze_script(
         source_format=payload.source_format.value,
         auto_apply_proposal=payload.auto_apply_proposal,
         replace_existing=payload.replace_existing,
+        keep_story_bible=payload.keep_story_bible,
     )
     return ScriptImportOut(
         script_revision_id=result.revision.id,
@@ -461,6 +487,7 @@ async def apply_saved_script_revision(
         project_id,
         revision_id,
         replace_existing=payload.replace_existing,
+        keep_story_bible=payload.keep_story_bible,
     )
     return ScriptImportOut(
         script_revision_id=result.revision.id,
@@ -516,6 +543,48 @@ async def upsert_story_bible_entry(
     }
 
 
+class QcCharacterOut(BaseModel):
+    code: str
+    present: bool
+    matches_reference: bool
+    screen_side: Literal["left", "center", "right", "absent"]
+    # Screen side the face points to; checks made before 0015 have none.
+    facing: Literal["left", "right", "camera", "away", "unknown"] = "unknown"
+    notes: str = ""
+
+
+class FirstFrameQcResultOut(BaseModel):
+    """Latest check of the first frame (``application/frame_qc_service.py``)."""
+
+    state: Literal["queued", "running", "done", "failed"]
+    asset_id: str | None = None
+    # False when the shot's first frame changed after this check.
+    current: bool
+    # True when an older, less strict version of the check made it (services/frame_qc.QC_VERSION).
+    outdated: bool
+    verdict: Literal["pass", "review"] | None = None
+    characters: list[QcCharacterOut] = Field(default_factory=list)
+    framing_ok: bool | None = None
+    continuity_ok: bool | None = None
+    direction_ok: bool | None = None
+    issues: list[str] = Field(default_factory=list)
+    error: str | None = None
+    queued_at: str | None = None
+    checked_at: str | None = None
+
+
+def _qc_out(s: ShotRecord) -> dict[str, Any] | None:
+    qc = s.first_frame_qc
+    if not isinstance(qc, dict) or qc.get("state") not in ("queued", "running", "done", "failed"):
+        return None
+    keys = ("state", "asset_id", "verdict", "characters", "framing_ok", "continuity_ok", "direction_ok",
+            "issues", "error", "queued_at", "checked_at")
+    out = {key: qc[key] for key in keys if key in qc}
+    out["current"] = bool(s.first_frame_asset_id) and qc.get("asset_id") == s.first_frame_asset_id
+    out["outdated"] = qc.get("state") == "done" and qc.get("qc_version", 1) != QC_VERSION
+    return out
+
+
 def _serialize_project_shot(s: ShotRecord) -> dict[str, Any]:
     return {
         "id": s.id,
@@ -550,6 +619,12 @@ def _serialize_project_shot(s: ShotRecord) -> dict[str, Any]:
         "prop_codes": list(s.prop_codes or []),
         "shot_negative_prompt": s.shot_negative_prompt or "",
         "audio_notes": s.audio_notes or "",
+        "emotion": s.emotion or "",
+        "lighting": s.lighting or "",
+        "continuity_state": s.continuity_state or "",
+        "screen_direction": s.screen_direction or "",
+        "is_scene_master": bool(s.is_scene_master),
+        "first_frame_qc": _qc_out(s),
         "first_frame_prompt": s.first_frame_prompt or "",
         "dialogue_lines": list(s.dialogue_lines or []),
         "outfit_overrides": dict(s.outfit_overrides or {}),

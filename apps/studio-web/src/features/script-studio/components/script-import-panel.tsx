@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "@tanstack/react-router";
 import {
   AlignLeft,
+  BookMarked,
   BookOpen,
   BookOpenText,
   CheckCircle2,
@@ -183,6 +184,7 @@ function buildScriptImportSchema(t: TFunction<"script-studio">) {
     }),
     auto_apply_proposal: z.boolean(),
     replace_existing: z.boolean(),
+    keep_story_bible: z.boolean(),
   }) satisfies z.ZodType<ScriptImportFormValues>;
 }
 
@@ -209,7 +211,7 @@ interface ScriptImportPanelProps {
   requiresReplaceConfirmation: boolean;
   result: ScriptImportResult | null;
   onImport: (request: ScriptImportRequest) => void;
-  onApplyRevision?: (revisionId: string, replaceExisting: boolean) => void;
+  onApplyRevision?: (revisionId: string, replaceExisting: boolean, keepStoryBible: boolean) => void;
   onDismissResult: () => void;
   /** Switches to the Story Bible view, the next step after an applied import. */
   onReviewStoryBible?: () => void;
@@ -255,6 +257,7 @@ export function ScriptImportPanel({
       source_format: "museflow",
       auto_apply_proposal: false,
       replace_existing: false,
+      keep_story_bible: false,
     },
     mode: "onSubmit",
   });
@@ -289,6 +292,17 @@ export function ScriptImportPanel({
   const rawContent = watch("raw_content");
   const autoApply = watch("auto_apply_proposal");
   const replaceExisting = watch("replace_existing");
+  const keepStoryBible = watch("keep_story_bible");
+  // A project with a Story Bible and no shots is a new episode of a series: keep the Bible by
+  // default once the pipeline counts are known, unless the operator already chose.
+  const keepDefaultApplied = useRef(false);
+  useEffect(() => {
+    if (keepDefaultApplied.current || isCheckingPipeline || pipelineCheckError) return;
+    keepDefaultApplied.current = true;
+    if (existingEntriesCount > 0 && existingShotsCount === 0) {
+      setValue("keep_story_bible", true, { shouldDirty: false });
+    }
+  }, [existingEntriesCount, existingShotsCount, isCheckingPipeline, pipelineCheckError, setValue]);
   const hasPendingDraft =
     Boolean(result && result.generated_shots === 0) || revisions.some((rev) => !rev.is_approved);
 
@@ -531,7 +545,11 @@ export function ScriptImportPanel({
                   data-testid="apply-draft-revision-button"
                   disabled={isImporting || isApplyingRevision || isCheckingPipeline}
                   onClick={() =>
-                    onApplyRevision(result.script_revision_id, Boolean(replaceExisting))
+                    onApplyRevision(
+                      result.script_revision_id,
+                      Boolean(replaceExisting),
+                      keepStoryBible,
+                    )
                   }
                 >
                   {isApplyingRevision && applyingRevisionId === result.script_revision_id ? (
@@ -864,7 +882,9 @@ export function ScriptImportPanel({
                     </div>
                   );
                 }
-                const hasExistingPipeline = existingEntriesCount > 0 || existingShotsCount > 0;
+                const hasExistingPipeline = keepStoryBible
+                  ? existingShotsCount > 0
+                  : existingEntriesCount > 0 || existingShotsCount > 0;
                 if (!hasExistingPipeline) return null;
                 const entriesText = t("import.desk.existingEntries", {
                   count: existingEntriesCount,
@@ -888,10 +908,45 @@ export function ScriptImportPanel({
                       <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
                       {summary}
                     </p>
-                    <p className="mt-1 text-foreground/80">{t("import.desk.overwriteWarning")}</p>
+                    <p className="mt-1 text-foreground/80">
+                      {keepStoryBible
+                        ? t("import.desk.series.overwriteShotsWarning")
+                        : t("import.desk.overwriteWarning")}
+                    </p>
                   </div>
                 );
               })()}
+
+              {existingEntriesCount > 0 && (
+                <div
+                  data-testid="keep-story-bible-option"
+                  className={cn(
+                    "rounded-lg border p-2.5 transition-colors duration-[var(--duration-base)]",
+                    keepStoryBible
+                      ? "border-foreground/25 bg-foreground/[0.04]"
+                      : "border-[var(--glass-border)]",
+                  )}
+                >
+                  <label className="flex items-start gap-2.5 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 rounded border-input"
+                      {...fieldProps("keep_story_bible")}
+                      disabled={isImporting || isApplyingRevision}
+                      {...register("keep_story_bible")}
+                    />
+                    <span>
+                      <span className="flex items-center gap-1.5">
+                        <BookMarked className="size-3.5 shrink-0" aria-hidden="true" />
+                        {t("import.desk.series.label")}
+                      </span>
+                      <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                        {t("import.desk.series.help", { count: existingEntriesCount })}
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              )}
 
               <div
                 className={cn(
@@ -1012,7 +1067,9 @@ export function ScriptImportPanel({
                               className="h-6 px-2 text-xs"
                               data-testid={`apply-revision-${rev.id}`}
                               disabled={isImporting || isApplyingRevision || isCheckingPipeline}
-                              onClick={() => onApplyRevision(rev.id, Boolean(replaceExisting))}
+                              onClick={() =>
+                                onApplyRevision(rev.id, Boolean(replaceExisting), keepStoryBible)
+                              }
                             >
                               {isApplyingRevision && applyingRevisionId === rev.id ? (
                                 <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />

@@ -68,6 +68,16 @@ class ProjectDuplicateIn(BaseModel):
             "timelines and workflows are never copied."
         ),
     )
+    story_bible_only: bool = Field(
+        default=False,
+        description=(
+            "Start the next episode of a series: copy only the Story Bible with its reference "
+            "images (and the project settings), no script revisions, scenes or shots."
+        ),
+    )
+    name: str | None = Field(
+        default=None, min_length=1, max_length=255, description="Name of the copy; default '<name> (Copy)'."
+    )
 
 
 class ProjectDuplicateCopiedOut(BaseModel):
@@ -160,9 +170,14 @@ async def duplicate_project(
     actor: str = Depends(verify_single_admin),
 ) -> ProjectDuplicateOut:
     """Duplicate a project. Without a body (or ``include_content: false``) only settings are copied."""
-    include_content = bool(payload and payload.include_content)
+    story_bible_only = bool(payload and payload.story_bible_only)
+    include_content = bool(payload and payload.include_content) or story_bible_only
     project, counts = await service.duplicate_project(
-        project_id, include_content=include_content, actor=actor
+        project_id,
+        include_content=include_content,
+        story_bible_only=story_bible_only,
+        name=payload.name.strip() if payload and payload.name and payload.name.strip() else None,
+        actor=actor,
     )
     base = _project_out(project)
     return ProjectDuplicateOut(

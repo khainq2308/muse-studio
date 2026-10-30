@@ -70,6 +70,25 @@
       "emptyDescription": "Các revision dự án được tự động ghi lại khi tạo mới hoặc nhân bản dự án.",
       "itemsCount": "{{count}} mục",
       "objectLabel": "đối tượng"
+    },
+    "newEpisode": {
+      "open": "Tạo tập mới",
+      "title": "Tạo tập mới",
+      "description": "Bắt đầu tập tiếp theo của series. Dự án mới dùng lại toàn bộ Story Bible nên nhân vật, bối cảnh và nét vẽ giữ nguyên; bạn chỉ cần nhập kịch bản mới.",
+      "episodeWord": "Tập",
+      "nameLabel": "Tên tập",
+      "keptTitle": "Giữ lại",
+      "freshTitle": "Bắt đầu mới",
+      "keptCharacters": "Nhân vật và DNA",
+      "keptPlaces": "Bối cảnh và đạo cụ",
+      "keptReferences": "Ảnh tham chiếu và ảnh style",
+      "keptSettings": "Cài đặt: khung hình, fps, ngôn ngữ",
+      "freshScript": "Kịch bản",
+      "freshShots": "Cảnh, shot, take và video",
+      "cancel": "Hủy",
+      "create": "Tạo tập",
+      "creating": "Đang tạo tập…",
+      "action": "tạo tập mới"
     }
   },
   "resources": {

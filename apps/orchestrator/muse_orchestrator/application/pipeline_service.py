@@ -38,7 +38,9 @@ from muse_orchestrator.services.prompt_compiler import (
     location_is_interior,
 )
 from muse_orchestrator.services.generation_guards import prompt_version_of
-from muse_orchestrator.services.script_v2 import analyze_v2, is_v2
+from muse_orchestrator.services.continuity_state import carry_forward
+from muse_orchestrator.services.screen_direction import for_cast
+from muse_orchestrator.services.script_v2 import InheritedBible, analyze_v2, is_v2
 from muse_orchestrator.services.script_parser import (
     ParsedScriptProposal,
     ScriptAnalyzerService,
@@ -276,6 +278,9 @@ class PipelineService:
         )
 
         previous_spec: ShotSpec | None = None
+        # Each scene's own continuity states so far, to carry the facts forward shot by shot.
+        scene_states: dict[str, list[str]] = {}
+        scene_directions: dict[str, list[str]] = {}
         dry_run_lint: list[dict[str, Any]] = []
         prompt_hashes: dict[str, ShotPromptHashes] = {}
         for s in shots:
@@ -298,12 +303,22 @@ class PipelineService:
                 "prop_codes": s.prop_codes,
                 "dialogue_lines": s.dialogue_lines,
                 "audio_notes": s.audio_notes,
+                "emotion": s.emotion,
+                "lighting": s.lighting,
+                "continuity_state": s.continuity_state,
+                "screen_direction": s.screen_direction,
                 "shot_negative_prompt": s.shot_negative_prompt,
             }
             if dry_run_overrides is not None and s.id == dry_run_shot_id:
                 values.update(
                     {k: v for k, v in dry_run_overrides.items() if k in values}
                 )
+            states = scene_states.setdefault(s.scene_id, [])
+            states.append(values["continuity_state"] or "")
+            effective_state = carry_forward(states)[-1]
+            directions = scene_directions.setdefault(s.scene_id, [])
+            directions.append(values["screen_direction"] or "")
+            effective_directions = carry_forward(directions)
             spec = ShotSpec(
                 shot_id=s.id,
                 scene_id=s.scene_id,
@@ -326,6 +341,16 @@ class PipelineService:
                 prop_ids=list(values["prop_codes"] or []),
                 dialogue_lines=list(values["dialogue_lines"] or []),
                 audio_notes=values["audio_notes"] or "",
+                emotion=values["emotion"] or "",
+                lighting=values["lighting"] or "",
+                continuity_state=effective_state,
+                screen_direction=for_cast(
+                    effective_directions[-1],
+                    [(c, characters[c].name) for c in values["subject_codes"] or [] if c in characters],
+                    [(c, lock.name) for c, lock in characters.items()],
+                ),
+                previous_screen_direction=effective_directions[-2] if len(effective_directions) > 1 else "",
+                own_screen_direction=values["screen_direction"] or "",
                 negative_extra=values["shot_negative_prompt"] or "",
             )
             compiled = PromptCompiler.compile_and_lint(
@@ -352,6 +377,7 @@ class PipelineService:
                     dry_run_lint = lint
                 continue
             s.prompt_final = compiled.prompt_final
+            s.motion_prompt = compiled.motion_prompt
             s.negative_prompt = compiled.negative_prompt
             s.prompt_hash = compiled.prompt_hash
             prompt_hashes[s.id] = ShotPromptHashes(
@@ -400,8 +426,16 @@ class PipelineService:
         source_format: str,
         auto_apply_proposal: bool,
         replace_existing: bool,
+        keep_story_bible: bool = False,
     ) -> ScriptImportResult:
+        """Import a script; ``keep_story_bible`` keeps the project's Story Bible (a new episode).
+
+        With ``keep_story_bible`` a MuseFlow v2 script may use the existing character, set and
+        prop codes and style without defining them; applying it replaces only scenes and shots,
+        and entries the script does define update the existing ones (their reference images stay).
+        """
         proj = await self.require_project(project_id)
+        inherited = await self._inherited_bible(project_id) if keep_story_bible else None
         try:
             # CPU-bound parsing must not block the event loop.
             proposal = await asyncio.to_thread(
@@ -409,12 +443,13 @@ class PipelineService:
                 raw_content,
                 default_style=proj.style_preset,
                 frame=(proj.aspect_ratio, proj.fps),
+                inherited=inherited,
             )
         except ScriptParseError as exc:
             raise script_error(exc) from exc
 
         if auto_apply_proposal:
-            await self._guard_destructive_reimport(project_id, replace_existing)
+            await self._guard_destructive_reimport(project_id, replace_existing, keep_story_bible)
 
         try:
             await self._lock_project(project_id)
@@ -428,7 +463,7 @@ class PipelineService:
                     .with_for_update()
                 )
                 try:
-                    await self._guard_destructive_reimport(project_id, replace_existing)
+                    await self._guard_destructive_reimport(project_id, replace_existing, keep_story_bible)
                 except ApplicationError:
                     await self.repository.session.rollback()
                     raise
@@ -460,8 +495,8 @@ class PipelineService:
 
             generated = 0
             if auto_apply_proposal:
-                await self._replace_pipeline_records(project_id, replace_existing)
-                generated = await self._stage_proposal(project_id, proj, proposal)
+                await self._replace_pipeline_records(project_id, replace_existing, keep_story_bible)
+                generated = await self._stage_proposal(project_id, proj, proposal, keep_story_bible)
                 await self.repository.session.flush()
                 await self.recompile_project_shots(project_id, commit=False)
             await self.repository.commit_pipeline_changes()
@@ -487,22 +522,25 @@ class PipelineService:
         revision_id: str,
         *,
         replace_existing: bool,
+        keep_story_bible: bool = False,
     ) -> ScriptImportResult:
         proj = await self.require_project(project_id)
         revision = await self.repository.get_script_revision(revision_id)
         if revision is None or revision.project_id != project_id:
             raise ApplicationError(404, "Script revision không tồn tại.")
+        inherited = await self._inherited_bible(project_id) if keep_story_bible else None
         try:
             proposal = await asyncio.to_thread(
                 ScriptAnalyzerService.analyze_script,
                 revision.raw_content,
                 default_style=proj.style_preset,
                 frame=(proj.aspect_ratio, proj.fps),
+                inherited=inherited,
             )
         except ScriptParseError as exc:
             raise script_error(exc) from exc
 
-        await self._guard_destructive_reimport(project_id, replace_existing)
+        await self._guard_destructive_reimport(project_id, replace_existing, keep_story_bible)
         await self._lock_project(project_id)
         await self.repository.session.execute(
             select(ShotRecord.id)
@@ -510,14 +548,14 @@ class PipelineService:
             .with_for_update()
         )
         try:
-            await self._guard_destructive_reimport(project_id, replace_existing)
+            await self._guard_destructive_reimport(project_id, replace_existing, keep_story_bible)
         except ApplicationError:
             await self.repository.session.rollback()
             raise
 
         revision.is_approved = True
-        await self._replace_pipeline_records(project_id, replace_existing)
-        generated = await self._stage_proposal(project_id, proj, proposal)
+        await self._replace_pipeline_records(project_id, replace_existing, keep_story_bible)
+        generated = await self._stage_proposal(project_id, proj, proposal, keep_story_bible)
         await self.repository.session.flush()
         await self.recompile_project_shots(project_id, commit=False)
         await self.repository.commit_pipeline_changes()
@@ -525,8 +563,11 @@ class PipelineService:
             revision=revision, proposal=proposal, generated_shots=generated
         )
 
+    async def _inherited_bible(self, project_id: str) -> InheritedBible:
+        return InheritedBible.from_entries(await self.repository.list_story_bible_entries(project_id))
+
     async def _guard_destructive_reimport(
-        self, project_id: str, replace_existing: bool
+        self, project_id: str, replace_existing: bool, keep_story_bible: bool = False
     ) -> None:
         if await self.active_task_shot_ids(project_id):
             raise ApplicationError(
@@ -541,7 +582,9 @@ class PipelineService:
                     "Re-applying a script would delete every existing shot together with its "
                     "generated takes. Retry with replace_existing=true to confirm.",
                 )
-            if await self.repository.has_project_pipeline_records(project_id):
+            if await self.repository.has_project_pipeline_records(
+                project_id, include_story_bible=not keep_story_bible
+            ):
                 raise ApplicationError(
                     409,
                     "Re-applying a script would replace existing pipeline data (Story Bible and shots). "
@@ -549,7 +592,7 @@ class PipelineService:
                 )
 
     async def _replace_pipeline_records(
-        self, project_id: str, replace_existing: bool
+        self, project_id: str, replace_existing: bool, keep_story_bible: bool = False
     ) -> None:
         session = self.repository.session
         if replace_existing:
@@ -571,24 +614,39 @@ class PipelineService:
                     GenerationTaskRecord.project_id == project_id
                 )
             )
-        await self.repository.delete_project_pipeline_records(project_id)
+        await self.repository.delete_project_pipeline_records(
+            project_id, keep_story_bible=keep_story_bible
+        )
 
     async def _stage_proposal(
-        self, project_id: str, proj: Project, proposal: ParsedScriptProposal
+        self, project_id: str, proj: Project, proposal: ParsedScriptProposal,
+        keep_story_bible: bool = False,
     ) -> int:
         stage = self.repository.stage_pipeline_entity
-        style_data = proposal.style
-        stage(
-            StoryBibleEntry(
-                id=f"bib_{uuid.uuid4().hex[:8]}",
-                project_id=project_id,
-                entry_type="style",
-                code_name=style_data["code_name"],
-                display_name=style_data["display_name"],
-                immutable_traits=style_data["immutable_traits"],
-                mutable_attributes=style_data["mutable_attributes"],
-            )
+        # With a kept Story Bible, an entry the script defines again is updated in place: its id,
+        # reference images and reference lock stay (the images belong to the series).
+        kept = (
+            {e.code_name: e for e in await self.repository.list_story_bible_entries(project_id)}
+            if keep_story_bible else {}
         )
+        style_data = proposal.style
+        if style_data and style_data["code_name"] in kept:
+            existing = kept[style_data["code_name"]]
+            existing.display_name = style_data["display_name"]
+            existing.immutable_traits = style_data["immutable_traits"]
+            existing.mutable_attributes = style_data["mutable_attributes"]
+        elif style_data:
+            stage(
+                StoryBibleEntry(
+                    id=f"bib_{uuid.uuid4().hex[:8]}",
+                    project_id=project_id,
+                    entry_type="style",
+                    code_name=style_data["code_name"],
+                    display_name=style_data["display_name"],
+                    immutable_traits=style_data["immutable_traits"],
+                    mutable_attributes=style_data["mutable_attributes"],
+                )
+            )
         for entry_type, rows in (
             ("character", proposal.characters),
             ("location", proposal.locations),
@@ -598,6 +656,17 @@ class PipelineService:
                 references = list(row.get("reference_asset_ids") or [])
                 if references:
                     await self.validate_project_asset_references(project_id, references)
+                existing = kept.get(row["code_name"])
+                if existing is not None and existing.entry_type == entry_type:
+                    existing.display_name = row["display_name"]
+                    existing.immutable_traits = row["immutable_traits"]
+                    existing.mutable_attributes = row["mutable_attributes"]
+                    if references:
+                        existing.reference_asset_ids = references
+                    existing.requires_reference_lock = existing.requires_reference_lock or bool(
+                        row.get("requires_reference_lock")
+                    )
+                    continue
                 stage(
                     StoryBibleEntry(
                         id=f"bib_{uuid.uuid4().hex[:8]}",
@@ -666,6 +735,10 @@ class PipelineService:
                 prop_codes=list(sh.get("prop_codes") or []),
                 shot_negative_prompt=sh.get("shot_negative_prompt", ""),
                 audio_notes=sh.get("audio_notes", ""),
+                emotion=sh.get("emotion", ""),
+                lighting=sh.get("lighting", ""),
+                continuity_state=sh.get("continuity_state", ""),
+                screen_direction=sh.get("screen_direction", ""),
                 first_frame_prompt=sh.get("first_frame_prompt", ""),
                 dialogue_lines=list(sh.get("dialogue_lines") or []),
                 outfit_overrides=dict(sh.get("outfit_overrides") or {}),
@@ -836,6 +909,12 @@ class PipelineService:
                     old_prev.next_shot_id = None
             if new_prev is not None:
                 new_prev.next_shot_id = shot.id
+
+        if updates.get("is_scene_master"):
+            # One master frame per scene.
+            for other in await repo.list_project_shots(project_id) or []:
+                if other.scene_id == shot.scene_id and other.id != shot.id and other.is_scene_master:
+                    other.is_scene_master = False
 
         for field_name, val in updates.items():
             setattr(shot, field_name, val)

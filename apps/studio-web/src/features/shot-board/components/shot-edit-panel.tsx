@@ -1,5 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LoaderCircle, Save, TriangleAlert, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Link2,
+  LoaderCircle,
+  Save,
+  Smile,
+  Sun,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { useEffect, useId, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -54,7 +63,9 @@ function boundaryText(field: "actionStart" | "actionEnd") {
     );
 }
 
-function notesText(field: "audioNotes" | "negative") {
+function notesText(
+  field: "audioNotes" | "negative" | "emotion" | "lighting" | "continuityState" | "screenDirection",
+) {
   return z
     .string()
     .max(
@@ -93,6 +104,10 @@ function shotEditSchema(shot: ProjectShot) {
         i18n.t("shot-board:validation.subjectsMax", { max: SHOT_LIMITS.maxSubjects }),
       ),
     audio_notes: notesText("audioNotes"),
+    emotion: notesText("emotion"),
+    lighting: notesText("lighting"),
+    continuity_state: notesText("continuityState"),
+    screen_direction: notesText("screenDirection"),
     shot_negative_prompt: notesText("negative"),
   }) satisfies z.ZodType<ShotEditValues>;
 }
@@ -500,6 +515,96 @@ export function ShotEditPanel({
           <p className="text-xs text-muted-foreground">{t("edit.subjectsHint")}</p>
           {fieldError("subject_codes")}
         </fieldset>
+
+        <div className="space-y-1.5 md:col-span-2">
+          <label
+            htmlFor={fieldId("emotion")}
+            className="flex items-center gap-1.5 text-sm font-medium"
+          >
+            <Smile className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            {t("edit.emotion")}
+          </label>
+          <textarea
+            rows={2}
+            placeholder={t("edit.emotionPlaceholder")}
+            className={cn(inputClass, "placeholder:text-muted-foreground")}
+            {...fieldProps("emotion")}
+            {...register("emotion")}
+          />
+          {fieldError("emotion")}
+        </div>
+
+        <div className="space-y-1.5 md:col-span-2">
+          <label
+            htmlFor={fieldId("lighting")}
+            className="flex items-center gap-1.5 text-sm font-medium"
+          >
+            <Sun className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            {t("edit.lighting")}
+          </label>
+          <textarea
+            rows={2}
+            placeholder={t("edit.lightingPlaceholder")}
+            className={cn(inputClass, "placeholder:text-muted-foreground")}
+            {...fieldProps("lighting")}
+            {...register("lighting")}
+          />
+          {fieldError("lighting")}
+        </div>
+
+        <div className="space-y-1.5 md:col-span-2">
+          <label
+            htmlFor={fieldId("screen_direction")}
+            className="flex items-center gap-1.5 text-sm font-medium"
+          >
+            <ArrowLeftRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            {t("edit.screenDirection")}
+          </label>
+          <textarea
+            rows={2}
+            placeholder={t("edit.screenDirectionPlaceholder")}
+            className={cn(inputClass, "placeholder:text-muted-foreground")}
+            {...fieldProps("screen_direction")}
+            aria-describedby={[
+              `${fieldId("screen_direction")}-hint`,
+              errors.screen_direction ? errorId("screen_direction") : null,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            {...register("screen_direction")}
+          />
+          <p id={`${fieldId("screen_direction")}-hint`} className="text-xs text-muted-foreground">
+            {t("edit.screenDirectionHint")}
+          </p>
+          {fieldError("screen_direction")}
+        </div>
+
+        <div className="space-y-1.5 md:col-span-2">
+          <label
+            htmlFor={fieldId("continuity_state")}
+            className="flex items-center gap-1.5 text-sm font-medium"
+          >
+            <Link2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            {t("edit.continuityState")}
+          </label>
+          <textarea
+            rows={2}
+            placeholder={t("edit.continuityStatePlaceholder")}
+            className={cn(inputClass, "placeholder:text-muted-foreground")}
+            {...fieldProps("continuity_state")}
+            aria-describedby={[
+              `${fieldId("continuity_state")}-hint`,
+              errors.continuity_state ? errorId("continuity_state") : null,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            {...register("continuity_state")}
+          />
+          <p id={`${fieldId("continuity_state")}-hint`} className="text-xs text-muted-foreground">
+            {t("edit.continuityStateHint")}
+          </p>
+          {fieldError("continuity_state")}
+        </div>
 
         <div className="space-y-1.5 md:col-span-2">
           <label htmlFor={fieldId("audio_notes")} className="text-sm font-medium">

@@ -50,7 +50,25 @@ STYLE_KEYS = _aliases({
     "audio_in_video": ("âm thanh trong video", "audio in video"),
     "narrator_voice": ("giọng dẫn", "narrator voice"),
 })
+# Character DNA (docs/SCRIPT_FORMAT_V2.md): fixed identity attributes, compiled in this order and
+# repeated verbatim in every prompt of the character. (key, Vietnamese name, prompt label)
+CHAR_DNA_FIELDS = (
+    ("face", "Khuôn mặt", "face"),
+    ("eyes", "Mắt", "eyes"),
+    ("hair", "Tóc", "hair"),
+    ("build", "Vóc dáng", "build"),
+    ("apparent_age", "Độ tuổi cảm nhận", "apparent age"),
+    ("expression", "Biểu cảm", "signature expression"),
+    ("signature_detail", "Phụ kiện nhận diện", "signature detail"),
+)
 CHAR_KEYS = _aliases({
+    "face": ("khuôn mặt", "gương mặt"),
+    "eyes": ("mắt", "đôi mắt"),
+    "hair": ("tóc", "kiểu tóc"),
+    "build": ("vóc dáng", "dáng người", "tỷ lệ cơ thể", "tỉ lệ cơ thể", "body"),
+    "apparent_age": ("độ tuổi cảm nhận", "độ tuổi", "apparent age", "age"),
+    "expression": ("biểu cảm", "phong cách biểu cảm", "signature expression"),
+    "signature_detail": ("phụ kiện nhận diện", "dấu hiệu nhận diện", "signature detail", "signature"),
     "appearance": ("ngoại hình",),
     "outfit": ("trang phục",),
     "acting": ("diễn xuất",),
@@ -81,6 +99,10 @@ SHOT_KEYS = _aliases({
     "dialogue": ("thoại",),
     "audio": ("âm thanh",),
     "music": ("nhạc",),
+    "emotion": ("cảm xúc", "mood"),
+    "lighting": ("ánh sáng",),
+    "continuity_state": ("liên tục", "trạng thái", "continuity"),
+    "screen_direction": ("hướng", "hướng màn hình", "hướng nhìn", "screen direction"),
     "negative": (),
     "link": ("nối khung",),
     "extra": ("prompt bổ sung",),
@@ -184,12 +206,51 @@ class _Scene:
     shots: list[_Shot] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class InheritedBible:
+    """Story Bible entries a script may use without defining them: the next episode of a series.
+
+    Codes are script codes (``KENJI_YAMADA``, not ``char_kenji_yamada``). A script that defines a
+    code itself overrides the inherited entry.
+    """
+
+    # code -> (display name, has a voice)
+    characters: dict[str, tuple[str, bool]] = field(default_factory=dict)
+    sets: frozenset[str] = frozenset()
+    props: frozenset[str] = frozenset()
+    has_style: bool = False
+    narrator_voice: bool = False
+
+    @classmethod
+    def from_entries(cls, entries: list[Any]) -> "InheritedBible":
+        """Build from Story Bible rows (``entry_type``, ``code_name``, ``display_name``, attributes)."""
+        characters: dict[str, tuple[str, bool]] = {}
+        sets: set[str] = set()
+        props: set[str] = set()
+        has_style = narrator = False
+        for entry in entries:
+            attrs = entry.mutable_attributes or {}
+            prefix, _, rest = str(entry.code_name).partition("_")
+            code = rest.upper()
+            if entry.entry_type == "character" and prefix == "char" and code:
+                characters[code] = (entry.display_name, bool(str(attrs.get("voice") or "").strip()))
+            elif entry.entry_type == "location" and prefix == "loc" and code:
+                sets.add(code)
+            elif entry.entry_type == "prop" and prefix == "prop" and code:
+                props.add(code)
+            elif entry.entry_type == "style":
+                has_style = True
+                narrator = narrator or bool(str(attrs.get("narrator_voice") or "").strip())
+        return cls(characters, frozenset(sets), frozenset(props), has_style, narrator)
+
+
 @dataclass
 class V2Result:
     characters: list[dict[str, Any]]
     locations: list[dict[str, Any]]
     props: list[dict[str, Any]]
-    style: dict[str, Any]
+    # None: the script has no [STYLE] and keeps the inherited style entry.
+    style: dict[str, Any] | None
     scenes: list[dict[str, Any]]
     shots: list[dict[str, Any]]
     issues: list[ScriptIssue]
@@ -223,9 +284,13 @@ def _words(text: str) -> int:
 
 
 class _Parser:
-    def __init__(self, raw_text: str, frame: tuple[str, int] | None) -> None:
+    def __init__(
+        self, raw_text: str, frame: tuple[str, int] | None, inherited: InheritedBible | None = None
+    ) -> None:
         self.lines = raw_text.splitlines()
         self.frame = frame
+        self.inherited = inherited or InheritedBible()
+        self.inherited_codes: set[str] = set()
         self.issues: list[ScriptIssue] = []
         self.style: dict[str, tuple[str, int]] = {}
         self.chars: dict[str, _Entry] = {}
@@ -426,15 +491,34 @@ class _Parser:
 
     # --- building --------------------------------------------------------------------------
 
+    def _inherit(self) -> None:
+        """Make inherited Story Bible codes usable; codes the script defines itself win."""
+        for code, (name, has_voice) in self.inherited.characters.items():
+            if code not in self.chars:
+                fields = {"voice": ("inherited", 0)} if has_voice else {}
+                self.chars[code] = _Entry(code, name, 0, fields)
+                self.inherited_codes.add(code)
+        for code in self.inherited.sets:
+            if code not in self.sets:
+                self.sets[code] = _Entry(code, _title_from_code(code), 0)
+                self.inherited_codes.add(code)
+        for code in self.inherited.props:
+            if code not in self.props:
+                self.props[code] = _Entry(code, _title_from_code(code), 0, {"description": ("", 0)})
+                self.inherited_codes.add(code)
+
     def build(self) -> V2Result:
         self.read()
-        style = self._build_style()
-        characters = [self._build_char(entry) for entry in self.chars.values()]
-        locations = [self._build_set(entry) for entry in self.sets.values()]
+        self._inherit()
+        keep_style = self.inherited.has_style and not self.style
+        style = None if keep_style else self._build_style()
+        characters = [self._build_char(e) for c, e in self.chars.items() if c not in self.inherited_codes]
+        locations = [self._build_set(e) for c, e in self.sets.items() if c not in self.inherited_codes]
         props = [
             {"code_name": f"prop_{entry.code.lower()}", "display_name": _title_from_code(entry.code),
              "immutable_traits": entry.fields["description"][0], "mutable_attributes": {}}
-            for entry in self.props.values()
+            for code, entry in self.props.items()
+            if code not in self.inherited_codes
         ]
         if not self.scenes:
             self.error("V2_MISSING_FIELD", None, "The script has no CẢNH / SCENE block.")
@@ -501,20 +585,32 @@ class _Parser:
         }
 
     def _build_char(self, entry: _Entry) -> dict[str, Any]:
-        for key, name in (("appearance", "Ngoại hình"), ("outfit", "Trang phục")):
-            if key not in entry.fields:
-                self.error("V2_MISSING_FIELD", entry.line, f"[CHAR] {entry.code} needs '{name}'.")
+        dna = {key: entry.fields[key][0] for key, _name, _label in CHAR_DNA_FIELDS if entry.fields.get(key, ("", 0))[0]}
+        if "appearance" not in entry.fields and not dna:
+            self.error("V2_MISSING_FIELD", entry.line,
+                       f"[CHAR] {entry.code} needs 'Ngoại hình' or the character DNA fields (Khuôn mặt, Mắt, Tóc, …).")
+        if "outfit" not in entry.fields:
+            self.error("V2_MISSING_FIELD", entry.line, f"[CHAR] {entry.code} needs 'Trang phục'.")
+        missing = [name for key, name, _label in CHAR_DNA_FIELDS if key not in dna]
+        if dna and missing:
+            self.warn("V2_DNA_INCOMPLETE", entry.line,
+                      f"[CHAR] {entry.code} character DNA lacks: {', '.join(missing)}.")
         appearance = entry.fields.get("appearance", ("", 0))[0]
         acting = entry.fields.get("acting", ("", 0))[0]
-        traits = appearance + (f"; acting: {acting}" if acting else "")
+        parts = [appearance] if appearance else []
+        parts += [f"{label}: {dna[key]}" for key, _name, label in CHAR_DNA_FIELDS if key in dna]
+        traits = "; ".join(parts) + (f"; acting: {acting}" if acting else "")
+        attributes: dict[str, Any] = {
+            "current_outfit": entry.fields.get("outfit", ("", 0))[0],
+            "voice": entry.fields.get("voice", ("", 0))[0],
+        }
+        if dna:
+            attributes["dna"] = dna
         result = {
             "code_name": f"char_{entry.code.lower()}",
             "display_name": entry.name or _title_from_code(entry.code),
             "immutable_traits": traits[:MAX_LOCK_TEXT_CHARS],
-            "mutable_attributes": {
-                "current_outfit": entry.fields.get("outfit", ("", 0))[0],
-                "voice": entry.fields.get("voice", ("", 0))[0],
-            },
+            "mutable_attributes": attributes,
         }
         self._reference(entry, result)
         return result
@@ -662,6 +758,10 @@ class _Parser:
             "duration_seconds": shot.duration,
             "shot_negative_prompt": shot.fields.get("negative", ("", 0))[0],
             "audio_notes": audio,
+            "emotion": shot.fields.get("emotion", ("", 0))[0],
+            "lighting": shot.fields.get("lighting", ("", 0))[0],
+            "continuity_state": shot.fields.get("continuity_state", ("", 0))[0],
+            "screen_direction": shot.fields.get("screen_direction", ("", 0))[0],
             "outfit_overrides": outfit_overrides,
             "first_frame_prompt": "",
         }
@@ -682,7 +782,9 @@ class _Parser:
             delivery = ", ".join(p for p in parts if _norm(p) not in _OFF_SCREEN)
             if speaker == NARRATOR:
                 off_screen = True
-                if not self.style.get("narrator_voice", ("", 0))[0]:
+                if not self.style.get("narrator_voice", ("", 0))[0] and not (
+                    self.inherited.narrator_voice and not self.style
+                ):
                     self.error("V2_VOICE_MISSING", number, "Narration needs 'Giọng dẫn' in [STYLE].", shot.label)
             elif speaker not in self.chars:
                 self.error("V2_UNKNOWN_CODE", number, f"Speaker {speaker} is not defined.", shot.label)
@@ -720,6 +822,11 @@ def _title_from_code(code: str) -> str:
     return " ".join(part.capitalize() for part in code.split("_") if part)
 
 
-def analyze_v2(raw_text: str, frame: tuple[str, int] | None = None) -> V2Result:
-    """Parse and validate a ``MUSEFLOW 2`` script; ``frame`` = project (aspect ratio, fps)."""
-    return _Parser(raw_text, frame).build()
+def analyze_v2(
+    raw_text: str, frame: tuple[str, int] | None = None, inherited: InheritedBible | None = None
+) -> V2Result:
+    """Parse and validate a ``MUSEFLOW 2`` script; ``frame`` = project (aspect ratio, fps).
+
+    ``inherited``: Story Bible entries the script may use without defining them.
+    """
+    return _Parser(raw_text, frame, inherited).build()

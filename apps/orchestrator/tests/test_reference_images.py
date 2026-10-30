@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import hashlib
 import os
 import tempfile
@@ -23,7 +24,14 @@ from muse_orchestrator.core.config import settings  # noqa: E402
 from muse_orchestrator.core.database import get_db  # noqa: E402
 from muse_orchestrator.infrastructure.repositories import StudioRepository  # noqa: E402
 from muse_orchestrator.main import app  # noqa: E402
-from muse_orchestrator.models.domain import Asset, Base, ShotRecord, ShotTakeRecord, StoryBibleEntry  # noqa: E402
+from muse_orchestrator.models.domain import (  # noqa: E402
+    Asset,
+    Base,
+    ProviderConnection,
+    ShotRecord,
+    ShotTakeRecord,
+    StoryBibleEntry,
+)
 from muse_orchestrator.providers.base import (  # noqa: E402
     ErrorCategory,
     ProviderFailure,
@@ -31,11 +39,15 @@ from muse_orchestrator.providers.base import (  # noqa: E402
     ProviderTaskStatus,
     StoredMedia,
 )
-from muse_orchestrator.services.generation_guards import resolve_conditioning_frame  # noqa: E402
+from muse_orchestrator.services.generation_guards import request_snapshot_of, resolve_conditioning_frame  # noqa: E402
+from muse_orchestrator.services.generation_queue import GenerationQueueService  # noqa: E402
+from muse_orchestrator.services.prompt_compiler import MOTION_PROMPT_OPENING  # noqa: E402
 from muse_orchestrator.services.reference_prompts import (  # noqa: E402
+    STYLE_REFERENCE_NOTE,
     bible_reference_prompt,
     shot_first_frame_prompt,
     shot_reference_asset_ids,
+    with_style_reference,
 )
 from muse_orchestrator.services.script_v2 import V2_EXAMPLE  # noqa: E402
 
@@ -253,6 +265,185 @@ async def test_shot_first_frame_uses_bible_references_and_never_creates_a_take(e
         assert record.continuity_mode == "standard"
         frame = await resolve_conditioning_frame(session, record)
         assert (frame.asset_id, frame.source, frame.missing) == (done["result_asset_id"], "operator", False)
+
+
+class ThreeByTwoProvider(FakeImageProvider):
+    """Returns a 3:2 still, like muse.ai does for a 16:9 request."""
+
+    async def download_result(self, result_ref: str, dest_dir: str) -> StoredMedia:
+        from io import BytesIO
+
+        from PIL import Image
+
+        buffer = BytesIO()
+        Image.new("RGB", (300, 200), (200, 10, 10)).save(buffer, format="PNG")
+        data = buffer.getvalue()
+        self.downloads.append(result_ref)
+        os.makedirs(dest_dir, exist_ok=True)
+        path = os.path.join(dest_dir, f"wide_{os.urandom(4).hex()}.png")
+        with open(path, "wb") as stream:
+            stream.write(data)
+        return StoredMedia(local_path=path, mime_type="image/png", size_bytes=len(data),
+                           sha256=hashlib.sha256(data).hexdigest())
+
+
+async def test_first_frames_are_cropped_to_the_project_aspect_ratio(env) -> None:
+    from PIL import Image
+
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    shot = (await _shots(client, pid))[0]
+    job = (await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image",
+                             json={"connection_id": cid})).json()
+    assert await _run(maker, job["id"], ThreeByTwoProvider([DONE])) == "succeeded"
+    done = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{job['id']}")).json()
+    async with maker() as session:
+        asset = await session.get(Asset, done["result_asset_id"])
+        path = os.path.join(settings.media_root, asset.storage_rel_path)
+        with Image.open(path) as image:
+            assert image.size == (300, 169)
+        assert asset.size_bytes == os.path.getsize(path)
+        with open(path, "rb") as stream:
+            assert asset.sha256 == hashlib.sha256(stream.read()).hexdigest()
+        # Only the cropped file is kept.
+        assert os.listdir(os.path.dirname(path)) == [os.path.basename(path)]
+
+
+async def test_style_image_goes_first_in_every_image_request(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    conan = await _bible_reference(client, maker, pid, cid, "char_conan_edogawa")
+    room = await _bible_reference(client, maker, pid, cid, "loc_living_room")
+    async with maker() as session:
+        style = (await session.execute(select(StoryBibleEntry).where(
+            StoryBibleEntry.code_name == "style_global", StoryBibleEntry.project_id == pid))).scalar_one()
+        # Stands in for an uploaded screenshot of the target series.
+        style.reference_asset_ids = [room]
+        await session.commit()
+
+    shot = next(s for s in await _shots(client, pid) if "char_conan_edogawa" in s["subject_codes"])
+    frame = (await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image",
+                               json={"connection_id": cid})).json()
+    assert frame["reference_asset_ids"] == [room, conan]
+    assert frame["prompt"].startswith(STYLE_REFERENCE_NOTE + "\nOpening frame of a film shot")
+
+    sheet = (await client.post(f"/api/v1/projects/{pid}/story-bible/char_conan_edogawa/reference-images",
+                               json={"connection_id": cid, "reference_asset_ids": [conan]})).json()
+    assert sheet["reference_asset_ids"] == [room, conan]
+    assert sheet["prompt"].startswith(STYLE_REFERENCE_NOTE + "\nCharacter reference sheet of Conan Edogawa")
+
+    custom = (await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image",
+                                json={"connection_id": cid, "prompt": "Conan alone by the window"})).json()
+    assert custom["prompt"] == f"{STYLE_REFERENCE_NOTE}\nConan alone by the window"
+
+
+async def test_a_video_from_a_first_frame_gets_the_motion_prompt(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    frame = await _bible_reference(client, maker, pid, cid, "char_conan_edogawa")
+    shots = await _shots(client, pid)
+    framed, plain = shots[0], next(s for s in shots[1:] if s.get("continuity_mode") != "frame_chain")
+    async with maker() as session:
+        conn = await session.get(ProviderConnection, cid)
+        record = await session.get(ShotRecord, framed["id"])
+        record.first_frame_asset_id = frame
+        await session.commit()
+        motion = record.motion_prompt
+        # The frame already shows who and where: only motion, camera, audio and avoid terms are sent.
+        assert motion.startswith(MOTION_PROMPT_OPENING)
+        assert "Subjects:" not in motion and "Environment:" not in motion and "Style:" not in motion
+        assert "Avoid: " in motion and record.negative_prompt.split(",")[0] in motion
+        task, created = await GenerationQueueService.enqueue_shot_generation(session, record, conn, model_id="muse-video")
+        assert created and task.prompt_snapshot == motion
+        assert request_snapshot_of(task)["prompt_mode"] == "motion"
+
+        other = await session.get(ShotRecord, plain["id"])
+        other.first_frame_asset_id = None
+        await session.commit()
+        full, _ = await GenerationQueueService.enqueue_shot_generation(session, other, conn, model_id="muse-video")
+        assert full.prompt_snapshot == other.prompt_final
+        assert request_snapshot_of(full)["prompt_mode"] == "full"
+
+
+async def test_shot_emotion_and_lighting_reach_every_prompt(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    shot = (await _shots(client, pid))[0]
+    before = shot["prompt_final"] if "prompt_final" in shot else None
+    patched = await client.patch(
+        f"/api/v1/projects/{pid}/shots/{shot['id']}",
+        json={"emotion": "Conan: sharp, narrowed eyes", "lighting": "a white lightning flash fills the room"},
+    )
+    assert patched.status_code == 200, patched.text
+    assert "Emotion: Conan: sharp, narrowed eyes." in patched.json()["prompt_final"]
+    listed = next(s for s in await _shots(client, pid) if s["id"] == shot["id"])
+    assert (listed["emotion"], listed["lighting"]) == (
+        "Conan: sharp, narrowed eyes", "a white lightning flash fills the room")
+    async with maker() as session:
+        record = await session.get(ShotRecord, shot["id"])
+        assert "Emotion: Conan: sharp, narrowed eyes." in record.prompt_final
+        assert "Lighting: a white lightning flash fills the room." in record.prompt_final
+        # The motion prompt carries the performance; the lighting is already in the first frame.
+        assert "Emotion: Conan: sharp, narrowed eyes." in record.motion_prompt
+        assert "lightning flash" not in record.motion_prompt
+        assert before is None or before != record.prompt_final
+    frame = (await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image",
+                               json={"connection_id": cid})).json()
+    assert "Emotion and expression: Conan: sharp, narrowed eyes." in frame["prompt"]
+    # The shot's lighting replaces the location's default lighting.
+    assert frame["prompt"].count("Lighting:") == 1
+    assert "Lighting: a white lightning flash fills the room." in frame["prompt"]
+
+
+async def test_continuity_state_carries_to_later_shots_of_the_scene(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    shots = await _shots(client, pid)
+    first = shots[0]
+    later = next(s for s in shots[1:] if s["scene_id"] == first["scene_id"])
+    other_scene = next((s for s in shots if s["scene_id"] != first["scene_id"]), None)
+    patched = await client.patch(
+        f"/api/v1/projects/{pid}/shots/{first['id']}",
+        json={"continuity_state": "Library door: broken open"},
+    )
+    assert patched.status_code == 200, patched.text
+    async with maker() as session:
+        later_row = await session.get(ShotRecord, later["id"])
+        assert "State that must hold: Library door: broken open." in later_row.prompt_final
+        if other_scene is not None:
+            # Facts never cross into another scene.
+            other_row = await session.get(ShotRecord, other_scene["id"])
+            assert "broken open" not in other_row.prompt_final
+    frame = (await client.post(f"/api/v1/projects/{pid}/shots/{later['id']}/first-frame-image",
+                               json={"connection_id": cid})).json()
+    assert "State that must hold: Library door: broken open." in frame["prompt"]
+
+
+async def test_screen_direction_reaches_every_prompt_and_a_flip_is_linted(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    shots = await _shots(client, pid)
+    yuka = next(s for s in shots if "char_yuka_kobayashi" in s["subject_codes"])
+    assert yuka["screen_direction"].startswith("YUKA_KOBAYASHI: screen-left")
+    async with maker() as session:
+        row = await session.get(ShotRecord, yuka["id"])
+        expected = "Screen direction (hold it across cuts): YUKA_KOBAYASHI: screen-left"
+        assert expected in row.prompt_final and expected in row.motion_prompt
+        assert "never mirror or flip the picture" in row.motion_prompt
+        assert not any(i["code"] == "SCREEN_DIRECTION_FLIP" for i in row.lint_report_json)
+    frame = (await client.post(f"/api/v1/projects/{pid}/shots/{yuka['id']}/first-frame-image",
+                               json={"connection_id": cid})).json()
+    assert expected in frame["prompt"]
+    # The shot before puts Yuka on the other side; she does not walk there, so the cut flips her.
+    before = next(s for s in shots if s["scene_id"] == yuka["scene_id"]
+                  and s["sequence_index"] < yuka["sequence_index"])
+    patched = await client.patch(f"/api/v1/projects/{pid}/shots/{before['id']}",
+                                 json={"screen_direction": "YUKA_KOBAYASHI: screen-right, looks screen-left"})
+    assert patched.status_code == 200, patched.text
+    async with maker() as session:
+        lint = (await session.get(ShotRecord, yuka["id"])).lint_report_json
+    flips = [i for i in lint if i["code"] == "SCREEN_DIRECTION_FLIP"]
+    assert len(flips) == 1 and "screen-right → screen-left" in flips[0]["message"]
 
 
 async def test_chained_shot_takes_its_first_frame_from_the_previous_shot(env) -> None:
@@ -494,8 +685,19 @@ def test_prompts_carry_the_locked_look_outfit_and_style() -> None:
                            subject_codes=["hero"], outfit_overrides={"hero": "wet coat"}, location_code="",
                            prop_codes=[])
     prompt = shot_first_frame_prompt(shot, {"hero": char}, style)
-    assert "hero waits by the door" in prompt and "Framing: medium close-up, low." in prompt
+    assert "hero waits by the door" in prompt and "Framing: medium close-up: head and chest fill the frame, the background partly visible, low angle" in prompt
     assert "hero look; wearing wet coat." in prompt
+    # Image requests carry no negative field, so the style's negatives are written into the prompt.
+    assert prompt.endswith("Avoid: 3D CGI, text, captions, watermark.")
+
+
+def test_style_reference_is_first_noted_and_kept_within_the_cap() -> None:
+    assert with_style_reference("p", ["a"], None) == ("p", ["a"])
+    no_image = _entry("style_global", "style", [])
+    assert with_style_reference("p", ["a"], no_image) == ("p", ["a"])
+    style = _entry("style_global", "style", ["s"])
+    text, refs = with_style_reference("p", ["a", "s", "b", "c", "d"], style)
+    assert (text, refs) == (f"{STYLE_REFERENCE_NOTE}\np", ["s", "a", "b", "c"])
 
 
 # --- batch of first frames ---------------------------------------------------------------------
@@ -610,3 +812,314 @@ async def test_a_dropped_first_question_stays_visible_until_the_image_arrives(en
     assert ("running", True) in seen
     done = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{job_id}")).json()
     assert done["question"] is None and done["state"] == "succeeded"
+
+
+# --- first-frame QC ------------------------------------------------------------------------------
+
+
+class FakeChat:
+    """Vision chat stand-in: records the messages and answers with the scripted replies."""
+
+    def __init__(self, replies: list[str]) -> None:
+        self.replies = list(replies)
+        self.calls: list[list[dict[str, Any]]] = []
+
+    async def chat_completion(self, messages, model, *, timeout=None):  # noqa: ANN001
+        self.calls.append(messages)
+        return self.replies.pop(0)
+
+
+async def _shot_with_frame(client, maker, pid: str, cid: str) -> dict:
+    conan_ref = await _bible_reference(client, maker, pid, cid, "char_conan_edogawa")
+    assert conan_ref
+    shot = next(s for s in await _shots(client, pid) if s["subject_codes"] == ["char_conan_edogawa"]
+                or "char_conan_edogawa" in s["subject_codes"])
+    job = (await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image",
+                             json={"connection_id": cid})).json()
+    assert await _run(maker, job["id"], FakeImageProvider([DONE])) == "succeeded"
+    return next(s for s in await _shots(client, pid) if s["id"] == shot["id"])
+
+
+async def test_first_frame_qc_checks_the_frame_and_keeps_only_a_verified_pass(env) -> None:
+    from muse_orchestrator.application.frame_qc_service import FrameQcService
+
+    client, maker, pool = env
+    pid, cid = await _setup(client)
+    shot = await _shot_with_frame(client, maker, pid, cid)
+    codes = shot["subject_codes"]
+
+    response = await client.post(f"/api/v1/projects/{pid}/first-frame-qc",
+                                 json={"connection_id": cid, "shot_ids": [shot["id"], "sht_missing"]})
+    assert response.status_code == 202, response.text
+    body = response.json()
+    assert body["queued"] == [shot["id"]]
+    assert {"shot_id": "sht_missing", "reason": "not_found"} in body["skipped"]
+    assert pool.jobs[-1][0] == "frame_qc_batch_job" and pool.jobs[-1][1] == (pid, [shot["id"]])
+    queued = next(s for s in await _shots(client, pid) if s["id"] == shot["id"])
+    assert (queued["first_frame_qc"]["state"], queued["first_frame_qc"]["current"]) == ("queued", True)
+
+    # The model says pass but reports the first cast member missing: the verdict is review.
+    reply = json.dumps({"verdict": "pass", "framing_ok": True, "continuity_ok": True, "issues": [],
+                        "characters": [{"code": codes[0], "present": False, "matches_reference": False,
+                                        "screen_side": "absent"}]})
+    chat = FakeChat([reply])
+    async with maker() as session:
+        service = FrameQcService(StudioRepository(session), provider_factory=lambda _c: chat)
+        assert await service.run_batch(pid, [shot["id"]]) == {shot["id"]: "done"}
+    content = chat.calls[0][0]["content"]
+    assert content[0]["type"] == "text" and "Image 1 is the shot frame." in content[0]["text"]
+    # The frame first, then one reference per cast member that has one.
+    assert [part["type"] for part in content[1:]] == ["image_url", "image_url"]
+    assert all(part["image_url"]["url"].startswith("data:image/png;base64,") for part in content[1:])
+
+    checked = next(s for s in await _shots(client, pid) if s["id"] == shot["id"])["first_frame_qc"]
+    assert (checked["state"], checked["verdict"], checked["current"]) == ("done", "review", True)
+    assert f"{codes[0]} is missing from the frame." in checked["issues"]
+
+    # Already checked: skipped; a new first frame makes the check stale.
+    again = (await client.post(f"/api/v1/projects/{pid}/first-frame-qc", json={"connection_id": cid})).json()
+    assert {"shot_id": shot["id"], "reason": "already_checked"} in again["skipped"]
+    async with maker() as session:
+        record = await session.get(ShotRecord, shot["id"])
+        record.first_frame_asset_id = "ast_other"
+        await session.commit()
+    stale = next(s for s in await _shots(client, pid) if s["id"] == shot["id"])["first_frame_qc"]
+    assert stale["current"] is False
+
+
+async def test_first_frame_qc_asks_once_more_when_the_reply_has_no_json(env) -> None:
+    from muse_orchestrator.application.frame_qc_service import QC_JSON_ONLY_RETRY, FrameQcService
+
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    shot = await _shot_with_frame(client, maker, pid, cid)
+    await client.post(f"/api/v1/projects/{pid}/first-frame-qc", json={"connection_id": cid, "shot_ids": [shot["id"]]})
+    good = json.dumps({"verdict": "pass", "framing_ok": True, "continuity_ok": True, "issues": [],
+                       # The example's Hướng: Yuka screen-left, the others screen-right.
+                       "characters": [{"code": c, "present": True, "matches_reference": True,
+                                       "screen_side": "left" if "yuka" in c else "right"}
+                                      for c in shot["subject_codes"]],
+                       # Every checklist item holds (the checklist has at most 24 items).
+                       "checks": [{"n": n, "ok": True, "seen": "as described"} for n in range(1, 25)]})
+    chat = FakeChat(["Looks consistent to me.", good])
+    async with maker() as session:
+        service = FrameQcService(StudioRepository(session), provider_factory=lambda _c: chat)
+        assert await service.run_batch(pid, [shot["id"]]) == {shot["id"]: "done"}
+    retry = chat.calls[1]
+    assert [m["role"] for m in retry] == ["user", "assistant", "user"] and retry[2]["content"] == QC_JSON_ONLY_RETRY
+    checked = next(s for s in await _shots(client, pid) if s["id"] == shot["id"])["first_frame_qc"]
+    assert checked["verdict"] == "pass"
+
+
+def test_qc_verdict_rules() -> None:
+    from muse_orchestrator.services.frame_qc import parse_verdict
+
+    good = {"verdict": "pass", "framing_ok": True, "continuity_ok": True, "issues": [],
+            "characters": [{"code": "char_a", "present": True, "matches_reference": True, "screen_side": "left"}]}
+    assert parse_verdict("Sure! " + json.dumps(good), ["char_a"])["verdict"] == "pass"
+    assert parse_verdict(json.dumps({**good, "framing_ok": False}), ["char_a"])["verdict"] == "review"
+    # A cast member the model did not report counts as missing.
+    missing = parse_verdict(json.dumps(good), ["char_a", "char_b"])
+    assert missing["verdict"] == "review" and "char_b is missing from the frame." in missing["issues"]
+    with pytest.raises(ValueError):
+        parse_verdict("I cannot see the images.", ["char_a"])
+    # A mirrored character fails even when the model calls the frame fine.
+    flipped = parse_verdict(json.dumps({**good, "characters": [{**good["characters"][0], "facing": "left"}]}),
+                            ["char_a"], {"char_a": ("right", "left")})
+    assert flipped["verdict"] == "review" and flipped["direction_ok"] is False
+    assert flipped["issues"] == ["char_a stands screen-left; the screen direction says screen-right."]
+    turned = parse_verdict(json.dumps({**good, "characters": [{**good["characters"][0], "facing": "right"}]}),
+                           ["char_a"], {"char_a": ("left", "left")})
+    assert turned["issues"] == ["char_a faces right; the screen direction says left."]
+    assert parse_verdict(json.dumps(good), ["char_a"], {"char_a": ("left", "left")})["verdict"] == "pass"
+
+
+def test_qc_checklist_decides_the_framing_item_by_item() -> None:
+    from types import SimpleNamespace
+
+    from muse_orchestrator.services.frame_qc import parse_verdict, qc_checklist, qc_prompt
+
+    shot = SimpleNamespace(
+        composition="Daiki slumped over the desk slightly left of center, the statuette lying on the floor (by the desk, tipped over), fireplace screen-right",
+        action_start="Daiki slumped under the green lamp", shot_size="extreme_close_up", camera_angle="high",
+        subject_codes=[], outfit_overrides={}, emotion="",
+    )
+    location = SimpleNamespace(display_name="Library", immutable_traits="oak desk under the window; fireplace on the EAST wall")
+    checklist = qc_checklist(shot, "Library door: broken open", location)
+    assert [c["group"] for c in checklist] == ["framing"] * 3 + ["opening", "continuity", "set", "set"]
+    # Commas inside parentheses stay in their clause.
+    assert checklist[1]["item"] == "the statuette lying on the floor (by the desk, tipped over)"
+    prompt = qc_prompt(shot, [], "Library door: broken open", "", ("loc", location, None))
+    assert "2. [framing] the statuette lying on the floor (by the desk, tipped over)" in prompt
+    assert "Expected shot size: extreme_close_up; expected camera angle: high" in prompt
+
+    all_ok = {"characters": [], "shot_size_seen": "close_up", "camera_angle_seen": "high",
+              "checks": [{"n": n, "ok": True, "seen": "as described"} for n in range(1, len(checklist) + 1)]}
+    assert parse_verdict(json.dumps(all_ok), [], None, checklist, shot)["verdict"] == "pass"
+    # One failed item, or one missing answer, is enough for review; the item is named in the issues.
+    missing_prop = {**all_ok, "checks": [c if c["n"] != 2 else {"n": 2, "ok": False, "seen": "no statuette"}
+                                         for c in all_ok["checks"]]}
+    result = parse_verdict(json.dumps(missing_prop), [], None, checklist, shot)
+    assert result["verdict"] == "review" and result["framing_ok"] is False
+    assert "the statuette lying on the floor (by the desk, tipped over) — seen: no statuette." in result["issues"]
+    unanswered = parse_verdict(json.dumps({**all_ok, "checks": all_ok["checks"][:-1]}), [], None, checklist, shot)
+    assert unanswered["verdict"] == "review"
+    broken = {**all_ok, "checks": [c if c["n"] != 5 else {"n": 5, "ok": False, "seen": "door intact"}
+                                   for c in all_ok["checks"]]}
+    assert parse_verdict(json.dumps(broken), [], None, checklist, shot)["continuity_ok"] is False
+    # Shot size within one step passes; further away, or another camera angle, does not.
+    wide = parse_verdict(json.dumps({**all_ok, "shot_size_seen": "medium"}), [], None, checklist, shot)
+    assert wide["issues"] == ["Shot size: the script wants extreme_close_up, the frame is medium."]
+    level = parse_verdict(json.dumps({**all_ok, "camera_angle_seen": "eye level"}), [], None, checklist, shot)
+    assert level["issues"] == ["Camera angle: the script wants high, the frame is eye_level."]
+
+
+
+def test_qc_major_issues_fail_the_frame_and_minor_ones_are_kept_aside() -> None:
+    from types import SimpleNamespace
+
+    from muse_orchestrator.services.frame_qc import parse_verdict, qc_checklist
+
+    shot = SimpleNamespace(composition="teacup screen-left, pill bottle screen-right", action_start="",
+                           shot_size="close_up", camera_angle="high")
+    checklist = qc_checklist(shot)
+    ok = {"characters": [], "checks": [{"n": n, "ok": True, "seen": "yes"} for n in range(1, len(checklist) + 1)]}
+    minor = parse_verdict(json.dumps({**ok, "issues": [{"text": "watch hidden by the sleeve", "severity": "minor"}]}),
+                          [], None, checklist, shot)
+    assert minor["verdict"] == "pass" and minor["issues"] == [] and minor["minor_issues"] == ["watch hidden by the sleeve"]
+    major = parse_verdict(json.dumps({**ok, "issues": [{"text": "armchair is brown, the set's is green",
+                                                        "severity": "major"}]}), [], None, checklist, shot)
+    assert major["verdict"] == "review" and major["issues"] == ["armchair is brown, the set's is green"]
+
+
+async def test_a_scene_master_frame_sets_the_room_of_the_other_first_frames(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    shots = await _shots(client, pid)
+    scene = [s for s in shots if s["scene_id"] == shots[-1]["scene_id"]]
+    assert len(scene) >= 2
+    master, other = scene[0], scene[1]
+    job = (await client.post(f"/api/v1/projects/{pid}/shots/{master['id']}/first-frame-image",
+                             json={"connection_id": cid})).json()
+    assert await _run(maker, job["id"], FakeImageProvider([DONE])) == "succeeded"
+    patched = await client.patch(f"/api/v1/projects/{pid}/shots/{master['id']}", json={"is_scene_master": True})
+    assert patched.status_code == 200, patched.text
+    assert next(s for s in await _shots(client, pid) if s["id"] == master["id"])["is_scene_master"] is True
+    master_frame = next(s for s in await _shots(client, pid) if s["id"] == master["id"])["first_frame_asset_id"]
+
+    frame = (await client.post(f"/api/v1/projects/{pid}/shots/{other['id']}/first-frame-image",
+                               json={"connection_id": cid})).json()
+    refs = frame["reference_asset_ids"]
+    assert master_frame in refs
+    assert f"Image {refs.index(master_frame) + 1} is the master frame of this place" in frame["prompt"]
+    # The shot before it says how it ended; the new frame starts from there.
+    assert f"which ended with: {master['action_end'].rstrip('.')}" in frame["prompt"]
+    assert "do not copy any person from it" in frame["prompt"]
+    assert "Nobody else appears." in frame["prompt"] or "No people are in the frame." in frame["prompt"]
+
+    # One master per scene: marking another shot clears the first.
+    await client.patch(f"/api/v1/projects/{pid}/shots/{other['id']}", json={"is_scene_master": True})
+    flags = {s["id"]: s["is_scene_master"] for s in await _shots(client, pid)}
+    assert flags[other["id"]] is True and flags[master["id"]] is False
+
+
+def test_first_frame_prompts_spell_out_the_shot_size() -> None:
+    from types import SimpleNamespace
+
+    from muse_orchestrator.services.reference_prompts import shot_first_frame_prompt
+
+    shot = SimpleNamespace(first_frame_prompt="", action_start="Kenji clenches his fist", action="", shot_size="close_up",
+                           camera_angle="low", composition="", emotion="", outfit_overrides={}, subject_codes=[],
+                           location_code="", lighting="", prop_codes=[])
+    prompt = shot_first_frame_prompt(shot, {}, None)
+    assert "Framing: close-up: the face (or the object) fills most of the frame" in prompt
+    # No cast: nobody may be drawn (the master frame's people included).
+    assert "No people are in the frame." in prompt
+    assert "low angle: the camera looks up at the subject" in prompt
+
+
+def test_qc_compares_the_frame_with_the_scene_master_and_the_previous_shot() -> None:
+    from types import SimpleNamespace
+
+    from muse_orchestrator.services.frame_qc import parse_verdict, qc_checklist, qc_images, qc_location, qc_prompt
+
+    shot = SimpleNamespace(composition="Kenji screen-right by the fireplace", action_start="", shot_size="medium",
+                           camera_angle="eye_level", location_code="loc_library", subject_codes=[],
+                           outfit_overrides={}, emotion="")
+    library = SimpleNamespace(display_name="Library", immutable_traits="armchair in dark brown leather",
+                              reference_asset_ids=["ast_sheet"])
+    location = qc_location(shot, {"loc_library": library}, "ast_master")
+    # The master frame replaces the generic set sheet and comes first.
+    assert qc_images([], location, "ast_master") == [
+        ("the master frame of this place (the same room; camera, time of day and lighting may differ)", "ast_master")]
+    assert qc_images([], qc_location(shot, {"loc_library": library}))[0][1] == "ast_sheet"
+    checklist = qc_checklist(shot, "", library, "Kenji drops the teacup")
+    assert checklist[-2] == {"group": "previous", "item": "consistent with how the previous shot ended: Kenji drops the teacup"}
+    prompt = qc_prompt(shot, [], "", "", location, "Kenji drops the teacup", "ast_master")
+    assert "image 2 = the master frame of this place" in prompt
+    answers = [{"n": n, "ok": c["group"] != "previous", "seen": "teacup still in hand"} for n, c in enumerate(checklist, 1)]
+    result = parse_verdict(json.dumps({"characters": [], "checks": answers}), [], None, checklist, shot)
+    assert result["verdict"] == "review" and result["continuity_ok"] is False
+
+
+
+async def test_a_scene_without_a_master_uses_the_master_of_its_location() -> None:
+    from types import SimpleNamespace
+
+    from muse_orchestrator.services.continuity_state import scene_neighbours
+
+    def shot(sid, scene, seq, loc, master=False, frame=None, end=""):
+        return SimpleNamespace(id=sid, project_id="p", scene_id=scene, sequence_index=seq, location_code=loc,
+                               is_scene_master=master, first_frame_asset_id=frame, action_end=end)
+
+    shots = [
+        shot("a", "s1", 1, "library", master=True, frame="ast_lib_master"),
+        shot("b", "s2", 2, "hallway", master=True, frame="ast_hall_master"),
+        shot("c", "s3", 3, "library", end="Kogoro sits down"),
+        shot("d", "s3", 4, "library"),
+        shot("e", "s4", 5, "library", master=True, frame="ast_lib_s4"),
+        shot("f", "s4", 6, "library"),
+    ]
+    repo = SimpleNamespace(list_project_shots=lambda _pid: _async(shots))
+    assert await scene_neighbours(repo, shots[3]) == ("Kogoro sits down", "ast_lib_master")
+    # The scene's own master wins over another scene's; a master never references itself.
+    assert await scene_neighbours(repo, shots[5]) == ("", "ast_lib_s4")
+    assert await scene_neighbours(repo, shots[0]) == ("", "ast_lib_s4")
+
+
+async def _async(value):
+    return value
+
+
+async def test_each_qc_request_gets_its_own_worker_job() -> None:
+    from muse_orchestrator.services.arq_dispatch import enqueue_frame_qc_batch
+
+    class Redis:
+        def __init__(self) -> None:
+            self.ids: list[str] = []
+
+        async def enqueue_job(self, _name, *_args, _job_id):
+            # ARQ returns None for a job id it already holds.
+            if _job_id in self.ids:
+                return None
+            self.ids.append(_job_id)
+            return object()
+
+    redis = Redis()
+    # Checking the same shots twice queues two jobs; a reused id was dropped as a duplicate.
+    assert await enqueue_frame_qc_batch(redis, "proj", ["sht_a", "sht_b"]) is True
+    assert await enqueue_frame_qc_batch(redis, "proj", ["sht_a", "sht_b"]) is True
+    assert len(set(redis.ids)) == 2
+
+
+def test_a_lost_qc_check_can_be_queued_again() -> None:
+    from datetime import datetime, timedelta, timezone
+
+    from muse_orchestrator.application.frame_qc_service import qc_in_progress
+
+    now = datetime(2026, 10, 30, 14, 0, tzinfo=timezone.utc)
+    queued = {"state": "queued", "queued_at": (now - timedelta(minutes=5)).isoformat()}
+    assert qc_in_progress(queued, now) is True
+    # Queued an hour ago and never picked up: the worker job was lost, a new check may start.
+    assert qc_in_progress({**queued, "queued_at": (now - timedelta(hours=1)).isoformat()}, now) is False
+    assert qc_in_progress({"state": "done"}, now) is False

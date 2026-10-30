@@ -300,8 +300,10 @@ async def evaluate_generation_guard(
 # history_log entry (the same mechanism as the dispatch conditioning marker).
 
 
-def request_snapshot_entry(shot: Any, conditioning: ConditioningFrame) -> str:
+def request_snapshot_entry(shot: Any, conditioning: ConditioningFrame, *, prompt_mode: str = "full") -> str:
     payload = {
+        # "motion": the image-to-video prompt was sent (``ShotRecord.motion_prompt``).
+        "prompt_mode": prompt_mode,
         "duration_seconds": float(shot.duration_seconds),
         "aspect_ratio": str(shot.aspect_ratio),
         "conditioning_first_frame": conditioning.asset_id,

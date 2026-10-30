@@ -13,6 +13,7 @@ from muse_orchestrator.services.arq_dispatch import (
     enqueue_export_job,
     enqueue_generation_step,
     enqueue_normalization_job,
+    enqueue_frame_qc_batch,
     enqueue_reference_image_batch,
     enqueue_reference_image_job,
 )
@@ -180,5 +181,26 @@ async def schedule_reference_image_batch(request: Request, job_ids: list[str]) -
                 "code": "queue_dispatch_unavailable",
                 "job_ids": job_ids,
                 "message": "The image jobs are saved but could not be scheduled; they will show as stale. Start them again once the queue is reachable.",
+            },
+        ) from exc
+
+
+async def schedule_frame_qc_batch(request: Request, project_id: str, shot_ids: list[str]) -> None:
+    """Publish the queued first-frame checks as one sequential worker job."""
+    if not shot_ids:
+        return
+    redis = getattr(request.app.state, "arq_pool", None)
+    try:
+        if redis is None:
+            raise RuntimeError("ARQ pool not initialized")
+        await enqueue_frame_qc_batch(redis, project_id, shot_ids)
+    except Exception as exc:
+        logger.error("Could not schedule a first-frame QC batch of %d (error type %s)", len(shot_ids), type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "queue_dispatch_unavailable",
+                "shot_ids": shot_ids,
+                "message": "The checks are saved but could not be scheduled; start them again once the queue is reachable.",
             },
         ) from exc

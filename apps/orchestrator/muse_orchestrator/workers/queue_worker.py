@@ -15,6 +15,7 @@ from muse_orchestrator.application.reference_image_service import (
     POLL_TIMEOUT_SECONDS as REFERENCE_IMAGE_POLL_TIMEOUT_SECONDS,
     ReferenceImageService,
 )
+from muse_orchestrator.application.frame_qc_service import FrameQcService
 from muse_orchestrator.application.script_normalization_service import ScriptNormalizationService
 from muse_orchestrator.application.workflow_runner import WorkflowRunner
 from muse_orchestrator.core.config import SecretRedactor, settings
@@ -208,6 +209,17 @@ async def reference_image_batch_job(ctx: dict[str, Any], job_ids: list[str]) -> 
     """ARQ Worker Job: render a batch of QUEUED reference images one after another."""
     async with AsyncSessionLocal() as db:
         states = await ReferenceImageService(StudioRepository(db)).run_batch(job_ids)
+    return {"states": states}
+
+
+# Up to MAX_QC_BATCH chat turns of about 30 s, plus waits while the gateway account is busy.
+FRAME_QC_BATCH_TIMEOUT_SECONDS = 4 * 3600
+
+
+async def frame_qc_batch_job(ctx: dict[str, Any], project_id: str, shot_ids: list[str]) -> dict[str, Any]:
+    """ARQ Worker Job: check queued shot first frames against the Story Bible, one after another."""
+    async with AsyncSessionLocal() as db:
+        states = await FrameQcService(StudioRepository(db)).run_batch(project_id, shot_ids)
     return {"states": states}
 
 
@@ -546,6 +558,7 @@ class WorkerSettings:
         func(normalize_script_job, timeout=NORMALIZE_SCRIPT_JOB_TIMEOUT_SECONDS, max_tries=1),
         func(reference_image_job, timeout=REFERENCE_IMAGE_JOB_TIMEOUT_SECONDS, max_tries=1),
         func(reference_image_batch_job, timeout=REFERENCE_IMAGE_BATCH_TIMEOUT_SECONDS, max_tries=1),
+        func(frame_qc_batch_job, timeout=FRAME_QC_BATCH_TIMEOUT_SECONDS, max_tries=1),
         # keep_result=0 releases the job id so recovery can re-enqueue the same poll count.
         func(advance_workflow_run, timeout=GENERATION_STEP_JOB_TIMEOUT_SECONDS, keep_result=0),
         recover_pending_generation_tasks_job,

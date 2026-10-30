@@ -20,16 +20,21 @@ from muse_orchestrator.core.config import SecretRedactor, settings
 from muse_orchestrator.core.security import vault
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models.domain import Asset, ReferenceImageJob, ShotRecord, StoryBibleEntry
-from muse_orchestrator.providers.base import ErrorCategory, ImageGenerationRequest, ProviderFailure
+from muse_orchestrator.providers.base import ErrorCategory, ImageGenerationRequest, ProviderFailure, StoredMedia
 from muse_orchestrator.providers.muse2api_adapter import CANCELLED_ERROR_CODE, Muse2ApiAdapter
 from muse_orchestrator.services.asset_storage import AssetStorageError, media_rel_path
 from muse_orchestrator.services.generation_queue import GenerationQueueService, verify_downloaded_artifact
+from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
+from muse_orchestrator.services.screen_direction import for_cast
+from muse_orchestrator.services.image_framing import crop_to_aspect
 from muse_orchestrator.services.reference_prompts import (
     MAX_REFERENCE_IMAGES,
     REFERENCE_ENTRY_TYPES,
     bible_reference_prompt,
     shot_first_frame_prompt,
+    master_frame_note,
     shot_reference_asset_ids,
+    with_style_reference,
 )
 
 logger = logging.getLogger(__name__)
@@ -164,9 +169,12 @@ class ReferenceImageService:
                 category="too_many_reference_images",
                 retryable=False,
             )
-        refs = list(dict.fromkeys(a for a in (reference_asset_ids or []) if a))
+        style = await self._style(project_id)
+        text = (prompt or "").strip() or bible_reference_prompt(entry, style)
+        text, refs = with_style_reference(
+            text, list(dict.fromkeys(a for a in (reference_asset_ids or []) if a)), style
+        )
         await self._validate_references(project_id, refs)
-        text = (prompt or "").strip() or bible_reference_prompt(entry, await self._style(project_id))
         return await self._stage(project, connection, model_id, TARGET_BIBLE_ENTRY, entry.id, text, refs)
 
     async def create_shot_first_frame_job(
@@ -257,9 +265,18 @@ class ReferenceImageService:
         entries: dict[str, StoryBibleEntry], style: StoryBibleEntry | None, prompt: str | None,
         *, commit: bool = True, batch_id: str | None = None,
     ) -> ReferenceImageJob:
-        refs = shot_reference_asset_ids(shot, entries)
+        continuity_state, direction = await scene_carried(self.repository, shot)
+        previous_end, master_frame = await scene_neighbours(self.repository, shot)
+        characters = [(c, e.display_name) for c, e in entries.items() if e.entry_type == "character"]
+        cast = [(c, n) for c, n in characters if c in (shot.subject_codes or [])]
+        text = (prompt or "").strip() or shot_first_frame_prompt(
+            shot, entries, style, continuity_state, for_cast(direction, cast, characters), previous_end
+        )
+        text, refs = with_style_reference(text, shot_reference_asset_ids(shot, entries, master_frame), style)
+        note = master_frame_note(refs, master_frame)
+        if note:
+            text = f"{text}\n{note}"
         await self._validate_references(project.id, refs)
-        text = (prompt or "").strip() or shot_first_frame_prompt(shot, entries, style)
         return await self._stage(
             project, connection, model_id, TARGET_SHOT_FIRST_FRAME, shot.id, text, refs,
             commit=commit, batch_id=batch_id,
@@ -569,6 +586,8 @@ class ReferenceImageService:
         try:
             stored = await provider.download_result(result_ref, dest_dir)
             await verify_downloaded_artifact(stored.local_path, "image", connection.provider_type, stored.mime_type)
+            if job.target_kind == TARGET_SHOT_FIRST_FRAME:
+                stored = await self._crop_to_aspect(stored, job.aspect_ratio)
             rel_path = media_rel_path(stored.local_path, settings.media_root)
         except (ProviderFailure, AssetStorageError):
             if stored is not None:
@@ -594,6 +613,19 @@ class ReferenceImageService:
         )
         self.repository.session.add(asset)
         return asset
+
+    @staticmethod
+    async def _crop_to_aspect(stored: StoredMedia, aspect_ratio: str) -> StoredMedia:
+        """A first frame in the project's aspect ratio; the video model follows the frame's shape."""
+        try:
+            cropped = await asyncio.to_thread(crop_to_aspect, stored.local_path, aspect_ratio)
+        except (OSError, ValueError) as exc:
+            raise AssetStorageError(f"The first frame could not be cropped to {aspect_ratio}.") from exc
+        if cropped is None:
+            return stored
+        _unlink_quietly(stored.local_path)
+        logger.info("First frame cropped to %s (%dx%d).", aspect_ratio, cropped.width, cropped.height)
+        return StoredMedia(cropped.local_path, cropped.mime_type, cropped.size_bytes, cropped.sha256)
 
     async def _attach(self, job: ReferenceImageJob, asset: Asset) -> None:
         session = self.repository.session

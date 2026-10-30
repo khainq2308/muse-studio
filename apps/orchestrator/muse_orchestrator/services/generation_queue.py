@@ -37,6 +37,7 @@ from muse_orchestrator.providers.base import (
     CancellableProvider, CancelOutcome,
 )
 from muse_orchestrator.services.arq_dispatch import generation_step_token
+from muse_orchestrator.services.prompt_compiler import MOTION_PROMPT_VERSION
 from muse_orchestrator.services.reference_prompts import shot_reference_asset_ids
 from muse_orchestrator.services.asset_storage import (
     AssetStorageError,
@@ -1053,7 +1054,12 @@ class GenerationQueueService:
             # C1: first_frame_asset_id records the resolved conditioning input.
             shot.first_frame_asset_id = conditioning.asset_id
 
+        # A first frame gets the motion-only prompt; its version is part of the request identity so a
+        # take rendered with the full prompt is not handed back for the new one.
+        use_motion_prompt = bool(conditioning.asset_id and shot.motion_prompt)
         frame_chain_seed = conditioning.asset_id or "no_first_frame"
+        if use_motion_prompt:
+            frame_chain_seed = f"{frame_chain_seed}:motion{MOTION_PROMPT_VERSION}"
         # The connection is part of the request identity: the same prompt on another
         # provider is a different generation, not a cached result.
         computed_idem = idempotency_key or hashlib.sha256(
@@ -1111,12 +1117,12 @@ class GenerationQueueService:
             idempotency_key=computed_idem,
             priority=priority,
             state=QueueTaskState.QUEUED,
-            prompt_snapshot=shot.prompt_final or shot.action,
+            prompt_snapshot=shot.motion_prompt if use_motion_prompt else (shot.prompt_final or shot.action),
             negative_prompt_snapshot=shot.negative_prompt,
             prompt_hash=shot.prompt_hash,
             history_log=[
                 f"Task enqueued for shot {shot.id} ({task_type}, first_frame={conditioning.asset_id}).",
-                request_snapshot_entry(shot, conditioning),
+                request_snapshot_entry(shot, conditioning, prompt_mode="motion" if use_motion_prompt else "full"),
             ],
         )
         try:
@@ -1939,6 +1945,13 @@ class GenerationQueueService:
             await verify_downloaded_artifact(
                 stored.local_path, task.task_type, conn.provider_type, stored.mime_type
             )
+            duplicate_of = await GenerationQueueService._take_with_same_file(db, shot.id, stored.sha256)
+            if duplicate_of is not None:
+                raise ProviderFailure(
+                    ErrorCategory.DUPLICATE_RESULT,
+                    f"The provider returned the same file as take {duplicate_of}; no new video was generated.",
+                    retryable=False,
+                )
         except ProviderFailure as exc:
             _unlink_quietly(stored.local_path if stored is not None else None)
             return await GenerationQueueService._handle_poll_failure(db, task, shot, conn, exc, raw_secret, "download", lease_token)
@@ -1957,6 +1970,18 @@ class GenerationQueueService:
         return await GenerationQueueService._finalize_media(
             db, task, shot, conn, stored, dest_dir, raw_secret, lease_token
         )
+
+    @staticmethod
+    async def _take_with_same_file(db: AsyncSession, shot_id: str, sha256: str) -> int | None:
+        """Number of an existing take of ``shot_id`` whose file has this content hash."""
+        return (
+            await db.execute(
+                select(ShotTakeRecord.take_number)
+                .join(Asset, Asset.id == ShotTakeRecord.asset_id)
+                .where(ShotTakeRecord.shot_id == shot_id, Asset.sha256 == sha256)
+                .limit(1)
+            )
+        ).scalar_one_or_none()
 
     @staticmethod
     async def _mark_awaiting_input(

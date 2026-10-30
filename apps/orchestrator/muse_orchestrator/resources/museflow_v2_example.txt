@@ -67,6 +67,7 @@ CẢNH 1 (0:00–0:10): Tiếng động lúc chín giờ
     Góc máy: low
     Chuyển động máy: pan right, slow
     Bố cục: staircase frame left with Yuka at the top; Mori, Ran and Conan frame right with their backs to camera
+    Hướng: YUKA_KOBAYASHI: screen-left, looks screen-right down at the others; KOGORO_MORI: screen-right, away; RAN_MORI: screen-right, away; CONAN_EDOGAWA: screen-right, away
     Khung đầu: Yuka appears at the top of the stairs, pale, holding the teacup
     Khung cuối: the teacup lies shattered at her feet; Mori, Ran and Conan look up at her
     Hành động: 0–2s muffled crash from upstairs; 2–4s Yuka screams and runs down two steps; 4–6s she drops the teacup and the others turn

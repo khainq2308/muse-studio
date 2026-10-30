@@ -135,6 +135,7 @@ describe("Script Studio hooks", () => {
       source_format: "museflow" as const,
       auto_apply_proposal: true,
       replace_existing: false,
+      keep_story_bible: false,
     };
 
     act(() => result.current.mutate(request));
@@ -185,6 +186,7 @@ describe("Script Studio hooks", () => {
       source_format: "museflow" as const,
       auto_apply_proposal: false,
       replace_existing: false,
+      keep_story_bible: false,
     };
 
     act(() => result.current.mutate(request));

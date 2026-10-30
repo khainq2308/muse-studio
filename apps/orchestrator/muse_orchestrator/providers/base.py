@@ -24,6 +24,9 @@ class ErrorCategory(str, enum.Enum):
     # The provider reports the task as cancelled (by a client, an operator or a gateway
     # restart). Terminal and not retryable; never reported as a generation failure.
     UPSTREAM_CANCELLED = "upstream_cancelled"
+    # The provider handed back a file that is already a take of the same shot (muse.ai re-delivered
+    # an earlier clip, 2026-10-29). No take is created; retrying would spend another generation.
+    DUPLICATE_RESULT = "duplicate_result"
 
 
 @dataclass

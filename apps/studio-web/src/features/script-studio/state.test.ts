@@ -3,6 +3,8 @@ import {
   bibleEntryFormDefaults,
   buildBibleEntryCreateRequest,
   buildScriptImportRequest,
+  composeCharacterTraits,
+  emptyCharacterDna,
   filterStoryBibleEntries,
   mapBibleEntryError,
   mapScriptImportError,
@@ -14,6 +16,7 @@ import {
   scriptSourceFormatLabel,
   shotExportErrorMessage,
   sortStoryBibleEntries,
+  splitCharacterTraits,
   summarizeMutableAttributes,
   type StoryBibleEntry,
 } from "@/features/script-studio/state";
@@ -223,12 +226,15 @@ describe("Script Studio state helpers", () => {
         source_format: "museflow",
         auto_apply_proposal: false,
         replace_existing: true,
+        keep_story_bible: true,
       }),
     ).toEqual({
       raw_content: "SCENE 1: Office\nSHOT 1: Desk",
       source_format: "museflow",
       auto_apply_proposal: false,
       replace_existing: false,
+      // A draft keeps it: it decides which codes the script may use without defining them.
+      keep_story_bible: true,
     });
   });
 
@@ -328,5 +334,76 @@ describe("Script Studio state helpers", () => {
     ).toBe(
       "Không thể xuất danh sách shot (CSV): token quản trị bị từ chối. Hãy cập nhật token và thử lại.",
     );
+  });
+});
+
+describe("character DNA", () => {
+  const dna = {
+    ...emptyCharacterDna(),
+    face: "round child face",
+    eyes: "large blue eyes",
+    signature_detail: "large round black-rimmed glasses",
+  };
+  // What the script parser stores for "Ngoại hình" + three DNA fields + "Diễn xuất".
+  const compiled =
+    "small boy; face: round child face; eyes: large blue eyes; " +
+    "signature detail: large round black-rimmed glasses; acting: calm, observant";
+
+  it("compiles like the script parser: description, DNA in fixed order, then acting", () => {
+    expect(composeCharacterTraits("small boy; acting: calm, observant", dna)).toBe(compiled);
+    expect(composeCharacterTraits("acting: calm", dna)).toBe(
+      "face: round child face; eyes: large blue eyes; " +
+        "signature detail: large round black-rimmed glasses; acting: calm",
+    );
+    expect(composeCharacterTraits("", emptyCharacterDna())).toBe("");
+  });
+
+  it("splits the DNA out of the stored traits and round-trips", () => {
+    const base = splitCharacterTraits(compiled, dna);
+    expect(base).toBe("small boy; acting: calm, observant");
+    expect(composeCharacterTraits(base, dna)).toBe(compiled);
+  });
+
+  it("edits the DNA in its own fields and saves it back into traits and attributes", () => {
+    const entry = makeEntry({
+      immutable_traits: compiled,
+      mutable_attributes: {
+        current_outfit: "blue blazer",
+        dna: {
+          face: "round child face",
+          eyes: "large blue eyes",
+          signature_detail: "large round black-rimmed glasses",
+        },
+      },
+    });
+    const values = bibleEntryFormDefaults(entry);
+    expect(values.immutable_traits).toBe("small boy; acting: calm, observant");
+    expect(values.dna.eyes).toBe("large blue eyes");
+    expect(values.dna.hair).toBe("");
+
+    const request = buildBibleEntryCreateRequest(
+      { ...values, dna: { ...values.dna, hair: "dark brown spiky hair", eyes: "" } },
+      entry,
+    );
+    expect(request.immutable_traits).toBe(
+      "small boy; face: round child face; hair: dark brown spiky hair; " +
+        "signature detail: large round black-rimmed glasses; acting: calm, observant",
+    );
+    expect(request.mutable_attributes?.dna).toEqual({
+      face: "round child face",
+      hair: "dark brown spiky hair",
+      signature_detail: "large round black-rimmed glasses",
+    });
+
+    const cleared = buildBibleEntryCreateRequest({ ...values, dna: emptyCharacterDna() }, entry);
+    expect(cleared.mutable_attributes).not.toHaveProperty("dna");
+    expect(cleared.immutable_traits).toBe("small boy; acting: calm, observant");
+  });
+
+  it("keeps the DNA out of the attribute summary instead of dumping it as JSON", () => {
+    const entry = makeEntry({
+      mutable_attributes: { current_outfit: "blue blazer", dna: { face: "round" } },
+    });
+    expect(summarizeMutableAttributes(entry).map((item) => item.value)).toEqual(["blue blazer"]);
   });
 });

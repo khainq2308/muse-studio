@@ -34,6 +34,29 @@ describe("groupShotsByScene", () => {
 });
 
 describe("buildShotUpdate", () => {
+  it("sends the continuity state only when it changes", () => {
+    const shot = makeShot({ continuity_state: "Library door: broken open" });
+    expect(buildShotUpdate(shot, shotEditDefaults(shot))).toEqual({});
+    expect(
+      buildShotUpdate(shot, { ...shotEditDefaults(shot), continuity_state: " Library door: - " }),
+    ).toEqual({ continuity_state: "Library door: -" });
+  });
+
+  it("sends the shot's emotion and lighting only when they change, trimmed", () => {
+    const shot = makeShot({ emotion: "calm", lighting: "" });
+    const values = {
+      ...shotEditDefaults(shot),
+      emotion: "  calm  ",
+      lighting: " a white lightning flash fills the room ",
+    };
+    expect(buildShotUpdate(shot, values)).toEqual({
+      lighting: "a white lightning flash fills the room",
+    });
+    expect(buildShotUpdate(shot, { ...shotEditDefaults(shot), emotion: "" })).toEqual({
+      emotion: "",
+    });
+  });
+
   it("returns an empty patch when nothing changed", () => {
     const shot = makeShot();
     expect(buildShotUpdate(shot, shotEditDefaults(shot))).toEqual({});

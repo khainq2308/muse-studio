@@ -289,7 +289,7 @@ describe("ScriptStudioPage", () => {
     await user.type(within(editor).getByLabelText("Mã định danh (code_name)"), "char_hero");
     await user.type(within(editor).getByLabelText("Tên hiển thị"), "Hero Kai");
     await user.type(
-      within(editor).getByLabelText("Đặc điểm nhận dạng cố định"),
+      within(editor).getByLabelText("Mô tả bổ sung & diễn xuất"),
       "short spiky black hair and amber eyes",
     );
     await user.type(within(editor).getByLabelText("Trang phục hiện tại"), "navy jacket");
@@ -408,6 +408,16 @@ describe("ScriptStudioPage", () => {
         name: /Tự động áp dụng các mục Story Bible và shot được đề xuất/,
       }),
     );
+    // A Story Bible without shots looks like a new episode: keeping the Bible is the default and
+    // nothing is overwritten. Replacing the whole pipeline is an explicit choice.
+    const keepBible = within(importPanel).getByRole("checkbox", {
+      name: /Tập mới của series: giữ Story Bible/,
+    });
+    expect(keepBible).toBeChecked();
+    expect(
+      within(importPanel).queryByTestId("existing-pipeline-overwrite-warning"),
+    ).not.toBeInTheDocument();
+    await user.click(keepBible);
     expect(
       within(importPanel).getByTestId("existing-pipeline-overwrite-warning"),
     ).toBeInTheDocument();
@@ -436,6 +446,7 @@ describe("ScriptStudioPage", () => {
     expect(postBodies).toHaveLength(2);
     expect(postBodies[0]?.replace_existing).toBe(false);
     expect(postBodies[1]?.replace_existing).toBe(true);
+    expect(postBodies.map((body) => body.keep_story_bible)).toEqual([false, false]);
     expect(
       within(importPanel).getByRole("checkbox", {
         name: /Xác nhận thay thế các shot hiện tại và take đã sinh/,
@@ -555,7 +566,7 @@ describe("ScriptStudioPage", () => {
         req.pathname === "/api/v1/projects/project-1/script-revisions/scr_draft01/apply",
     );
     expect(applyCalls).toHaveLength(1);
-    expect(applyCalls[0]?.body).toEqual({ replace_existing: false });
+    expect(applyCalls[0]?.body).toEqual({ replace_existing: false, keep_story_bible: false });
   });
 
   it("exports the shot list as JSON and surfaces export failures", async () => {
@@ -1169,7 +1180,7 @@ describe("ScriptStudioPage views", () => {
       await screen.findByRole("button", { name: "Chỉnh sửa Detective Linh (char_linh)" }),
     );
     const editor = await screen.findByTestId("story-bible-editor-char_linh");
-    const traits = within(editor).getByLabelText("Đặc điểm nhận dạng cố định");
+    const traits = within(editor).getByLabelText("Mô tả bổ sung & diễn xuất");
     await user.clear(traits);
     await user.type(traits, "unsaved trait edit");
 
@@ -1180,7 +1191,7 @@ describe("ScriptStudioPage views", () => {
     await user.click(screen.getByRole("button", { name: "Quay lại kịch bản" }));
     expect(
       within(screen.getByTestId("story-bible-editor-char_linh")).getByLabelText(
-        "Đặc điểm nhận dạng cố định",
+        "Mô tả bổ sung & diễn xuất",
       ),
     ).toHaveValue("unsaved trait edit");
   });
@@ -1405,5 +1416,84 @@ describe("ScriptStudioPage views", () => {
     // Clearing manualAssetId returns dirty state to false
     await user.clear(assetIdInput);
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe("Character DNA in the Story Bible", () => {
+  const conan: StoryBibleEntry = {
+    id: "bib_conan",
+    entry_type: "character",
+    code_name: "char_conan",
+    display_name: "Conan Edogawa",
+    immutable_traits: "face: round child face; eyes: large blue eyes; acting: calm, observant",
+    mutable_attributes: {
+      current_outfit: "blue blazer, red bow tie",
+      dna: { face: "round child face", eyes: "large blue eyes" },
+    },
+    reference_asset_ids: [],
+    requires_reference_lock: false,
+  };
+
+  it("shows the DNA on the card, edits it field by field and saves the compiled identity", async () => {
+    const user = userEvent.setup();
+    const requests = stubApi(({ method, pathname }) => {
+      if (method === "GET" && pathname === "/api/v1/projects/project-1/story-bible") {
+        return { status: 200, body: [conan] };
+      }
+      if (method === "POST" && pathname === "/api/v1/projects/project-1/story-bible") {
+        return {
+          status: 201,
+          body: { id: "bib_conan", code_name: "char_conan", status: "recompiled_downstream_shots" },
+        };
+      }
+      return undefined;
+    });
+    mount("script");
+
+    const card = await screen.findByTestId("story-bible-entry-char_conan");
+    expect(within(card).getByTestId("story-bible-dna-char_conan")).toHaveTextContent("DNA 2/7");
+    // The card shows the free description, not the compiled "face: …; eyes: …" text.
+    expect(card).toHaveTextContent("acting: calm, observant");
+    expect(card).not.toHaveTextContent("face: round child face");
+
+    await user.click(
+      within(card).getByRole("button", { name: "Chỉnh sửa Conan Edogawa (char_conan)" }),
+    );
+    const editor = screen.getByTestId("story-bible-editor-char_conan");
+    const panel = within(editor).getByTestId("character-dna-panel");
+    expect(within(panel).getByTestId("character-dna-completeness")).toHaveTextContent("2/7");
+    expect(within(panel).getByLabelText("Mắt")).toHaveValue("large blue eyes");
+    expect(within(editor).getByLabelText("Mô tả bổ sung & diễn xuất")).toHaveValue(
+      "acting: calm, observant",
+    );
+
+    await user.type(
+      within(panel).getByLabelText("Phụ kiện nhận diện"),
+      "large round black-rimmed glasses",
+    );
+    expect(within(panel).getByTestId("character-dna-completeness")).toHaveTextContent("3/7");
+    expect(within(panel).getByTestId("character-dna-preview")).toHaveTextContent(
+      "face: round child face; eyes: large blue eyes; " +
+        "signature detail: large round black-rimmed glasses; acting: calm, observant",
+    );
+
+    await user.click(within(editor).getByRole("button", { name: "Lưu mục" }));
+    await within(editor).findByTestId("story-bible-upsert-result");
+    const upsert = requests.find(
+      (req) => req.method === "POST" && req.pathname === "/api/v1/projects/project-1/story-bible",
+    );
+    expect(upsert?.body).toMatchObject({
+      immutable_traits:
+        "face: round child face; eyes: large blue eyes; " +
+        "signature detail: large round black-rimmed glasses; acting: calm, observant",
+      mutable_attributes: {
+        current_outfit: "blue blazer, red bow tie",
+        dna: {
+          face: "round child face",
+          eyes: "large blue eyes",
+          signature_detail: "large round black-rimmed glasses",
+        },
+      },
+    });
   });
 });

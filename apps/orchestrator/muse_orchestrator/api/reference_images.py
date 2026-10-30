@@ -6,8 +6,13 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from muse_orchestrator.api.arq_dispatch import schedule_reference_image_batch, schedule_reference_image_job
-from muse_orchestrator.api.dependencies import get_reference_image_service
+from muse_orchestrator.api.arq_dispatch import (
+    schedule_frame_qc_batch,
+    schedule_reference_image_batch,
+    schedule_reference_image_job,
+)
+from muse_orchestrator.api.dependencies import get_frame_qc_service, get_reference_image_service
+from muse_orchestrator.application.frame_qc_service import FrameQcService
 from muse_orchestrator.application.reference_image_service import (
     MAX_PROMPT_CHARS,
     ReferenceImageService,
@@ -268,3 +273,55 @@ async def list_reference_image_jobs(
         for kind in {job.target_kind for job in jobs}:
             stale |= stale_job_ids(job for job in jobs if job.target_kind == kind)
     return ReferenceImageJobListOut(items=[_serialize(job, stale) for job in jobs])
+
+
+class FirstFrameQcIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    connection_id: str = Field(..., min_length=1, max_length=64)
+    # Vision-capable chat model of the connection; the gateway's chat model by default.
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
+    # Default: every shot of the project that has a first frame.
+    shot_ids: list[str] | None = Field(default=None, max_length=1000)
+    # Skip shots whose current first frame was already checked.
+    only_unchecked: bool = True
+
+
+class QcSkippedShotOut(BaseModel):
+    shot_id: str
+    reason: Literal["no_first_frame", "check_in_progress", "already_checked", "not_found"]
+
+
+class FirstFrameQcOut(BaseModel):
+    queued: list[str]
+    skipped: list[QcSkippedShotOut]
+
+
+@router.post(
+    "/first-frame-qc",
+    response_model=FirstFrameQcOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def check_first_frames(
+    project_id: str,
+    payload: FirstFrameQcIn,
+    request: Request,
+    service: FrameQcService = Depends(get_frame_qc_service),
+    actor: str = Depends(verify_single_admin),
+) -> FirstFrameQcOut:
+    """Check shot first frames against the Story Bible with the vision chat model, one at a time.
+
+    Each shot's ``first_frame_qc`` becomes queued, then done (verdict pass/review, per-character
+    result, issues) or failed. Shots without a first frame, with a check in progress, or already
+    checked (``only_unchecked``) are skipped and listed. At most 100 per request; each
+    check is one chat turn on the provider and spends no image or video generation.
+    """
+    queued, skipped = await service.stage(
+        project_id,
+        connection_id=payload.connection_id,
+        model_id=payload.model_id,
+        shot_ids=payload.shot_ids,
+        only_unchecked=payload.only_unchecked,
+    )
+    await schedule_frame_qc_batch(request, project_id, queued)
+    return FirstFrameQcOut(queued=queued, skipped=[QcSkippedShotOut(**item) for item in skipped])

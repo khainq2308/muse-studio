@@ -7,23 +7,55 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from muse_orchestrator.services.prompt_compiler import INTERIOR_WEATHER_RULE, location_is_interior
+from muse_orchestrator.services.prompt_compiler import (
+    INTERIOR_WEATHER_RULE,
+    location_is_interior,
+    screen_direction_sentence,
+)
 
 # muse2api accepts at most four reference images per image request.
 MAX_REFERENCE_IMAGES = 4
 REFERENCE_ENTRY_TYPES = frozenset({"character", "location", "prop"})
+# Sent first whenever the style entry has an image: words alone cannot pin a studio's drawing style.
+STYLE_REFERENCE_NOTE = (
+    "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and "
+    "level of detail exactly, but do not copy its characters, poses, composition or setting."
+)
 
+# Each size says what fills the frame: a bare "close-up" came back as a medium-wide shot in 17 of
+# 54 Conan v3 first frames (2026-10-30 QC dry run).
 _SHOT_SIZE_WORDS = {
-    "extreme_wide": "extreme wide shot",
-    "wide": "wide shot",
-    "medium_wide": "medium-wide shot",
-    "medium": "medium shot",
-    "medium_close_up": "medium close-up",
-    "close_up": "close-up",
-    "extreme_close_up": "extreme close-up",
+    "extreme_wide": "extreme wide shot: the whole place seen from far away, any figures very small",
+    "wide": "wide shot: the whole room or place, every character full-body and small in the frame",
+    "medium_wide": "medium-wide shot: characters from the knees up, the room around them visible",
+    "medium": "medium shot: characters from the waist up",
+    "medium_close_up": "medium close-up: head and chest fill the frame, the background partly visible",
+    "close_up": "close-up: the face (or the object) fills most of the frame, very little background",
+    "extreme_close_up": "extreme close-up: one detail (the eyes, a hand, a small object) fills the whole frame",
     "over_the_shoulder": "over-the-shoulder shot",
-    "two_shot": "two-shot",
+    "two_shot": "two-shot: two characters together in the frame",
 }
+_ANGLE_WORDS = {
+    "eye_level": "eye-level camera",
+    "low": "low angle: the camera looks up at the subject",
+    "high": "high angle: the camera looks down at the subject",
+    "overhead": "overhead: the camera looks straight down",
+    "dutch": "dutch angle: the frame is tilted",
+    "pov": "point of view of a character",
+}
+MASTER_FRAME_NOTE = (
+    "Image {n} is the master frame of this place: the same room. Keep its furniture, the colours of its "
+    "objects, its windows, doors and their positions exactly; the camera position, framing, time of day, "
+    "weather and lighting follow this shot's description. It shows the place only: do not copy any person "
+    "from it."
+)
+
+
+def master_frame_note(references: Sequence[str], master_frame: str | None) -> str:
+    """Name the master frame's position among the attached images ('' when it is not attached)."""
+    if not master_frame or master_frame not in references:
+        return ""
+    return MASTER_FRAME_NOTE.format(n=list(references).index(master_frame) + 1)
 
 
 def _clean(value: Any) -> str:
@@ -38,6 +70,24 @@ def _style_line(style: Any | None) -> str:
     if attrs.get("color_palette"):
         parts.append("palette: " + _clean(attrs["color_palette"]))
     return "; ".join(p for p in parts if p)
+
+
+def style_reference_id(style: Any | None) -> str | None:
+    """The style entry's first image, which every generated still is drawn to match."""
+    refs = (getattr(style, "reference_asset_ids", None) or []) if style is not None else []
+    return next((r for r in refs if r), None)
+
+
+def with_style_reference(prompt: str, references: Sequence[str], style: Any | None) -> tuple[str, list[str]]:
+    """Put the style image first (keeping the four-image cap) and say what it is for.
+
+    The note is added to every prompt, built or operator-written, because the image is attached either way.
+    """
+    style_ref = style_reference_id(style)
+    if style_ref is None:
+        return prompt, list(references)
+    refs = [style_ref, *(r for r in references if r != style_ref)][:MAX_REFERENCE_IMAGES]
+    return f"{STYLE_REFERENCE_NOTE}\n{prompt}", refs
 
 
 def _negative_line(style: Any | None) -> str:
@@ -89,7 +139,10 @@ def _entry_for(code: str, entries: Mapping[str, Any]) -> Any | None:
     return entries.get(code)
 
 
-def shot_first_frame_prompt(shot: Any, entries: Mapping[str, Any], style: Any | None) -> str:
+def shot_first_frame_prompt(
+    shot: Any, entries: Mapping[str, Any], style: Any | None, continuity_state: str = "",
+    screen_direction: str = "", previous_end: str = "",
+) -> str:
     """The still that opens ``shot``: its explicit first-frame prompt, or one built from its fields.
 
     The built prompt names every cast member with their locked look and the shot's outfit, so
@@ -100,7 +153,7 @@ def shot_first_frame_prompt(shot: Any, entries: Mapping[str, Any], style: Any | 
     framing = ", ".join(
         p for p in (
             _SHOT_SIZE_WORDS.get(shot.shot_size or "", _clean(shot.shot_size).replace("_", " ")),
-            _clean(shot.camera_angle).replace("_", " "),
+            _ANGLE_WORDS.get(shot.camera_angle or "", _clean(shot.camera_angle).replace("_", " ")),
         ) if p
     )
     if explicit:
@@ -110,8 +163,22 @@ def shot_first_frame_prompt(shot: Any, entries: Mapping[str, Any], style: Any | 
         lines.append(f"Opening frame of a film shot, a single still image: {start}.")
     if framing:
         lines.append(f"Framing: {framing}.")
+    # Shots were drawn one by one with nothing of the shot before them: say where it left off.
+    if _clean(previous_end):
+        lines.append(
+            f"This shot follows a cut from the previous shot of the scene, which ended with: {_clean(previous_end)}. "
+            "Keep the props, positions and state it left, seen from this shot's camera; anyone not listed "
+            "for this shot is off-screen."
+        )
     if _clean(shot.composition):
         lines.append(f"Composition: {_clean(shot.composition)}.")
+    # Side and facing carried from earlier shots of the scene: flipped sides between cuts were the
+    # most frequent pipeline failure.
+    if screen_direction_sentence(screen_direction):
+        lines.append(screen_direction_sentence(screen_direction))
+    emotion = _clean(getattr(shot, "emotion", ""))
+    if emotion:
+        lines.append(f"Emotion and expression: {emotion}.")
     outfits = shot.outfit_overrides or {}
     for code in shot.subject_codes or []:
         entry = _entry_for(code, entries)
@@ -126,7 +193,10 @@ def shot_first_frame_prompt(shot: Any, entries: Mapping[str, Any], style: Any | 
     location = _entry_for(shot.location_code or "", entries)
     if location is not None:
         lines.append(f"Setting, {_clean(location.display_name)}: {_clean(location.immutable_traits)}.")
-        lighting = _clean((location.mutable_attributes or {}).get("lighting_rule"))
+        # The shot's own lighting replaces the location's default.
+        lighting = _clean(getattr(shot, "lighting", "")) or _clean(
+            (location.mutable_attributes or {}).get("lighting_rule")
+        )
         if lighting:
             lines.append(f"Lighting: {lighting}.")
         if location_is_interior(
@@ -134,25 +204,40 @@ def shot_first_frame_prompt(shot: Any, entries: Mapping[str, Any], style: Any | 
             (location.mutable_attributes or {}).get("space"),
         ):
             lines.append(INTERIOR_WEATHER_RULE)
+    elif _clean(getattr(shot, "lighting", "")):
+        lines.append(f"Lighting: {_clean(shot.lighting)}.")
     for code in shot.prop_codes or []:
         prop = _entry_for(code, entries)
         if prop is not None:
             lines.append(f"Prop, {_clean(prop.display_name)}: {_clean(prop.immutable_traits)}.")
+    # Facts carried from earlier shots of the scene (a broken door, a prop in a pocket).
+    if _clean(continuity_state):
+        lines.append(f"State that must hold: {_clean(continuity_state)}.")
     style_line = _style_line(style)
     if style_line:
         lines.append(f"Style: {style_line}.")
+    # The master frame and the previous shot's end name other people; a close-up of one character
+    # came back with three (2026-10-30), so the cast is closed explicitly.
+    names = [_clean(entries[c].display_name) for c in shot.subject_codes or [] if _entry_for(c, entries) is not None]
     lines.append(
-        "Keep every character's face, hair and outfit exactly as in the attached reference images. "
-        "No text, captions or watermark."
+        f"Only these characters are in the frame: {', '.join(names)}. Nobody else appears." if names
+        else "No people are in the frame."
     )
+    lines.append("Keep every character's face, hair and outfit exactly as in the attached reference images.")
+    # The image request has no negative field, so the style's negatives are written into the prompt.
+    negative = _negative_line(style)
+    lines.append(f"Avoid: {negative}, text, captions, watermark." if negative else "No text, captions or watermark.")
     return "\n".join(lines)
 
 
-def shot_reference_asset_ids(shot: Any, entries: Mapping[str, Any]) -> list[str]:
+def shot_reference_asset_ids(
+    shot: Any, entries: Mapping[str, Any], master_frame: str | None = None
+) -> list[str]:
     """Reference images for a shot's first frame, most important first, at most four.
 
-    The shot's own references come first, then the first reference of each cast member in
-    order, then the location, then props. Duplicates are skipped.
+    The shot's own references come first, then the scene's master frame, then the first
+    reference of each cast member in order, then the location (only without a master frame, which
+    shows the same place as it really looks in this scene), then props. Duplicates are skipped.
     """
     picked: list[str] = []
 
@@ -162,7 +247,10 @@ def shot_reference_asset_ids(shot: Any, entries: Mapping[str, Any]) -> list[str]
                 picked.append(asset_id)
 
     add(shot.reference_asset_ids)
-    for code in [*(shot.subject_codes or []), shot.location_code or "", *(shot.prop_codes or [])]:
+    if master_frame:
+        add([master_frame])
+    location = [] if master_frame else [shot.location_code or ""]
+    for code in [*(shot.subject_codes or []), *location, *(shot.prop_codes or [])]:
         entry = _entry_for(code, entries)
         if entry is not None and entry.reference_asset_ids:
             add(entry.reference_asset_ids[:1])

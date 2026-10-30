@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from muse_orchestrator.services.screen_direction import direction_flips
+
 
 @dataclass
 class CharacterLock:
@@ -98,6 +100,16 @@ class ShotSpec:
     prop_ids: list[str] = field(default_factory=list)
     dialogue_lines: list[dict[str, Any]] = field(default_factory=list)
     audio_notes: str = ""
+    # Emotion/expression and lighting of this shot; empty keeps the pre-0012 prompt and hash.
+    emotion: str = ""
+    lighting: str = ""
+    # Effective continuity state (inherited within the scene, services/continuity_state.py).
+    continuity_state: str = ""
+    # Effective screen direction (inherited within the scene, services/screen_direction.py) and
+    # that of the scene's previous shot, to lint side flips between cuts.
+    screen_direction: str = ""
+    previous_screen_direction: str = ""
+    own_screen_direction: str = ""
     negative_extra: str = ""
 
 
@@ -122,6 +134,9 @@ class CompiledPromptResult:
     # Computed, never persisted: batch ``only_changed`` accepts it so takes rendered
     # before the upgrade stay current.
     legacy_prompt_hash: str
+    # Sent instead of ``prompt_final`` when the video starts from a first frame (see
+    # ``motion_prompt``).
+    motion_prompt: str = ""
 
     @property
     def has_blockers(self) -> bool:
@@ -328,6 +343,68 @@ def _action_section(action: str, action_start: str, action_end: str) -> str:
     return " ".join(parts)
 
 
+# Version of ``motion_prompt``; part of the request identity of image-to-video tasks.
+MOTION_PROMPT_VERSION = 2
+MOTION_PROMPT_OPENING = (
+    "This is a new, independent request; do not rely on earlier clips. Animate the attached first frame. "
+    "Keep every character, face, hair, outfit, the setting, the lighting and the drawing style exactly as "
+    "they are in the frame; describe nothing new."
+)
+MOTION_PROMPT_RULES = (
+    "Characters keep their screen positions and facing; nobody enters or leaves unless the action says so."
+)
+AXIS_FREE_ANGLES = {"overhead", "pov"}
+SCREEN_DIRECTION_RULE = "never mirror or flip the picture; a character only changes side or facing when the action says so"
+
+
+def screen_direction_sentence(direction: str) -> str:
+    """The screen-direction line of the image-to-video and first-frame prompts ('' when unset)."""
+    text = " ".join(direction.split()).strip(" .;")
+    return f"Screen direction (hold it across cuts): {text}; {SCREEN_DIRECTION_RULE}." if text else ""
+
+
+def _sentence(label: str, text: str) -> str:
+    body = text.strip()
+    return f"{label}: {body}" if body.endswith(_SENTENCE_END) else f"{label}: {body}."
+
+
+def _motion_camera(shot: ShotSpec) -> str:
+    move = shot.camera_motion.strip().replace("_", " ")
+    if not move or move.lower().startswith("static"):
+        # A strict "locked-off, no zoom" made muse.ai decline the clip (2026-10-29 pilot).
+        return "Camera: the camera stays still and keeps the framing of the first frame."
+    return f"Camera: {move}."
+
+
+def motion_prompt(shot: ShotSpec, audio: str, negatives: list[str], interior: bool) -> str:
+    """The image-to-video prompt: only what changes after the first frame.
+
+    The first frame already shows the characters, setting, lighting and style; describing them again
+    makes video models re-imagine the frame (Google Veo image-to-video guidance, and the 2026-10-29
+    in-clip drift evidence in docs/evidence/muse2api/2026-10-29-consistency-p0-audit.md). The opening
+    state (``action_start``) is the frame itself, and a stated end state made muse.ai cut straight to
+    it, so only the action beats are kept. The gateway drops ``negative_prompt``, so the negatives
+    are written into the prompt as an Avoid line.
+    """
+    parts = [MOTION_PROMPT_OPENING, _motion_camera(shot)]
+    action = _action_section(shot.action, "", "")
+    if action.strip() != "Action:":
+        parts.append(action)
+    # The performance changes over the clip, so it is described; the lighting is in the frame.
+    if shot.emotion.strip():
+        parts.append(_sentence("Emotion", shot.emotion))
+    if interior:
+        parts.append(INTERIOR_WEATHER_RULE)
+    parts.append(MOTION_PROMPT_RULES)
+    if screen_direction_sentence(shot.screen_direction):
+        parts.append(screen_direction_sentence(shot.screen_direction))
+    if audio:
+        parts.append(audio)
+    if negatives:
+        parts.append(f"Avoid: {', '.join(negatives)}.")
+    return " ".join(parts)
+
+
 def _audio_section(shot: ShotSpec, style: StyleBibleLock, characters: dict[str, CharacterLock]) -> str:
     """Spoken lines (with each speaker's voice lock) and sound notes, for audio-capable models."""
     parts: list[str] = []
@@ -481,7 +558,8 @@ class PromptCompiler:
             "LOCATION_LOCK": f"Environment: {loc_text}",
             "CAMERA_AND_COMPOSITION": f"Camera: {shot.shot_size}, {shot.camera_angle}, {shot.camera_motion}. {shot.composition}.",
             "ACTION": _action_section(shot.action, shot.action_start, shot.action_end),
-            "CONTINUITY": f"Continuity: {shot.continuity_notes}",
+            "CONTINUITY": f"Continuity: {shot.continuity_notes}"
+            + (f" State that must hold: {shot.continuity_state}." if shot.continuity_state.strip() else ""),
             "TECHNICAL_OUTPUT": f"Technical: {shot.duration_seconds:.1f}s, {shot.aspect_ratio}.",
         }
         prop_texts: list[str] = []
@@ -491,6 +569,28 @@ class PromptCompiler:
             else:
                 issues.append(LintIssue("UNKNOWN_PROP", "warning", f"Đạo cụ '{pid}' chưa có trong Bible.", "prop_codes"))
         # Sections exist only when the shot uses them, so pre-v2 shots keep their hash.
+        if shot.emotion.strip():
+            sections["EMOTION"] = _sentence("Emotion", shot.emotion)
+        if shot.lighting.strip():
+            sections["LIGHTING"] = _sentence("Lighting", shot.lighting)
+        if shot.screen_direction.strip():
+            sections["SCREEN_DIRECTION"] = screen_direction_sentence(shot.screen_direction)
+        # Overhead and POV shots have no left/right relation to the axis, so they are not linted.
+        angles = {shot.camera_angle} | ({previous_shot.camera_angle} if previous_shot is not None
+                                        and previous_shot.scene_id == shot.scene_id else set())
+        flips = [] if angles & AXIS_FREE_ANGLES else direction_flips(
+            shot.previous_screen_direction, shot.screen_direction, shot.own_screen_direction
+        )
+        for flip in flips:
+            issues.append(
+                LintIssue(
+                    "SCREEN_DIRECTION_FLIP",
+                    "warning",
+                    f"Nhân vật đổi phía khung hình giữa hai shot mà không có hành động di chuyển ({flip}); "
+                    "vi phạm trục 180°.",
+                    "screen_direction",
+                )
+            )
         if prop_texts:
             sections["PROP_LOCKS"] = f"Props: {'; '.join(prop_texts)}."
         audio = _audio_section(shot, style, characters) if style.audio_in_video else ""
@@ -516,4 +616,5 @@ class PromptCompiler:
             sections=sections,
             lint_issues=issues,
             legacy_prompt_hash=legacy_prompt_hash,
+            motion_prompt=motion_prompt(shot, audio, negatives, bool(loc is not None and loc.interior)),
         )

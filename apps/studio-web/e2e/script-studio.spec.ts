@@ -195,6 +195,13 @@ test("imports a script with replace_existing confirmation and edits a Story Bibl
       name: /Apply changes directly to Story Bible & shots|Tự động áp dụng/i,
     })
     .check();
+  // A Story Bible without shots defaults to a new episode that keeps the Bible; this test
+  // replaces the whole pipeline, so it turns that off first.
+  const keepBible = importPanel.getByRole("checkbox", {
+    name: /New episode of a series|Tập mới của series/i,
+  });
+  await expect(keepBible).toBeChecked();
+  await keepBible.uncheck();
   await expect(importPanel.getByTestId("existing-pipeline-overwrite-warning")).toBeVisible();
   await importPanel
     .getByRole("button", { name: /^(?:Import & apply script|Nhập & áp dụng kịch bản)$/i })
