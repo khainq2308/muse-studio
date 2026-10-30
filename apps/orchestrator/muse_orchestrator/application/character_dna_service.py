@@ -1,7 +1,8 @@
 """Use cases of Character DNA version 2 (docs/CHARACTER_DNA_SPEC.md, step 1A).
 
 Upgrade a character from DNA version 1, edit fields with a source, approve proposed values and read
-readiness (step 1A); import, classify, approve and reject typed reference images (step 1C).
+readiness (step 1A); import, classify, approve and reject typed reference images (step 1C);
+propose, write, approve and delete continuity rules (step 1D).
 ``immutable_traits`` is never written here. ``reference_asset_ids`` is written only in typed mode,
 where it is derived from the approved references (spec 6.7); in legacy mode it stays untouched.
 """
@@ -14,6 +15,7 @@ from typing import Any
 from muse_orchestrator.application.services import ApplicationError
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models.domain import StoryBibleEntry
+from muse_orchestrator.services.character_rules import add_proposed_rules, approve_rules, delete_rules, put_rules
 from muse_orchestrator.services.sheet_check import proposed_from_description
 from muse_orchestrator.services.character_references import (
     approve_reference,
@@ -185,6 +187,30 @@ class CharacterDnaService:
         return await self._references_edit(
             project_id, code_name, lambda profile, sha: reject_reference(profile, asset_id, sha_of=sha)
         )
+
+    # --- rules (spec 9.1, step 1D) ------------------------------------------------------------
+
+    async def _rules_edit(self, project_id: str, code_name: str, edit: Any) -> CharacterDnaV2:
+        entry = await self._character(project_id, code_name)
+        try:
+            profile = edit(self._profile(entry))
+        except DnaEditError as exc:
+            raise ApplicationError(422, str(exc), category="dna_rule_invalid", retryable=False) from exc
+        await self._save_profile(entry, profile)
+        return profile
+
+    async def propose_rules(self, project_id: str, code_name: str) -> CharacterDnaV2:
+        """Proposed rules for the approved critical paths, signature props and outfit fields."""
+        return await self._rules_edit(project_id, code_name, lambda p: add_proposed_rules(p, code_name))
+
+    async def put_rules(self, project_id: str, code_name: str, rules: list[dict[str, Any]]) -> CharacterDnaV2:
+        return await self._rules_edit(project_id, code_name, lambda p: put_rules(p, rules))
+
+    async def approve_rules(self, project_id: str, code_name: str, rule_ids: list[str]) -> CharacterDnaV2:
+        return await self._rules_edit(project_id, code_name, lambda p: approve_rules(p, rule_ids))
+
+    async def delete_rules(self, project_id: str, code_name: str, rule_ids: list[str]) -> CharacterDnaV2:
+        return await self._rules_edit(project_id, code_name, lambda p: delete_rules(p, rule_ids))
 
     @staticmethod
     def reference_mode(profile: CharacterDnaV2) -> str:

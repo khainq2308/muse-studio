@@ -1,4 +1,4 @@
-"""Character DNA version 2 endpoints (docs/CHARACTER_DNA_SPEC.md, steps 1A and 1C)."""
+"""Character DNA version 2 endpoints (docs/CHARACTER_DNA_SPEC.md, steps 1A, 1C and 1D)."""
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal
@@ -96,6 +96,20 @@ class DnaApproveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     paths: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(min_length=1, max_length=100)
+
+
+class DnaRulesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Rules in the shape of spec 9.1 (validated against the profile); written by the operator, so
+    # stored approved.
+    rules: list[dict[str, JsonValue]] = Field(min_length=1, max_length=40)
+
+
+class DnaRuleIdsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rule_ids: list[Annotated[str, Field(pattern=r"^[A-Z0-9_]{2,64}$")]] = Field(min_length=1, max_length=40)
 
 
 def _out(code_name: str, profile: CharacterDnaV2 | None, *, dry_run: bool = False) -> dict[str, Any]:
@@ -218,3 +232,51 @@ async def confirm_character_reference_conflict(
     """Confirm a disagreement the sheet check reported (advisory until confirmed, D21): the approved
     field becomes ``conflict`` and leaves prompts until an edit resolves it."""
     return _out(code_name, await service.confirm_conflict(project_id, code_name, asset_id, payload.path))
+
+
+# --- rules (spec 9.1, step 1D) -------------------------------------------------------------------
+
+@router.post("/rules/propose", response_model=CharacterDnaOut)
+async def propose_character_rules(
+    project_id: str,
+    code_name: str,
+    service: CharacterDnaService = Depends(get_character_dna_service),
+    actor: str = Depends(verify_single_admin),
+) -> dict[str, Any]:
+    """Proposed rules for the approved critical paths, signature props and outfit fields that have
+    none yet; the operator approves each."""
+    return _out(code_name, await service.propose_rules(project_id, code_name))
+
+
+@router.post("/rules", response_model=CharacterDnaOut)
+async def put_character_rules(
+    project_id: str,
+    code_name: str,
+    payload: DnaRulesIn,
+    service: CharacterDnaService = Depends(get_character_dna_service),
+    actor: str = Depends(verify_single_admin),
+) -> dict[str, Any]:
+    """Add or replace rules by id."""
+    return _out(code_name, await service.put_rules(project_id, code_name, [dict(r) for r in payload.rules]))
+
+
+@router.post("/rules/approve", response_model=CharacterDnaOut)
+async def approve_character_rules(
+    project_id: str,
+    code_name: str,
+    payload: DnaRuleIdsIn,
+    service: CharacterDnaService = Depends(get_character_dna_service),
+    actor: str = Depends(verify_single_admin),
+) -> dict[str, Any]:
+    return _out(code_name, await service.approve_rules(project_id, code_name, list(payload.rule_ids)))
+
+
+@router.post("/rules/delete", response_model=CharacterDnaOut)
+async def delete_character_rules(
+    project_id: str,
+    code_name: str,
+    payload: DnaRuleIdsIn,
+    service: CharacterDnaService = Depends(get_character_dna_service),
+    actor: str = Depends(verify_single_admin),
+) -> dict[str, Any]:
+    return _out(code_name, await service.delete_rules(project_id, code_name, list(payload.rule_ids)))

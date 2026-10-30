@@ -4,8 +4,8 @@ docs/CHARACTER_DNA_SPEC.md is the specification. The profile lives in a characte
 entry as ``mutable_attributes.dna`` with ``schema_version: 2``; version 1 (seven free-text fields) is
 kept under ``mutable_attributes.dna_v1`` after an upgrade. In step 1A a version-2 profile reaches no
 prompt: prompts keep reading the entry's ``immutable_traits`` until the character passes readiness
-(13.1), which needs the reference sheets of step 1C. Everything here is pure: no database, no clock
-(callers pass ``now``).
+(13.1), which needs the reference sheets of step 1C and the rules of step 1D. Everything here is
+pure: no database, no clock (callers pass ``now``).
 """
 from __future__ import annotations
 
@@ -291,6 +291,101 @@ class Reference(_Strict):
         return self
 
 
+# --- rules (spec 9.1, step 1D) -------------------------------------------------------------------
+
+# The planned and seen regions of a character (``services/shot_state.py`` REGIONS, same order).
+RuleRegion = Literal[
+    "face", "face_eyes", "face_mouth", "hair_front", "hair_side", "hair_back", "upper_body",
+    "lower_body", "left_wrist", "right_wrist", "left_hand", "right_hand", "feet", "full_body",
+]
+RULE_REGIONS: tuple[str, ...] = RuleRegion.__args__  # type: ignore[attr-defined]
+# Paths whose approved value every ready character covers with an approved rule (spec 9.1).
+CRITICAL_RULE_PATHS = ("face.signature", "face.eyes.color", "hair.color", "hair.style", "physical.head_to_body")
+# What the blind description reports for a field path (rule checks, stage A): a path outside this
+# table cannot be checked by vision.
+OBSERVED: dict[str, str] = {
+    "hair.color": "hair_color", "hair.length": "hair_length", "hair.style": "hair_style",
+    "face.eyes.color": "eye_color", "face.eyes.shape": "eye_shape", "face.signature": "face",
+    "physical.skin_tone": "skin_tone", "physical.head_to_body": "build", "physical.body_type": "build",
+    "outfits.*.upper": "top", "outfits.*.outerwear": "outer_layer", "outfits.*.lower": "bottom",
+    "outfits.*.footwear": "footwear",
+}
+Word = Annotated[str, Field(min_length=1, max_length=40)]
+
+
+def observed_key(path: str) -> str | None:
+    """The description key that reports ``path`` (``outfits.<id>.upper`` -> ``top``), else None."""
+    parts = path.split(".")
+    if len(parts) == 3 and parts[0] == "outfits":
+        return OBSERVED.get(f"outfits.*.{parts[2]}")
+    return OBSERVED.get(path)
+
+
+class AttributeEquals(_Strict):
+    type: Literal["attribute_equals"]
+    path: Annotated[str, Field(min_length=1, max_length=200)]
+    # Stage B vocabulary (QC reliability pilot): the described text passes when every ``accept`` group
+    # has one of its words and no ``reject`` word appears. Without one, a text comparison decides.
+    accept: list[list[Word]] = Field(default_factory=list, max_length=6)
+    reject: list[Word] = Field(default_factory=list, max_length=12)
+
+
+class PropAt(_Strict):
+    type: Literal["prop_at"]
+    prop_id: Ident
+    body_part: Literal["face", "head", "neck", "chest", "wrist", "hand", "waist", "back", "pocket", "none"]
+    side: Literal["left", "right", "center", "none"]
+
+
+class PropAbsent(_Strict):
+    type: Literal["prop_absent"]
+    prop_id: Ident
+    region: RuleRegion
+
+
+class ProportionPredicate(_Strict):
+    type: Literal["proportion"]
+    relative_to: Annotated[str, Field(min_length=1, max_length=128)]
+    ratio: float = Field(gt=0, le=5)
+    tolerance: float = Field(default=0.1, ge=0, le=1)
+
+
+Predicate = Annotated[AttributeEquals | PropAt | PropAbsent | ProportionPredicate, Field(discriminator="type")]
+
+
+class AppliesWhen(_Strict):
+    outfit_ids: list[Ident] | None = None
+    conditions: list[Condition] = Field(default_factory=list, max_length=6)
+
+
+class Rule(_Strict):
+    rule_id: Annotated[str, Field(pattern=r"^[A-Z0-9_]{2,64}$")]
+    category: Literal["identity", "hair", "proportion", "outfit", "signature_prop"]
+    severity: Literal["critical", "major", "minor"]
+    source_paths: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(min_length=1, max_length=8)
+    applies_when: AppliesWhen = Field(default_factory=AppliesWhen)
+    # Judged only where the image shows one of these regions.
+    visible_when: list[RuleRegion] = Field(min_length=1, max_length=len(RULE_REGIONS))
+    expected: Predicate
+    forbidden: list[Predicate] = Field(default_factory=list, max_length=6)
+    # Derived from the predicates when empty.
+    prompt_keep: Text = ""
+    prompt_avoid: Text = ""
+    qc_method: Literal["vision", "ratio_measure", "none"] = "vision"
+    # A rule reaches prompts and checks only when approved; an edit of a value it cites makes it
+    # proposed again.
+    status: Literal["proposed", "approved"]
+
+    @model_validator(mode="after")
+    def _method_fits(self) -> "Rule":
+        measured = self.expected.type == "proportion"
+        if measured != (self.qc_method == "ratio_measure") and self.qc_method != "none":
+            raise ValueError(f"rule {self.rule_id}: a proportion is checked by ratio_measure, nothing else is")
+        if self.qc_method == "vision" and isinstance(self.expected, AttributeEquals) and observed_key(self.expected.path) is None:
+            raise ValueError(f"rule {self.rule_id}: '{self.expected.path}' cannot be checked by vision")
+        return self
+
+
 class CharacterDnaV2(_Strict):
     schema_version: Literal[2]
     versions: Versions = Field(default_factory=Versions)
@@ -305,8 +400,8 @@ class CharacterDnaV2(_Strict):
     outfits: list[Outfit] = Field(min_length=1, max_length=12)
     active_outfit_id: Ident
     signature_props: list[SignatureProp] = Field(default_factory=list, max_length=12)
-    # Typed rules arrive in step 1D; until then they stay empty.
-    rules: list[Any] = Field(default_factory=list, max_length=0)
+    # Continuity rules (spec 9.1, step 1D).
+    rules: list[Rule] = Field(default_factory=list, max_length=40)
     # Typed references (spec 6.2, step 1C); empty until the entry's legacy references are imported.
     references: list[Reference] = Field(default_factory=list, max_length=32)
     sources: dict[Annotated[str, Field(pattern=r"^[a-z0-9_]{1,64}$")], Source] = Field(default_factory=dict, max_length=40)
@@ -328,6 +423,7 @@ class CharacterDnaV2(_Strict):
             if unknown:
                 raise ValueError(f"signature prop '{prop.id}' names unknown outfits: {', '.join(unknown)}")
         _check_references(self.references, outfit_ids, prop_ids)
+        _check_rules(self.rules, outfit_ids, prop_ids, set(content_paths(self)))
         errors = provenance_errors(self)
         if errors:
             raise ValueError("; ".join(errors[:10]))
@@ -351,6 +447,24 @@ def _check_references(refs: list[Reference], outfit_ids: list[str], prop_ids: li
         if slot in slots:
             raise ValueError(f"two approved {ref.kind} references ({slots[slot]}, {ref.asset_id})")
         slots[slot] = ref.asset_id
+
+
+def _check_rules(rules: list[Rule], outfit_ids: list[str], prop_ids: list[str], paths: set[str]) -> None:
+    ids = [r.rule_id for r in rules]
+    if len(ids) != len(set(ids)):
+        raise ValueError("rule ids must be unique")
+    for rule in rules:
+        for path in rule.source_paths:
+            if path not in paths:
+                raise ValueError(f"rule {rule.rule_id} cites unknown field '{path}'")
+        unknown = [o for o in rule.applies_when.outfit_ids or [] if o not in outfit_ids]
+        if unknown:
+            raise ValueError(f"rule {rule.rule_id} names unknown outfits: {', '.join(unknown)}")
+        for predicate in (rule.expected, *rule.forbidden):
+            if isinstance(predicate, (PropAt, PropAbsent)) and predicate.prop_id not in prop_ids:
+                raise ValueError(f"rule {rule.rule_id} names unknown signature prop '{predicate.prop_id}'")
+            if isinstance(predicate, AttributeEquals) and predicate.path not in paths:
+                raise ValueError(f"rule {rule.rule_id} compares unknown field '{predicate.path}'")
 
 
 # --- field paths (spec 5.1) ---------------------------------------------------------------------
@@ -532,9 +646,19 @@ def readiness(profile: CharacterDnaV2) -> list[str]:
         missing.append(f"an approved turnaround of the active outfit ({profile.active_outfit_id})")
     if any(r.status == "needs_revalidation" for r in profile.references):
         missing.append("no reference needing revalidation")
-    # Step 1D items cannot be met before that step exists.
-    missing.append("rules covering the critical paths and every signature prop (step 1D)")
+    missing += rule_gaps(profile)
     return missing
+
+
+def rule_gaps(profile: CharacterDnaV2) -> list[str]:
+    """Critical paths and signature props without an approved rule (spec 9.1 coverage)."""
+    approved = [r for r in profile.rules if r.status == "approved"]
+    cited = {p for r in approved for p in r.source_paths}
+    props = {pr.prop_id for r in approved for pr in (r.expected, *r.forbidden) if isinstance(pr, (PropAt, PropAbsent))}
+    gaps = [f"an approved rule for {path}" for path in CRITICAL_RULE_PATHS if path not in cited]
+    gaps += [f"an approved rule for the signature prop '{p.id}'" for p in profile.signature_props
+             if p.id not in props and f"signature_props.{p.id}" not in cited]
+    return gaps
 
 
 # --- upgrade from version 1 (spec 14.2) ---------------------------------------------------------
@@ -678,6 +802,12 @@ def _finish(data: dict[str, Any], before: CharacterDnaV2, now: str, changed: Ite
     if new.visual != old.visual and new.visual is not None:
         profile.versions.visual = before.versions.visual + 1
     profile.fingerprints = new
+    # A rule judges against the approved values it cites: when one of them changes, the operator
+    # approves the rule again (its vocabulary may no longer fit).
+    before_values, after_values = approved_values(before), approved_values(profile)
+    for rule in profile.rules:
+        if rule.status == "approved" and any(before_values.get(p) != after_values.get(p) for p in rule.source_paths):
+            rule.status = "proposed"
     return profile
 
 

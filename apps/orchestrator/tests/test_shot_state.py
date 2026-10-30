@@ -485,7 +485,7 @@ def test_video_locks_carry_identity_appearance_and_state() -> None:
 def test_a_profile_drives_prompts_only_when_ready() -> None:
     profile = _approved_conan()
     attributes = {"dna": profile.model_dump(mode="json")}
-    # Readiness needs the reference sheets of step 1C, so no profile qualifies in step 1B.
+    # Readiness needs the reference sheets of step 1C and the rules of step 1D, which this one lacks.
     assert character_prompt.profile_for_prompts(attributes) is None
     assert character_prompt.profile_for_prompts({"dna": {"face": "x"}}) is None
 

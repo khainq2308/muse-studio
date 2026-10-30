@@ -401,7 +401,7 @@ class PipelineService:
             effective_directions = carry_forward(directions)
             context = build_context(
                 shot=s, values=values, names=names, entries=entries_by_code,
-                timeline=timeline, profiles=profiles,
+                timeline=timeline, profiles=profiles, continuity=effective_state,
                 direction=for_cast(
                     effective_directions[-1],
                     [(c, characters[c].name) for c in values["subject_codes"] or [] if c in characters],

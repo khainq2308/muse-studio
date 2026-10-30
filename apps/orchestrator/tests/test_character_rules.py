@@ -1,0 +1,294 @@
+"""Continuity rules of Character DNA version 2 (docs/CHARACTER_DNA_SPEC.md 9.1–9.2, 13.1; step 1D)."""
+from __future__ import annotations
+
+import copy
+from types import SimpleNamespace
+
+import pytest
+from pydantic import ValidationError
+from sqlalchemy import select
+
+from muse_orchestrator.models.domain import StoryBibleEntry
+from muse_orchestrator.services import character_dna as dna
+from muse_orchestrator.services import character_rules as cr
+from muse_orchestrator.services.character_prompt import PromptBudget, first_frame_block
+from muse_orchestrator.services.prop_states import SceneInput, ShotPropsInput, SignatureDefault, build_timeline
+from muse_orchestrator.services.shot_context import applied_rules, build_context, dna_blocks
+from muse_orchestrator.services.shot_state import REGIONS, Placement, SceneEntryState, ShotState, effective_state
+from tests.test_character_dna import _project, _spec_example, harness  # noqa: F401 - pytest fixture
+from tests.test_character_references import NOW, _typed
+
+CONAN = "char_conan_edogawa"
+NAMES = {CONAN: "Conan Edogawa"}
+
+
+def _ready_but_rules() -> dna.CharacterDnaV2:
+    """The spec example with its sheets and hair views approved: only the rules are missing."""
+    return dna.apply_changes(_typed(), [
+        {"path": "hair.views.front", "value": "spiky fringe over the forehead"},
+        {"path": "hair.views.back", "value": "rounded short hair"},
+    ], source=None, now=NOW)
+
+
+def _with_rules(profile: dna.CharacterDnaV2 | None = None) -> dna.CharacterDnaV2:
+    p = cr.add_proposed_rules(profile or _ready_but_rules(), CONAN)
+    return cr.approve_rules(p, [r.rule_id for r in p.rules])
+
+
+def _rule(profile: dna.CharacterDnaV2, rule_id: str) -> dna.Rule:
+    return next(r for r in profile.rules if r.rule_id == rule_id)
+
+
+# --- schema --------------------------------------------------------------------------------------
+
+def test_rule_regions_are_the_shot_state_regions() -> None:
+    assert dna.RULE_REGIONS == REGIONS
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"expected": {"type": "prop_at", "prop_id": "umbrella", "body_part": "hand", "side": "left"}}, "unknown signature prop"),
+        ({"source_paths": ["hair.colour"]}, "unknown field"),
+        ({"expected": {"type": "attribute_equals", "path": "voice"}, "source_paths": ["voice"]}, "cannot be checked by vision"),
+        ({"expected": {"type": "proportion", "relative_to": "char_ran_mori", "ratio": 0.6}}, "ratio_measure"),
+        ({"applies_when": {"outfit_ids": ["winter"]}}, "unknown outfits"),
+    ],
+)
+def test_a_rule_must_fit_its_profile(change: dict, message: str) -> None:
+    data = _with_rules().model_dump(mode="json")
+    rule = next(r for r in data["rules"] if r["rule_id"] == "CONAN_HAIR_COLOR")
+    rule.update(change)
+    with pytest.raises(ValidationError, match=message):
+        dna.CharacterDnaV2.model_validate(data)
+
+
+def test_rule_ids_are_unique() -> None:
+    data = _with_rules().model_dump(mode="json")
+    data["rules"].append(copy.deepcopy(data["rules"][0]))
+    with pytest.raises(ValidationError, match="unique"):
+        dna.CharacterDnaV2.model_validate(data)
+
+
+# --- proposals and readiness (9.1 coverage, 13.1) --------------------------------------------------
+
+def test_proposals_cover_the_critical_paths_props_and_outfit_with_colour_vocabularies() -> None:
+    rules = {r.rule_id: r for r in cr.proposed_rules(_ready_but_rules(), CONAN)}
+    assert {"CONAN_FACE", "CONAN_EYE_COLOR", "CONAN_HAIR_COLOR", "CONAN_HAIR_STYLE", "CONAN_SCALE",
+            "CONAN_GLASSES", "CONAN_WATCH", "CONAN_EPISODE_OUTERWEAR", "CONAN_EPISODE_LOWER"} <= set(rules)
+    assert all(r.status == "proposed" for r in rules.values())
+    hair = rules["CONAN_HAIR_COLOR"].expected
+    assert hair.accept == [["black"]] and hair.reject == ["brown"]
+    blazer = rules["CONAN_EPISODE_OUTERWEAR"].expected
+    assert blazer.accept == [["navy"]] and "royal blue" in blazer.reject
+    assert rules["CONAN_EPISODE_LOWER"].expected.accept == [["grey", "gray"]]
+    assert rules["CONAN_EPISODE_OUTERWEAR"].applies_when.outfit_ids == ["episode"]
+    # A shape is compared as text, not by a vocabulary.
+    assert rules["CONAN_HAIR_STYLE"].expected.accept == []
+    watch = rules["CONAN_WATCH"]
+    assert (watch.expected.body_part, watch.expected.side) == ("wrist", "left")
+    assert [(f.type, getattr(f, "side", None)) for f in watch.forbidden] == [("prop_at", "right"), ("prop_absent", None)]
+    assert watch.severity == "critical" and watch.visible_when == ["left_wrist", "right_wrist"]
+
+
+def test_proposals_use_approved_values_only_and_skip_existing_rules() -> None:
+    unapproved = dna.CharacterDnaV2.model_validate(_spec_example())
+    assert "face.signature" not in dna.approved_values(unapproved)
+    assert "CONAN_FACE" not in {r.rule_id for r in cr.proposed_rules(unapproved, CONAN)}
+    once = cr.add_proposed_rules(_ready_but_rules(), CONAN)
+    assert cr.proposed_rules(once, CONAN) == []
+
+
+def test_readiness_needs_approved_rules_for_critical_paths_and_signature_props() -> None:
+    proposed = cr.add_proposed_rules(_ready_but_rules(), CONAN)
+    assert "an approved rule for hair.color" in dna.readiness(proposed)
+    assert "an approved rule for the signature prop 'watch'" in dna.readiness(proposed)
+    assert dna.readiness(_with_rules()) == []
+    without_watch = cr.delete_rules(_with_rules(), ["CONAN_WATCH"])
+    assert dna.readiness(without_watch) == ["an approved rule for the signature prop 'watch'"]
+
+
+def test_an_edited_value_sends_the_rules_citing_it_back_to_proposed() -> None:
+    profile = dna.apply_changes(_with_rules(), [{"path": "hair.color", "value": "dark brown"}], source=None, now=NOW)
+    assert _rule(profile, "CONAN_HAIR_COLOR").status == "proposed"
+    assert _rule(profile, "CONAN_HAIR_STYLE").status == "approved"
+    assert "an approved rule for hair.color" in dna.readiness(profile)
+
+
+def test_operator_rules_are_approved_and_unknown_ids_are_refused() -> None:
+    profile = cr.add_proposed_rules(_ready_but_rules(), CONAN)
+    edited = _rule(profile, "CONAN_HAIR_COLOR").model_dump(mode="json")
+    edited["severity"] = "critical"
+    profile = cr.put_rules(profile, [edited])
+    assert _rule(profile, "CONAN_HAIR_COLOR").status == "approved"
+    assert _rule(profile, "CONAN_HAIR_COLOR").severity == "critical"
+    with pytest.raises(dna.DnaEditError, match="unknown rule"):
+        cr.approve_rules(profile, ["CONAN_TAIL"])
+
+
+# --- vocabulary (stage B of the QC reliability pilot) ----------------------------------------------
+
+@pytest.mark.parametrize(
+    ("value", "seen", "ok"),
+    [
+        ("black", "black", True),
+        ("black", "dark brown (near-black)", False),
+        ("navy blazer", "navy blue blazer", True),
+        ("navy blazer", "royal-blue blazer", False),
+        ("grey shorts", "light gray shorts", True),
+        ("grey shorts", "blue-grey shorts", False),
+        ("white shirt, red bow tie", "white shirt with a red bow tie", True),
+        ("white shirt, red bow tie", "white shirt", False),
+    ],
+)
+def test_vocabulary_decides_colours_by_word(value: str, seen: str, ok: bool) -> None:
+    accept, reject = cr.vocabulary(value)
+    predicate = dna.AttributeEquals(type="attribute_equals", path="hair.color", accept=accept, reject=reject)
+    assert cr.matches_vocabulary(predicate, seen) is ok
+
+
+# --- applicability (9.2: not_applicable only from conditions, outfit or story state) ----------------
+
+def test_outfit_rules_apply_only_to_their_known_outfit() -> None:
+    rule = _rule(_with_rules(), "CONAN_EPISODE_OUTERWEAR")
+    assert isinstance(cr.apply_rule(rule, cr.RuleScope(outfit_id="episode")), cr.Applied)
+    assert "not known" in cr.apply_rule(rule, cr.RuleScope(outfit_id=None))
+    assert "wears 'uniform'" in cr.apply_rule(rule, cr.RuleScope(outfit_id="uniform"))
+    # A rule without an outfit applies whatever is worn.
+    assert isinstance(cr.apply_rule(_rule(_with_rules(), "CONAN_HAIR_COLOR"), cr.RuleScope(outfit_id=None)), cr.Applied)
+
+
+def test_conditions_must_hold() -> None:
+    data = _rule(_with_rules(), "CONAN_HAIR_COLOR").model_dump(mode="json")
+    data["applies_when"]["conditions"] = [{"type": "action", "keyword": "takes off his hat"}]
+    rule = dna.Rule.model_validate(data)
+    assert isinstance(cr.apply_rule(rule, cr.RuleScope(outfit_id="episode", action="Conan takes off his hat")), cr.Applied)
+    assert "condition" in cr.apply_rule(rule, cr.RuleScope(outfit_id="episode", action="Conan waits"))
+
+
+def test_the_story_state_moves_or_removes_the_prop_expectation() -> None:
+    watch = _rule(_with_rules(), "CONAN_WATCH")
+    stored = cr.RuleScope(outfit_id="episode", props={"watch": cr.PropPlace("gone", reason="the prop is stored")})
+    assert cr.apply_rule(watch, stored) == "the prop is stored"
+    moved = cr.apply_rule(watch, cr.RuleScope(outfit_id="episode", props={"watch": cr.PropPlace("state", "hand", "right")}))
+    assert isinstance(moved, cr.Applied)
+    assert (moved.expected.body_part, moved.expected.side) == ("hand", "right") and moved.forbidden == []
+    pocket = cr.apply_rule(watch, cr.RuleScope(outfit_id="episode", props={"watch": cr.PropPlace("state", "pocket", "left")}))
+    assert "out of sight" in pocket
+
+
+# --- prompt lines (8.5) ------------------------------------------------------------------------------
+
+def test_prompt_lines_follow_planned_regions_and_skip_minor_rules() -> None:
+    profile = _with_rules()
+    applied = [cr.apply_rule(r, cr.RuleScope(outfit_id="episode")) for r in profile.rules]
+    keep, avoid = cr.prompt_lines(profile, applied, ["face", "hair_front", "upper_body"])
+    assert "glasses" in keep and "wristwatch" not in keep  # the wrists are not planned
+    assert "brown hair" in avoid and "royal blue blazer" in avoid
+    assert "brown eyes" not in avoid  # the eye colour rule is minor
+    keep, avoid = cr.prompt_lines(profile, applied, ["full_body"])
+    assert "wristwatch on the left wrist (the character's own left)" in keep
+    assert "wristwatch on the right wrist" in avoid
+    keep, _avoid = cr.prompt_lines(profile, applied, ["full_body"], named_props=["watch"])
+    assert "wristwatch" not in keep  # the prop state line already names it
+
+
+def test_keep_follows_the_view_and_avoid_follows_the_region_parts() -> None:
+    profile = _with_rules()
+    character = effective_state(ShotState(), cast=[CONAN], names=NAMES, shot_size="close_up", composition="", action="",
+                                action_start="", direction="", outfit_overrides={}, outfits={CONAN: ("episode", "active")},
+                                has_dialogue=False, prop_words=[]).characters[CONAN]
+    text = first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=400,
+                             keep="Keep: glasses", avoid="Avoid: brown hair").text
+    assert text.index("Keep: glasses") < text.index("black") < text.index("Avoid: brown hair")
+    assert first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=400).text == \
+        first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=400, keep="", avoid="").text
+
+
+# --- shot context: story state of the prop, lint -----------------------------------------------------
+
+def _context(profile: dna.CharacterDnaV2, props: dict | None = None, *, ready: bool = True, shot_size: str = "wide"):
+    entry = SimpleNamespace(code_name=CONAN, entry_type="character", display_name="Conan Edogawa",
+                            mutable_attributes={"dna": profile.model_dump(mode="json")}, reference_asset_ids=[])
+    watch = next(p for p in profile.signature_props if p.id == "watch")
+    definition = watch.prop_code or f"{CONAN}.watch"
+    states = ShotState.model_validate({"props": props or {}}).props
+    timeline = build_timeline(
+        [SceneInput("sc1", SceneEntryState(link="story_start"), [ShotPropsInput("s1", states, [], {})])],
+        [SignatureDefault(definition, CONAN, Placement(body_part="wrist", side="left"))], {CONAN: "episode"},
+    )
+    shot = SimpleNamespace(id="s1", shot_state=None)
+    values = {"subject_codes": [CONAN], "shot_size": shot_size, "camera_angle": "eye_level", "composition": "",
+              "action": "Conan waits", "action_start": "", "outfit_overrides": {}, "dialogue_lines": [],
+              "prop_codes": [], "shot_state": {"props": props or {}}}
+    return build_context(shot=shot, values=values, direction="", names=NAMES, entries={CONAN: entry},
+                         timeline=timeline, profiles={CONAN: profile} if ready else {}), definition
+
+
+def test_a_stored_watch_makes_the_watch_rule_not_applicable_in_the_shot() -> None:
+    profile = _with_rules()
+    context, definition = _context(profile)
+    statuses = {a.rule.rule_id if isinstance(a, cr.Applied) else a[0]: a for a in applied_rules(context, CONAN, profile, opening=True)}
+    assert isinstance(statuses["CONAN_WATCH"], cr.Applied)
+    stored, _ = _context(profile, {f"{definition}#1": {"state": "stored", "container": "his pocket"}})
+    result = {a[0]: a[1] for a in applied_rules(stored, CONAN, profile, opening=True) if not isinstance(a, cr.Applied)}
+    assert result == {"CONAN_WATCH": "the prop is stored"}
+
+
+def test_the_character_block_carries_the_rule_lines() -> None:
+    profile = _with_rules()
+    context, _definition = _context(profile, shot_size="close_up")
+    block = dna_blocks(context, {CONAN: profile}, NAMES, PromptBudget(200, 400), kind="first_frame")[CONAN]
+    assert block.startswith("Conan Edogawa: Keep: large black-rimmed glasses on the face;")
+    assert "Avoid: brown hair; royal blue blazer" in block
+    # The watch is named by its prop state line, so Keep does not repeat it.
+    assert block.count("left wrist") == 1
+
+
+def test_lint_warns_about_a_v2_character_that_is_not_ready_and_a_state_a_rule_forbids() -> None:
+    not_ready = cr.add_proposed_rules(_ready_but_rules(), CONAN)
+    context, _ = _context(not_ready, ready=False)
+    assert [i.code for i in context.issues] == ["CHARACTER_NOT_READY"]
+    profile = _with_rules()
+    context, definition = _context(profile)
+    assert context.issues == []
+    right = {f"{definition}#1": {"state": "worn", "holder": CONAN, "placement": {"body_part": "wrist", "side": "right"}}}
+    context, _ = _context(profile, right)
+    assert [i.code for i in context.issues] == ["RULE_CONTRADICTED_BY_STATE"]
+    assert "CONAN_WATCH" in context.issues[0].message
+
+
+# --- API -----------------------------------------------------------------------------------------
+
+async def test_rules_are_proposed_approved_written_and_deleted_through_the_api(harness) -> None:  # noqa: F811
+    client, session_factory = harness
+    project_id = await _project(client)
+    base = f"/api/v1/projects/{project_id}/story-bible/{CONAN}/dna"
+    assert (await client.post(f"{base}/upgrade", json={"dry_run": False})).status_code == 200
+    async with session_factory() as session:
+        entry = (await session.execute(select(StoryBibleEntry).where(
+            StoryBibleEntry.project_id == project_id, StoryBibleEntry.code_name == CONAN))).scalar_one()
+        entry.mutable_attributes = {**entry.mutable_attributes, "dna": _ready_but_rules().model_dump(mode="json")}
+        await session.commit()
+
+    proposed = await client.post(f"{base}/rules/propose")
+    assert proposed.status_code == 200, proposed.text
+    rules = proposed.json()["profile"]["rules"]
+    assert {r["status"] for r in rules} == {"proposed"}
+    assert "an approved rule for hair.color" in proposed.json()["readiness"]
+
+    approved = await client.post(f"{base}/rules/approve", json={"rule_ids": [r["rule_id"] for r in rules]})
+    assert approved.status_code == 200 and approved.json()["readiness"] == []
+
+    edited = {**next(r for r in rules if r["rule_id"] == "CONAN_EYE_COLOR"), "severity": "major"}
+    written = await client.post(f"{base}/rules", json={"rules": [edited]})
+    assert written.status_code == 200, written.text
+    eye = next(r for r in written.json()["profile"]["rules"] if r["rule_id"] == "CONAN_EYE_COLOR")
+    assert (eye["severity"], eye["status"]) == ("major", "approved")
+
+    bad = await client.post(f"{base}/rules", json={"rules": [{**edited, "source_paths": ["hair.colour"]}]})
+    assert bad.status_code == 422 and bad.json()["category"] == "dna_rule_invalid"
+    deleted = await client.post(f"{base}/rules/delete", json={"rule_ids": ["CONAN_WATCH"]})
+    assert deleted.json()["readiness"] == ["an approved rule for the signature prop 'watch'"]
+    unknown = await client.post(f"{base}/rules/approve", json={"rule_ids": ["CONAN_TAIL"]})
+    assert unknown.status_code == 422

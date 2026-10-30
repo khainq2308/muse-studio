@@ -128,7 +128,7 @@ def test_first_frame_prompt_adds_views_and_prop_states_only_when_given() -> None
 async def test_a_ready_profile_drives_the_character_block_and_the_video_locks(client: AsyncClient, monkeypatch) -> None:  # noqa: F811
     profile = CharacterDnaV2.model_validate(_spec_example())
     profile = approve(profile, [p for p, r in profile.provenance.items() if r.status == "proposed"], now="2026-10-30T00:00:00Z")
-    # No profile is ready before step 1C; stand in for readiness to check the wiring.
+    # The spec example has no sheets or rules; stand in for readiness to check the wiring.
     monkeypatch.setattr(pipeline_service, "ready_profiles", lambda entries: {CONAN: profile})
     calls: list[list[str]] = []
     real_locks = pipeline_service.identity_locks

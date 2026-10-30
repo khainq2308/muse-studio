@@ -3,9 +3,10 @@
 The prompt compiler (full shot and image-to-video), the first-frame prompt and the first-frame
 check all need the same derived facts, so they are built here once: the effective shot state
 (``services/shot_state.py``), the screen direction with the shot state applied, each character's
-view sentence, the prop states of the shot (``services/prop_states.py``) and the lint of both. A
-shot with no shot state, in a project with no entry states and no ready version-2 characters, gets
-nothing new: its prompts stay byte-identical.
+view sentence, the prop states of the shot (``services/prop_states.py``), the continuity rules of
+the ready characters as they apply to this shot (``services/character_rules.py``) and the lint of
+all of them. A shot with no shot state, in a project with no entry states and no ready version-2
+characters, gets nothing new: its prompts stay byte-identical.
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from muse_orchestrator.services.character_dna import CharacterDnaV2, approved_values, is_v2
+from muse_orchestrator.services.character_dna import CharacterDnaV2, PropAt, approved_values, is_v2, readiness
 from muse_orchestrator.services.character_prompt import (
     PromptBudget,
     first_frame_block,
@@ -23,6 +24,7 @@ from muse_orchestrator.services.character_prompt import (
     video_locks,
 )
 from muse_orchestrator.services.character_references import reference_mode, stored_profile
+from muse_orchestrator.services.character_rules import Applied, PropPlace, RuleScope, apply_rule, approved_rules, prompt_lines
 from muse_orchestrator.services.reference_selection import (
     CLOSE_SIZES,
     CastMember,
@@ -32,6 +34,7 @@ from muse_orchestrator.services.reference_selection import (
     select_still,
     select_video,
 )
+from muse_orchestrator.services.continuity_state import scene_carried
 from muse_orchestrator.services.screen_direction import _names
 from muse_orchestrator.services.prop_states import (
     SceneInput,
@@ -42,6 +45,7 @@ from muse_orchestrator.services.prop_states import (
     build_timeline,
     definition_of,
     holder_of,
+    instance_number,
     prop_state_text,
     shot_prop_states,
 )
@@ -77,6 +81,8 @@ class ShotContext:
     shot_held_props: dict[str, set[str]] = field(default_factory=dict)
     issues: list[StateIssue] = field(default_factory=list)
     props: ShotProps | None = None
+    # Texts a rule condition is matched against (spec 4.1): weather, continuity facts, action.
+    facts: dict[str, str] = field(default_factory=dict)
 
 
 def _profile(entry: Any) -> CharacterDnaV2 | None:
@@ -185,9 +191,11 @@ def build_context(
     entries: Mapping[str, Any],
     timeline: Timeline | None,
     profiles: Mapping[str, CharacterDnaV2],
+    continuity: str | None = None,
 ) -> ShotContext:
     """``values`` are the shot's (possibly overridden) fields; ``direction`` its carried screen
-    direction for the cast; ``names`` every character's display name by code."""
+    direction for the cast; ``names`` every character's display name by code; ``continuity`` the
+    scene-carried continuity facts (by default the shot's own)."""
     stored = stored_shot_state(values.get("shot_state", getattr(shot, "shot_state", None)))
     cast = [c for c in values.get("subject_codes") or [] if c in names]
     props = timeline.shots.get(shot.id) if timeline is not None else None
@@ -233,13 +241,22 @@ def build_context(
                 if holder in cast:
                     by_holder.setdefault(holder, []).append(text)
                     props_by_holder.setdefault(holder, set()).add(definition_of(iid))
-    return ShotContext(
+    continuity = str(values.get("continuity_state") or "") if continuity is None else continuity
+    context = ShotContext(
         stored=stored, effective=effective,
         direction=merged_direction(direction, stored, effective, names),
         views=views, opening_props=opening, shot_props=whole, opening_held=held[0], shot_held=held[1],
         opening_held_props=held_props[0], shot_held_props=held_props[1],
         issues=issues, props=props,
+        facts={
+            "weather": f"{values.get('lighting') or ''} {continuity or ''}".strip(),
+            "continuity": continuity or "",
+            "action": str(values.get("action") or ""),
+            "opening_action": str(values.get("action_start") or values.get("action") or ""),
+        },
     )
+    context.issues.extend(rule_issues(context, entries, profiles, names))
+    return context
 
 
 def prop_lines(states: Mapping[str, str]) -> dict[str, str]:
@@ -253,6 +270,99 @@ def prop_lines(states: Mapping[str, str]) -> dict[str, str]:
         label = f"#{iid.split('#')[1]} " if counts[definition] > 1 else ""
         grouped.setdefault(definition, []).append(f"{label}{text}")
     return {d: "; ".join(texts) for d, texts in grouped.items()}
+
+
+_GONE = {"stored": "the prop is stored", "on_surface": "the prop is not on the character",
+         "dropped": "the prop is not on the character", "handed_to": "the prop was handed to someone else"}
+
+
+def prop_place(context: ShotContext, code: str, profile: CharacterDnaV2, prop_id: str, *, opening: bool) -> PropPlace:
+    """Where a character's own signature prop is in the shot (spec 8.3): ``default`` when the story
+    timeline does not know the prop."""
+    prop = next(p for p in profile.signature_props if p.id == prop_id)
+    if context.props is None:
+        return PropPlace("default")
+    definition = prop.prop_code or f"{code}.{prop.id}"
+    known = [i for i in {*context.props.start, *context.props.own}
+             if definition_of(i) == definition and context.props.owners.get(i) in (code, None)]
+    if not known:
+        return PropPlace("default")
+    states = shot_prop_states(context.props, opening=opening)
+    current = sorted((i for i in known if i in states), key=instance_number)
+    if not current:
+        return PropPlace("gone", reason="the prop is destroyed or its place is not known")
+    state = states[current[-1]]
+    if holder_of(state) == code and state.placement is not None and state.state in ("worn", "carried", "in_hand"):
+        anchor = prop.default_anchor
+        same = (state.placement.body_part, state.placement.side) == (anchor.body_part, anchor.side)
+        return PropPlace("default" if same else "state", state.placement.body_part, state.placement.side)
+    return PropPlace("gone", reason=_GONE.get(state.state, "another character holds the prop"))
+
+
+def rule_scope(context: ShotContext, code: str, profile: CharacterDnaV2, *, opening: bool) -> RuleScope:
+    character = context.effective.characters.get(code)
+    facts = context.facts
+    return RuleScope(
+        outfit_id=character.outfit_id if character is not None else None,
+        props={p.id: prop_place(context, code, profile, p.id, opening=opening) for p in profile.signature_props},
+        weather=facts.get("weather", ""), continuity=facts.get("continuity", ""),
+        action=facts.get("opening_action" if opening else "action", ""),
+    )
+
+
+def applied_rules(context: ShotContext, code: str, profile: CharacterDnaV2, *, opening: bool) -> list[Applied | tuple[str, str]]:
+    """Each approved rule as it applies to the character in this shot, or ``(rule id, reason)`` when
+    it does not apply."""
+    scope = rule_scope(context, code, profile, opening=opening)
+    result: list[Applied | tuple[str, str]] = []
+    for rule in approved_rules(profile):
+        applied = apply_rule(rule, scope)
+        result.append(applied if isinstance(applied, Applied) else (rule.rule_id, applied))
+    return result
+
+
+def _rule_lines(context: ShotContext, code: str, profile: CharacterDnaV2, *, opening: bool) -> tuple[str, str]:
+    character = context.effective.characters[code]
+    applied = [a for a in applied_rules(context, code, profile, opening=opening) if isinstance(a, Applied)]
+    held = context.opening_held_props if opening else context.shot_held_props
+    named = {p.id for p in profile.signature_props if (p.prop_code or f"{code}.{p.id}") in held.get(code, set())}
+    planned = character.opening_regions if opening else character.clip_regions
+    return prompt_lines(profile, applied, planned, named_props=named)
+
+
+def rule_issues(context: ShotContext, entries: Mapping[str, Any], profiles: Mapping[str, CharacterDnaV2],
+                names: Mapping[str, str]) -> list[StateIssue]:
+    """``CHARACTER_NOT_READY`` (D5: a warning in Phase 1) and ``RULE_CONTRADICTED_BY_STATE``."""
+    issues: list[StateIssue] = []
+    waiting = []
+    for code in context.effective.characters:
+        profile = _profile(entries[code]) if code in entries else None
+        if profile is not None and code not in profiles and readiness(profile):
+            waiting.append(f"{names.get(code, code)} ({len(readiness(profile))})")
+    if waiting:
+        issues.append(StateIssue(
+            "CHARACTER_NOT_READY", "warning",
+            "Nhân vật DNA v2 chưa đủ điều kiện (readiness), prompt vẫn dùng dữ liệu v1: " + ", ".join(waiting) + ".",
+            "subject_codes",
+        ))
+    contradicted = []
+    for code, profile in profiles.items():
+        if code not in context.effective.characters:
+            continue
+        scope = rule_scope(context, code, profile, opening=False)
+        for rule in approved_rules(profile):
+            for predicate in rule.forbidden:
+                place = scope.props.get(getattr(predicate, "prop_id", ""))
+                if isinstance(predicate, PropAt) and place is not None and place.kind == "state" and (
+                        place.body_part, place.side) == (predicate.body_part, predicate.side):
+                    contradicted.append(f"{names.get(code, code)}: {rule.rule_id}")
+    if contradicted:
+        issues.append(StateIssue(
+            "RULE_CONTRADICTED_BY_STATE", "warning",
+            "Trạng thái đạo cụ của shot đặt đạo cụ vào vị trí rule cấm: " + ", ".join(dict.fromkeys(contradicted)) + ".",
+            "shot_state.props",
+        ))
+    return issues
 
 
 def dna_blocks(
@@ -269,7 +379,9 @@ def dna_blocks(
             continue
         build = first_frame_block if kind == "first_frame" else full_shot_block
         held = context.opening_held if kind == "first_frame" else context.shot_held
-        blocks[code] = build(names.get(code, code), profile, character, cast=cast, props=held.get(code, []), words=words).text
+        keep, avoid = _rule_lines(context, code, profile, opening=kind == "first_frame")
+        blocks[code] = build(names.get(code, code), profile, character, cast=cast, props=held.get(code, []), words=words,
+                             keep=keep, avoid=avoid).text
     return blocks
 
 
@@ -301,7 +413,7 @@ def identity_locks(
 
 _SHOT_FIELDS = (
     "subject_codes", "shot_size", "camera_angle", "composition", "action", "action_start",
-    "outfit_overrides", "dialogue_lines", "prop_codes", "shot_state",
+    "outfit_overrides", "dialogue_lines", "prop_codes", "shot_state", "lighting", "continuity_state",
 )
 
 
@@ -314,10 +426,12 @@ async def load_shot_context(
     scenes = await repository.list_project_scenes(shot.project_id)
     profiles = ready_profiles(list(entries.values()))
     names = {code: e.display_name for code, e in entries.items() if e.entry_type == "character"}
+    continuity, _direction = await scene_carried(repository, shot)
     context = build_context(
         shot=shot, values=shot_values(shot), direction=direction,
         names=names, entries=entries,
         timeline=project_timeline(scenes, shots, list(entries.values())), profiles=profiles,
+        continuity=continuity,
     )
     return context, profiles, names
 

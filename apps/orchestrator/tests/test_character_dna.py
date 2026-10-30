@@ -67,7 +67,7 @@ def test_the_spec_example_passes_the_strict_model() -> None:
          "unknown source"),
         ({"provenance": {"hair.colour": {"status": "missing"}}}, "unknown field"),
         ({"active_outfit_id": "winter"}, "names no outfit"),
-        ({"rules": [{"rule_id": "X"}]}, "at most 0"),
+        ({"rules": [{"rule_id": "X"}]}, "rule_id"),
     ],
 )
 def test_the_strict_model_rejects_unsourced_or_inconsistent_profiles(change: dict, message: str) -> None:

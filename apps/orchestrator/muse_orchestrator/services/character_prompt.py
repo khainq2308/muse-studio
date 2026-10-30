@@ -7,10 +7,11 @@
   the ``video_identity_locks`` setting is on (D7: the locks are off until an extended A/B run).
 
 Only approved values are read (spec 5.3), and only for a character that passes readiness (13.1);
-``profile_for_prompts`` is that gate. Readiness needs the reference sheets of step 1C, so in step 1B
-no character reaches these mappings and every prompt keeps its version-1 text. Lengths come from the
+``profile_for_prompts`` is that gate: readiness needs the reference sheets of step 1C and the rules
+of step 1D; until a character passes it, its prompts keep their version-1 text. Lengths come from the
 ``prompt_budgets`` setting: parts are added by priority while they fit, never cut mid-part.
-``Keep:``/``Avoid:`` lines from rules come with the rules of step 1D.
+``Keep:``/``Avoid:`` lines come from the character's approved rules (step 1D,
+``services/character_rules.py``): ``Keep:`` right after the view, ``Avoid:`` after the region parts.
 """
 from __future__ import annotations
 
@@ -162,26 +163,26 @@ def _region_parts(
 
 def first_frame_block(
     name: str, profile: CharacterDnaV2, character: EffectiveCharacter, *, cast: Sequence[str],
-    props: Sequence[str], words: int,
+    props: Sequence[str], words: int, keep: str = "", avoid: str = "",
 ) -> CharacterBlock:
     a = approved_values(profile)
     view = view_sentence(character.camera_view, character.head_turn)
-    parts = [("view", view), *_region_parts(profile, a, character, character.opening_regions, cast, props),
-             ("expression", _expression(a, character.expression))]
+    parts = [("view", view), ("keep", keep), *_region_parts(profile, a, character, character.opening_regions, cast, props),
+             ("avoid", avoid), ("expression", _expression(a, character.expression))]
     block = _fit(parts, words)
     return CharacterBlock(f"{name}: {block.text}" if block.text else name, block.omitted)
 
 
 def full_shot_block(
     name: str, profile: CharacterDnaV2, character: EffectiveCharacter, *, cast: Sequence[str],
-    props: Sequence[str], words: int,
+    props: Sequence[str], words: int, keep: str = "", avoid: str = "",
 ) -> CharacterBlock:
     a = approved_values(profile)
     movement = a.get("performance.movement")
     moves = _join(*(movement.get(k) for k in ("posture", "walk")), movement.get("gestures")) if isinstance(movement, Mapping) else ""
-    parts = [("view", view_sentence(character.camera_view, character.head_turn)),
+    parts = [("view", view_sentence(character.camera_view, character.head_turn)), ("keep", keep),
              *_region_parts(profile, a, character, character.clip_regions, cast, props),
-             ("expression", _expression(a, character.expression)),
+             ("avoid", avoid), ("expression", _expression(a, character.expression)),
              ("movement", f"moves: {moves}" if moves else ""),
              ("acting", f"acting: {a['performance.acting']}" if a.get("performance.acting") else "")]
     block = _fit(parts, words)
