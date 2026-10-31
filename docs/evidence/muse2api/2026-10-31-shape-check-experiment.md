@@ -76,4 +76,38 @@ Model statuses before any label (not a score; which is right is for the labels t
 Both methods pass almost every frame, so the set may hold few true shape failures (see Known limits):
 the labels decide whether either method misses one.
 
-Scores: pending the human labels (`labels_human.json` from `label.html`, then `compare.py`).
+## Scores (`compare.py`, labels in `labels_human.json`)
+
+Labels: 13 frames × 3 rules, labeller "operator (human)", file written at 09:25 local, before the
+predictions finished (09:50), so no model result was seen. The labels did not come through the page's
+export (the timestamp has no milliseconds and the page itself was edited to preload them); the
+operator confirms they are their own.
+
+| Rule | Human | A: false pos. | A: false neg. | A: agree | B: false pos. | B: false neg. | B: agree |
+|---|---|---|---|---|---|---|---|
+| CONAN_FACE | 13 pass | 0/13 | no true fail | 13/13 | 0/13 (2 uncertain) | no true fail | 8/13 |
+| CONAN_HAIR_STYLE | 12 pass, 1 fail | 1/12 (`sht_cd9dcc00`) | **1/1 missed** | 13/13 | 0/12 (1 uncertain) | **1/1 missed** | 11/13 |
+| CONAN_SCALE | 8 pass, 5 not visible | 0/8 | no true fail | 7/8 | 0/8 (2 uncertain) | no true fail | 7/8 |
+
+Intervals (95% Wilson): A all rules 1/33 false positives (1–15%), B 0/33 (0–10%); one true fail in
+the whole set, so false negatives cannot be measured ("too few samples").
+
+**The one true failure both methods missed:** `sht_d62ce866`, the cowlick stands on Conan's own
+**right** side (mirrored; the design puts it on his left). Neither method looks at sides for shapes:
+A's description said "pointed strands sticking up at the front and sides", B called the hairstyle
+"same" twice. It is a left/right property, which by the operator's decision belongs to the blind
+description with a side answer, like the watch.
+
+**Scale:** on 5 frames the person judged the scale `pass` where both methods said `not_visible`
+(medium-wide shots with most of the body in view): no error, but judgements lost.
+
+## Decision against the bar
+
+- No more false negatives than A: equal (both missed the one fail) — not measurable on one sample.
+- False positives: B 0, A 1 — met.
+- Calls agree at least as often as A: **B 26/34 vs A 33/34 — not met.**
+
+**Method B is not adopted.** The set cannot measure misses (one true fail); B is less consistent
+between calls. The miss that mattered is a side, not a shape: the next step is a side rule for the
+cowlick judged by the blind description (proposed to the operator, not built), and a labelled set with
+real shape failures (off-model faces, wrong hairstyles) before shapes are tried with references again.
