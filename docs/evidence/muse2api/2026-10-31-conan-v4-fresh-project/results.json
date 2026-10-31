@@ -1,0 +1,610 @@
+{
+ "shots": {
+  "sht_3733f00411": {
+   "job_id": "rij_d9b70f5db6",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Kogoro, Ran and Conan under umbrellas on the gravel path, the lit front door ahead at screen-right.\nFraming: wide shot: the whole room or place, every character full-body and small in the frame, eye-level camera.\nThis shot follows a cut from the previous shot of the scene, which ended with: a white lightning flash lights up the manor and the clock tower. Keep the props, positions and state it left, seen from this shot's camera; anyone not listed for this shot is off-screen.\nComposition: the three walk up the gravel path from screen-left toward the lit door screen-right: Kogoro first, Ran behind him, Conan beside Ran, all holding umbrellas.\nScreen direction (hold it across cuts): KOGORO_MORI: screen-right, walks screen-right; RAN_MORI: center, walks screen-right; CONAN_EDOGAWA: center, walks screen-right beside RAN_MORI; never mirror or flip the picture; a character only changes side or facing when the action says so.\nKogoro Mori: face: angular middle-aged face, high cheekbones, short neat black mustache; eyes: narrow dark eyes, often half-lidded or comically wide; hair: short black hair slicked back, two loose locks hanging across the forehead; build: fairly tall and fit, about 180 cm, about 7.5 heads tall, broad shoulders, slouching swagger; the tallest of the cast, Ran's head at his chin, Conan's head at his waist; apparent age: late 30s man; signature expression: smug overconfident grin; when 'sleeping' slumped with eyes shut; signature detail: short mustache and two loose locks over slicked-back hair; acting: overconfident and loud; when tranquilized, sits slumped with head bowed and eyes closed; wearing grey-blue suit, white shirt, dark blue tie, black leather shoes.\nRan Mori: face: fair-skinned soft oval face, gentle features, small mouth; eyes: big bluish-purple eyes, warm and kind; hair: long straight dark brown hair to the hips, tucked behind the ears, short bangs with one pointed horn-like tuft rising at the front; build: 165 cm, 52 kg, about 7 heads tall, slender yet athletic karate build, upright posture; her eyes at Shinichi's chin, the top of her head at Kogoro's chin; apparent age: 17-year-old high-school girl; signature expression: warm gentle smile; a fierce karate glare when angry; signature detail: the pointed horn-like tuft of hair rising from her bangs; acting: kind, brave, protective of others; a karate champion; wearing pastel pink hoodie, navy jeans, white sneakers.\nConan Edogawa: hair: black, spiky; wearing white shirt, red bow tie, navy blazer, grey shorts, red sneakers with white trim; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left); Avoid: silver wristwatch on the right wrist (the character's own right); royal blue blazer; light blue blazer; small 7-year-old boy, about 4 heads tall; the top of his head at her lower chest.\nSetting, Moonlight Manor exterior: two-story Western gray stone manor, steep black roof, clock tower at the LEFT corner, pine forest around it, gothic iron gate in the foreground, gravel path from the gate to the lit front door.\nLighting: night storm with flat blue night colours and flat yellow light from the front door.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Kogoro Mori, Ran Mori, Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_a6b065c73c",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     },
+     {
+      "asset_id": "ast_9fb486ed3a",
+      "slot_class": "character",
+      "reason": "critical character: legacy",
+      "character": "char_kogoro_mori"
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "critical character: turnaround",
+      "character": "char_conan_edogawa"
+     }
+    ],
+    "coverage": {
+     "char_kogoro_mori": {
+      "reference": "full_reference",
+      "reason": "legacy",
+      "planned": "in_frame"
+     },
+     "char_ran_mori": {
+      "reference": "text_only",
+      "reason": "budget",
+      "planned": "in_frame"
+     },
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_8fe9a9c844"
+  },
+  "sht_6213f09d4f": {
+   "job_id": "rij_beb3be3b51",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Ran on the porch holding her umbrella, Conan beside her looking up at the manor.\nFraming: medium shot: characters from the waist up, eye-level camera.\nThis shot follows a cut from the previous shot of the scene, which ended with: they have reached the porch steps under the warm door light. Keep the props, positions and state it left, seen from this shot's camera; anyone not listed for this shot is off-screen.\nComposition: Ran screen-left looking screen-right toward the door, Conan screen-right below her, both under umbrellas on the porch.\nScreen direction (hold it across cuts): RAN_MORI: screen-left, looks screen-right at CONAN_EDOGAWA; CONAN_EDOGAWA: screen-right, looks screen-left at clock tower; never mirror or flip the picture; a character only changes side or facing when the action says so.\nRan Mori: face: fair-skinned soft oval face, gentle features, small mouth; eyes: big bluish-purple eyes, warm and kind; hair: long straight dark brown hair to the hips, tucked behind the ears, short bangs with one pointed horn-like tuft rising at the front; build: 165 cm, 52 kg, about 7 heads tall, slender yet athletic karate build, upright posture; her eyes at Shinichi's chin, the top of her head at Kogoro's chin; apparent age: 17-year-old high-school girl; signature expression: warm gentle smile; a fierce karate glare when angry; signature detail: the pointed horn-like tuft of hair rising from her bangs; acting: kind, brave, protective of others; a karate champion; wearing pastel pink hoodie, navy jeans, white sneakers.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nSetting, Moonlight Manor exterior: two-story Western gray stone manor, steep black roof, clock tower at the LEFT corner, pine forest around it, gothic iron gate in the foreground, gravel path from the gate to the lit front door.\nLighting: night storm with flat blue night colours and flat yellow light from the front door.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Ran Mori, Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_4dc37e659f",
+      "slot_class": "character",
+      "reason": "speaker: legacy",
+      "character": "char_ran_mori"
+     },
+     {
+      "asset_id": "ast_a6b065c73c",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "cast by importance: turnaround",
+      "character": "char_conan_edogawa"
+     }
+    ],
+    "coverage": {
+     "char_ran_mori": {
+      "reference": "full_reference",
+      "reason": "legacy",
+      "planned": "in_frame"
+     },
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_e6cccb805f"
+  },
+  "sht_7c91c1ec9e": {
+   "job_id": "rij_9bcd54c926",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Daiki bows slightly to Kogoro, Ran and Conan, Kenji and Yuka standing behind him by the fireplace.\nFraming: wide shot: the whole room or place, every character full-body and small in the frame, eye-level camera.\nComposition: establishing view of the living room; guests on the screen-LEFT side near the staircase (Kogoro, Ran, Conan) facing screen-right; household on the screen-RIGHT side near the fireplace (Daiki in front, Kenji and Yuka behind him) facing screen-left.\nDaiki Kurosawa: face: gentle oval face with soft wrinkles at the eyes and mouth, clean-shaven; eyes: narrow, kind dark-brown eyes behind small round wire-rimmed glasses; hair: short, neatly combed silver-white hair with a side part; build: about 170 cm, about 7 heads tall, thin with slightly hunched shoulders; taller than Ran, a head shorter than Kogoro; apparent age: early 60s; signature expression: polite, worried smile with drawn brows; signature detail: small round wire-rimmed glasses and a dark brown cardigan; acting: polite and worried; later deeply asleep, breathing slowly; wearing dark brown cardigan over a white shirt, gray trousers.\nKenji Yamada: face: long narrow face, thin eyebrows, faint lines beside the mouth; eyes: narrow dark eyes; hair: neatly combed gray hair parted on the left side; build: about 178 cm, about 7.5 heads tall, slim and slightly stooped; almost Kogoro's height with narrower shoulders; apparent age: late 50s; signature expression: composed formal face; eyes glance aside when nervous; signature detail: black butler vest with a black tie; acting: formal and calm on the surface, nervous glances when the theft is mentioned; wearing black vest, white shirt, black tie, black trousers.\nYuka Kobayashi: face: soft oval face, small nose; eyes: large light-brown eyes; hair: chestnut-brown chin-length bob with straight bangs; build: petite, about 155 cm, about 6.5 heads tall, narrow shoulders; the top of her head at Ran's eye level; apparent age: mid-20s; signature expression: anxious, hands clasped in front of her; signature detail: soft moss-green knit cardigan worn open; acting: anxious but sincere; wearing beige knit dress, soft moss-green wool knit cardigan worn open with small buttons, not a jacket.\nKogoro Mori: face: angular middle-aged face, high cheekbones, short neat black mustache; eyes: narrow dark eyes, often half-lidded or comically wide; hair: short black hair slicked back, two loose locks hanging across the forehead; build: fairly tall and fit, about 180 cm, about 7.5 heads tall, broad shoulders, slouching swagger; the tallest of the cast, Ran's head at his chin, Conan's head at his waist; apparent age: late 30s man; signature expression: smug overconfident grin; when 'sleeping' slumped with eyes shut; signature detail: short mustache and two loose locks over slicked-back hair; acting: overconfident and loud; when tranquilized, sits slumped with head bowed and eyes closed; wearing grey-blue suit, white shirt, dark blue tie, black leather shoes.\nRan Mori: face: fair-skinned soft oval face, gentle features, small mouth; eyes: big bluish-purple eyes, warm and kind; hair: long straight dark brown hair to the hips, tucked behind the ears, short bangs with one pointed horn-like tuft rising at the front; build: 165 cm, 52 kg, about 7 heads tall, slender yet athletic karate build, upright posture; her eyes at Shinichi's chin, the top of her head at Kogoro's chin; apparent age: 17-year-old high-school girl; signature expression: warm gentle smile; a fierce karate glare when angry; signature detail: the pointed horn-like tuft of hair rising from her bangs; acting: kind, brave, protective of others; a karate champion; wearing pastel pink hoodie, navy jeans, white sneakers.\nConan Edogawa: hair: black, spiky; wearing white shirt, red bow tie, navy blazer, grey shorts, red sneakers with white trim; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left); Avoid: silver wristwatch on the right wrist (the character's own right); royal blue blazer; light blue blazer.\nSetting, Main living room: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Daiki Kurosawa, Kenji Yamada, Yuka Kobayashi, Kogoro Mori, Ran Mori, Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_4976be841a",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     },
+     {
+      "asset_id": "ast_7fca2f91e7",
+      "slot_class": "character",
+      "reason": "critical character: legacy",
+      "character": "char_daiki_kurosawa"
+     },
+     {
+      "asset_id": "ast_9fb486ed3a",
+      "slot_class": "character",
+      "reason": "critical character: legacy",
+      "character": "char_kogoro_mori"
+     }
+    ],
+    "coverage": {
+     "char_daiki_kurosawa": {
+      "reference": "full_reference",
+      "reason": "legacy",
+      "planned": "in_frame"
+     },
+     "char_kenji_yamada": {
+      "reference": "text_only",
+      "reason": "budget",
+      "planned": "in_frame"
+     },
+     "char_yuka_kobayashi": {
+      "reference": "text_only",
+      "reason": "budget",
+      "planned": "in_frame"
+     },
+     "char_kogoro_mori": {
+      "reference": "full_reference",
+      "reason": "legacy",
+      "planned": "in_frame"
+     },
+     "char_ran_mori": {
+      "reference": "text_only",
+      "reason": "budget",
+      "planned": "in_frame"
+     },
+     "char_conan_edogawa": {
+      "reference": "text_only",
+      "reason": "budget",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_f2293c2279"
+  },
+  "sht_0ace622f21": {
+   "job_id": "rij_db472c179a",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan sits on the sofa, glancing toward the stairs.\nFraming: close-up: the face (or the object) fills most of the frame, very little background, eye-level camera.\nThis shot follows a cut from the previous shot of the scene, which ended with: Daiki climbs the first steps, Kenji still at the foot of the stairs with the tray. Keep the props, positions and state it left, seen from this shot's camera; anyone not listed for this shot is off-screen.\nComposition: Conan screen-left on the sofa, looking screen-right and up toward the stairs.\nScreen direction (hold it across cuts): CONAN_EDOGAWA: screen-left, looks screen-right; never mirror or flip the picture; a character only changes side or facing when the action says so.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nSetting, Main living room: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "character in frame: turnaround",
+      "character": "char_conan_edogawa"
+     },
+     {
+      "asset_id": "ast_4976be841a",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     }
+    ],
+    "coverage": {
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_6e2076ed64"
+  },
+  "sht_b0d5098bf2": {
+   "job_id": "rij_e445f4ed23",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Kenji pours tea into Kogoro's cup, the guests seated on the sofa.\nFraming: medium-wide shot: characters from the knees up, the room around them visible, eye-level camera.\nThis shot follows a cut from the previous shot of the scene, which ended with: the clock still shows 9:00, the pendulum at the other side of its swing. Keep the props, positions and state it left, seen from this shot's camera; anyone not listed for this shot is off-screen.\nComposition: Kogoro, Ran and Conan on the sofa screen-left, Kenji screen-right pouring tea for Kogoro from a teapot.\nScreen direction (hold it across cuts): KENJI_YAMADA: screen-right, looks up at the ceiling; KOGORO_MORI: screen-left, looks up at the ceiling; RAN_MORI: screen-left, looks up at the ceiling; CONAN_EDOGAWA: screen-left, looks up at the ceiling; never mirror or flip the picture; a character only changes side or facing when the action says so.\nKenji Yamada: face: long narrow face, thin eyebrows, faint lines beside the mouth; eyes: narrow dark eyes; hair: neatly combed gray hair parted on the left side; build: about 178 cm, about 7.5 heads tall, slim and slightly stooped; almost Kogoro's height with narrower shoulders; apparent age: late 50s; signature expression: composed formal face; eyes glance aside when nervous; signature detail: black butler vest with a black tie; acting: formal and calm on the surface, nervous glances when the theft is mentioned; wearing black vest, white shirt, black tie, black trousers.\nKogoro Mori: face: angular middle-aged face, high cheekbones, short neat black mustache; eyes: narrow dark eyes, often half-lidded or comically wide; hair: short black hair slicked back, two loose locks hanging across the forehead; build: fairly tall and fit, about 180 cm, about 7.5 heads tall, broad shoulders, slouching swagger; the tallest of the cast, Ran's head at his chin, Conan's head at his waist; apparent age: late 30s man; signature expression: smug overconfident grin; when 'sleeping' slumped with eyes shut; signature detail: short mustache and two loose locks over slicked-back hair; acting: overconfident and loud; when tranquilized, sits slumped with head bowed and eyes closed; wearing grey-blue suit, white shirt, dark blue tie, black leather shoes.\nRan Mori: face: fair-skinned soft oval face, gentle features, small mouth; eyes: big bluish-purple eyes, warm and kind; hair: long straight dark brown hair to the hips, tucked behind the ears, short bangs with one pointed horn-like tuft rising at the front; build: 165 cm, 52 kg, about 7 heads tall, slender yet athletic karate build, upright posture; her eyes at Shinichi's chin, the top of her head at Kogoro's chin; apparent age: 17-year-old high-school girl; signature expression: warm gentle smile; a fierce karate glare when angry; signature detail: the pointed horn-like tuft of hair rising from her bangs; acting: kind, brave, protective of others; a karate champion; wearing pastel pink hoodie, navy jeans, white sneakers.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nSetting, Main living room: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nProp, Teacup: white porcelain teacup on a saucer.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Kenji Yamada, Kogoro Mori, Ran Mori, Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_9fb486ed3a",
+      "slot_class": "character",
+      "reason": "critical character: legacy",
+      "character": "char_kogoro_mori"
+     },
+     {
+      "asset_id": "ast_cdabac5ca0",
+      "slot_class": "character",
+      "reason": "critical character: legacy",
+      "character": "char_kenji_yamada"
+     },
+     {
+      "asset_id": "ast_4976be841a",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     }
+    ],
+    "coverage": {
+     "char_kenji_yamada": {
+      "reference": "full_reference",
+      "reason": "legacy",
+      "planned": "in_frame"
+     },
+     "char_kogoro_mori": {
+      "reference": "full_reference",
+      "reason": "legacy",
+      "planned": "in_frame"
+     },
+     "char_ran_mori": {
+      "reference": "text_only",
+      "reason": "budget",
+      "planned": "in_frame"
+     },
+     "char_conan_edogawa": {
+      "reference": "text_only",
+      "reason": "budget",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_653ab9582f"
+  },
+  "sht_b5103e0dad": {
+   "job_id": "rij_74a7d8635d",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan and Kogoro reach the top of the stairs and start running.\nFraming: medium-wide shot: characters from the knees up, the room around them visible, eye-level camera.\nThis shot follows a cut from the previous shot of the scene, which ended with: Yuka turns her head back toward the camera, frightened. Keep the props, positions and state it left, seen from this shot's camera; anyone not listed for this shot is off-screen.\nComposition: Conan running in front, Kogoro behind him, both running toward the camera down the hallway.\nScreen direction (hold it across cuts): CONAN_EDOGAWA: screen-left, runs toward camera; KOGORO_MORI: center, runs toward camera; never mirror or flip the picture; a character only changes side or facing when the action says so.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nKogoro Mori: face: angular middle-aged face, high cheekbones, short neat black mustache; eyes: narrow dark eyes, often half-lidded or comically wide; hair: short black hair slicked back, two loose locks hanging across the forehead; build: fairly tall and fit, about 180 cm, about 7.5 heads tall, broad shoulders, slouching swagger; the tallest of the cast, Ran's head at his chin, Conan's head at his waist; apparent age: late 30s man; signature expression: smug overconfident grin; when 'sleeping' slumped with eyes shut; signature detail: short mustache and two loose locks over slicked-back hair; acting: overconfident and loud; when tranquilized, sits slumped with head bowed and eyes closed; wearing grey-blue suit, white shirt, dark blue tie, black leather shoes.\nSetting, Second-floor hallway: long straight hallway seen from the top of the stairs, dark wood floor, burgundy wallpaper on both walls with NO windows anywhere in the hallway, lantern-style brass wall lamps on both sides; NO side doors along the walls, the library door at the far end of the hallway; the library door is a single wooden door with one brass handle, not a double door.\nLighting: dim flat yellow wall-lamp light.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa, Kogoro Mori. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "acting character: turnaround",
+      "character": "char_conan_edogawa"
+     },
+     {
+      "asset_id": "ast_9fb486ed3a",
+      "slot_class": "character",
+      "reason": "acting character: legacy",
+      "character": "char_kogoro_mori"
+     },
+     {
+      "asset_id": "ast_699e3d2c63",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     }
+    ],
+    "coverage": {
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     },
+     "char_kogoro_mori": {
+      "reference": "full_reference",
+      "reason": "legacy",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_93712e4f5b"
+  },
+  "sht_ea5d9630a1": {
+   "job_id": "rij_ce39b56b55",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Kogoro braces his shoulder, Conan stepping back.\nFraming: medium-wide shot: characters from the knees up, the room around them visible, eye-level camera.\nComposition: library door center, Kogoro screen-left turned sideways, Conan standing back at screen-right.\nScreen direction (hold it across cuts): KOGORO_MORI: screen-left, walks screen-right; CONAN_EDOGAWA: screen-right, looks screen-left at KOGORO_MORI; never mirror or flip the picture; a character only changes side or facing when the action says so.\nKogoro Mori: face: angular middle-aged face, high cheekbones, short neat black mustache; eyes: narrow dark eyes, often half-lidded or comically wide; hair: short black hair slicked back, two loose locks hanging across the forehead; build: fairly tall and fit, about 180 cm, about 7.5 heads tall, broad shoulders, slouching swagger; the tallest of the cast, Ran's head at his chin, Conan's head at his waist; apparent age: late 30s man; signature expression: smug overconfident grin; when 'sleeping' slumped with eyes shut; signature detail: short mustache and two loose locks over slicked-back hair; acting: overconfident and loud; when tranquilized, sits slumped with head bowed and eyes closed; wearing grey-blue suit, white shirt, dark blue tie, black leather shoes.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nSetting, Second-floor hallway: long straight hallway seen from the top of the stairs, dark wood floor, burgundy wallpaper on both walls with NO windows anywhere in the hallway, lantern-style brass wall lamps on both sides; NO side doors along the walls, the library door at the far end of the hallway; the library door is a single wooden door with one brass handle, not a double door.\nLighting: dim flat yellow wall-lamp light.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Kogoro Mori, Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_9fb486ed3a",
+      "slot_class": "character",
+      "reason": "acting character: legacy",
+      "character": "char_kogoro_mori"
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "acting character: turnaround",
+      "character": "char_conan_edogawa"
+     },
+     {
+      "asset_id": "ast_699e3d2c63",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     }
+    ],
+    "coverage": {
+     "char_kogoro_mori": {
+      "reference": "full_reference",
+      "reason": "legacy",
+      "planned": "in_frame"
+     },
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_de55d21214"
+  },
+  "sht_c1a7b7b43b": {
+   "job_id": "rij_79b30fa1f9",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan checks Daiki's pulse at his neck.\nFraming: medium shot: characters from the waist up, eye-level camera.\nThis shot follows a cut from the previous shot of the scene, which ended with: unchanged, Daiki still slumped and breathing slowly. Keep the props, positions and state it left, seen from this shot's camera; anyone not listed for this shot is off-screen.\nComposition: Daiki slumped on the desk screen-left, Conan screen-right on tiptoe beside him, two fingers at Daiki's neck.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nDaiki Kurosawa: face: gentle oval face with soft wrinkles at the eyes and mouth, clean-shaven; eyes: narrow, kind dark-brown eyes behind small round wire-rimmed glasses; hair: short, neatly combed silver-white hair with a side part; build: about 170 cm, about 7 heads tall, thin with slightly hunched shoulders; taller than Ran, a head shorter than Kogoro; apparent age: early 60s; signature expression: polite, worried smile with drawn brows; signature detail: small round wire-rimmed glasses and a dark brown cardigan; acting: polite and worried; later deeply asleep, breathing slowly; wearing dark brown cardigan over a white shirt, gray trousers.\nSetting, Library: rectangular library; its single wooden entrance door, with an interior sliding brass bolt, is in the SOUTH wall behind the camera, so wide views of the room never show the door; tall bookshelves on the screen-LEFT wall with ONE dark brown tufted leather armchair in front of them (the only armchair in the room); oak desk slightly LEFT of center with a green-shaded desk lamp, an antique desk clock and one small bronze horse statuette, no other sculptures or busts; one tall window with small square panes and a brass latch on the back wall behind the desk; stone fireplace in the back screen-RIGHT corner.\nLighting: flat green desk-lamp light and flat blue night colour from the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa, Daiki Kurosawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "speaker: turnaround",
+      "character": "char_conan_edogawa"
+     },
+     {
+      "asset_id": "ast_09003e6cc7",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     },
+     {
+      "asset_id": "ast_7fca2f91e7",
+      "slot_class": "character",
+      "reason": "cast by importance: legacy",
+      "character": "char_daiki_kurosawa"
+     }
+    ],
+    "coverage": {
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     },
+     "char_daiki_kurosawa": {
+      "reference": "full_reference",
+      "reason": "legacy",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_6c639650d7"
+  },
+  "sht_f4ae1f8b59": {
+   "job_id": "rij_24695714fc",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan crouches and lowers his head to the floor.\nFraming: medium close-up: head and chest fill the frame, the background partly visible, low angle: the camera looks up at the subject.\nThis shot follows a cut from the previous shot of the scene, which ended with: the tiny clear strand glints once under the lamp. Keep the props, positions and state it left, seen from this shot's camera; anyone not listed for this shot is off-screen.\nComposition: Conan crouched on the floor screen-right, looking screen-left at the gap under the library door.\nScreen direction (hold it across cuts): CONAN_EDOGAWA: screen-right, looks screen-left at gap under library door; never mirror or flip the picture; a character only changes side or facing when the action says so.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nSetting, Library: rectangular library; its single wooden entrance door, with an interior sliding brass bolt, is in the SOUTH wall behind the camera, so wide views of the room never show the door; tall bookshelves on the screen-LEFT wall with ONE dark brown tufted leather armchair in front of them (the only armchair in the room); oak desk slightly LEFT of center with a green-shaded desk lamp, an antique desk clock and one small bronze horse statuette, no other sculptures or busts; one tall window with small square panes and a brass latch on the back wall behind the desk; stone fireplace in the back screen-RIGHT corner.\nLighting: flat green desk-lamp light and flat blue night colour from the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "character in frame: turnaround",
+      "character": "char_conan_edogawa"
+     },
+     {
+      "asset_id": "ast_09003e6cc7",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     }
+    ],
+    "coverage": {
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_adcd475016"
+  },
+  "sht_42499c4eb2": {
+   "job_id": "rij_521217e8b1",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan's face on black, eyes sharp.\nFraming: close-up: the face (or the object) fills most of the frame, very little background, eye-level camera.\nComposition: Conan's face center on a solid black background, facing the camera.\nScreen direction (hold it across cuts): CONAN_EDOGAWA: center, looks at camera; never mirror or flip the picture; a character only changes side or facing when the action says so.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nSetting, Eureka background: plain solid black background, nothing else.\nLighting: single white rim light on the character.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "character in frame: turnaround",
+      "character": "char_conan_edogawa"
+     }
+    ],
+    "coverage": {
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_30a6c06dcb"
+  },
+  "sht_00804bde22": {
+   "job_id": "rij_5d2d55b5f9",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan raises his left wrist.\nFraming: medium close-up: head and chest fill the frame, the background partly visible, eye-level camera.\nThis shot follows a cut from the previous shot of the scene, which ended with: a jagged white-blue lightning streak flashes behind his head, his eyes wide open. Keep the props, positions and state it left, seen from this shot's camera; anyone not listed for this shot is off-screen.\nComposition: Conan screen-right in the library, looking screen-left toward Kogoro off-screen, left wrist raised.\nScreen direction (hold it across cuts): CONAN_EDOGAWA: screen-right, looks screen-left at KOGORO_MORI; never mirror or flip the picture; a character only changes side or facing when the action says so.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nSetting, Eureka background: plain solid black background, nothing else.\nLighting: single white rim light on the character.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nProp, glasses: worn by Conan Edogawa on the face.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "character in frame: turnaround",
+      "character": "char_conan_edogawa"
+     }
+    ],
+    "coverage": {
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_3c1a286fab"
+  },
+  "sht_a3b7f2d5c8": {
+   "job_id": "rij_1bc1b4083b",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan crouches behind the armchair holding his bow tie.\nFraming: medium shot: characters from the waist up, eye-level camera.\nComposition: Kogoro slumped in the armchair screen-left, Conan crouched behind the armchair back, half hidden.\nScreen direction (hold it across cuts): CONAN_EDOGAWA: screen-left, looks screen-right; KOGORO_MORI: screen-left, looks screen-right; never mirror or flip the picture; a character only changes side or facing when the action says so.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nKogoro Mori: face: angular middle-aged face, high cheekbones, short neat black mustache; eyes: narrow dark eyes, often half-lidded or comically wide; hair: short black hair slicked back, two loose locks hanging across the forehead; build: fairly tall and fit, about 180 cm, about 7.5 heads tall, broad shoulders, slouching swagger; the tallest of the cast, Ran's head at his chin, Conan's head at his waist; apparent age: late 30s man; signature expression: smug overconfident grin; when 'sleeping' slumped with eyes shut; signature detail: short mustache and two loose locks over slicked-back hair; acting: overconfident and loud; when tranquilized, sits slumped with head bowed and eyes closed; wearing grey-blue suit, white shirt, dark blue tie, black leather shoes.\nSetting, Library: rectangular library; its single wooden entrance door, with an interior sliding brass bolt, is in the SOUTH wall behind the camera, so wide views of the room never show the door; tall bookshelves on the screen-LEFT wall with ONE dark brown tufted leather armchair in front of them (the only armchair in the room); oak desk slightly LEFT of center with a green-shaded desk lamp, an antique desk clock and one small bronze horse statuette, no other sculptures or busts; one tall window with small square panes and a brass latch on the back wall behind the desk; stone fireplace in the back screen-RIGHT corner.\nLighting: flat green desk-lamp light and flat blue night colour from the window.\nInterior space: the weather outside is seen only through the windows and heard; no rain falls indoors, the floor and furniture stay dry.\nProp, Voice Bowtie: red bow tie with a small dial on the back.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa, Kogoro Mori. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "acting character: turnaround",
+      "character": "char_conan_edogawa"
+     },
+     {
+      "asset_id": "ast_09003e6cc7",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     },
+     {
+      "asset_id": "ast_9fb486ed3a",
+      "slot_class": "character",
+      "reason": "cast by importance: legacy",
+      "character": "char_kogoro_mori"
+     }
+    ],
+    "coverage": {
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     },
+     "char_kogoro_mori": {
+      "reference": "full_reference",
+      "reason": "legacy",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_1d81e0f5e0"
+  },
+  "sht_8cccddb39b": {
+   "job_id": "rij_d85ac81ffe",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nOpening frame of a film shot, a single still image: Conan looks up at the clock tower.\nFraming: close-up: the face (or the object) fills most of the frame, very little background, low angle: the camera looks up at the subject.\nThis shot follows a cut from the previous shot of the scene, which ended with: Kogoro laughs with his head thrown back, Ran sighs with a smile. Keep the props, positions and state it left, seen from this shot's camera; anyone not listed for this shot is off-screen.\nComposition: Conan screen-right facing screen-left, the manor's clock tower behind him in the morning sky.\nScreen direction (hold it across cuts): CONAN_EDOGAWA: screen-right, looks screen-left; never mirror or flip the picture; a character only changes side or facing when the action says so.\nConan Edogawa: Keep: one upright pointed cowlick at the top of the head, on his own left side; round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes; hair: black, spiky; wearing white shirt, red bow tie, navy blazer; large black-rimmed glasses worn by Conan Edogawa on the face; Tranq Watch worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nSetting, Moonlight Manor exterior: two-story Western gray stone manor, steep black roof, clock tower at the LEFT corner, pine forest around it, gothic iron gate in the foreground, gravel path from the gate to the lit front door.\nLighting: night storm with flat blue night colours and flat yellow light from the front door.\nProp, glasses: worn by Conan Edogawa on the face.\nProp, Tranq Watch: silver wristwatch whose cover flips open to reveal a small aiming sight; worn by Conan Edogawa on the left wrist (Conan Edogawa's own left).\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nOnly these characters are in the frame: Conan Edogawa. Nobody else appears.\nKeep every character's face, hair and outfit exactly as in the attached reference images.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "selection": {
+    "slots": [
+     {
+      "asset_id": "ast_15a8d4b076",
+      "slot_class": "style",
+      "reason": "style image",
+      "character": null
+     },
+     {
+      "asset_id": "ast_cfd256cdab",
+      "slot_class": "character",
+      "reason": "character in frame: turnaround",
+      "character": "char_conan_edogawa"
+     },
+     {
+      "asset_id": "ast_a6b065c73c",
+      "slot_class": "location",
+      "reason": "location sheet (no scene master)",
+      "character": null
+     }
+    ],
+    "coverage": {
+     "char_conan_edogawa": {
+      "reference": "full_reference",
+      "reason": "turnaround",
+      "planned": "in_frame"
+     }
+    },
+    "warning": null,
+    "error": null
+   },
+   "job_state": "succeeded",
+   "error": "",
+   "new_asset": "ast_6605445490"
+  }
+ },
+ "skipped": []
+}
