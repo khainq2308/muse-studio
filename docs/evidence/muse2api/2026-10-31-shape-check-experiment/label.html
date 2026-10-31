@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gán nhãn hình dạng Conan</title>
+<style>
+  :root { --bg: #f6f6f4; --card: #fff; --ink: #1c1c1c; --muted: #666; --line: #ddd; --accent: #1f5fbf; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141414; --card: #1e1e1e; --ink: #eee; --muted: #aaa; --line: #333; --accent: #7aa7ff; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  header { position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; z-index: 2; }
+  header h1 { font-size: 16px; margin: 0; flex: 1; }
+  button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 6px; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  .refs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .refs img, .frame img { width: 100%; border-radius: 6px; border: 1px solid var(--line); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+  .frame { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+  .rule { border-top: 1px solid var(--line); padding: 8px 0; }
+  .rule:first-child { border-top: 0; }
+  .rule b { display: block; }
+  .rule .def { color: var(--muted); font-size: 13px; margin: 2px 0 6px; }
+  .rule label { margin-right: 10px; white-space: nowrap; }
+  .rule input[type=text] { width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); }
+  .done { color: var(--muted); font-size: 13px; }
+  @media (max-width: 760px) { .frame, .refs { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gán nhãn hình dạng Conan · <span id="progress"></span></h1>
+  <label>Người gán nhãn <input id="labeller" placeholder="tên"></label>
+  <button class="primary" id="export">Xuất labels_human.json</button>
+</header>
+<main>
+  <p>Mỗi khung: so hình dạng của Conan với face sheet và turnaround bên dưới, theo định nghĩa của từng rule. <b>Không xét màu</b> (màu được kiểm tra riêng). Góc máy, tư thế hay biểu cảm khác không phải là sai.
+    <b>pass</b> = thấy rõ và đúng; <b>fail</b> = thấy rõ và mâu thuẫn; <b>not_visible</b> = phần đó không có trong khung; <b>uncertain</b> = có nhưng quá nhỏ/mờ/khuất để kết luận.
+    Nhãn được lưu tạm trong trình duyệt; bấm "Xuất" để tải file và đặt vào thư mục này.</p>
+  <div class="refs">
+    <figure><img src="images/face_sheet.jpg" alt="Face sheet của Conan"><figcaption>Face sheet đã duyệt</figcaption></figure>
+    <figure><img src="images/turnaround.jpg" alt="Turnaround của Conan"><figcaption>Turnaround đã duyệt</figcaption></figure>
+  </div>
+  <div id="frames"></div>
+</main>
+<script>
+const FRAMES = ["sht_be501977", "sht_5172ef03", "sht_cd9dcc00", "sht_d007b39a", "sht_d62ce866", "sht_3f4a6672", "sht_65e7d6da", "sht_e92a5d07", "sht_37c4ae05", "sht_c3937327", "sht_ca5db93a", "sht_0ec485e6", "sht_58cad7c1"];
+const RULES = [
+  ["CONAN_FACE", "Khuôn mặt", "round childlike face with large ears and a small pointed nose; large round wide-open eyes (hình dạng mắt, không xét màu)"],
+  ["CONAN_HAIR_STYLE", "Kiểu tóc", "spiky. Nhìn trước: a fringe of separate pointed locks falling over the forehead to just above the glasses, one lock dipping between the eyes; longer pointed locks flaring outward above both ears; one upright pointed cowlick at the top of the head, on his own left side. Nhìn sau: a rounded dome of short hair cut close at the nape, a few short pointed tips at the neck"],
+  ["CONAN_SCALE", "Tỉ lệ cơ thể", "about 4 heads tall, small 7-year-old boy (chỉ xét khi thấy toàn thân; bên cạnh Ran: đỉnh đầu ngang ngực dưới của cô)"],
+];
+const STATUSES = ["pass", "fail", "not_visible", "uncertain"];
+const KEY = "conan-shape-labels-v1";
+let store = {};
+try { store = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { store = {}; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} progress(); }
+function progress() {
+  const total = FRAMES.length * RULES.length;
+  const done = FRAMES.reduce((n, f) => n + RULES.filter(([r]) => store.labels?.[f]?.[r]?.status).length, 0);
+  document.getElementById("progress").textContent = `${done}/${total} nhãn`;
+}
+store.labels = store.labels || {};
+const root = document.getElementById("frames");
+FRAMES.forEach((frame, i) => {
+  const card = document.createElement("section");
+  card.className = "card";
+  card.innerHTML = `<div class="frame"><div><img loading="lazy" src="images/${frame}.jpg" alt="Khung ${frame}"><div class="done">${i + 1}/${FRAMES.length} · ${frame}</div></div><div class="rules"></div></div>`;
+  const box = card.querySelector(".rules");
+  RULES.forEach(([rule, title, def]) => {
+    const current = store.labels[frame]?.[rule] || {};
+    const div = document.createElement("div");
+    div.className = "rule";
+    div.innerHTML = `<b>${title} <span class="done">${rule}</span></b><div class="def"></div>` +
+      STATUSES.map(s => `<label><input type="radio" name="${frame}-${rule}" value="${s}" ${current.status === s ? "checked" : ""}> ${s}</label>`).join("") +
+      `<input type="text" placeholder="ghi chú (tùy chọn)">`;
+    div.querySelector(".def").textContent = def;
+    const note = div.querySelector("input[type=text]");
+    note.value = current.note || "";
+    div.addEventListener("change", () => {
+      const checked = div.querySelector("input[type=radio]:checked");
+      store.labels[frame] = store.labels[frame] || {};
+      store.labels[frame][rule] = { status: checked ? checked.value : null, note: note.value.trim() };
+      save();
+    });
+    box.appendChild(div);
+  });
+  root.appendChild(card);
+});
+const who = document.getElementById("labeller");
+who.value = store.labeller || "";
+who.addEventListener("input", () => { store.labeller = who.value.trim(); save(); });
+document.getElementById("export").addEventListener("click", () => {
+  const out = { labeller: store.labeller || "", labelled_at: new Date().toISOString(), method: "blind: no model result shown", labels: store.labels };
+  const blob = new Blob([JSON.stringify(out, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "labels_human.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+progress();
+</script>
+</body>
+</html>

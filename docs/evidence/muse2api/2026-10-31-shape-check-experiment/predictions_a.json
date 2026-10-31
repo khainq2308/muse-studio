@@ -1,0 +1,314 @@
+{
+ "sht_be501977": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round face, light peach skin, large blue eyes behind round glasses, small closed mouth"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "short black hair, spiky, with several strands sticking out at the top and sides and a fringe across the forehead"
+  },
+  "CONAN_SCALE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "seen": "small child build, about 4 heads tall, with a large head relative to the body"
+  }
+ },
+ "sht_5172ef03": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round child face, large round eyes with pale blue-purple irises and white highlights, black round glasses, small nose, small flat closed mouth"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "short dark brown hair, spiky fringe across the forehead, pointed strands sticking up and back at the top and back"
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "seen": ""
+  }
+ },
+ "sht_cd9dcc00": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round child face in profile, large eyes behind round glasses looking to the right, small closed mouth"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "fail",
+   "calls": [
+    "fail"
+   ],
+   "seen": "short dark brown hair, fringe across the forehead, one pointed strand sticking up at the front top of the head"
+  },
+  "CONAN_SCALE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "seen": "child build, small, about 4 heads tall, head large relative to body"
+  }
+ },
+ "sht_d007b39a": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round child face with light peach skin, large eyes with bright blue irises, black pupils and white highlights behind black rectangular glasses, small nose, and a small thin closed mouth in a straight "
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "short dark brown spiky hair with a fringe of pointed strands across the forehead, one strand falling between the eyes, and pointed strands sticking up at the top and to the left and right of the head"
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "seen": ""
+  }
+ },
+ "sht_d62ce866": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "light skin, round child face in three-quarter view looking up and to his right, large blue eyes behind round black-rimmed glasses, small closed mouth, large ears"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "short dark brown-black hair, spiky on top with pointed strands sticking up at the front and sides"
+  },
+  "CONAN_SCALE": {
+   "status": "uncertain",
+   "calls": [
+    "fail",
+    "not_visible"
+   ],
+   "seen": "child build, about 4 heads tall from head to feet while seated"
+  }
+ },
+ "sht_3f4a6672": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round light skin face, large round light blue eyes behind round thin dark framed glasses, small nose, open mouth with pink interior"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "short dark brown hair with a fringe across the forehead in pointed strands, strands sticking out to the left and right sides of the head, and one small dark brown strand sticking up at the back top of"
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "seen": ""
+  }
+ },
+ "sht_65e7d6da": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round child face, pale skin, large blue eyes behind round black-framed glasses, small closed mouth with a slight smile"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "short, dark brown hair, spiky, pointed fringe over the forehead, one large upward spike on top and one small pointed strand sticking out at the back of the head"
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "seen": ""
+  }
+ },
+ "sht_e92a5d07": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round child face in side profile facing left, one large round eye with light blue iris and black pupil visible behind black round glasses, small nose, thin closed mouth line"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "short dark brown hair, spiky fringe across forehead, several pointed strands sticking out at the sides and back, one large pointed cowlick sticking up at the back top of the head"
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "seen": ""
+  }
+ },
+ "sht_37c4ae05": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round child face in side profile facing left, pointed nose, one large light blue eye with a white highlight, black glasses frame over the eye, ear visible on the side of the head, mouth not_visible"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "short dark brown, near-black brown hair, spiky, with fringe strands pointing forward over the forehead, a long pointed cowlick sticking up and backward from the top of the head, and short spiky hair a"
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "seen": ""
+  }
+ },
+ "sht_c3937327": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round child face with light peach skin, large round eyes with white sclera, blue lower iris and black pupil with a white highlight, thin black round glasses, small pointed nose, and a thin straight mo"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "short dark brown hair with a fringe across the forehead made of several pointed strands falling over the forehead, several pointed strands sticking out to the person's left side, and one large pointed"
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "seen": ""
+  }
+ },
+ "sht_ca5db93a": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round, light skin face with large round bright blue eyes behind round black-rimmed glasses, a small nose, and a small straight mouth"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "dark brown, short, spiky hair with fringe across the forehead and pointed strands sticking up and backward"
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "seen": ""
+  }
+ },
+ "sht_0ec485e6": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "light peach skin, round child face seen front-on, large light blue eyes behind round black glasses, small nose, mouth closed in a slight frown"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "dark brown hair, short spiky style, pointed fringe across the forehead, two longer pointed strands sticking up and out at the top front and sides"
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "seen": ""
+  }
+ },
+ "sht_58cad7c1": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "round child face in left-facing profile, light peach-beige skin, pointed nose, one large bright blue eye visible behind a black rectangular glasses frame, small straight mouth line"
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass"
+   ],
+   "seen": "short spiky dark brown hair, pointed fringe strands across the forehead, one long pointed strand sticking up at the front top of the head, one pointed strand sticking out at the back top, and one smal"
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "seen": ""
+  }
+ }
+}
