@@ -108,11 +108,17 @@ _PICK = """(() => {
 _OPEN_PICKER = ("[...document.querySelectorAll('button')].find(b => "
                 "b.getAttribute('aria-label') == 'Add ingredients to the prompt box').click()")
 
-_TILES = f"[...document.querySelectorAll('img')].filter(i => i.alt == {json.dumps(_TILE)}).map(i => i.src)"
+# Uploaded references show as tiles too, and a size suffix ("=s1600-rw") may change: tiles are
+# compared by their URL without it. An upload's tile can appear late, after the snapshot (Yuka's
+# reference came back as the style image, 2026-10-31), so ingredient images are excluded as well.
+_TILES = (f"[...document.querySelectorAll('img')].filter(i => i.alt == {json.dumps(_TILE)})"
+          ".map(i => i.src.split('=')[0])")
 
 _RESULT = """(() => {
-  const before = new Set($before);
-  const fresh = [...document.querySelectorAll('img')].find(i => i.alt == $tile && !before.has(i.src)
+  const key = src => src.split('=')[0];
+  const before = new Set([...$before, ...[...document.querySelectorAll('img[alt="Ingredient image"]')]
+      .map(i => key(i.src))]);
+  const fresh = [...document.querySelectorAll('img')].find(i => i.alt == $tile && !before.has(key(i.src))
       && i.complete && i.naturalWidth > 0);
   const percent = (document.body.innerText.match(/\\b(\\d{1,3})%/) || [])[1];
   const failed = [...document.querySelectorAll('*')].find(e => e.offsetParent && e.children.length == 0 &&
@@ -291,20 +297,37 @@ class FlowDriver(MuseDriver):
             typed = await s.evaluate("document.querySelector('[contenteditable=true]').innerText.length")
             if not typed or typed < len(prompt) * 0.9:
                 raise UpstreamError("Flow page: the prompt was not typed")
-            before = await s.evaluate(_TILES)
+            before = await self._settled_tiles(s)
             await self._click(s, "Start generation")
             return await self._result(s, req, before)
         except CDPError as exc:
             await self.shutdown()
             raise UpstreamError(f"Flow browser error: {exc}") from exc
 
+    async def _settled_tiles(self, s: CDPSession) -> list[str]:
+        """The tiles once the uploads' tiles stopped appearing (the same list three times)."""
+        last, same = None, 0
+        deadline = time.monotonic() + self.settings.step_timeout
+        while time.monotonic() < deadline:
+            tiles = await s.evaluate(_TILES)
+            same = same + 1 if tiles == last else 0
+            if same >= 2:
+                return tiles
+            last = tiles
+            await asyncio.sleep(1.0)
+        return last or []
+
     async def _result(self, s: CDPSession, req: ImageRequest, before: list[str]) -> MediaResult:
         started = time.monotonic()
+        progressed = False
         while True:
             if req.cancel and req.cancel.is_set():
                 raise asyncio.CancelledError
             state = await s.evaluate(_js(_RESULT, before=before, tile=_TILE))
-            if state.get("src"):
+            progressed = progressed or state.get("percent") is not None
+            # A render takes well over 15 s and shows a percentage first; a tile appearing
+            # before either is a late upload, not the result.
+            if state.get("src") and (progressed or time.monotonic() - started > 15):
                 break
             if state.get("failed"):
                 err = UpstreamError(f"Flow did not generate the image: {state['failed']}")
