@@ -386,3 +386,27 @@ def test_a_held_prop_is_named_in_the_character_block_and_the_eyes_are_said_once(
     text = dna_blocks(close, {CONAN: profile}, NAMES, PromptBudget(200, 400), kind="first_frame")[CONAN]
     assert "large round wide-open eyes, blue eyes" in text and "eyes blue eyes" not in text
     assert dna.eyes_phrase({"face.eyes.shape": "large, round", "face.eyes.color": "blue"}) == "large, round blue eyes"
+
+
+def test_a_signature_strand_on_one_side_gets_a_side_rule_judged_like_a_prop_side() -> None:
+    from muse_orchestrator.services import rule_check as rc
+
+    strand = "one upright pointed cowlick at the top of the head, on his own left side"
+    profile = dna.apply_changes(_with_rules(), [{"path": "hair.signature_strands", "value": [strand]}], source=None, now=NOW)
+    rule = next(r for r in cr.proposed_rules(profile, CONAN) if r.rule_id == "CONAN_COWLICK_SIDE")
+    assert (rule.expected.accept, rule.expected.reject) == ([["left"]], ["right"])
+    assert rule.prompt_keep == strand and rule.prompt_avoid.endswith("on his own right side")
+    applied = cr.apply_rule(rule, cr.RuleScope(outfit_id="episode"))
+    person = rc.Person(code=CONAN, name="Conan Edogawa", who="Conan Edogawa", in_cast=True, profile=profile, rules=[applied])
+    plan = rc.plan([person], "", "")
+    prompt = rc.describe_prompt(plan.people, False)
+    assert "hair_strands" in prompt and "cowlick" in prompt and "on his own left" not in prompt
+    base = {"name": "Conan Edogawa", "present": True, "regions_seen": ["hair_front"]}
+    for seen, status in (("a cowlick on top, on his right side", "fail"), ("upright tuft on top, left side", "pass"),
+                         ("a cowlick on top, centre", "uncertain")):
+        result = rc.judge(plan, [[{**base, "hair_strands": seen}]], {}, frame_asset_id=None, model_id="m")
+        assert result.rules[0]["status"] == status, seen
+    # Strands that name no side, or both, get no side rule.
+    both = dna.apply_changes(_with_rules(), [{"path": "hair.signature_strands", "value": ["tufts on the left and right"]}],
+                             source=None, now=NOW)
+    assert not [r for r in cr.proposed_rules(both, CONAN) if r.rule_id.endswith("_SIDE")]

@@ -54,6 +54,8 @@ ATTRIBUTES: dict[str, str] = {
     "hair_color": "hair colour (exact shade)",
     "hair_length": "hair length",
     "hair_style": "hairstyle: shape, fringe, strands that stick out",
+    "hair_strands": ("each strand or tuft that sticks up or out (a cowlick): where it is on the head and on which of "
+                     "the person's OWN sides (left, right or centre)"),
     "eye_color": "eye colour (exact shade)",
     "eye_shape": "eye shape and size",
     "face": "face shape and its notable features",

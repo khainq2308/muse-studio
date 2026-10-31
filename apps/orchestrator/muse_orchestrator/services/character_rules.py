@@ -149,6 +149,25 @@ def _attribute_rule(rule_id: str, category: str, severity: str, path: str, value
     })
 
 
+def _strand_side_rule(prefix: str, strands: str) -> Rule | None:
+    """A side rule for signature strands that name one of the character's sides (Conan's cowlick on
+    his own left): the side is judged by the blind description like a prop's side, since the shape
+    comparison missed a mirrored cowlick (shape-check experiment, 2026-10-31)."""
+    sides = {s for s in ("left", "right") if re.search(rf"\b{s}\b", strands, re.I)}
+    if len(sides) != 1:
+        return None
+    side = sides.pop()
+    other = "right" if side == "left" else "left"
+    name = "COWLICK" if re.search(r"\bcowlick\b", strands, re.I) else "STRAND"
+    return Rule.model_validate({
+        "rule_id": f"{prefix}_{name}_SIDE", "category": "hair", "severity": "major",
+        "source_paths": ["hair.signature_strands"], "visible_when": ["hair_front", "hair_side", "hair_back"],
+        "expected": {"type": "attribute_equals", "path": "hair.signature_strands", "accept": [[side]], "reject": [other]},
+        "prompt_keep": strands, "prompt_avoid": re.sub(rf"\b{side}\b", other, strands, flags=re.I),
+        "status": "proposed",
+    })
+
+
 def proposed_rules(profile: CharacterDnaV2, code: str) -> list[Rule]:
     """Rules for the approved critical paths, signature props and outfit fields that have none yet."""
     a = approved_values(profile)
@@ -163,6 +182,10 @@ def proposed_rules(profile: CharacterDnaV2, code: str) -> list[Rule]:
     for rule_id, category, severity, path, regions in plan:
         if path in a:
             rules.append(_attribute_rule(rule_id, category, severity, path, a[path], regions))
+    strands = a.get("hair.signature_strands")
+    side_rule = _strand_side_rule(p, "; ".join(strands) if isinstance(strands, list) else str(strands or ""))
+    if side_rule is not None:
+        rules.append(side_rule)
     if "physical.head_to_body" in a:
         extra = [x for x in ("physical.body_type",) if x in a]
         rules.append(_attribute_rule(f"{p}_SCALE", "proportion", "critical", "physical.head_to_body",

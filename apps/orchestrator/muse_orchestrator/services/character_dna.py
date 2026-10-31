@@ -305,6 +305,7 @@ CRITICAL_RULE_PATHS = ("face.signature", "face.eyes.color", "hair.color", "hair.
 # table cannot be checked by vision.
 OBSERVED: dict[str, str] = {
     "hair.color": "hair_color", "hair.length": "hair_length", "hair.style": "hair_style",
+    "hair.signature_strands": "hair_strands",
     "face.eyes.color": "eye_color", "face.eyes.shape": "eye_shape", "face.signature": "face",
     "physical.skin_tone": "skin_tone", "physical.head_to_body": "build", "physical.body_type": "build",
     "outfits.*.upper": "top", "outfits.*.outerwear": "outer_layer", "outfits.*.lower": "bottom",
