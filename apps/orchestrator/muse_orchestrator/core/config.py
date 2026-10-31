@@ -21,8 +21,8 @@ MOCK_PROVIDER_DISABLED_CATEGORY = "mock_provider_disabled"
 class PromptBudgetSetting(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    character_words: int = Field(default=60, ge=10, le=400)
-    total_words: int = Field(default=240, ge=20, le=2000)
+    character_words: int = Field(default=90, ge=10, le=400)
+    total_words: int = Field(default=360, ge=20, le=2000)
 
 
 class Settings(BaseSettings):

@@ -201,14 +201,14 @@ def test_prompt_lines_follow_planned_regions_and_skip_minor_rules() -> None:
     assert "wristwatch" not in keep  # the prop state line already names it
 
 
-def test_keep_and_avoid_follow_the_view_before_the_region_parts() -> None:
+def test_keep_follows_the_view_and_avoid_follows_the_core_parts() -> None:
     profile = _with_rules()
     character = effective_state(ShotState(), cast=[CONAN], names=NAMES, shot_size="close_up", composition="", action="",
                                 action_start="", direction="", outfit_overrides={}, outfits={CONAN: ("episode", "active")},
                                 has_dialogue=False, prop_words=[]).characters[CONAN]
     text = first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=400,
                              keep="Keep: glasses", avoid="Avoid: brown hair").text
-    assert text.index("Keep: glasses") < text.index("Avoid: brown hair") < text.index("hair: black")
+    assert text.index("Keep: glasses") < text.index("hair: black") < text.index("Avoid: brown hair")
     assert first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=400).text == \
         first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=400, keep="", avoid="").text
 
@@ -374,6 +374,20 @@ def test_a_long_hair_view_never_pushes_the_hair_colour_out_of_a_tight_budget() -
     assert "Avoid: brown hair" in block.text and "hair: black" in block.text and "hair_view" in block.omitted
 
 
+def test_a_long_avoid_line_never_pushes_the_outfit_out_of_the_budget() -> None:
+    # Conan, 2026-10-31: Keep and Avoid used the whole budget and the prompt never said "navy blazer".
+    profile = _with_rules()
+    character = effective_state(ShotState(), cast=[CONAN], names=NAMES, shot_size="medium", composition="", action="",
+                                action_start="", direction="", outfit_overrides={}, outfits={CONAN: ("episode", "active")},
+                                has_dialogue=False, prop_words=[]).characters[CONAN]
+    avoid = "Avoid: " + "; ".join(["one upright pointed cowlick at the top of the head, on his own right side"] * 3)
+    full = first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=400, avoid=avoid).text
+    outfit = full[full.index("wearing"):].split(";")[0]
+    words = len(full[:full.index(outfit) + len(outfit)].split()) + 3  # room for the outfit, not for Avoid
+    block = first_frame_block("Conan", profile, character, cast=[CONAN], props=[], words=words, avoid=avoid)
+    assert outfit in block.text and "avoid" in block.omitted
+
+
 def test_a_held_prop_is_named_in_the_character_block_and_the_eyes_are_said_once() -> None:
     profile = dna.apply_changes(_with_rules(), [{"path": "face.eyes.shape", "value": "large round wide-open eyes"}],
                                 source=None, now=NOW)
@@ -410,3 +424,19 @@ def test_a_signature_strand_on_one_side_gets_a_side_rule_judged_like_a_prop_side
     both = dna.apply_changes(_with_rules(), [{"path": "hair.signature_strands", "value": ["tufts on the left and right"]}],
                              source=None, now=NOW)
     assert not [r for r in cr.proposed_rules(both, CONAN) if r.rule_id.endswith("_SIDE")]
+
+
+def test_the_frame_check_reads_the_look_of_a_ready_profile_not_the_version_1_text() -> None:
+    from muse_orchestrator.services.frame_qc import qc_prompt
+
+    shot = SimpleNamespace(composition="", action_start="", shot_size="medium", camera_angle="eye_level",
+                           subject_codes=[CONAN], outfit_overrides={}, emotion="")
+    old = {"current_outfit": "blue blazer, light blue shorts"}
+    entry = SimpleNamespace(display_name="Conan Edogawa", immutable_traits="hair: dark brown hair",
+                            mutable_attributes={**old, "dna": _with_rules().model_dump(mode="json")})
+    prompt = qc_prompt(shot, [(CONAN, entry, None)])
+    assert "navy blazer" in prompt and "hair: black" in prompt
+    assert "light blue shorts" not in prompt and "dark brown hair" not in prompt
+    # Not ready yet: the version-1 text stays.
+    entry.mutable_attributes = {**old, "dna": _ready_but_rules().model_dump(mode="json")}
+    assert "light blue shorts" in qc_prompt(shot, [(CONAN, entry, None)])

@@ -200,6 +200,8 @@ class ProjectContentDuplicator:
                         selected_take_id=None,
                         first_frame_asset_id=None,
                         last_frame_asset_id=None,
+                        # The check judged a frame of the original project.
+                        first_frame_qc=None,
                         generation_state=(
                             ShotGenerationState.BLOCKED_REFERENCE
                             if row.generation_state == ShotGenerationState.BLOCKED_REFERENCE

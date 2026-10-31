@@ -12,6 +12,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
+from muse_orchestrator.services.character_prompt import dna_look
 from muse_orchestrator.services.screen_direction import FACINGS, parse_direction, subject_key_for
 
 # The frame plus three references: the gateway attaches at most four images.
@@ -161,8 +162,12 @@ def qc_prompt(
         "Characters that must appear, with their locked look:",
     ]
     for code, entry, _ref in cast:
-        outfit = _clean((shot.outfit_overrides or {}).get(code)) or _clean((entry.mutable_attributes or {}).get("current_outfit"))
-        look = _clean(entry.immutable_traits)
+        # A ready DNA version-2 profile replaces the version-1 text, which still said "dark brown hair"
+        # and "light blue shorts" for Conan and failed the approved grey shorts (2026-10-31).
+        dna = dna_look(entry.mutable_attributes)
+        own_look, own_outfit = dna or (entry.immutable_traits, (entry.mutable_attributes or {}).get("current_outfit"))
+        outfit = _clean((shot.outfit_overrides or {}).get(code)) or _clean(own_outfit)
+        look = _clean(own_look)
         lines.append(f"- {code} ({_clean(entry.display_name)}): {look}" + (f"; outfit: {outfit}" if outfit else ""))
     if not cast:
         lines.append("- none (no character should be in the frame)")

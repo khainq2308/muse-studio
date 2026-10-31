@@ -11,8 +11,10 @@ Only approved values are read (spec 5.3), and only for a character that passes r
 of step 1D; until a character passes it, its prompts keep their version-1 text. Lengths come from the
 ``prompt_budgets`` setting: parts are added by priority while they fit, never cut mid-part.
 ``Keep:``/``Avoid:`` lines come from the character's approved rules (step 1D,
-``services/character_rules.py``), right after the view so a tight budget keeps them: they say what
-the generated frames got wrong (brown hair, a royal blue blazer, the watch on the other wrist).
+``services/character_rules.py``). Priority: view, Keep, the core parts (face, hair colour and style,
+outfit, props), then Avoid, then the details (face details, hair view, build). An Avoid line placed
+before the outfit once used the whole budget, so prompts said "Avoid: royal blue blazer" and never
+"navy blazer" (Conan, DNA v2 regeneration, 2026-10-31).
 """
 from __future__ import annotations
 
@@ -20,7 +22,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from muse_orchestrator.services.character_dna import CharacterDnaV2, approved_values, eyes_phrase, is_v2, readiness
+from muse_orchestrator.services.character_dna import (
+    CharacterDnaV2, approved_values, derived_traits, eyes_phrase, is_v2, readiness,
+)
 from muse_orchestrator.services.shot_state import EffectiveCharacter, view_sentence
 
 
@@ -41,7 +45,7 @@ def budget_for(budgets: Mapping[str, Any], model: str | None = None) -> PromptBu
     the compiler uses ``default``; a per-model entry applies where the model is known."""
     raw = budgets.get(model or "") or budgets.get("default")
     if raw is None:
-        return PromptBudget(character_words=60, total_words=240)
+        return PromptBudget(character_words=90, total_words=360)
     get = raw.get if isinstance(raw, Mapping) else lambda k: getattr(raw, k)
     return PromptBudget(character_words=int(get("character_words")), total_words=int(get("total_words")))
 
@@ -62,6 +66,17 @@ def profile_for_prompts(attributes: Mapping[str, Any] | None) -> CharacterDnaV2 
     return profile if not readiness(profile) else None
 
 
+def dna_look(attributes: Mapping[str, Any] | None) -> tuple[str, str] | None:
+    """``(look, active outfit)`` of a ready version-2 profile, for text that describes the character
+    outside the prompt blocks (the frame check's "locked look"); None until the character is ready,
+    when callers keep the entry's version-1 text."""
+    profile = profile_for_prompts(attributes)
+    if profile is None:
+        return None
+    _upper, full = _outfit(profile, approved_values(profile), None, back=False)
+    return derived_traits(profile), full.removeprefix("wearing ")
+
+
 def _words(text: str) -> int:
     return len(text.split())
 
@@ -80,6 +95,18 @@ def _fit(parts: Sequence[tuple[str, str]], limit: int) -> CharacterBlock:
         kept.append(text)
         used += _words(text)
     return CharacterBlock("; ".join(kept), omitted)
+
+
+CORE_PARTS = frozenset({"face", "face_eyes", "face_mouth", "hair", "outfit"})
+
+
+def _prioritised(
+    view: str, keep: str, avoid: str, regions: Sequence[tuple[str, str]], tail: Sequence[tuple[str, str]],
+) -> list[tuple[str, str]]:
+    """View, Keep, core region parts, Avoid, other region parts, then ``tail``."""
+    core = [p for p in regions if p[0] in CORE_PARTS or p[0].startswith("prop_")]
+    rest = [p for p in regions if p not in core]
+    return [("view", view), ("keep", keep), *core, ("avoid", avoid), *rest, *tail]
 
 
 def _join(*values: Any) -> str:
@@ -170,9 +197,8 @@ def first_frame_block(
 ) -> CharacterBlock:
     a = approved_values(profile)
     view = view_sentence(character.camera_view, character.head_turn)
-    parts = [("view", view), ("keep", keep), ("avoid", avoid),
-             *_region_parts(profile, a, character, character.opening_regions, cast, props),
-             ("expression", _expression(a, character.expression))]
+    parts = _prioritised(view, keep, avoid, _region_parts(profile, a, character, character.opening_regions, cast, props),
+                         [("expression", _expression(a, character.expression))])
     block = _fit(parts, words)
     return CharacterBlock(f"{name}: {block.text}" if block.text else name, block.omitted)
 
@@ -184,11 +210,13 @@ def full_shot_block(
     a = approved_values(profile)
     movement = a.get("performance.movement")
     moves = _join(*(movement.get(k) for k in ("posture", "walk")), movement.get("gestures")) if isinstance(movement, Mapping) else ""
-    parts = [("view", view_sentence(character.camera_view, character.head_turn)), ("keep", keep), ("avoid", avoid),
-             *_region_parts(profile, a, character, character.clip_regions, cast, props),
-             ("expression", _expression(a, character.expression)),
-             ("movement", f"moves: {moves}" if moves else ""),
-             ("acting", f"acting: {a['performance.acting']}" if a.get("performance.acting") else "")]
+    parts = _prioritised(
+        view_sentence(character.camera_view, character.head_turn), keep, avoid,
+        _region_parts(profile, a, character, character.clip_regions, cast, props),
+        [("expression", _expression(a, character.expression)),
+         ("movement", f"moves: {moves}" if moves else ""),
+         ("acting", f"acting: {a['performance.acting']}" if a.get("performance.acting") else "")],
+    )
     block = _fit(parts, words)
     return CharacterBlock(f"{name} ({block.text})" if block.text else name, block.omitted)
 

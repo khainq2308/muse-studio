@@ -54,8 +54,11 @@ ATTRIBUTES: dict[str, str] = {
     "hair_color": "hair colour (exact shade)",
     "hair_length": "hair length",
     "hair_style": "hairstyle: shape, fringe, strands that stick out",
-    "hair_strands": ("each strand or tuft that sticks up or out (a cowlick): where it is on the head and on which of "
-                     "the person's OWN sides (left, right or centre)"),
+    # One tuft only: asked for every strand, the description named the side locks too and a rule's
+    # reject word matched them (Conan's cowlick on his left failed for "strands on his right", 2026-10-31).
+    "hair_strands": ("the single tallest tuft standing UPRIGHT on top of the head (a cowlick), not the fringe or "
+                     "the locks over the ears: on which of the person's OWN sides it stands (left, right or centre), "
+                     "or none"),
     "eye_color": "eye colour (exact shade)",
     "eye_shape": "eye shape and size",
     "face": "face shape and its notable features",

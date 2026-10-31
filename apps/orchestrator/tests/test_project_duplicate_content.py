@@ -182,6 +182,7 @@ async def _seed_original(client: AsyncClient, session_factory) -> dict:
         row1.generation_state = ShotGenerationState.SUCCEEDED
         row2 = await session.get(ShotRecord, shot2["id"])
         row2.first_frame_asset_id = frame.id
+        row2.first_frame_qc = {"state": "done", "verdict": "review", "asset_id": frame.id}
         await session.commit()
 
     return {"project_id": project_id, "reference_id": reference_id, "frame_id": frame.id}
@@ -295,6 +296,7 @@ async def test_duplicate_with_content_copies_and_remaps_without_generated_histor
         assert shot["selected_take_id"] is None
         assert shot["last_frame_asset_id"] is None
         assert shot["first_frame_asset_id"] is None
+        assert shot["first_frame_qc"] is None
         assert shot["generation_state"] == "not_started"
 
     # Nothing generated is copied.
