@@ -80,8 +80,8 @@ the labels decide whether either method misses one.
 
 Labels: 13 frames × 3 rules, labeller "operator (human)", file written at 09:25 local, before the
 predictions finished (09:50), so no model result was seen. The labels did not come through the page's
-export (the timestamp has no milliseconds and the page itself was edited to preload them); the
-operator confirms they are their own.
+export (the timestamp has no milliseconds and the page itself was edited to preload them); that
+they were made by a person is stated in the file, not yet confirmed by the operator.
 
 | Rule | Human | A: false pos. | A: false neg. | A: agree | B: false pos. | B: false neg. | B: agree |
 |---|---|---|---|---|---|---|---|
