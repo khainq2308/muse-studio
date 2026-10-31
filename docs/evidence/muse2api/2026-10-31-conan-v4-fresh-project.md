@@ -7,7 +7,7 @@ Data and script: `2026-10-31-conan-v4-fresh-project/` (`run.py`, `results.json`,
 
 - **Prompts:** all 13 Conan blocks say "navy blazer"; Keep, face, black hair, glasses and the watch
   on the left wrist fit; the Avoid line was dropped by the budget in 11 of 13.
-- **Images:** 13 of 13 succeeded. `sht_6213f09d4f` took 14 images' worth of time: muse.ai answered
+- **Images:** 13 of 13 succeeded. `sht_6213f09d4f` stalled about 11 min: muse.ai answered
   with a question instead of an image, the gateway gave up after 600 s, the job sent it once more
   (2 image requests for that shot).
 - **Check:** stopped by the operator after 4 of 13 frames were checked; the pending check states of
