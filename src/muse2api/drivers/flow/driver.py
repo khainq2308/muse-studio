@@ -108,18 +108,20 @@ _PICK = """(() => {
 _OPEN_PICKER = ("[...document.querySelectorAll('button')].find(b => "
                 "b.getAttribute('aria-label') == 'Add ingredients to the prompt box').click()")
 
-# Uploaded references show as tiles too, and a size suffix ("=s1600-rw") may change: tiles are
-# compared by their URL without it. An upload's tile can appear late, after the snapshot (Yuka's
-# reference came back as the style image, 2026-10-31), so ingredient images are excluded as well.
+# The grid puts the newest item first and loads only the tiles in view, so "a tile not seen before"
+# can be an old image scrolled into view (Conan's face sheet came back as an earlier image,
+# 2026-10-31) or a late upload (Yuka's reference came back as the style image). The result is the
+# first tile once the render's percentage is gone, if it is neither the first tile before the click
+# nor a reference in the prompt box. Tiles are compared without their size suffix ("=s1600-rw").
 _TILES = (f"[...document.querySelectorAll('img')].filter(i => i.alt == {json.dumps(_TILE)})"
           ".map(i => i.src.split('=')[0])")
 
 _RESULT = """(() => {
   const key = src => src.split('=')[0];
-  const before = new Set([...$before, ...[...document.querySelectorAll('img[alt="Ingredient image"]')]
+  const old = new Set([...$before.slice(0, 1), ...[...document.querySelectorAll('img[alt="Ingredient image"]')]
       .map(i => key(i.src))]);
-  const fresh = [...document.querySelectorAll('img')].find(i => i.alt == $tile && !before.has(key(i.src))
-      && i.complete && i.naturalWidth > 0);
+  const first = [...document.querySelectorAll('img')].find(i => i.alt == $tile);
+  const fresh = first && !old.has(key(first.src)) && first.complete && first.naturalWidth > 0 ? first : null;
   const percent = (document.body.innerText.match(/\\b(\\d{1,3})%/) || [])[1];
   const failed = [...document.querySelectorAll('*')].find(e => e.offsetParent && e.children.length == 0 &&
       /(couldn.t generate|failed to generate|something went wrong|violat|policy|try a different prompt)/i
@@ -298,11 +300,36 @@ class FlowDriver(MuseDriver):
             if not typed or typed < len(prompt) * 0.9:
                 raise UpstreamError("Flow page: the prompt was not typed")
             before = await self._settled_tiles(s)
-            await self._click(s, "Start generation")
+            await self._start(s)
             return await self._result(s, req, before)
         except CDPError as exc:
             await self.shutdown()
             raise UpstreamError(f"Flow browser error: {exc}") from exc
+
+    async def _start(self, s: CDPSession) -> None:
+        """Click Generate until a render shows its percentage: a click while the uploads are still
+        being processed is ignored and leaves the prompt waiting (2026-10-31)."""
+        running = "/\\b\\d{1,3}%/.test(document.body.innerText)"
+        await self._wait(s, "[...document.querySelectorAll('img[alt=\"Ingredient image\"]')]"
+                            ".every(i => i.complete && i.naturalWidth > 0)", "the references to load")
+        await asyncio.sleep(3.0)
+        for attempt in range(3):
+            if attempt == 1:
+                # The second try submits from the keyboard, in case the click was swallowed.
+                await s.evaluate("document.querySelector('[contenteditable=true]').focus()")
+                for kind in ("keyDown", "keyUp"):
+                    await s.send("Input.dispatchKeyEvent", {"type": kind, "key": "Enter", "code": "Enter",
+                                                            "windowsVirtualKeyCode": 13})
+            else:
+                await self._click(s, "Start generation")
+            try:
+                # A render can show its percentage only after ~15 s; clicking again sooner may
+                # start a second one.
+                await self._wait(s, running, "the render to start", 30)
+                return
+            except UpstreamError:
+                log.info("Flow did not start the render; clicking Generate again")
+        raise UpstreamError("Flow page: the render did not start after three clicks on Generate")
 
     async def _settled_tiles(self, s: CDPSession) -> list[str]:
         """The tiles once the uploads' tiles stopped appearing (the same list three times)."""
@@ -325,9 +352,8 @@ class FlowDriver(MuseDriver):
                 raise asyncio.CancelledError
             state = await s.evaluate(_js(_RESULT, before=before, tile=_TILE))
             progressed = progressed or state.get("percent") is not None
-            # A render takes well over 15 s and shows a percentage first; a tile appearing
-            # before either is a late upload, not the result.
-            if state.get("src") and (progressed or time.monotonic() - started > 15):
+            # A render shows its percentage on the first tile until the image replaces it.
+            if state.get("src") and progressed and state.get("percent") is None:
                 break
             if state.get("failed"):
                 err = UpstreamError(f"Flow did not generate the image: {state['failed']}")
