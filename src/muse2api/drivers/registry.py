@@ -20,3 +20,17 @@ def create_driver(settings: Settings) -> MuseDriver:
 
         return HttpDriver(settings)
     raise ValueError(f"unknown driver: {settings.driver}")
+
+
+def create_image_drivers() -> dict[str, MuseDriver]:
+    """Image models served apart from the main driver: Google Flow when
+    ``MUSE2API_FLOW_ENABLED`` is set (one driver for all ``flow-*`` models)."""
+    from .flow.settings import FlowSettings
+
+    flow_settings = FlowSettings()
+    if not flow_settings.enabled:
+        return {}
+    from .flow.driver import FLOW_MODELS, FlowDriver
+
+    flow = FlowDriver(flow_settings)
+    return dict.fromkeys(FLOW_MODELS, flow)

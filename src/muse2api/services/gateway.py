@@ -20,10 +20,14 @@ _ANONYMOUS = Account(id="anonymous", label="driver without accounts")
 
 
 class Gateway:
-    def __init__(self, pool: AccountPool, driver: MuseDriver, *, max_failover: int = 2) -> None:
+    def __init__(self, pool: AccountPool, driver: MuseDriver, *, max_failover: int = 2,
+                 image_drivers: dict[str, MuseDriver] | None = None) -> None:
         self.pool = pool
         self.driver = driver
         self.max_failover = max_failover
+        # Image models served by another driver (Google Flow): no muse.ai account is leased, so a
+        # Flow image never holds an account that a chat is waiting for.
+        self.image_drivers = image_drivers or {}
 
     @asynccontextmanager
     async def _lease(self, exclude: list[str], hint: str | None) -> AsyncIterator[Lease]:
@@ -74,6 +78,10 @@ class Gateway:
         raise AssertionError("unreachable")
 
     async def generate_image(self, req: ImageRequest) -> list[MediaResult]:
+        other = self.image_drivers.get(req.model)
+        if other is not None:
+            note_account(other.name)
+            return await other.generate_image(_ANONYMOUS, req)
         return await self._run(lambda acc: self.driver.generate_image(acc, req))
 
     async def generate_video(self, req: VideoRequest) -> MediaResult:

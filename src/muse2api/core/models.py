@@ -24,6 +24,9 @@ MODELS: dict[str, ModelSpec] = {
         ModelSpec("muse-chat", "chat", "Default muse.ai assistant"),
         ModelSpec("muse-image", "image", "Text-to-image / image editing"),
         ModelSpec("muse-video", "video", "Text-to-video / first-frame image-to-video"),
+        # Served by the Flow driver when MUSE2API_FLOW_ENABLED is set (drivers/flow).
+        ModelSpec("flow-image", "image", "Google Flow, Nano Banana 2.1", owned_by="google-flow"),
+        ModelSpec("flow-image-pro", "image", "Google Flow, Nano Banana Pro", owned_by="google-flow"),
     )
 }
 

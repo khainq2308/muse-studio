@@ -24,7 +24,7 @@ def settings(tmp_path) -> Settings:
 
 @pytest.fixture
 def client(settings):
-    app = create_app(settings, MockDriver(delay=0))
+    app = create_app(settings, MockDriver(delay=0), image_drivers={})
     with TestClient(app) as c:
         yield c
 

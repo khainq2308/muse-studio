@@ -59,8 +59,13 @@ def _task_view(task: Task) -> dict:
 
 async def _generate(body: ImageGenerationRequest, refs: list[InputImage],
                     request: Request, svc: Services) -> dict:
-    request.state.model = body.model or resolve_model(body.model, "image").id
-    if len(refs) > MAX_REFERENCE_IMAGES:
+    spec = resolve_model(body.model, "image")
+    request.state.model = body.model or spec.id
+    other = spec.id in svc.gateway.image_drivers
+    if spec.owned_by == "google-flow" and not other:
+        raise InvalidRequest(f"model '{spec.id}' needs the Flow driver (MUSE2API_FLOW_ENABLED)")
+    # A driver of its own (Flow) checks its own reference limit.
+    if not other and len(refs) > MAX_REFERENCE_IMAGES:
         raise InvalidRequest(f"at most {MAX_REFERENCE_IMAGES} reference images are supported")
     if body.async_:
         return _submit(body, refs, request, svc)

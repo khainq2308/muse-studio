@@ -39,10 +39,11 @@ async def _housekeeping(services: Services) -> None:
             await services.requests.prune(services.settings.request_log_retention_days)
 
 
-def create_app(settings: Settings | None = None, driver: MuseDriver | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, driver: MuseDriver | None = None,
+               image_drivers: dict[str, MuseDriver] | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.resolve_api_key()
-    services = Services.build(settings, driver)
+    services = Services.build(settings, driver, image_drivers)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -59,7 +60,8 @@ def create_app(settings: Settings | None = None, driver: MuseDriver | None = Non
             keepalive = asyncio.create_task(
                 keepalive_loop(services.pool, services.driver, settings.keepalive_interval)
             )
-        log.info("muse2api %s ready (driver=%s)", __version__, services.driver.name)
+        log.info("muse2api %s ready (driver=%s, other image models: %s)", __version__,
+                 services.driver.name, ", ".join(services.image_drivers) or "none")
         try:
             yield
         finally:
@@ -70,6 +72,8 @@ def create_app(settings: Settings | None = None, driver: MuseDriver | None = Non
                         await bg
             await services.tasks.shutdown()
             await services.driver.shutdown()
+            for extra in set(services.image_drivers.values()):
+                await extra.shutdown()
             await services.keys.flush()
             await services.requests.close()
 
