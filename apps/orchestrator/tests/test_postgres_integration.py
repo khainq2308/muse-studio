@@ -50,6 +50,7 @@ from alembic import command  # noqa: E402
 from alembic.autogenerate import compare_metadata  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from alembic.migration import MigrationContext  # noqa: E402
+from alembic.script import ScriptDirectory  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import func, select, text  # noqa: E402
 from sqlalchemy import insert as sa_insert  # noqa: E402
@@ -90,6 +91,8 @@ from muse_orchestrator.workers import queue_worker  # noqa: E402
 from tests.workflow_support import confirmed_run  # noqa: E402
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+# Read from the scripts, so a new revision does not leave these tests asserting an old head.
+HEAD_REVISION = ScriptDirectory.from_config(Config(str(ALEMBIC_INI))).get_current_head()
 ACTIVE_STATES = (QueueTaskState.QUEUED, QueueTaskState.RUNNING, QueueTaskState.PAUSED)
 # Upper bound for an actor waiting on its competitor; a correct run never reaches it.
 RACE_TIMEOUT_SECONDS = 15.0
@@ -324,7 +327,7 @@ async def test_pg_alembic_upgrade_head_matches_orm_metadata(pg_engine: AsyncEngi
             return compare_metadata(context, Base.metadata)
 
         diffs = await conn.run_sync(_diff)
-    assert version == ["0005_workflow_run_history"]
+    assert version == [HEAD_REVISION]
     assert diffs == []
 
 
@@ -344,7 +347,7 @@ async def test_pg_alembic_upgrade_head_is_idempotent(migrated_url: str) -> None:
             ).scalar_one()
     finally:
         await engine.dispose()
-    assert version == ["0005_workflow_run_history"]
+    assert version == [HEAD_REVISION]
     assert "UNIQUE" in index_def and "WHERE" in index_def
 
 
@@ -401,7 +404,7 @@ async def test_pg_migration_0002_repairs_duplicates_before_adding_constraints(pg
     finally:
         await engine.dispose()
 
-    assert head == "0005_workflow_run_history"
+    assert head == HEAD_REVISION
     assert versions == [1, 2]
     assert current == 2
     assert code_names == ["hero", "hero__dup1"]
@@ -478,6 +481,34 @@ async def test_pg_migration_0003_awaiting_input_round_trip(pg_database_url: str)
     await asyncio.to_thread(_alembic_upgrade_to, pg_database_url, "head")
 
 
+async def test_pg_database_stuck_at_0009_upgrades_past_the_long_revision_ids(pg_database_url: str) -> None:
+    """Before env.py widened alembic_version, PostgreSQL upgrades failed writing 0010's 33-character
+    id into Alembic's VARCHAR(32) and stopped at 0009; such a database must now reach head."""
+    await asyncio.to_thread(_alembic_upgrade_to, pg_database_url, "0009_reference_image_job_batch")
+    engine = create_async_engine(pg_database_url)
+    try:
+        async with engine.begin() as conn:
+            # Put the column back the way Alembic created it on those databases.
+            await conn.execute(text("ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(32)"))
+    finally:
+        await engine.dispose()
+
+    await asyncio.to_thread(_alembic_upgrade_to, pg_database_url, "head")
+
+    engine = create_async_engine(pg_database_url)
+    try:
+        async with engine.connect() as conn:
+            head = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
+            width = (await conn.execute(text(
+                "SELECT character_maximum_length FROM information_schema.columns "
+                "WHERE table_name = 'alembic_version' AND column_name = 'version_num'"
+            ))).scalar_one()
+    finally:
+        await engine.dispose()
+    assert head == HEAD_REVISION
+    assert width == 64
+
+
 async def _lease_columns(url: str) -> dict[str, str]:
     engine = create_async_engine(url)
     try:
@@ -498,7 +529,9 @@ async def test_pg_migration_0004_lease_owner_token_round_trip(pg_database_url: s
     engine = create_async_engine(pg_database_url)
     try:
         async with engine.begin() as conn:
-            tables = Base.metadata.tables
+            # The baseline metadata matches the 0003 schema; today's models would also write
+            # columns that later revisions add (shots.shot_negative_prompt, ...).
+            tables = baseline.Base.metadata.tables
             await conn.execute(sa_insert(tables["projects"]).values(id="prj_ls", name="L"))
             await conn.execute(sa_insert(tables["provider_connections"]).values(
                 id="conn_ls", name="c", base_url="http://localhost:8080"
@@ -513,7 +546,7 @@ async def test_pg_migration_0004_lease_owner_token_round_trip(pg_database_url: s
             await conn.execute(sa_insert(tables["generation_tasks"]).values(
                 id="tsk_ls", project_id="prj_ls", shot_id="sht_ls", connection_id="conn_ls",
                 task_type="video", model_id="m", idempotency_key="idem_ls",
-                state=QueueTaskState.RUNNING,
+                state=baseline.QueueTaskState.RUNNING,
             ))
             # Written the way pre-0004 code did: no owner token column exists yet.
             await conn.execute(text(

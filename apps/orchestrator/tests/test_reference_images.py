@@ -125,8 +125,14 @@ DONE = {"status": "succeeded", "result_media_url": "http://127.0.0.1:9/v1/media/
 
 
 @pytest.fixture()
-async def env():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:", future=True)
+async def env(tmp_path):
+    # A file, not ":memory:": an in-memory database gets SQLAlchemy's StaticPool, one connection
+    # shared by every session. Then a request that only reads and rolls back discards the
+    # worker's flushed but uncommitted write (the second task id), the operator's reply goes to
+    # the first, cancelled task and the job times out. That happened on CI, where the API polls
+    # land inside the worker's flush-to-commit window. A file gives each session its own
+    # connection, as PostgreSQL and the development database do.
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'reference_images.sqlite3'}", future=True)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     maker = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)

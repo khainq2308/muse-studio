@@ -227,3 +227,21 @@ def test_0006_keeps_tasks_and_takes_of_existing_shots(tmp_path: Path, monkeypatc
         assert counts() == (1, 1, 1)
     finally:
         engine.dispose()
+
+
+def test_every_revision_id_fits_the_widened_postgres_version_column() -> None:
+    """PostgreSQL enforces the length of alembic_version.version_num (SQLite does not).
+
+    migrations/env.py widens it from Alembic's VARCHAR(32) because 0010 and 0018 have longer
+    ids; a revision id beyond the widened length would stop every PostgreSQL upgrade again.
+    """
+    import re
+
+    env_source = (ALEMBIC_INI.parent / "migrations" / "env.py").read_text()
+    match = re.search(r"^VERSION_NUM_LENGTH = (\d+)$", env_source, re.MULTILINE)
+    assert match, "migrations/env.py must define VERSION_NUM_LENGTH"
+    limit = int(match.group(1))
+    script = ScriptDirectory.from_config(Config(str(ALEMBIC_INI)))
+    too_long = [rev.revision for rev in script.walk_revisions() if len(rev.revision) > limit]
+    assert too_long == []
+    assert any(len(rev.revision) > 32 for rev in script.walk_revisions()), "widening is still needed"
