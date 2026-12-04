@@ -28,7 +28,8 @@
     "assemble": "Ghép timeline",
     "readyCount_one": "{{count}}/{{total}} shot có take đã chọn sẽ vào timeline.",
     "readyCount_other": "{{count}}/{{total}} shot có take đã chọn sẽ vào timeline.",
-    "openShots": "Mở Shot để sinh take"
+    "openShots": "Mở Shot để sinh take",
+    "noTakes": "Chưa shot nào có take được chọn. Chọn take ở stage Shot trước khi ghép."
   },
   "timeline": {
     "lanes": {

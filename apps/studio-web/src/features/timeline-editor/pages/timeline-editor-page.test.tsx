@@ -98,6 +98,20 @@ function makeThreeClipTimeline(sequenceId = "seq-1"): TimelineSequence {
   return timeline;
 }
 
+const SHOT_WITH_TAKE = {
+  id: "shot-1",
+  project_id: "proj-1",
+  scene_id: "scene-1",
+  sequence_index: 1,
+  generation_state: "succeeded",
+  duration_seconds: 4,
+  selected_take_id: "take-1",
+  first_frame_asset_id: null,
+  last_frame_asset_id: null,
+  location_code: "",
+  subject_codes: [],
+};
+
 type Handler = (init: RequestInit | undefined) => Response;
 
 /** Routes stubbed fetch calls by "METHOD /path"; unknown routes fail the test loudly. */
@@ -105,13 +119,16 @@ function stubApi(routes: Record<string, Handler>) {
   const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
     const key = `${init?.method ?? "GET"} ${url.pathname}`;
-    // The take bin reads the project's shots; tests that do not care get an empty list.
-    // The take bin reads shots and the music editor the project's audio files.
+    // The take bin and the assemble button read the project's shots, the music editor its audio
+    // files. Tests that do not care get one shot with a selected take, so assembling is possible,
+    // and no audio files.
     const handler =
       routes[key] ??
-      (key === "GET /api/v1/projects/proj-1/shots" || key === "GET /api/v1/projects/proj-1/assets"
-        ? () => json([])
-        : undefined);
+      (key === "GET /api/v1/projects/proj-1/shots"
+        ? () => json([SHOT_WITH_TAKE])
+        : key === "GET /api/v1/projects/proj-1/assets"
+          ? () => json([])
+          : undefined);
     if (!handler) throw new Error(`Unexpected request: ${key}`);
     return handler(init);
   });
@@ -182,6 +199,26 @@ describe("TimelineEditorPage timeline loading", () => {
     expect(screen.getByText(NO_TIMELINE)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: ASSEMBLE })).toBeEnabled();
+  });
+
+  it("does not offer to assemble while no shot has a selected take", async () => {
+    const fetchMock = stubApi({
+      [`GET ${TIMELINE_PATH}`]: () => json({ detail: "Timeline not found" }, 404),
+      "GET /api/v1/projects/proj-1/shots": () =>
+        json([
+          { ...SHOT_WITH_TAKE, selected_take_id: null },
+          { ...SHOT_WITH_TAKE, id: "shot-2", sequence_index: 2, selected_take_id: null },
+        ]),
+    });
+    mount();
+    await advance(0);
+
+    expect(screen.getByTestId("timeline-empty-count")).toHaveTextContent("0/2");
+    const button = screen.getByRole("button", { name: ASSEMBLE });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(/Chưa shot nào có take được chọn/);
+    fireEvent.click(button);
+    expect(callsTo(fetchMock, "POST", ASSEMBLE_PATH)).toHaveLength(0);
   });
 
   it("shows an auth alert instead of the empty state when the timeline returns 401", async () => {

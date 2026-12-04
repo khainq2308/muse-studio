@@ -47,7 +47,7 @@ export function ProjectsPage() {
 
   // Most recently changed first, so the project in progress is at the top.
   const projects = [...(projectsQuery.data ?? [])].sort((a, b) =>
-    compareNewestFirst(a.updated_at, b.updated_at),
+    compareNewestFirst(a.last_activity_at, b.last_activity_at),
   );
 
   return (
@@ -288,8 +288,13 @@ export function ProjectsPage() {
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground">
-                      <time dateTime={item.updated_at} title={formatDateTime(item.updated_at)}>
-                        {t("allProjects.updated", { time: formatRelativeTime(item.updated_at) })}
+                      <time
+                        dateTime={item.last_activity_at}
+                        title={formatDateTime(item.last_activity_at)}
+                      >
+                        {t("allProjects.updated", {
+                          time: formatRelativeTime(item.last_activity_at),
+                        })}
                       </time>
                     </p>
                   </div>

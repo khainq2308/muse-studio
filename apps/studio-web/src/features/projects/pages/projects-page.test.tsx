@@ -42,6 +42,7 @@ function project(overrides: Record<string, unknown> = {}) {
     asset_count: 0,
     created_at: "2026-10-01T00:00:00Z",
     updated_at: "2026-10-01T00:00:00Z",
+    last_activity_at: "2026-10-01T00:00:00Z",
     ...overrides,
   };
 }
@@ -159,13 +160,24 @@ describe("ProjectsPage", () => {
     expect((post?.body as { aspect_ratio: string }).aspect_ratio).toMatch(BACKEND_ASPECT_RATIO);
   });
 
-  it("lists projects most recently updated first, each opening inside the project", async () => {
+  it("lists projects with the most recent work first, each opening inside the project", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
         json([
-          project({ id: "proj_old", name: "Old Cut", updated_at: "2026-09-01T00:00:00Z" }),
-          project({ id: "proj_new", name: "New Cut", updated_at: "2026-10-20T00:00:00Z" }),
+          project({
+            id: "proj_old",
+            name: "Old Cut",
+            updated_at: "2026-10-20T00:00:00Z",
+            last_activity_at: "2026-10-20T00:00:00Z",
+          }),
+          // Settings last edited earlier, but its shots changed most recently.
+          project({
+            id: "proj_new",
+            name: "New Cut",
+            updated_at: "2026-09-01T00:00:00Z",
+            last_activity_at: "2026-11-02T00:00:00Z",
+          }),
         ]),
       ),
     );

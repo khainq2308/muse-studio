@@ -462,6 +462,12 @@ class TimelineAssemblyService:
 
         await annotate_source_audio(repository, project_id, clip_dicts)
 
+        # Allowing missing shots means some, never all: a sequence built from no take at all is an
+        # empty timeline that only looks like progress.
+        if custom_clips is None and not clip_dicts:
+            raise _unprocessable(
+                "Chưa có shot nào có Selected Take: hãy chọn ít nhất một take trước khi dựng Timeline.",
+            )
         if missing_shot_ids and not values.get("allow_missing_shots", True):
             raise _unprocessable(
                 f"Không thể dựng Timeline khi còn {len(missing_shot_ids)} shot chưa có Selected Take (allow_missing_shots=False).",

@@ -3,7 +3,7 @@ import { AlertCircle, ArrowRight, LoaderCircle, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AmbientBackdrop } from "@/components/shared/ambient-backdrop";
 import { Button } from "@/components/ui/button";
-import type { Project } from "@/entities/project/api";
+import type { ProjectListItem } from "@/entities/project/api";
 import {
   NextStepLink,
   type ProgressState,
@@ -14,7 +14,7 @@ import { useAssetMedia } from "@/lib/media/use-asset-media";
 import { useObjectUrl } from "@/lib/media/use-object-url";
 
 interface OverviewHeroProps {
-  project: Project;
+  project: ProjectListItem;
   state: ProgressState;
   /** Scenes in the project, once its shots loaded. */
   sceneCount: number | null;
@@ -84,8 +84,11 @@ export function OverviewHero({
       <div className="flex min-h-80 flex-col justify-end gap-6 p-6 sm:p-10 lg:min-h-[26rem] lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl min-w-0">
           <p className="font-mono text-xs tracking-widest text-white/60 uppercase">
-            <time dateTime={project.updated_at} title={formatDateTime(project.updated_at)}>
-              {t("hero.eyebrow", { time: formatRelativeTime(project.updated_at) })}
+            <time
+              dateTime={project.last_activity_at}
+              title={formatDateTime(project.last_activity_at)}
+            >
+              {t("hero.eyebrow", { time: formatRelativeTime(project.last_activity_at) })}
             </time>
           </p>
           <h2

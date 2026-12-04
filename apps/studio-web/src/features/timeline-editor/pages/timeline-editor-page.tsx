@@ -326,6 +326,9 @@ export function TimelineEditorPage({
     () => (shotsQuery.data ? navigatorOrder(shotsQuery.data) : undefined),
     [shotsQuery.data],
   );
+  // Building from shots needs at least one selected take; the backend refuses an empty build.
+  const shotsWithTake = orderedShots?.filter((shot) => shot.selected_take_id).length;
+  const nothingToAssemble = shotsWithTake === 0;
   const shotsById = useMemo(
     () => new Map((shotsQuery.data ?? []).map((shot) => [shot.id, shot])),
     [shotsQuery.data],
@@ -575,7 +578,7 @@ export function TimelineEditorPage({
                     data-testid="timeline-empty-count"
                   >
                     {t("empty.readyCount", {
-                      count: orderedShots.filter((shot) => shot.selected_take_id).length,
+                      count: shotsWithTake,
                       total: orderedShots.length,
                     })}
                   </p>
@@ -583,7 +586,8 @@ export function TimelineEditorPage({
                 <Button
                   type="button"
                   size="lg"
-                  disabled={isBusy || !titleErrors.valid}
+                  disabled={isBusy || !titleErrors.valid || nothingToAssemble}
+                  aria-describedby={nothingToAssemble ? `${idPrefix}-no-takes` : undefined}
                   onClick={assemble}
                 >
                   {assembleMutation.isPending ? (
@@ -593,6 +597,11 @@ export function TimelineEditorPage({
                   )}
                   {assembleMutation.isPending ? t("sequence.assembling") : t("empty.assemble")}
                 </Button>
+                {nothingToAssemble && (
+                  <p id={`${idPrefix}-no-takes`} className="max-w-sm text-xs text-muted-foreground">
+                    {t("empty.noTakes")}
+                  </p>
+                )}
                 {onOpenShots &&
                   orderedShots &&
                   orderedShots.some((shot) => !shot.selected_take_id) && (
@@ -697,7 +706,7 @@ export function TimelineEditorPage({
                   titleErrors={titleErrors}
                   hasTimeline={Boolean(timeline)}
                   isAssembling={assembleMutation.isPending}
-                  assembleDisabled={isBusy || isDirty || !titleErrors.valid}
+                  assembleDisabled={isBusy || isDirty || !titleErrors.valid || nothingToAssemble}
                   onAssemble={assemble}
                   errorMessage={timeline ? assembleError : null}
                   musicSection={

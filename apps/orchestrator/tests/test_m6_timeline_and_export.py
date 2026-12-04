@@ -496,7 +496,8 @@ async def test_failed_export_status_omits_success_only_fields(client: AsyncClien
 
     sequence_response = await client.post(
         f"/api/v1/projects/{project_id}/timeline/assemble",
-        json={"name": "Empty Timeline"},
+        # Every clip removed in the editor: building from shots with no take is refused instead.
+        json={"name": "Empty Timeline", "custom_clips": []},
     )
     assert sequence_response.status_code == 201
     sequence_id = sequence_response.json()["sequence_id"]
@@ -526,6 +527,24 @@ async def test_failed_export_status_omits_success_only_fields(client: AsyncClien
 
 
 @pytest.mark.asyncio
+async def test_assembling_from_shots_without_any_take_is_refused(client: AsyncClient) -> None:
+    project_response = await client.post("/api/v1/projects", json={"name": "No Takes Yet"})
+    assert project_response.status_code == 201
+    project_id = project_response.json()["id"]
+
+    # Allowing missing shots is the default, but it allows some shots without a take, not all.
+    response = await client.post(
+        f"/api/v1/projects/{project_id}/timeline/assemble",
+        json={"name": "Master Cut v1", "allow_missing_shots": True},
+    )
+
+    assert response.status_code == 422, response.text
+    assert "Selected Take" in response.json()["detail"]
+    latest = await client.get(f"/api/v1/projects/{project_id}/timeline")
+    assert latest.status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_export_history_is_project_scoped(client: AsyncClient) -> None:
     missing = await client.get("/api/v1/projects/proj_does_not_exist/timeline/exports")
     assert missing.status_code == 404, missing.text
@@ -535,7 +554,7 @@ async def test_export_history_is_project_scoped(client: AsyncClient) -> None:
         assert project.status_code == 201, project.text
         project_id = project.json()["id"]
         sequence = await client.post(
-            f"/api/v1/projects/{project_id}/timeline/assemble", json={"name": "Empty"}
+            f"/api/v1/projects/{project_id}/timeline/assemble", json={"name": "Empty", "custom_clips": []}
         )
         assert sequence.status_code == 201, sequence.text
         export_ids: list[str] = []
@@ -621,7 +640,7 @@ async def test_timeline_export_resolution_defaults_and_custom_override(
 
     sequence_response = await client.post(
         f"/api/v1/projects/{project_id}/timeline/assemble",
-        json={"name": "Resolution Test Sequence"},
+        json={"name": "Resolution Test Sequence", "custom_clips": []},
     )
     assert sequence_response.status_code == 201
     sequence_id = sequence_response.json()["sequence_id"]

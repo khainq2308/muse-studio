@@ -55,23 +55,75 @@ function escapeRegExp(value: string): string {
 }
 
 /**
- * Split shot text so the names of the entries it uses can be highlighted. Matching is
- * case-insensitive on whole words (a combining mark continues a word); longer names win where
- * names overlap. Text and names are compared in NFC, so text pasted in decomposed form matches.
+ * Words that may open a character's name but never name them alone: articles, function words
+ * and forms of address ("The culprit", "Ông Bảy"). Matched case-insensitively.
  */
+const NOT_A_NAME_PART = new Set([
+  "the",
+  "and",
+  "for",
+  "with",
+  "from",
+  "into",
+  "over",
+  "under",
+  "near",
+  "this",
+  "that",
+  "his",
+  "her",
+  "its",
+  "our",
+  "their",
+  "mr",
+  "mrs",
+  "miss",
+  "sir",
+  "lady",
+  "lord",
+  "old",
+  "young",
+  "little",
+  "ông",
+  "anh",
+  "chị",
+  "bác",
+  "chú",
+  "thầy",
+  "cậu",
+  "dì",
+  "cô",
+  "bà",
+  "em",
+]);
+
 /**
  * Names a script line may use for an entry. A character is often written by one part of their
  * name ("Kenji" for "Kenji Yamada", "Mori" for "Kogoro Mori"), so each part of three letters or
- * more counts too; locations and props match only their full name ("room" alone is not a set).
+ * more counts too, if it is capitalised like a name and is not a word such as "The" (a character
+ * called "The culprit" must not highlight every "the"). Locations and props match only their
+ * full name ("room" alone is not a set).
  */
 export function mentionNames(entry: { entry_type: string; display_name: string }): string[] {
   const full = entry.display_name.trim();
   if (!full) return [];
   if (entry.entry_type !== "character") return [full];
-  const parts = full.split(/\s+/).filter((part) => [...part].length >= 3);
+  const parts = full
+    .split(/\s+/)
+    .filter(
+      (part) =>
+        [...part].length >= 3 &&
+        /^\p{Lu}/u.test(part) &&
+        !NOT_A_NAME_PART.has(part.normalize("NFC").toLocaleLowerCase()),
+    );
   return [full, ...parts];
 }
 
+/**
+ * Split shot text so the names of the entries it uses can be highlighted. Matching is
+ * case-insensitive on whole words (a combining mark continues a word); longer names win where
+ * names overlap. Text and names are compared in NFC, so text pasted in decomposed form matches.
+ */
 export function mentionSegments(rawText: string, names: readonly string[]): TextSegment[] {
   const text = rawText.normalize("NFC");
   const usable = [

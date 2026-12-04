@@ -168,7 +168,8 @@ class ProjectService:
         )
         return await self.repository.create_project_bundle(project, revision, audit)
 
-    async def list_projects(self) -> list[tuple[Project, int]]:
+    async def list_projects(self) -> list[tuple[Project, int, datetime]]:
+        """(project, asset count, last activity), most recently active first."""
         return await self.repository.list_projects_with_asset_counts()
 
     async def update_project(self, project_id: str, values: dict[str, Any], actor: str) -> Project:

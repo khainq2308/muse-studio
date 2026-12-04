@@ -94,6 +94,8 @@
     "noFirst": "No first frame",
     "noLast": "No last frame",
     "noTakeYet": "No take yet",
+    "viewerFirstOf": "Viewer: {{label}} first frame",
+    "viewerFirstFrameBadge": "First frame · no take yet",
     "viewerBlockedUpstream": "{{shot}} is waiting for the last frame from {{previous}}",
     "viewerBlockedUpstreamHint": "Generate and select a take for {{previous}} first; its last frame will automatically pass here as the first frame.",
     "viewerBlockedReference": "{{shot}} is blocked by a missing reference image",
@@ -634,6 +636,7 @@
     "title": "Generate the first frame of “{{title}}”",
     "summary": "The image model draws the opening frame of the shot from its size, composition and start state, with the Story Bible references of its cast, location and props (at most 4). The next video of the shot starts from this image; muse.ai may treat it as a reference rather than match it pixel for pixel.",
     "replaces": "The shot's current first frame is replaced by the new image.",
+    "failedKept": "The shot keeps its current first frame.",
     "chained": "A frame-chained shot takes its first frame from the last frame of the previous shot.",
     "action": "generate a first frame"
   },

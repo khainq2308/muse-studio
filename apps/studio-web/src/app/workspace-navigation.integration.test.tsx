@@ -31,6 +31,7 @@ function project(id: string, name: string, updatedAt: string) {
     asset_count: 0,
     created_at: updatedAt,
     updated_at: updatedAt,
+    last_activity_at: updatedAt,
   };
 }
 

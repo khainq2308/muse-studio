@@ -48,28 +48,35 @@ export function ImageJobList({ jobs, shots, entries }: ImageJobListProps) {
           ? t("task.shotTitle", { number: shot.sequence_index, title: shot.title || shot.id })
           : (entry?.display_name ?? job.target_id);
         const running = !isReferenceImageJobFinished(job);
-        const state = job.stale
-          ? t("images.stale")
-          : running
-            ? job.state === "awaiting_input"
-              ? t("images.asking")
-              : job.state === "running"
-                ? t("images.running")
-                : t("images.queued")
-            : job.state === "succeeded"
-              ? t("images.succeeded")
-              : job.question
-                ? t("images.declined")
-                : t("images.failed");
+        // A failed first frame on a shot that still has one (usually a failed regeneration) did
+        // not break the shot: the frame it has is kept. Say both, and show that frame.
+        const keptFrame =
+          !running && job.state !== "succeeded" && Boolean(shot?.first_frame_asset_id);
+        const thumbnail = job.result_asset_id ?? (keptFrame ? shot?.first_frame_asset_id : null);
+        const state = keptFrame
+          ? t("images.failedKeptFrame")
+          : job.stale
+            ? t("images.stale")
+            : running
+              ? job.state === "awaiting_input"
+                ? t("images.asking")
+                : job.state === "running"
+                  ? t("images.running")
+                  : t("images.queued")
+              : job.state === "succeeded"
+                ? t("images.succeeded")
+                : job.question
+                  ? t("images.declined")
+                  : t("images.failed");
         return (
           <li
             key={job.id}
             className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-[var(--glass-strong)] p-2"
           >
             <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-media-well">
-              {job.result_asset_id ? (
+              {thumbnail ? (
                 <TakeMedia
-                  assetId={job.result_asset_id}
+                  assetId={thumbnail}
                   label={name}
                   maxBytes={FRAME_MAX_BYTES}
                   variant="cover"
@@ -97,8 +104,9 @@ export function ImageJobList({ jobs, shots, entries }: ImageJobListProps) {
                 {" · "}
                 <span
                   className={cn(
-                    job.state === "failed" && "text-destructive",
-                    job.question && "text-warning",
+                    keptFrame && "text-warning",
+                    !keptFrame && job.state === "failed" && "text-destructive",
+                    !keptFrame && job.question && "text-warning",
                     job.state === "succeeded" && "text-success",
                   )}
                   title={job.error_message ?? undefined}
