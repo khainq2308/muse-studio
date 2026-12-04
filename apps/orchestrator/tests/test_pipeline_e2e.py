@@ -548,29 +548,17 @@ def test_negative_control_placeholder_video_is_rejected_not_accepted(stack: Stac
     assert _ok(stack.api.get(f"/api/v1/queue/shots/{shot_id}/takes"), 200, "list takes") == []
     assert _db_assets(stack, project_id) == {}, "placeholder media must not be stored as an asset"
     assert not list((stack.media_root / project_id).rglob("*.mp4")), "placeholder file left on disk"
-    # Nothing to assemble: strict assembly is refused and no export can be launched.
+    # Nothing to assemble: assembly is refused even when missing shots are allowed (allowing some
+    # shots without a take never means all of them), so no timeline exists and no export starts.
     strict = stack.api.post(
         f"/api/v1/projects/{project_id}/timeline/assemble", json={"allow_missing_shots": False}
     )
     assert strict.status_code == 422, strict.text
-    loose = _ok(
-        stack.api.post(f"/api/v1/projects/{project_id}/timeline/assemble", json={}), 201, "assemble empty"
-    )
-    assert loose["clip_count"] == 0
+    loose = stack.api.post(f"/api/v1/projects/{project_id}/timeline/assemble", json={})
+    assert loose.status_code == 422, loose.text
+    assert stack.api.get(f"/api/v1/projects/{project_id}/timeline").status_code == 404
     launch = stack.api.post(f"/api/v1/projects/{project_id}/timeline/exports", json={})
-    assert launch.status_code != 201 and launch.status_code in (202, 404, 409, 422), launch.text
-    if launch.status_code == 202:
-        # An empty timeline may be queued, but the worker must fail it and create no output.
-        def failed_job() -> dict[str, Any] | None:
-            job = _ok(
-                stack.api.get(f"/api/v1/projects/{project_id}/timeline/exports/{launch.json()['export_id']}"),
-                200, "poll export",
-            )
-            assert job["state"] != "succeeded", "an export of placeholder media must never succeed"
-            return job if job["state"] == "failed" else None
-
-        job = stack.wait_for(failed_job, 60, "the empty export to fail", interval=0.5)
-        assert not job.get("output_asset_id")
+    assert launch.status_code in (404, 409, 422), launch.text
     assert _db_assets(stack, project_id) == {}, "no asset may exist after the rejected placeholder"
     assert isinstance(stack.gateway, FakeVideoGateway)
     assert len(stack.gateway.posts_for(task["idempotency_key"])) == 1
