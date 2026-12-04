@@ -18,10 +18,22 @@ from muse_orchestrator.application.script_normalization_service import (
     ScriptNormalizationService,
 )
 from muse_orchestrator.application.script_normalization_service import is_stale as is_normalization_stale
+from muse_orchestrator.services.frame_qc import QC_VERSION
+from muse_orchestrator.services.prop_states import Timeline
+from muse_orchestrator.services.shot_state import (
+    CameraView,
+    PovSource,
+    PropState,
+    SceneEntryState,
+    ShotState,
+    stored_entry_state,
+    stored_shot_state,
+)
 from muse_orchestrator.services.script_v2 import V2_EXAMPLE
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.core.security import verify_single_admin
 from muse_orchestrator.models.domain import (
+    SceneRecord,
     ShotRecord,
     ShotApprovalState,
     ShotGenerationState,
@@ -44,7 +56,9 @@ JsonValue = TypeAliasType(
 )
 
 MAX_REFERENCE_ASSETS = 32
-MAX_MUTABLE_ATTRIBUTES_CHARS = 32_768
+# A character's DNA v2 profile (spec 3) keeps its references, provenance and change history here, so
+# a fully specified character outgrows 32 768 characters (Conan v3, 2026-10-31).
+MAX_MUTABLE_ATTRIBUTES_CHARS = 131_072
 
 
 def _check_asset_ids(value: list[str] | None) -> list[str] | None:
@@ -66,6 +80,14 @@ class ScriptImportIn(BaseModel):
     auto_apply_proposal: bool = Field(default=False)
     # Required to re-apply a script over shots that already have generated takes.
     replace_existing: bool = Field(default=False)
+    keep_story_bible: bool = Field(
+        default=False,
+        description=(
+            "Keep the project's Story Bible (the next episode of a series): a MuseFlow v2 script "
+            "may use the existing character, set and prop codes and style without defining them, "
+            "and applying it replaces only scenes and shots."
+        ),
+    )
 
 
 class StyleMutableAttributesIn(BaseModel):
@@ -164,6 +186,19 @@ class ShotUpdateIn(BaseModel):
     )
     shot_negative_prompt: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
     audio_notes: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    # Emotion/expression and lighting of this shot (MuseFlow v2 "Cảm xúc" / "Ánh sáng"); "" clears.
+    emotion: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    lighting: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    # Facts that hold until a later shot changes them ("subject: state; …"); "" clears.
+    continuity_state: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    # Screen side and facing of each character ("CODE: screen-left, looks screen-right; …"); "" clears.
+    screen_direction: str | None = Field(default=None, max_length=MAX_SCRIPT_LINE_CHARS)
+    # Make this shot's first frame the scene's master frame (clears the scene's other master).
+    is_scene_master: bool | None = None
+    # What the operator sets for the shot (docs/CHARACTER_DNA_SPEC.md 8.1): intent, point of view,
+    # each character's view and regions, prop states, reference role tags. Replaces the stored
+    # state; null or {} clears it. Validated against the shot (422 shot_state_invalid).
+    shot_state: ShotState | None = None
     # Spoken lines (MuseFlow v2 "Thoại"); replaces the shot's lines. [] removes them.
     dialogue_lines: list[DialogueLineIn] | None = Field(default=None, max_length=12)
     duration_seconds: float | None = Field(
@@ -212,6 +247,7 @@ class ScriptImportOut(BaseModel):
 
 class ScriptRevisionApplyIn(BaseModel):
     replace_existing: bool = Field(default=False)
+    keep_story_bible: bool = Field(default=False, description="See ScriptImportIn.keep_story_bible.")
 
 
 class ScriptRevisionOut(BaseModel):
@@ -348,6 +384,13 @@ class ProjectShotOut(BaseModel):
     prop_codes: list[str]
     shot_negative_prompt: str
     audio_notes: str
+    emotion: str
+    lighting: str
+    continuity_state: str
+    screen_direction: str
+    is_scene_master: bool
+    shot_state: ShotState | None = None
+    first_frame_qc: "FirstFrameQcResultOut | None" = None
     first_frame_prompt: str
     dialogue_lines: list[DialogueLineOut]
     outfit_overrides: dict[str, str]
@@ -395,6 +438,7 @@ async def import_and_analyze_script(
         source_format=payload.source_format.value,
         auto_apply_proposal=payload.auto_apply_proposal,
         replace_existing=payload.replace_existing,
+        keep_story_bible=payload.keep_story_bible,
     )
     return ScriptImportOut(
         script_revision_id=result.revision.id,
@@ -461,6 +505,7 @@ async def apply_saved_script_revision(
         project_id,
         revision_id,
         replace_existing=payload.replace_existing,
+        keep_story_bible=payload.keep_story_bible,
     )
     return ScriptImportOut(
         script_revision_id=result.revision.id,
@@ -516,6 +561,95 @@ async def upsert_story_bible_entry(
     }
 
 
+class QcCharacterOut(BaseModel):
+    code: str
+    present: bool
+    # Null when no identity image of the character was sent: the check cannot say it matches one.
+    matches_reference: bool | None
+    screen_side: Literal["left", "center", "right", "absent"]
+    # Screen side the face points to; checks made before 0015 have none.
+    facing: Literal["left", "right", "camera", "away", "unknown"] = "unknown"
+    notes: str = ""
+
+
+class QcRuleResultOut(BaseModel):
+    """One rule judged on the frame (docs/CHARACTER_DNA_SPEC.md 9.2–9.3)."""
+
+    rule_id: str
+    character: str
+    status: Literal["not_applicable", "not_visible", "uncertain", "pass", "fail"]
+    category: str | None = None
+    severity: Literal["critical", "major", "minor"] | None = None
+    seen: str = ""
+    regions_seen: list[str] = Field(default_factory=list)
+    timing_note: str = ""
+    # Why the rule does not apply (not_applicable only).
+    reason: str = ""
+    # True until the rule's category is measured reliable (spec 13.4): a fail is advisory.
+    unconfirmed: bool = True
+    # The status of each independent description (two for a critical rule).
+    calls: list[str] = Field(default_factory=list)
+    coverage: str = ""
+
+
+class QcPresenceOut(BaseModel):
+    code: str
+    observed: Literal["present", "absent", "unclear"]
+    planned: Literal["in_frame", "out_of_frame"]
+
+
+class QcUnexpectedOut(BaseModel):
+    code: Literal["UNEXPECTED_CHARACTER_PRESENT", "UNEXPECTED_PERSON_PRESENT"]
+    character: str | None = None
+    description: str | None = None
+
+
+class QcIdentityOut(BaseModel):
+    """The identity group of the check (step 1D): absent when no character in reach has rules."""
+
+    rules: list[QcRuleResultOut] = Field(default_factory=list)
+    presence: list[QcPresenceOut] = Field(default_factory=list)
+    unexpected: list[QcUnexpectedOut] = Field(default_factory=list)
+    error: str | None = None
+
+
+class FirstFrameQcResultOut(BaseModel):
+    """Latest check of the first frame (``application/frame_qc_service.py``)."""
+
+    state: Literal["queued", "running", "done", "failed"]
+    asset_id: str | None = None
+    # False when the shot's first frame changed after this check.
+    current: bool
+    # True when an older, less strict version of the check made it (services/frame_qc.QC_VERSION).
+    outdated: bool
+    verdict: Literal["pass", "review"] | None = None
+    characters: list[QcCharacterOut] = Field(default_factory=list)
+    framing_ok: bool | None = None
+    continuity_ok: bool | None = None
+    direction_ok: bool | None = None
+    issues: list[str] = Field(default_factory=list)
+    # Minor rule fails: shown on the frame, the verdict unchanged (spec 9.4).
+    warnings: list[str] = Field(default_factory=list)
+    # Critical rules the check could not judge on a visible region: the reason for review.
+    needs_a_look: list[str] = Field(default_factory=list)
+    identity: QcIdentityOut | None = None
+    error: str | None = None
+    queued_at: str | None = None
+    checked_at: str | None = None
+
+
+def _qc_out(s: ShotRecord) -> dict[str, Any] | None:
+    qc = s.first_frame_qc
+    if not isinstance(qc, dict) or qc.get("state") not in ("queued", "running", "done", "failed"):
+        return None
+    keys = ("state", "asset_id", "verdict", "characters", "framing_ok", "continuity_ok", "direction_ok",
+            "issues", "warnings", "needs_a_look", "identity", "error", "queued_at", "checked_at")
+    out = {key: qc[key] for key in keys if key in qc}
+    out["current"] = bool(s.first_frame_asset_id) and qc.get("asset_id") == s.first_frame_asset_id
+    out["outdated"] = qc.get("state") == "done" and qc.get("qc_version", 1) != QC_VERSION
+    return out
+
+
 def _serialize_project_shot(s: ShotRecord) -> dict[str, Any]:
     return {
         "id": s.id,
@@ -550,6 +684,14 @@ def _serialize_project_shot(s: ShotRecord) -> dict[str, Any]:
         "prop_codes": list(s.prop_codes or []),
         "shot_negative_prompt": s.shot_negative_prompt or "",
         "audio_notes": s.audio_notes or "",
+        "emotion": s.emotion or "",
+        "lighting": s.lighting or "",
+        "continuity_state": s.continuity_state or "",
+        "screen_direction": s.screen_direction or "",
+        "is_scene_master": bool(s.is_scene_master),
+        # A stored state that no longer validates is shown as none (write paths validate).
+        "shot_state": stored_shot_state(s.shot_state) if s.shot_state else None,
+        "first_frame_qc": _qc_out(s),
         "first_frame_prompt": s.first_frame_prompt or "",
         "dialogue_lines": list(s.dialogue_lines or []),
         "outfit_overrides": dict(s.outfit_overrides or {}),
@@ -589,6 +731,134 @@ async def update_and_review_shot(
         "approval_state": shot.approval_state,
         "generation_state": shot.generation_state,
     }
+
+
+class CharacterStateOut(BaseModel):
+    """One cast member as the shot's prompts and checks see them; ``sources`` says, per field,
+    whether it comes from the shot state, the legacy screen direction or a default."""
+
+    code: str
+    outfit_id: str | None
+    outfit_source: Literal["shot_state", "scene_entry", "carried", "active", "none"]
+    unlinked_outfit: str
+    expression: str | None
+    camera_view: CameraView
+    head_turn: str
+    face_view: Literal["front", "three_quarter", "profile", "none", "unknown"]
+    face_side: Literal["character_left", "character_right"] | None
+    view_sentence: str
+    screen_position: str
+    eyeline_direction: str
+    eyeline_target: str | None
+    movement_direction: str
+    clip_regions: list[str]
+    regions_source: Literal["shot_state", "derived", "pov"]
+    opening_regions: list[str]
+    sources: dict[str, str]
+
+
+class ShotStateViewOut(BaseModel):
+    shot_id: str
+    stored: ShotState
+    intent: str
+    intent_source: Literal["operator", "default"]
+    pov: PovSource | None
+    characters: list[CharacterStateOut]
+    # The screen direction the prompts use: carried in the scene, with the shot state applied.
+    screen_direction: str
+    # Prop instance states when the shot starts, the shot's own, and when it ends (null = unknown).
+    props_start: dict[str, PropState | None]
+    props_own: dict[str, PropState]
+    props_end: dict[str, PropState | None]
+    prop_owners: dict[str, str | None]
+    issues: list[PipelineLintIssueOut]
+
+
+@router.get("/shots/{shot_id}/state", response_model=ShotStateViewOut)
+async def get_shot_state(
+    project_id: str, shot_id: str, service: PipelineService = Depends(get_pipeline_service)
+) -> ShotStateViewOut:
+    """The shot's stored state and everything derived from it (read-only, nothing is written)."""
+    shot, context = await service.shot_state_view(project_id, shot_id)
+    effective = context.effective
+    props = context.props
+    return ShotStateViewOut(
+        shot_id=shot.id,
+        stored=context.stored,
+        intent=effective.intent,
+        intent_source=effective.intent_source,
+        pov=effective.pov,
+        characters=[
+            CharacterStateOut(
+                code=c.code, outfit_id=c.outfit_id, outfit_source=c.outfit_source, unlinked_outfit=c.unlinked_outfit,
+                expression=c.expression, camera_view=c.camera_view, head_turn=c.head_turn,
+                face_view=c.face_view.view, face_side=c.face_view.side, view_sentence=context.views.get(c.code, ""),
+                screen_position=c.screen_position, eyeline_direction=c.eyeline_direction,
+                eyeline_target=c.eyeline_target, movement_direction=c.movement_direction,
+                clip_regions=c.clip_regions, regions_source=c.regions_source, opening_regions=c.opening_regions,
+                sources=c.sources,
+            )
+            for c in effective.characters.values()
+        ],
+        screen_direction=context.direction,
+        props_start=props.start if props else {},
+        props_own=props.own if props else {},
+        props_end=props.end if props else {},
+        prop_owners=props.owners if props else {},
+        issues=[{"code": i.code, "severity": i.severity, "message": i.message, "field": i.field} for i in context.issues],
+    )
+
+
+class SceneOut(BaseModel):
+    id: str
+    scene_index: int
+    title: str
+    location_code: str
+    entry_state: SceneEntryState | None
+    # The link in effect: the operator's, else story_start for the first scene, else continues_previous.
+    link: Literal["story_start", "continues_previous", "new_sequence"]
+    link_source: Literal["operator", "default"]
+    # Each character's outfit id when the scene starts (inherited through every link, D47).
+    outfits: dict[str, str]
+    issues: list[PipelineLintIssueOut]
+
+
+class SceneUpdateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # How the scene starts (docs/CHARACTER_DNA_SPEC.md 8.2), with an explicit link; null returns to the default link.
+    entry_state: SceneEntryState | None = None
+
+
+def _scene_out(scene: SceneRecord, timeline: Timeline) -> SceneOut:
+    link, source = timeline.scene_links.get(scene.id, ("continues_previous", "default"))
+    return SceneOut(
+        id=scene.id, scene_index=scene.scene_index, title=scene.title, location_code=scene.location_code,
+        entry_state=stored_entry_state(scene.entry_state), link=link, link_source=source,
+        outfits=timeline.scene_outfits.get(scene.id, {}),
+        issues=[{"code": i.code, "severity": i.severity, "message": i.message, "field": i.field}
+                for i in timeline.scene_issues.get(scene.id, [])],
+    )
+
+
+@router.get("/scenes", response_model=list[SceneOut])
+async def list_scenes(project_id: str, service: PipelineService = Depends(get_pipeline_service)) -> list[SceneOut]:
+    scenes, timeline = await service.list_scenes(project_id)
+    return [_scene_out(scene, timeline) for scene in scenes]
+
+
+@router.patch("/scenes/{scene_id}", response_model=SceneOut)
+async def update_scene(
+    project_id: str,
+    scene_id: str,
+    payload: SceneUpdateIn,
+    service: PipelineService = Depends(get_pipeline_service),
+    actor: str = Depends(verify_single_admin),
+) -> SceneOut:
+    entry_state = payload.entry_state.model_dump(mode="json", exclude_none=True) if payload.entry_state else None
+    await service.update_scene_entry_state(project_id, scene_id, entry_state)
+    scenes, timeline = await service.list_scenes(project_id)
+    return _scene_out(next(s for s in scenes if s.id == scene_id), timeline)
 
 
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")

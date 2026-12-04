@@ -1,0 +1,34 @@
+{
+ "img_01": {
+  "file": "front_3.png",
+  "case": "front"
+ },
+ "img_02": {
+  "file": "front_turn_left_2.png",
+  "case": "front_turn_left"
+ },
+ "img_03": {
+  "file": "front_turn_left_4.png",
+  "case": "front_turn_left"
+ },
+ "img_04": {
+  "file": "front_2.png",
+  "case": "front"
+ },
+ "img_05": {
+  "file": "front_turn_left_1.png",
+  "case": "front_turn_left"
+ },
+ "img_06": {
+  "file": "front_turn_left_3.png",
+  "case": "front_turn_left"
+ },
+ "img_07": {
+  "file": "front_1.png",
+  "case": "front"
+ },
+ "img_08": {
+  "file": "front_4.png",
+  "case": "front"
+ }
+}

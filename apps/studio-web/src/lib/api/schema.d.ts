@@ -521,6 +521,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/first-frame-qc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check First Frames
+         * @description Check shot first frames against the Story Bible with the vision chat model, one at a time.
+         *
+         *     Each shot's ``first_frame_qc`` becomes queued, then done (verdict pass/review, per-character
+         *     result, issues) or failed. Shots without a first frame, with a check in progress, or already
+         *     checked (``only_unchecked``) are skipped and listed. At most 100 per request; each
+         *     check is one chat turn on the provider and spends no image or video generation.
+         */
+        post: operations["check_first_frames_api_v1_projects__project_id__first_frame_qc_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/reference-image-jobs": {
         parameters: {
             query?: never;
@@ -617,6 +642,40 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/scenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Scenes */
+        get: operations["list_scenes_api_v1_projects__project_id__scenes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/scenes/{scene_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Scene */
+        patch: operations["update_scene_api_v1_projects__project_id__scenes__scene_id__patch"];
         trace?: never;
     };
     "/api/v1/projects/{project_id}/script-revisions": {
@@ -847,6 +906,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/shots/{shot_id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shot State
+         * @description The shot's stored state and everything derived from it (read-only, nothing is written).
+         */
+        get: operations["get_shot_state_api_v1_projects__project_id__shots__shot_id__state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/shots/{shot_id}/takes/{take_id}/flag-continuity": {
         parameters: {
             query?: never;
@@ -885,6 +964,247 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Character Dna */
+        get: operations["get_character_dna_api_v1_projects__project_id__story_bible__code_name__dna_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Character Dna Fields */
+        post: operations["approve_character_dna_fields_api_v1_projects__project_id__story_bible__code_name__dna_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Character Dna Fields */
+        post: operations["change_character_dna_fields_api_v1_projects__project_id__story_bible__code_name__dna_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/references/import-legacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Legacy References
+         * @description The entry's reference images become ``legacy`` references, order kept (spec 14.3).
+         */
+        post: operations["import_legacy_references_api_v1_projects__project_id__story_bible__code_name__dna_references_import_legacy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/references/{asset_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Character Reference
+         * @description Approve a candidate, or re-approve a reference that needs revalidation.
+         */
+        post: operations["approve_character_reference_api_v1_projects__project_id__story_bible__code_name__dna_references__asset_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/references/{asset_id}/classify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Classify Character Reference
+         * @description The operator classifies a legacy reference after the bootstrap checklist (spec 6.5).
+         */
+        post: operations["classify_character_reference_api_v1_projects__project_id__story_bible__code_name__dna_references__asset_id__classify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/references/{asset_id}/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Character Reference Conflict
+         * @description Confirm a disagreement the sheet check reported (advisory until confirmed, D21): the approved
+         *     field becomes ``conflict`` and leaves prompts until an edit resolves it.
+         */
+        post: operations["confirm_character_reference_conflict_api_v1_projects__project_id__story_bible__code_name__dna_references__asset_id__conflicts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/references/{asset_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Character Reference */
+        post: operations["reject_character_reference_api_v1_projects__project_id__story_bible__code_name__dna_references__asset_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put Character Rules
+         * @description Add or replace rules by id.
+         */
+        post: operations["put_character_rules_api_v1_projects__project_id__story_bible__code_name__dna_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/rules/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Character Rules */
+        post: operations["approve_character_rules_api_v1_projects__project_id__story_bible__code_name__dna_rules_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/rules/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Character Rules */
+        post: operations["delete_character_rules_api_v1_projects__project_id__story_bible__code_name__dna_rules_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/rules/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose Character Rules
+         * @description Proposed rules for the approved critical paths, signature props and outfit fields that have
+         *     none yet; the operator approves each.
+         */
+        post: operations["propose_character_rules_api_v1_projects__project_id__story_bible__code_name__dna_rules_propose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/dna/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upgrade Character Dna */
+        post: operations["upgrade_character_dna_api_v1_projects__project_id__story_bible__code_name__dna_upgrade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/story-bible/{code_name}/reference-images": {
         parameters: {
             query?: never;
@@ -902,6 +1222,29 @@ export interface paths {
          *     image generation on the provider.
          */
         post: operations["generate_bible_reference_image_api_v1_projects__project_id__story_bible__code_name__reference_images_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/story-bible/{code_name}/sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Character Sheets
+         * @description Draw typed references of a DNA version-2 character (docs/CHARACTER_DNA_SPEC.md 6.2, 6.5): up to
+         *     three canonical candidates, a face sheet, an outfit's turnaround or a signature prop's sheet, from
+         *     approved values only and against the approved canonical image. Each result joins the profile's
+         *     references as a candidate for the operator to approve or reject. Spends one image generation per job.
+         */
+        post: operations["generate_character_sheets_api_v1_projects__project_id__story_bible__code_name__sheets_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1514,6 +1857,42 @@ export interface components {
             /** Proxy Url */
             proxy_url?: string | null;
         };
+        /** ActionCondition */
+        ActionCondition: {
+            /** Keyword */
+            keyword: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "action";
+        };
+        /** Alternative */
+        Alternative: {
+            /** Source Id */
+            source_id: string;
+            value: components["schemas"]["DnaJsonValue"];
+        };
+        /** Anchor */
+        Anchor: {
+            /**
+             * Body Part
+             * @enum {string}
+             */
+            body_part: "face" | "head" | "neck" | "chest" | "wrist" | "hand" | "waist" | "back" | "pocket" | "none";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "left" | "right" | "center" | "none";
+        };
+        /** AppliesWhen */
+        AppliesWhen: {
+            /** Conditions */
+            conditions?: (components["schemas"]["WeatherCondition"] | components["schemas"]["EventCondition"] | components["schemas"]["ActionCondition"])[];
+            /** Outfit Ids */
+            outfit_ids?: string[] | null;
+        };
         /** AssetMetricsOut */
         AssetMetricsOut: {
             /** Total */
@@ -1544,6 +1923,20 @@ export interface components {
             sha256: string;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** AttributeEquals */
+        AttributeEquals: {
+            /** Accept */
+            accept?: string[][];
+            /** Path */
+            path: string;
+            /** Reject */
+            reject?: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "attribute_equals";
         };
         /** AudioTrackItemIn */
         AudioTrackItemIn: {
@@ -1818,6 +2211,171 @@ export interface components {
             is_locked_reference: boolean;
             /** Project Id */
             project_id: string;
+        };
+        /** CameraView */
+        CameraView: {
+            /**
+             * Angle
+             * @default unknown
+             * @enum {string}
+             */
+            angle: "front" | "three_quarter" | "profile" | "back" | "unknown";
+            /** Visible Side */
+            visible_side?: ("character_left" | "character_right" | "none") | null;
+        };
+        /** CharacterDnaOut */
+        CharacterDnaOut: {
+            /** Code Name */
+            code_name: string;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            profile: components["schemas"]["CharacterDnaV2"] | null;
+            /** Readiness */
+            readiness: string[] | null;
+            /** Reference Mode */
+            reference_mode?: ("legacy" | "typed") | null;
+            /**
+             * Schema Version
+             * @enum {integer}
+             */
+            schema_version: 1 | 2;
+        };
+        /** CharacterDnaV2 */
+        CharacterDnaV2: {
+            /** Active Outfit Id */
+            active_outfit_id: string;
+            face?: components["schemas"]["Face"];
+            fingerprints?: components["schemas"]["Fingerprints"];
+            hair?: components["schemas"]["Hair"];
+            /** History */
+            history?: components["schemas"]["HistoryItem"][];
+            identity?: components["schemas"]["Identity"];
+            /** Outfits */
+            outfits: components["schemas"]["Outfit"][];
+            performance?: components["schemas"]["Performance"];
+            personality?: components["schemas"]["Personality"];
+            physical?: components["schemas"]["Physical"];
+            /** Provenance */
+            provenance?: {
+                [key: string]: components["schemas"]["ProvenanceRecord"];
+            };
+            /** References */
+            references?: components["schemas"]["Reference"][];
+            /** Rules */
+            rules?: components["schemas"]["Rule"][];
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 2;
+            /** Signature Props */
+            signature_props?: components["schemas"]["SignatureProp"][];
+            /** Sources */
+            sources?: {
+                [key: string]: components["schemas"]["Source"];
+            };
+            versions?: components["schemas"]["Versions"];
+            /**
+             * Voice
+             * @default
+             */
+            voice: string;
+        };
+        /** CharacterSheetGenerateIn */
+        CharacterSheetGenerateIn: {
+            /** Connection Id */
+            connection_id: string;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "canonical" | "face_sheet" | "turnaround" | "prop_sheet";
+            /** Model Id */
+            model_id?: string | null;
+            /** Outfit Id */
+            outfit_id?: string | null;
+            /** Panels */
+            panels?: ("front" | "left_three_quarter" | "right_three_quarter" | "left_profile" | "right_profile")[] | null;
+            /** Prop Id */
+            prop_id?: string | null;
+        };
+        /** CharacterShotState */
+        CharacterShotState: {
+            camera_view?: components["schemas"]["CameraView"] | null;
+            /** Clip Regions */
+            clip_regions?: ("face" | "face_eyes" | "face_mouth" | "hair_front" | "hair_side" | "hair_back" | "upper_body" | "lower_body" | "left_wrist" | "right_wrist" | "left_hand" | "right_hand" | "feet" | "full_body")[] | null;
+            /** Expression */
+            expression?: string | null;
+            eyeline?: components["schemas"]["Eyeline"] | null;
+            /** Head Turn */
+            head_turn?: ("forward" | "toward_character_left" | "toward_character_right" | "over_shoulder_left" | "over_shoulder_right" | "unknown") | null;
+            /** Movement Direction */
+            movement_direction?: ("screen_left" | "screen_right" | "toward_camera" | "away_from_camera" | "stationary" | "unknown") | null;
+            /** Outfit Id */
+            outfit_id?: string | null;
+            /** Screen Position */
+            screen_position?: ("screen_left" | "center" | "screen_right" | "unknown") | null;
+        };
+        /**
+         * CharacterStateOut
+         * @description One cast member as the shot's prompts and checks see them; ``sources`` says, per field,
+         *     whether it comes from the shot state, the legacy screen direction or a default.
+         */
+        CharacterStateOut: {
+            camera_view: components["schemas"]["CameraView"];
+            /** Clip Regions */
+            clip_regions: string[];
+            /** Code */
+            code: string;
+            /** Expression */
+            expression: string | null;
+            /** Eyeline Direction */
+            eyeline_direction: string;
+            /** Eyeline Target */
+            eyeline_target: string | null;
+            /** Face Side */
+            face_side: ("character_left" | "character_right") | null;
+            /**
+             * Face View
+             * @enum {string}
+             */
+            face_view: "front" | "three_quarter" | "profile" | "none" | "unknown";
+            /** Head Turn */
+            head_turn: string;
+            /** Movement Direction */
+            movement_direction: string;
+            /** Opening Regions */
+            opening_regions: string[];
+            /** Outfit Id */
+            outfit_id: string | null;
+            /**
+             * Outfit Source
+             * @enum {string}
+             */
+            outfit_source: "shot_state" | "scene_entry" | "carried" | "active" | "none";
+            /**
+             * Regions Source
+             * @enum {string}
+             */
+            regions_source: "shot_state" | "derived" | "pov";
+            /** Screen Position */
+            screen_position: string;
+            /** Sources */
+            sources: {
+                [key: string]: string;
+            };
+            /** Unlinked Outfit */
+            unlinked_outfit: string;
+            /** View Sentence */
+            view_sentence: string;
         };
         /** ClipEditItemIn */
         ClipEditItemIn: {
@@ -2114,6 +2672,109 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** DnaApproveIn */
+        DnaApproveIn: {
+            /** Paths */
+            paths: string[];
+        };
+        /** DnaChangeIn */
+        DnaChangeIn: {
+            /** Path */
+            path: string;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            value: components["schemas"]["muse_orchestrator__api__pipeline__JsonValue-Input"];
+        };
+        /** DnaConflictIn */
+        DnaConflictIn: {
+            /** Path */
+            path: string;
+        };
+        /** DnaFieldsIn */
+        DnaFieldsIn: {
+            /** Changes */
+            changes: components["schemas"]["DnaChangeIn"][];
+            source?: components["schemas"]["DnaSourceIn"] | null;
+        };
+        DnaJsonValue: string | number | boolean | components["schemas"]["DnaJsonValue"][] | {
+            [key: string]: components["schemas"]["DnaJsonValue"];
+        } | null;
+        /** DnaReferenceClassifyIn */
+        DnaReferenceClassifyIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "canonical" | "face_sheet" | "turnaround" | "prop_sheet";
+            /** Outfit Id */
+            outfit_id?: string | null;
+            /** Panels */
+            panels?: ("front" | "left_three_quarter" | "right_three_quarter" | "left_profile" | "right_profile")[] | null;
+            /** Prop Id */
+            prop_id?: string | null;
+        };
+        /** DnaRuleIdsIn */
+        DnaRuleIdsIn: {
+            /** Rule Ids */
+            rule_ids: string[];
+        };
+        /** DnaRulesIn */
+        DnaRulesIn: {
+            /** Rules */
+            rules: {
+                [key: string]: components["schemas"]["muse_orchestrator__api__pipeline__JsonValue-Input"];
+            }[];
+        };
+        /** DnaSourceIn */
+        DnaSourceIn: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Captured At */
+            captured_at: string;
+            /**
+             * Captured From
+             * @default
+             */
+            captured_from: string;
+            /** Channel */
+            channel?: ("studio" | "prompt" | "script_edit") | null;
+            /** Line */
+            line?: number | null;
+            /** Model Id */
+            model_id?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /** Revision Id */
+            revision_id?: string | null;
+            /** Stated At */
+            stated_at?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "operator" | "canonical" | "script" | "wiki" | "ai";
+            /** Url */
+            url?: string | null;
+        };
+        /** DnaUpgradeIn */
+        DnaUpgradeIn: {
+            /**
+             * Dry Run
+             * @default true
+             */
+            dry_run: boolean;
+        };
         /** EnqueueTaskIn */
         EnqueueTaskIn: {
             /** Connection Id */
@@ -2212,6 +2873,18 @@ export interface components {
             /** Retryable */
             retryable: boolean;
         };
+        /** EventCondition */
+        EventCondition: {
+            /** State */
+            state: string;
+            /** Subject */
+            subject: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "event";
+        };
         /**
          * ExportJobState
          * @enum {string}
@@ -2289,6 +2962,84 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Expression */
+        Expression: {
+            /**
+             * Brows
+             * @default
+             */
+            brows: string;
+            /**
+             * Eyes
+             * @default
+             */
+            eyes: string;
+            /**
+             * Intensity
+             * @default
+             * @enum {string}
+             */
+            intensity: "low" | "medium" | "high" | "";
+            /**
+             * Mouth
+             * @default
+             */
+            mouth: string;
+        };
+        /** Eyeline */
+        Eyeline: {
+            /**
+             * Direction
+             * @default unknown
+             * @enum {string}
+             */
+            direction: "screen_left" | "screen_right" | "camera" | "up" | "down" | "unknown";
+            /** Target */
+            target?: string | null;
+        };
+        /** Eyes */
+        Eyes: {
+            /**
+             * Color
+             * @default
+             */
+            color: string;
+            /**
+             * Shape
+             * @default
+             */
+            shape: string;
+        };
+        /** Face */
+        Face: {
+            /** Brows */
+            brows?: string | null;
+            /** Ears */
+            ears?: string | null;
+            eyes?: components["schemas"]["Eyes"];
+            /** Jaw Chin */
+            jaw_chin?: string | null;
+            /** Marks */
+            marks?: string[];
+            /** Mouth */
+            mouth?: string | null;
+            /** Nose */
+            nose?: string | null;
+            /**
+             * Signature
+             * @default
+             */
+            signature: string;
+        };
+        /** Fingerprints */
+        Fingerprints: {
+            /** Outfits */
+            outfits?: {
+                [key: string]: string | null;
+            };
+            /** Visual */
+            visual?: string | null;
+        };
         /** FirstFrameBatchIn */
         FirstFrameBatchIn: {
             /** Connection Id */
@@ -2312,6 +3063,109 @@ export interface components {
             /** Skipped */
             skipped: components["schemas"]["SkippedShotOut"][];
         };
+        /** FirstFrameQcIn */
+        FirstFrameQcIn: {
+            /** Connection Id */
+            connection_id: string;
+            /** Model Id */
+            model_id?: string | null;
+            /**
+             * Only Unchecked
+             * @default true
+             */
+            only_unchecked: boolean;
+            /** Shot Ids */
+            shot_ids?: string[] | null;
+        };
+        /** FirstFrameQcOut */
+        FirstFrameQcOut: {
+            /** Queued */
+            queued: string[];
+            /** Skipped */
+            skipped: components["schemas"]["QcSkippedShotOut"][];
+        };
+        /**
+         * FirstFrameQcResultOut
+         * @description Latest check of the first frame (``application/frame_qc_service.py``).
+         */
+        FirstFrameQcResultOut: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Characters */
+            characters?: components["schemas"]["QcCharacterOut"][];
+            /** Checked At */
+            checked_at?: string | null;
+            /** Continuity Ok */
+            continuity_ok?: boolean | null;
+            /** Current */
+            current: boolean;
+            /** Direction Ok */
+            direction_ok?: boolean | null;
+            /** Error */
+            error?: string | null;
+            /** Framing Ok */
+            framing_ok?: boolean | null;
+            identity?: components["schemas"]["QcIdentityOut"] | null;
+            /** Issues */
+            issues?: string[];
+            /** Needs A Look */
+            needs_a_look?: string[];
+            /** Outdated */
+            outdated: boolean;
+            /** Queued At */
+            queued_at?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "done" | "failed";
+            /** Verdict */
+            verdict?: ("pass" | "review") | null;
+            /** Warnings */
+            warnings?: string[];
+        };
+        /** Hair */
+        Hair: {
+            /**
+             * Bangs
+             * @default
+             */
+            bangs: string;
+            /**
+             * Color
+             * @default
+             */
+            color: string;
+            /**
+             * Length
+             * @default
+             */
+            length: string;
+            /** Signature Strands */
+            signature_strands?: string[];
+            /**
+             * Style
+             * @default
+             */
+            style: string;
+            /**
+             * Texture
+             * @default
+             */
+            texture: string;
+            views?: components["schemas"]["HairViews"];
+        };
+        /** HairViews */
+        HairViews: {
+            /** Back */
+            back?: string | null;
+            /** Front */
+            front?: string | null;
+            /** Profile */
+            profile?: string | null;
+            /** Three Quarter */
+            three_quarter?: string | null;
+        };
         /** HealthOut */
         HealthOut: {
             /**
@@ -2325,6 +3179,83 @@ export interface components {
             service: string;
             /** Status */
             status: string;
+        };
+        /** HeightRelation */
+        HeightRelation: {
+            /**
+             * Anchor
+             * @default
+             */
+            anchor: string;
+            /** Ratio */
+            ratio?: number | null;
+            /** Relative To */
+            relative_to: string;
+        };
+        /** HistoryItem */
+        HistoryItem: {
+            after?: components["schemas"]["DnaJsonValue"];
+            /** At */
+            at: string;
+            before?: components["schemas"]["DnaJsonValue"];
+            /** Path */
+            path: string;
+            /** Source Id */
+            source_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "missing" | "proposed" | "approved" | "conflict";
+        };
+        /** Identity */
+        Identity: {
+            /** Aliases */
+            aliases?: string[];
+            /**
+             * Canonical Name
+             * @default
+             */
+            canonical_name: string;
+            /**
+             * Canonical Version
+             * @default
+             */
+            canonical_version: string;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
+            /**
+             * Role
+             * @default
+             * @enum {string}
+             */
+            role: "main" | "supporting" | "antagonist" | "extra" | "";
+            /** Story Age */
+            story_age?: number | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Visual Age */
+            visual_age?: number | null;
+        };
+        /** IntentValue */
+        IntentValue: {
+            /**
+             * Source
+             * @default operator
+             * @constant
+             */
+            source: "operator";
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "environment_establishing" | "character_group" | "action_wide" | "dialogue" | "close_up" | "prop_insert";
         };
         /** LogCreateIn */
         LogCreateIn: {
@@ -2356,6 +3287,21 @@ export interface components {
             queue: components["schemas"]["QueueMetricsOut"];
             service: components["schemas"]["ServiceMetricsOut"];
             storage: components["schemas"]["StorageMetricsOut"];
+        };
+        /** Movement */
+        Movement: {
+            /** Gestures */
+            gestures?: string[];
+            /**
+             * Posture
+             * @default
+             */
+            posture: string;
+            /**
+             * Walk
+             * @default
+             */
+            walk: string;
         };
         /**
          * NodeExecutionState
@@ -2420,6 +3366,54 @@ export interface components {
             /** Total Bytes */
             total_bytes: number;
         };
+        /** Outfit */
+        Outfit: {
+            /** Back View */
+            back_view?: string | null;
+            /** Details */
+            details?: string[];
+            /**
+             * Footwear
+             * @default
+             */
+            footwear: string;
+            /** Id */
+            id: string;
+            /**
+             * Lower
+             * @default
+             */
+            lower: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Outerwear
+             * @default
+             */
+            outerwear: string;
+            /** Palette */
+            palette?: string[];
+            /**
+             * Signature
+             * @default false
+             */
+            signature: boolean;
+            /**
+             * Upper
+             * @default
+             */
+            upper: string;
+            /** Variations */
+            variations?: components["schemas"]["Variation"][];
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+        };
         /**
          * PendingInputOut
          * @description Question the provider asked the operator while the task is AWAITING_INPUT.
@@ -2437,6 +3431,68 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** Performance */
+        Performance: {
+            /**
+             * Acting
+             * @default
+             */
+            acting: string;
+            /**
+             * Expression Baseline
+             * @default
+             */
+            expression_baseline: string;
+            /** Expressions */
+            expressions?: {
+                [key: string]: components["schemas"]["Expression"];
+            };
+            movement?: components["schemas"]["Movement"];
+        };
+        /** Personality */
+        Personality: {
+            /** Core Traits */
+            core_traits?: string[];
+            /**
+             * Temperament
+             * @default
+             */
+            temperament: string;
+        };
+        /** Physical */
+        Physical: {
+            /**
+             * Body Type
+             * @default
+             */
+            body_type: string;
+            /** Head To Body */
+            head_to_body?: number | null;
+            /** Height Cm */
+            height_cm?: number | null;
+            /** Height Relations */
+            height_relations?: components["schemas"]["HeightRelation"][];
+            /**
+             * Limbs
+             * @default
+             */
+            limbs: string;
+            /**
+             * Posture
+             * @default
+             */
+            posture: string;
+            /**
+             * Shoulders
+             * @default
+             */
+            shoulders: string;
+            /**
+             * Skin Tone
+             * @default
+             */
+            skin_tone: string;
+        };
         /** PipelineLintIssueOut */
         PipelineLintIssueOut: {
             /** Code */
@@ -2450,6 +3506,34 @@ export interface components {
              * @enum {string}
              */
             severity: "blocker" | "warning" | "info";
+        };
+        /** Placement */
+        Placement: {
+            /**
+             * Body Part
+             * @enum {string}
+             */
+            body_part: "face" | "head" | "neck" | "chest" | "wrist" | "hand" | "waist" | "back" | "pocket" | "none";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "left" | "right" | "center" | "none" | "unknown";
+        };
+        /** PovSource */
+        PovSource: {
+            /** Character */
+            character?: string | null;
+            /** Kind */
+            kind?: "unnamed" | null;
+            /**
+             * Source
+             * @default operator
+             * @constant
+             */
+            source: "operator";
+            /** Visible Regions */
+            visible_regions?: ("face" | "face_eyes" | "face_mouth" | "hair_front" | "hair_side" | "hair_back" | "upper_body" | "lower_body" | "left_wrist" | "right_wrist" | "left_hand" | "right_hand" | "feet" | "full_body")[];
         };
         /** ProjectCreateIn */
         ProjectCreateIn: {
@@ -2512,6 +3596,17 @@ export interface components {
              * @default false
              */
             include_content: boolean;
+            /**
+             * Name
+             * @description Name of the copy; default '<name> (Copy)'.
+             */
+            name?: string | null;
+            /**
+             * Story Bible Only
+             * @description Start the next episode of a series: copy only the Story Bible with its reference images (and the project settings), no script revisions, scenes or shots.
+             * @default false
+             */
+            story_bible_only: boolean;
         };
         /** ProjectDuplicateOut */
         ProjectDuplicateOut: {
@@ -2607,21 +3702,30 @@ export interface components {
             composition: string;
             /** Continuity Mode */
             continuity_mode: string;
+            /** Continuity State */
+            continuity_state: string;
             /** Dialogue */
             dialogue: string;
             /** Dialogue Lines */
             dialogue_lines: components["schemas"]["DialogueLineOut"][];
             /** Duration Seconds */
             duration_seconds: number;
+            /** Emotion */
+            emotion: string;
             /** First Frame Asset Id */
             first_frame_asset_id: string | null;
             /** First Frame Prompt */
             first_frame_prompt: string;
+            first_frame_qc?: components["schemas"]["FirstFrameQcResultOut"] | null;
             generation_state: components["schemas"]["ShotGenerationState"];
             /** Id */
             id: string;
+            /** Is Scene Master */
+            is_scene_master: boolean;
             /** Last Frame Asset Id */
             last_frame_asset_id: string | null;
+            /** Lighting */
+            lighting: string;
             /** Lint Report */
             lint_report: components["schemas"]["PipelineLintIssueOut"][];
             /** Location Code */
@@ -2648,6 +3752,8 @@ export interface components {
             requires_reference_lock: boolean;
             /** Scene Id */
             scene_id: string;
+            /** Screen Direction */
+            screen_direction: string;
             /** Selected Take Id */
             selected_take_id: string | null;
             /** Sequence Index */
@@ -2656,6 +3762,7 @@ export interface components {
             shot_negative_prompt: string;
             /** Shot Size */
             shot_size: string;
+            shot_state?: components["schemas"]["ShotState"] | null;
             /** Subject Codes */
             subject_codes: string[];
             /** Title */
@@ -2688,6 +3795,105 @@ export interface components {
             /** Style Preset */
             style_preset?: string | null;
         };
+        /** PropAbsent */
+        PropAbsent: {
+            /** Prop Id */
+            prop_id: string;
+            /**
+             * Region
+             * @enum {string}
+             */
+            region: "face" | "face_eyes" | "face_mouth" | "hair_front" | "hair_side" | "hair_back" | "upper_body" | "lower_body" | "left_wrist" | "right_wrist" | "left_hand" | "right_hand" | "feet" | "full_body";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "prop_absent";
+        };
+        /** PropAt */
+        PropAt: {
+            /**
+             * Body Part
+             * @enum {string}
+             */
+            body_part: "face" | "head" | "neck" | "chest" | "wrist" | "hand" | "waist" | "back" | "pocket" | "none";
+            /** Prop Id */
+            prop_id: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "left" | "right" | "center" | "none";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "prop_at";
+        };
+        /** PropState */
+        PropState: {
+            /** Container */
+            container?: string | null;
+            /** Holder */
+            holder?: string | null;
+            /** Owner */
+            owner?: string | null;
+            placement?: components["schemas"]["Placement"] | null;
+            /** Replaces */
+            replaces?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "worn" | "carried" | "in_hand" | "on_surface" | "handed_to" | "stored" | "dropped" | "destroyed";
+            /** Surface */
+            surface?: string | null;
+            /** Target Character */
+            target_character?: string | null;
+        };
+        /** ProportionPredicate */
+        ProportionPredicate: {
+            /** Ratio */
+            ratio: number;
+            /** Relative To */
+            relative_to: string;
+            /**
+             * Tolerance
+             * @default 0.1
+             */
+            tolerance: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "proportion";
+        };
+        /** ProvenanceRecord */
+        ProvenanceRecord: {
+            /** Alternatives */
+            alternatives?: components["schemas"]["Alternative"][];
+            /** Approved At */
+            approved_at?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Proposed At */
+            proposed_at?: string | null;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /** Source Id */
+            source_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "missing" | "proposed" | "approved" | "conflict";
+        };
         /**
          * ProviderQuestionOut
          * @description What the provider answered instead of an image; the operator can retry with an option.
@@ -2702,6 +3908,130 @@ export interface components {
             options: string[];
             /** Text */
             text: string;
+        };
+        /** QcCharacterOut */
+        QcCharacterOut: {
+            /** Code */
+            code: string;
+            /**
+             * Facing
+             * @default unknown
+             * @enum {string}
+             */
+            facing: "left" | "right" | "camera" | "away" | "unknown";
+            /** Matches Reference */
+            matches_reference: boolean | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Present */
+            present: boolean;
+            /**
+             * Screen Side
+             * @enum {string}
+             */
+            screen_side: "left" | "center" | "right" | "absent";
+        };
+        /**
+         * QcIdentityOut
+         * @description The identity group of the check (step 1D): absent when no character in reach has rules.
+         */
+        QcIdentityOut: {
+            /** Error */
+            error?: string | null;
+            /** Presence */
+            presence?: components["schemas"]["QcPresenceOut"][];
+            /** Rules */
+            rules?: components["schemas"]["QcRuleResultOut"][];
+            /** Unexpected */
+            unexpected?: components["schemas"]["QcUnexpectedOut"][];
+        };
+        /** QcPresenceOut */
+        QcPresenceOut: {
+            /** Code */
+            code: string;
+            /**
+             * Observed
+             * @enum {string}
+             */
+            observed: "present" | "absent" | "unclear";
+            /**
+             * Planned
+             * @enum {string}
+             */
+            planned: "in_frame" | "out_of_frame";
+        };
+        /**
+         * QcRuleResultOut
+         * @description One rule judged on the frame (docs/CHARACTER_DNA_SPEC.md 9.2–9.3).
+         */
+        QcRuleResultOut: {
+            /** Calls */
+            calls?: string[];
+            /** Category */
+            category?: string | null;
+            /** Character */
+            character: string;
+            /**
+             * Coverage
+             * @default
+             */
+            coverage: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Regions Seen */
+            regions_seen?: string[];
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Seen
+             * @default
+             */
+            seen: string;
+            /** Severity */
+            severity?: ("critical" | "major" | "minor") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_applicable" | "not_visible" | "uncertain" | "pass" | "fail";
+            /**
+             * Timing Note
+             * @default
+             */
+            timing_note: string;
+            /**
+             * Unconfirmed
+             * @default true
+             */
+            unconfirmed: boolean;
+        };
+        /** QcSkippedShotOut */
+        QcSkippedShotOut: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "no_first_frame" | "check_in_progress" | "already_checked" | "not_found";
+            /** Shot Id */
+            shot_id: string;
+        };
+        /** QcUnexpectedOut */
+        QcUnexpectedOut: {
+            /** Character */
+            character?: string | null;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "UNEXPECTED_CHARACTER_PRESENT" | "UNEXPECTED_PERSON_PRESENT";
+            /** Description */
+            description?: string | null;
         };
         /** QueueMetricsOut */
         QueueMetricsOut: {
@@ -2811,6 +4141,62 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * Reference
+         * @description A typed reference image of the character (spec 6.2). ``legacy`` is a version-1 reference not yet
+         *     classified; it exists only while the entry migrates (14.3).
+         */
+        Reference: {
+            /** Approved At */
+            approved_at?: string | null;
+            /** Asset Id */
+            asset_id: string;
+            /** Check */
+            check?: {
+                [key: string]: components["schemas"]["DnaJsonValue"];
+            } | null;
+            /** Created At */
+            created_at: string;
+            /** Description */
+            description?: {
+                [key: string]: string;
+            } | null;
+            /** Fingerprint */
+            fingerprint?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "canonical" | "face_sheet" | "turnaround" | "group" | "prop_sheet" | "legacy";
+            /** Members */
+            members?: string[] | null;
+            /** Outfit Id */
+            outfit_id?: string | null;
+            /** Panels */
+            panels?: ("front" | "left_three_quarter" | "right_three_quarter" | "left_profile" | "right_profile")[] | null;
+            /** Prop Id */
+            prop_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "candidate" | "approved" | "rejected" | "needs_revalidation";
+        };
+        /** ReferenceCoverageOut */
+        ReferenceCoverageOut: {
+            /**
+             * Planned
+             * @enum {string}
+             */
+            planned: "in_frame" | "out_of_frame";
+            /** Reason */
+            reason: string;
+            /**
+             * Reference
+             * @enum {string}
+             */
+            reference: "full_reference" | "group_reference" | "text_only";
+        };
         /** ReferenceImageGenerateIn */
         ReferenceImageGenerateIn: {
             /** Connection Id */
@@ -2850,8 +4236,10 @@ export interface components {
             question: components["schemas"]["ProviderQuestionOut"] | null;
             /** Reference Asset Ids */
             reference_asset_ids: string[];
+            reference_selection?: components["schemas"]["ReferenceSelectionOut"] | null;
             /** Result Asset Id */
             result_asset_id: string | null;
+            sheet?: components["schemas"]["SheetSpecOut"] | null;
             /** Stale */
             stale: boolean;
             /**
@@ -2866,6 +4254,33 @@ export interface components {
              * @enum {string}
              */
             target_kind: "bible_entry" | "shot_first_frame";
+        };
+        /** ReferenceSelectionOut */
+        ReferenceSelectionOut: {
+            /** Coverage */
+            coverage: {
+                [key: string]: components["schemas"]["ReferenceCoverageOut"];
+            };
+            /** Error */
+            error?: string | null;
+            /** Slots */
+            slots: components["schemas"]["ReferenceSlotOut"][];
+            /** Warning */
+            warning?: string | null;
+        };
+        /** ReferenceSlotOut */
+        ReferenceSlotOut: {
+            /** Asset Id */
+            asset_id: string;
+            /** Character */
+            character?: string | null;
+            /** Reason */
+            reason: string;
+            /**
+             * Slot Class
+             * @enum {string}
+             */
+            slot_class: "style" | "operator_shot" | "character" | "scene_master" | "location" | "prop" | "group";
         };
         /** RetryFailedTasksOut */
         RetryFailedTasksOut: {
@@ -2894,6 +4309,105 @@ export interface components {
                 [key: string]: components["schemas"]["muse_orchestrator__api__response_types__JsonValue-Output"];
             };
         };
+        /** Rule */
+        Rule: {
+            applies_when?: components["schemas"]["AppliesWhen"];
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "identity" | "hair" | "proportion" | "outfit" | "signature_prop";
+            /** Expected */
+            expected: components["schemas"]["AttributeEquals"] | components["schemas"]["PropAt"] | components["schemas"]["PropAbsent"] | components["schemas"]["ProportionPredicate"];
+            /** Forbidden */
+            forbidden?: (components["schemas"]["AttributeEquals"] | components["schemas"]["PropAt"] | components["schemas"]["PropAbsent"] | components["schemas"]["ProportionPredicate"])[];
+            /**
+             * Prompt Avoid
+             * @default
+             */
+            prompt_avoid: string;
+            /**
+             * Prompt Keep
+             * @default
+             */
+            prompt_keep: string;
+            /**
+             * Qc Method
+             * @default vision
+             * @enum {string}
+             */
+            qc_method: "vision" | "ratio_measure" | "none";
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "critical" | "major" | "minor";
+            /** Source Paths */
+            source_paths: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "approved";
+            /** Visible When */
+            visible_when: ("face" | "face_eyes" | "face_mouth" | "hair_front" | "hair_side" | "hair_back" | "upper_body" | "lower_body" | "left_wrist" | "right_wrist" | "left_hand" | "right_hand" | "feet" | "full_body")[];
+        };
+        /** SceneEntryState */
+        SceneEntryState: {
+            /**
+             * Link
+             * @enum {string}
+             */
+            link: "story_start" | "continues_previous" | "new_sequence";
+            /** Outfits */
+            outfits?: {
+                [key: string]: string;
+            };
+            /** Props */
+            props?: {
+                [key: string]: components["schemas"]["PropState"];
+            };
+            /**
+             * Source
+             * @default operator
+             * @constant
+             */
+            source: "operator";
+        };
+        /** SceneOut */
+        SceneOut: {
+            entry_state: components["schemas"]["SceneEntryState"] | null;
+            /** Id */
+            id: string;
+            /** Issues */
+            issues: components["schemas"]["PipelineLintIssueOut"][];
+            /**
+             * Link
+             * @enum {string}
+             */
+            link: "story_start" | "continues_previous" | "new_sequence";
+            /**
+             * Link Source
+             * @enum {string}
+             */
+            link_source: "operator" | "default";
+            /** Location Code */
+            location_code: string;
+            /** Outfits */
+            outfits: {
+                [key: string]: string;
+            };
+            /** Scene Index */
+            scene_index: number;
+            /** Title */
+            title: string;
+        };
+        /** SceneUpdateIn */
+        SceneUpdateIn: {
+            entry_state?: components["schemas"]["SceneEntryState"] | null;
+        };
         /** ScriptImportIn */
         ScriptImportIn: {
             /**
@@ -2901,6 +4415,12 @@ export interface components {
              * @default false
              */
             auto_apply_proposal: boolean;
+            /**
+             * Keep Story Bible
+             * @description Keep the project's Story Bible (the next episode of a series): a MuseFlow v2 script may use the existing character, set and prop codes and style without defining them, and applying it replaces only scenes and shots.
+             * @default false
+             */
+            keep_story_bible: boolean;
             /** Raw Content */
             raw_content: string;
             /**
@@ -2997,6 +4517,12 @@ export interface components {
         /** ScriptRevisionApplyIn */
         ScriptRevisionApplyIn: {
             /**
+             * Keep Story Bible
+             * @description See ScriptImportIn.keep_story_bible.
+             * @default false
+             */
+            keep_story_bible: boolean;
+            /**
              * Replace Existing
              * @default false
              */
@@ -3081,6 +4607,20 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** SheetSpecOut */
+        SheetSpecOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "canonical" | "face_sheet" | "turnaround" | "prop_sheet";
+            /** Outfit Id */
+            outfit_id?: string | null;
+            /** Panels */
+            panels?: string[] | null;
+            /** Prop Id */
+            prop_id?: string | null;
+        };
         /**
          * ShotApprovalState
          * @enum {string}
@@ -3103,6 +4643,59 @@ export interface components {
             prompt_final: string;
             /** Prompt Hash */
             prompt_hash: string;
+        };
+        /** ShotState */
+        ShotState: {
+            /** Characters */
+            characters?: {
+                [key: string]: components["schemas"]["CharacterShotState"];
+            };
+            intent?: components["schemas"]["IntentValue"] | null;
+            pov?: components["schemas"]["PovSource"] | null;
+            /** Props */
+            props?: {
+                [key: string]: components["schemas"]["PropState"];
+            };
+            /** Reference Tags */
+            reference_tags?: {
+                [key: string]: string;
+            };
+        };
+        /** ShotStateViewOut */
+        ShotStateViewOut: {
+            /** Characters */
+            characters: components["schemas"]["CharacterStateOut"][];
+            /** Intent */
+            intent: string;
+            /**
+             * Intent Source
+             * @enum {string}
+             */
+            intent_source: "operator" | "default";
+            /** Issues */
+            issues: components["schemas"]["PipelineLintIssueOut"][];
+            pov: components["schemas"]["PovSource"] | null;
+            /** Prop Owners */
+            prop_owners: {
+                [key: string]: string | null;
+            };
+            /** Props End */
+            props_end: {
+                [key: string]: components["schemas"]["PropState"] | null;
+            };
+            /** Props Own */
+            props_own: {
+                [key: string]: components["schemas"]["PropState"];
+            };
+            /** Props Start */
+            props_start: {
+                [key: string]: components["schemas"]["PropState"] | null;
+            };
+            /** Screen Direction */
+            screen_direction: string;
+            /** Shot Id */
+            shot_id: string;
+            stored: components["schemas"]["ShotState"];
         };
         /** ShotTakeOut */
         ShotTakeOut: {
@@ -3166,24 +4759,60 @@ export interface components {
             composition?: string | null;
             /** Continuity Mode */
             continuity_mode?: ("standard" | "frame_chain") | null;
+            /** Continuity State */
+            continuity_state?: string | null;
             /** Dialogue Lines */
             dialogue_lines?: components["schemas"]["DialogueLineIn"][] | null;
             /** Duration Seconds */
             duration_seconds?: number | null;
+            /** Emotion */
+            emotion?: string | null;
             /** First Frame Asset Id */
             first_frame_asset_id?: string | null;
+            /** Is Scene Master */
+            is_scene_master?: boolean | null;
+            /** Lighting */
+            lighting?: string | null;
             /** Previous Shot Id */
             previous_shot_id?: string | null;
             /** Reference Asset Ids */
             reference_asset_ids?: string[] | null;
             /** Requires Reference Lock */
             requires_reference_lock?: boolean | null;
+            /** Screen Direction */
+            screen_direction?: string | null;
             /** Shot Negative Prompt */
             shot_negative_prompt?: string | null;
             /** Shot Size */
             shot_size?: string | null;
+            shot_state?: components["schemas"]["ShotState"] | null;
             /** Subject Codes */
             subject_codes?: string[] | null;
+        };
+        /** SignatureProp */
+        SignatureProp: {
+            default_anchor: components["schemas"]["Anchor"];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Id */
+            id: string;
+            /** Outfit Ids */
+            outfit_ids?: string[] | null;
+            /**
+             * Ownership
+             * @enum {string}
+             */
+            ownership: "always_owned" | "outfit";
+            /** Prop Code */
+            prop_code?: string | null;
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
         };
         /** SkippedShotOut */
         SkippedShotOut: {
@@ -3191,9 +4820,48 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "chained" | "has_first_frame" | "job_running";
+            reason: "chained" | "has_first_frame" | "job_running" | "shot_state_blocker" | "operator_references_exceed_budget";
             /** Shot Id */
             shot_id: string;
+        };
+        /** Source */
+        Source: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Captured At */
+            captured_at: string;
+            /**
+             * Captured From
+             * @default
+             */
+            captured_from: string;
+            /** Channel */
+            channel?: ("studio" | "prompt" | "script_edit") | null;
+            /** Line */
+            line?: number | null;
+            /** Model Id */
+            model_id?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /** Revision Id */
+            revision_id?: string | null;
+            /** Stated At */
+            stated_at?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "operator" | "canonical" | "script" | "wiki" | "ai";
+            /** Url */
+            url?: string | null;
         };
         /** StorageMetricsOut */
         StorageMetricsOut: {
@@ -3508,6 +5176,41 @@ export interface components {
             severity: "warning";
             /** Shot Id */
             shot_id?: string | null;
+        };
+        /** Variation */
+        Variation: {
+            /** Change */
+            change: string;
+            /** When */
+            when: components["schemas"]["WeatherCondition"] | components["schemas"]["EventCondition"] | components["schemas"]["ActionCondition"];
+        };
+        /** Versions */
+        Versions: {
+            /**
+             * Canonical Revision
+             * @default 0
+             */
+            canonical_revision: number;
+            /**
+             * Profile
+             * @default 1
+             */
+            profile: number;
+            /**
+             * Visual
+             * @default 1
+             */
+            visual: number;
+        };
+        /** WeatherCondition */
+        WeatherCondition: {
+            /** Equals */
+            equals: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "weather";
         };
         /** WorkflowApprovalNodeOut */
         WorkflowApprovalNodeOut: {
@@ -8034,6 +9737,142 @@ export interface operations {
             };
         };
     };
+    check_first_frames_api_v1_projects__project_id__first_frame_qc_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstFrameQcIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstFrameQcOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_reference_image_jobs_api_v1_projects__project_id__reference_image_jobs_get: {
         parameters: {
             query?: {
@@ -8592,6 +10431,275 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevisionOut"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_scenes_api_v1_projects__project_id__scenes_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_scene_api_v1_projects__project_id__scenes__scene_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
                 };
             };
             /** @description Invalid request */
@@ -10323,6 +12431,139 @@ export interface operations {
             };
         };
     };
+    get_shot_state_api_v1_projects__project_id__shots__shot_id__state_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                shot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotStateViewOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     flag_take_continuity_and_regenerate_api_v1_projects__project_id__shots__shot_id__takes__take_id__flag_continuity_post: {
         parameters: {
             query?: never;
@@ -10729,6 +12970,1771 @@ export interface operations {
             };
         };
     };
+    get_character_dna_api_v1_projects__project_id__story_bible__code_name__dna_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    approve_character_dna_fields_api_v1_projects__project_id__story_bible__code_name__dna_approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnaApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    change_character_dna_fields_api_v1_projects__project_id__story_bible__code_name__dna_fields_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnaFieldsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    import_legacy_references_api_v1_projects__project_id__story_bible__code_name__dna_references_import_legacy_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    approve_character_reference_api_v1_projects__project_id__story_bible__code_name__dna_references__asset_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    classify_character_reference_api_v1_projects__project_id__story_bible__code_name__dna_references__asset_id__classify_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnaReferenceClassifyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_character_reference_conflict_api_v1_projects__project_id__story_bible__code_name__dna_references__asset_id__conflicts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnaConflictIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reject_character_reference_api_v1_projects__project_id__story_bible__code_name__dna_references__asset_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_character_rules_api_v1_projects__project_id__story_bible__code_name__dna_rules_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnaRulesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    approve_character_rules_api_v1_projects__project_id__story_bible__code_name__dna_rules_approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnaRuleIdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_character_rules_api_v1_projects__project_id__story_bible__code_name__dna_rules_delete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnaRuleIdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    propose_character_rules_api_v1_projects__project_id__story_bible__code_name__dna_rules_propose_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    upgrade_character_dna_api_v1_projects__project_id__story_bible__code_name__dna_upgrade_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnaUpgradeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterDnaOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     generate_bible_reference_image_api_v1_projects__project_id__story_bible__code_name__reference_images_post: {
         parameters: {
             query?: never;
@@ -10754,6 +14760,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferenceImageJobOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    generate_character_sheets_api_v1_projects__project_id__story_bible__code_name__sheets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                code_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CharacterSheetGenerateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceImageJobOut"][];
                 };
             };
             /** @description Invalid request */

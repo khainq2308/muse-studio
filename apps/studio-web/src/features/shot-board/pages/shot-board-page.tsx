@@ -70,6 +70,8 @@ import { ShotTakeReview } from "@/features/shot-board/components/shot-take-revie
 import { FirstFrameBatchDialog } from "@/features/shot-board/components/first-frame-batch-dialog";
 import { summarizeFirstFrameJobs } from "@/features/shot-board/first-frame-activity";
 import { ShotFirstFrameGenerator } from "@/features/shot-board/components/shot-first-frame-generator";
+import { ShotFrameQc } from "@/features/shot-board/components/shot-frame-qc";
+import { ShotSceneMaster } from "@/features/shot-board/components/shot-scene-master";
 import { ShotWorkspace } from "@/features/shot-board/components/shot-workspace";
 import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 import {
@@ -82,7 +84,9 @@ import {
   buildEnqueueRequest,
   generationErrorMessage,
   groupShotsByScene,
+  isQcInFlight,
   mapShotUpdateError,
+  uncheckedFirstFrameShots,
   type ProjectShot,
   type ShotEditField,
   type ShotUpdate,
@@ -146,9 +150,14 @@ export function ShotBoardPage({
     : null;
   // Shot states (queued → running → succeeded/failed) change while tasks are active. Shots only
   // poll while the task query itself polls, so they stop with its bounded window or its errors.
+  const tasksActive = Boolean(tasksQuery.isPolling && activity && activity.active > 0);
+  // First-frame checks finish on the worker, so the shots also poll while one is in flight
+  // (bounded by the check's own window, so a lost worker does not poll forever).
   const shotsQuery = useProjectShots(projectId, {
-    refetchInterval:
-      tasksQuery.isPolling && activity && activity.active > 0 ? ACTIVE_SHOTS_POLL_MS : false,
+    refetchInterval: (loaded) =>
+      tasksActive || (loaded ?? []).some((shot) => isQcInFlight(shot.first_frame_qc))
+        ? ACTIVE_SHOTS_POLL_MS
+        : false,
   });
   const connectionsQuery = useConnections();
   const updateMutation = useUpdateShot(projectId);
@@ -187,6 +196,10 @@ export function ShotBoardPage({
   const storyBible = useStoryBible(projectId);
   const entities = useMemo(
     () => new Map((storyBible.data ?? []).map((entry) => [entry.code_name, entry])),
+    [storyBible.data],
+  );
+  const characterNames = useMemo(
+    () => new Map((storyBible.data ?? []).map((entry) => [entry.code_name, entry.display_name])),
     [storyBible.data],
   );
   const characterOptions = useMemo(
@@ -934,13 +947,29 @@ export function ShotBoardPage({
                       actions={renderShotActions(selectedShot)}
                       latestTask={renderLatestTask(selectedShot)}
                       firstFrameAction={
-                        <ShotFirstFrameGenerator
-                          key={selectedShot.id}
-                          projectId={projectId}
-                          shot={selectedShot}
-                          preferredConnectionId={settings.connectionId}
-                          serverJob={frameActivity.latestByShot.get(selectedShot.id)}
-                        />
+                        <>
+                          <ShotFirstFrameGenerator
+                            key={selectedShot.id}
+                            projectId={projectId}
+                            shot={selectedShot}
+                            preferredConnectionId={settings.connectionId}
+                            serverJob={frameActivity.latestByShot.get(selectedShot.id)}
+                          />
+                          <ShotFrameQc
+                            projectId={projectId}
+                            shot={selectedShot}
+                            preferredConnectionId={settings.connectionId}
+                            characterNames={characterNames}
+                            uncheckedCount={uncheckedFirstFrameShots(shots).length}
+                          />
+                          <ShotSceneMaster
+                            projectId={projectId}
+                            shot={selectedShot}
+                            sceneMaster={shots.find(
+                              (s) => s.scene_id === selectedShot.scene_id && s.is_scene_master,
+                            )}
+                          />
+                        </>
                       }
                       firstFramePending={frameActivity.pendingByShot.get(selectedShot.id)}
                       entities={entities}

@@ -426,7 +426,17 @@
     "noCharacters": "Story Bible chưa có nhân vật nào.",
     "subjectsHint": "Bấm để thêm hoặc bỏ. Nhân vật được khoá ngoại hình trong prompt và lấy ảnh tham chiếu cho khung đầu.",
     "audioNotes": "Âm thanh trong shot",
-    "negative": "Negative prompt riêng của shot"
+    "negative": "Negative prompt riêng của shot",
+    "emotion": "Cảm xúc",
+    "emotionPlaceholder": "Kenji: điềm tĩnh gượng gạo, mồ hôi trên thái dương",
+    "lighting": "Ánh sáng của shot",
+    "lightingPlaceholder": "Chỉ khi khác bối cảnh, ví dụ: tia chớp trắng lóe sáng cả phòng",
+    "continuityState": "Liên tục",
+    "continuityStatePlaceholder": "Cửa thư viện: đã bị phá, mở toang; KENJI: cuộn cước trong túi áo gi-lê",
+    "continuityStateHint": "Các shot sau trong cùng cảnh tự giữ những điều này. Ghi “chủ thể: -” khi một điều không còn đúng.",
+    "screenDirection": "Hướng màn hình",
+    "screenDirectionPlaceholder": "CONAN: screen-right, looks screen-left at KENJI; KENJI: screen-left, looks screen-right",
+    "screenDirectionHint": "Phía đứng và hướng nhìn / di chuyển của từng nhân vật. Các shot sau trong cảnh tự giữ hướng này; nhân vật chỉ đổi phía khi shot ghi rõ họ đi sang đó."
   },
   "states": {
     "approval": {
@@ -470,7 +480,11 @@
     "actionEndMaxChars": "Kết thúc hành động tối đa {{max}} ký tự.",
     "subjectsMax": "Tối đa {{max}} nhân vật.",
     "audioNotesMaxChars": "Tối đa {{max}} ký tự.",
-    "negativeMaxChars": "Tối đa {{max}} ký tự."
+    "negativeMaxChars": "Tối đa {{max}} ký tự.",
+    "emotionMaxChars": "Cảm xúc tối đa {{max}} ký tự.",
+    "lightingMaxChars": "Ánh sáng tối đa {{max}} ký tự.",
+    "continuityStateMaxChars": "Liên tục tối đa {{max}} ký tự.",
+    "screenDirectionMaxChars": "Hướng màn hình tối đa {{max}} ký tự."
   },
   "errors": {
     "unknownError": "lỗi không xác định",
@@ -636,9 +650,12 @@
     "skipped": "Bỏ qua: {{chained}} shot nối khung, {{withFrame}} shot đã có khung đầu, {{running}} shot đang có lượt tạo ảnh.",
     "stale_one": "{{count}} ảnh không còn được worker báo tiến độ. Kiểm tra worker rồi tạo lại.",
     "stale_other": "{{count}} ảnh không còn được worker báo tiến độ. Kiểm tra worker rồi tạo lại.",
+    "staleJob": "Worker đã ngừng báo tiến độ cho ảnh này.",
     "pollFailed": "Không tải được tiến độ.",
     "refresh": "Làm mới",
     "newBatch": "Tạo loạt mới",
+    "retryKeepsFrames_one": "{{count}} ảnh lỗi thuộc shot nay đã có khung đầu nên không thử lại ở đây; muốn vẽ lại thì dùng \"Tạo lại khung đầu\" ở từng shot.",
+    "retryKeepsFrames_other": "{{count}} ảnh lỗi thuộc shot nay đã có khung đầu nên không thử lại ở đây; muốn vẽ lại thì dùng \"Tạo lại khung đầu\" ở từng shot.",
     "retryFailed_one": "Thử lại {{count}} ảnh lỗi",
     "retryFailed_other": "Thử lại {{count}} ảnh lỗi",
     "nothingToDo": "Không còn shot nào cần tạo khung đầu ({{count}} shot được bỏ qua).",
@@ -656,5 +673,48 @@
     "running": "Đang vẽ khung đầu…",
     "queued": "Đang chờ vẽ",
     "asking": "Đang hỏi bạn"
+  },
+  "qc": {
+    "title": "Kiểm tra khung đầu",
+    "charactersLabel": "Nhân vật trong khung",
+    "badge": {
+      "pass": "Đạt",
+      "review": "Cần xem",
+      "checking": "Đang kiểm tra",
+      "failed": "Lỗi kiểm tra",
+      "stale": "Khung đã đổi",
+      "unchecked": "Chưa kiểm tra",
+      "outdated": "Cần kiểm tra lại"
+    },
+    "side": {
+      "left": "trái",
+      "center": "giữa",
+      "right": "phải",
+      "absent": "vắng"
+    },
+    "check": "Kiểm tra",
+    "recheck": "Kiểm tra lại",
+    "checkAll": "Kiểm tra {{count}} khung chưa kiểm tra",
+    "cost": "So khung với ảnh tham chiếu, DNA và bố cục bằng model chat; không tốn lượt tạo ảnh hay video.",
+    "noConnection": "Cần một kết nối muse2api đang bật để kiểm tra.",
+    "staleHint": "Kết quả cũ thuộc khung đầu trước; kiểm tra lại khung hiện tại.",
+    "action": "kiểm tra khung đầu",
+    "facing": {
+      "left": "nhìn trái",
+      "right": "nhìn phải",
+      "camera": "nhìn máy",
+      "away": "quay lưng",
+      "unknown": ""
+    },
+    "outdatedHint": "Kết quả từ phiên bản kiểm tra cũ, chưa so từng mục bố cục, cỡ cảnh và góc máy; hãy kiểm tra lại."
+  },
+  "sceneMaster": {
+    "title": "Khung gốc của cảnh",
+    "isMaster": "Khung đầu này là khung gốc: các khung đầu khác của cảnh được vẽ cùng căn phòng này và QC so với nó.",
+    "usesMaster": "Cảnh dùng khung gốc của shot “{{title}}”: khung đầu của shot này được vẽ theo đúng căn phòng đó.",
+    "none": "Cảnh chưa có khung gốc. Chọn một khung toàn cảnh đã duyệt để các shot khác giữ đúng bối cảnh.",
+    "set": "Đặt làm khung gốc của cảnh",
+    "unset": "Bỏ khung gốc",
+    "action": "đặt khung gốc"
   }
 }

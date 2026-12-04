@@ -13,6 +13,8 @@ Tài liệu này theo dõi việc thu hẹp các response thành object/list t�
 
 Audit kiểm tra mọi response 2xx được khai báo: nếu response không có `content`, `content` rỗng, hoặc media type không có schema cụ thể thì báo contract gap. Audit cũng resolve các local `#/components/responses/...` references; response reference không resolve được sẽ bị báo lỗi thay vì im lặng bỏ qua. Status `204 No Content` và `205 Reset Content` được miễn vì HTTP quy định không có response body. Không mặc định coi các response 200/201/202 thiếu `content` là hợp lệ; nếu endpoint chủ đích không có body, hãy khai báo status bodyless phù hợp. Một endpoint chỉ được coi là typed khi schema mô tả được object fields, array items và enum thật; không dùng `dict[str, Any]` hoặc `Record<string, unknown>` để né contract gap.
 
+Map có kiểu được chấp nhận theo hai dạng: `additionalProperties` là một schema cụ thể, hoặc `patternProperties` (Pydantic sinh ra cho `dict[Ident, Model]`, ví dụ `ShotState.props`, `CharacterDnaV2.sources`). Dạng sau chỉ typed khi mọi value schema của pattern đều cụ thể và không có `additionalProperties: true`. Giá trị JSON tùy biến dùng kiểu JSON đệ quy có tên (ví dụ `DnaJsonValue` cho giá trị trước/sau trong lịch sử DNA và kết quả sheet check), không dùng `Any`.
+
 ## Thứ tự triển khai Phase 0c
 
 | Lát cắt | Trạng thái | Điều kiện nghiệm thu |

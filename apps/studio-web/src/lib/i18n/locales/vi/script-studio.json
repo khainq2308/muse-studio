@@ -108,7 +108,12 @@
       "savedRevisions": "Các revision kịch bản đã lưu ({{count}})",
       "revisionApplied": "Đã áp dụng",
       "revisionDraft": "Bản nháp",
-      "loadRevisionAria": "Tải v{{version}} vào trình soạn thảo"
+      "loadRevisionAria": "Tải v{{version}} vào trình soạn thảo",
+      "series": {
+        "label": "Tập mới của series: giữ Story Bible",
+        "help": "Dùng lại {{count}} mục Story Bible cùng ảnh tham chiếu và style. Kịch bản chỉ cần khai báo nhân vật, bối cảnh, đạo cụ mới; chỉ cảnh và shot được thay.",
+        "overwriteShotsWarning": "Story Bible giữ nguyên. Cảnh và shot hiện có sẽ được thay bằng kịch bản mới."
+      }
     }
   },
   "bible": {
@@ -128,7 +133,10 @@
     "card": {
       "locked": "Khóa tham chiếu bắt buộc",
       "editAria": "Chỉnh sửa {{name}} ({{code}})",
-      "referenceAssets": "{{count}} ảnh tham chiếu"
+      "referenceAssets": "{{count}} ảnh tham chiếu",
+      "dnaBadge": "DNA {{count}}/{{total}}",
+      "dnaAria": "DNA nhân vật: {{count}} trên {{total}} trường",
+      "dnaV2Badge": "DNA v2"
     },
     "editor": {
       "editTitle": "Chỉnh sửa mục: {{codeName}}",
@@ -187,7 +195,48 @@
       "generateReferenceSummary": "Model ảnh vẽ {{name}} từ ngoại hình, trang phục và style đã khóa trong Story Bible. Ảnh được gắn ngay vào mục này; video của các shot có {{name}} sẽ dùng nó qua ảnh khung đầu.",
       "generateReferenceAction": "tạo ảnh tham chiếu",
       "generateReferenceUnsaved": "Lưu mục này trước khi tạo ảnh tham chiếu.",
-      "advanced": "Nâng cao: loại mục và mã định danh"
+      "advanced": "Nâng cao: loại mục và mã định danh",
+      "characterTraits": "Mô tả bổ sung & diễn xuất",
+      "characterTraitsPlaceholder": "Chi tiết ngoài DNA. Dòng diễn xuất viết dạng \"acting: …\" ở cuối.",
+      "dna": {
+        "title": "DNA nhân vật",
+        "subtitle": "Danh tính cố định của nhân vật. Mọi prompt có nhân vật này đều lặp lại nguyên văn khối dưới đây; mỗi shot chỉ thay hành động, cảm xúc, góc máy và bối cảnh.",
+        "completeness": "{{count}}/{{total}}",
+        "signatureBadge": "Nhận diện tức thì",
+        "previewLabel": "Khối nhận dạng trong prompt",
+        "previewEmpty": "Chưa có mô tả. Điền DNA để khóa danh tính nhân vật.",
+        "fields": {
+          "face": {
+            "label": "Khuôn mặt",
+            "placeholder": "Mặt tròn trẻ con, mũi nhỏ đơn giản"
+          },
+          "eyes": {
+            "label": "Mắt",
+            "placeholder": "Mắt to màu xanh, ánh sáng trắng đơn giản"
+          },
+          "hair": {
+            "label": "Tóc",
+            "placeholder": "Tóc nâu sẫm dựng, chỏm tóc trên đỉnh đầu"
+          },
+          "build": {
+            "label": "Vóc dáng",
+            "placeholder": "Nhỏ con, tỷ lệ trẻ em"
+          },
+          "apparent_age": {
+            "label": "Độ tuổi cảm nhận",
+            "placeholder": "Khoảng 7 tuổi"
+          },
+          "expression": {
+            "label": "Biểu cảm đặc trưng",
+            "placeholder": "Điềm tĩnh, ánh mắt sắc khi suy luận"
+          },
+          "signature_detail": {
+            "label": "Phụ kiện nhận diện",
+            "placeholder": "Kính tròn gọng đen to — một chi tiết nhận ra ngay"
+          }
+        },
+        "v2Notice": "Nhân vật này dùng hồ sơ DNA v2 (có nguồn và trạng thái duyệt cho từng trường). Hồ sơ được sửa qua API /story-bible/{code}/dna; trình sửa hồ sơ trong Studio có ở bước 1E. Lưu mục này không thay đổi hồ sơ."
+      }
     }
   },
   "validation": {

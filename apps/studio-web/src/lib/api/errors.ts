@@ -90,6 +90,15 @@ export function actionErrorMessage(
       defaultValue: `Could not ${action}: ${error.message}`,
     });
   }
+  // fetch() rejects with a TypeError when the server cannot be reached ("Failed to fetch",
+  // "Load failed", "NetworkError when attempting to fetch resource."): say so in the user's
+  // language, and ask for a refresh first because a write may have reached the server anyway.
+  if (error instanceof TypeError) {
+    return i18n.t("common:errors.actionNetwork", {
+      action,
+      defaultValue: `Could not reach the studio server to ${action}. Check the server, then refresh before retrying.`,
+    });
+  }
   return error instanceof Error
     ? i18n.t("common:errors.actionFailed", {
         action,

@@ -247,6 +247,9 @@ class SceneRecord(Base):
     time_of_day: Mapped[str] = mapped_column(String(64), default="day")
     lighting_mood: Mapped[str] = mapped_column(String(255), default="cinematic natural light")
     summary: Mapped[str] = mapped_column(Text, default="")
+    # How the scene starts: link to the previous scene, prop states, outfits (services/shot_state.py,
+    # docs/CHARACTER_DNA_SPEC.md 8.2, migration 0017). NULL = the default link.
+    entry_state: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
@@ -277,6 +280,25 @@ class ShotRecord(Base):
     # MuseFlow Script v2 (docs/SCRIPT_FORMAT_V2.md, migration 0006).
     shot_negative_prompt: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
     audio_notes: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
+    # Per-shot emotion and lighting (MuseFlow v2 "Cảm xúc" / "Ánh sáng", migration 0012).
+    emotion: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
+    lighting: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
+    # Facts that hold until a later shot of the scene changes them (MuseFlow v2 "Liên tục",
+    # services/continuity_state.py, migration 0013).
+    continuity_state: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
+    # Each character's screen side and facing, carried within the scene like the continuity state
+    # (MuseFlow v2 "Hướng", services/screen_direction.py, migration 0015).
+    screen_direction: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
+    # This shot's first frame is its scene's master frame: the set reference of the scene's other
+    # first frames (services/reference_prompts.py, migration 0016). At most one per scene.
+    is_scene_master: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    # What the operator set for the shot: intent, point of view, each character's view and planned
+    # regions, prop instance states, reference role tags (services/shot_state.py,
+    # docs/CHARACTER_DNA_SPEC.md 8.1, migration 0017). Everything else is derived; NULL = empty.
+    shot_state: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Latest quality check of the first frame by a vision chat model (services/frame_qc.py,
+    # migration 0014): {"state", "asset_id", "verdict", "characters", "issues", ...}.
+    first_frame_qc: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     first_frame_prompt: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
     # [{"speaker", "at", "off_screen", "delivery", "text"}]; ``dialogue`` keeps the rendered text.
     dialogue_lines: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default=text("'[]'"))
@@ -294,6 +316,9 @@ class ShotRecord(Base):
     next_shot_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     prompt_final: Mapped[str] = mapped_column(Text, default="")
+    # Image-to-video prompt: sent instead of prompt_final when a first frame conditions the video
+    # (migration 0011).
+    motion_prompt: Mapped[str] = mapped_column(Text, default="", server_default=text("''"))
     negative_prompt: Mapped[str] = mapped_column(Text, default="")
     prompt_hash: Mapped[str] = mapped_column(String(64), default="")
     lint_report_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
@@ -662,6 +687,12 @@ class ReferenceImageJob(Base):
     aspect_ratio: Mapped[str] = mapped_column(String(16), nullable=False)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     reference_asset_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Which images were sent and why: slot classes, reasons, cast coverage (docs/CHARACTER_DNA_SPEC.md
+    # 6.4, 6.6; migration 0018). NULL before 0018 and for Story Bible reference jobs.
+    reference_selection: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # A typed character sheet this job draws: {"kind", "outfit_id", "prop_id", "panels"}
+    # (docs/CHARACTER_DNA_SPEC.md 6.2; migration 0019); the result becomes a candidate reference.
+    sheet: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     state: Mapped[str] = mapped_column(String(16), default="queued", index=True)
     external_task_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     result_asset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)

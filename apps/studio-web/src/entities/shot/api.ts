@@ -23,12 +23,18 @@ export function projectShotsQueryOptions(sessionVersion: number, projectId: stri
 
 export function useProjectShots(
   projectId: string,
-  options: { refetchInterval?: number | false } = {},
+  options: {
+    /** A fixed interval, or one decided from the shots currently loaded. */
+    refetchInterval?:
+      number | false | ((shots: readonly ProjectShot[] | undefined) => number | false);
+  } = {},
 ) {
   const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const interval = options.refetchInterval;
   return useQuery({
     ...projectShotsQueryOptions(sessionVersion, projectId),
-    refetchInterval: options.refetchInterval ?? false,
+    refetchInterval:
+      typeof interval === "function" ? (query) => interval(query.state.data) : (interval ?? false),
     refetchIntervalInBackground: false,
   });
 }

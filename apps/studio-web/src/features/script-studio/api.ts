@@ -174,7 +174,7 @@ export function useApplyScriptRevision(projectId: string) {
     mutationKey: queryKeys.scriptStudioActions(sessionVersion, projectId),
     mutationFn: ({
       revisionId,
-      request = { replace_existing: false },
+      request = { replace_existing: false, keep_story_bible: false },
       projectId: scopeProjectId,
     }: ApplyScriptRevisionVariables & MutationScope) =>
       apiPost("/api/v1/projects/{project_id}/script-revisions/{revision_id}/apply", request, {

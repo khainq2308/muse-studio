@@ -44,6 +44,13 @@ from muse_orchestrator.services.asset_storage import (
     LocalAssetStorage,
 )
 from muse_orchestrator.infrastructure.repositories import StudioRepository
+from muse_orchestrator.services.shot_state import pruned_shot_state
+from muse_orchestrator.services.character_references import (
+    derived_reference_ids,
+    reference_mode,
+    remove_asset,
+    stored_profile,
+)
 from muse_orchestrator.application.project_duplication import (
     DuplicatedContentCounts,
     ProjectContentDuplicator,
@@ -200,13 +207,16 @@ class ProjectService:
         project_id: str,
         *,
         include_content: bool = False,
+        story_bible_only: bool = False,
+        name: str | None = None,
         actor: str = "admin_operator",
     ) -> tuple[Project, DuplicatedContentCounts]:
         """Copy a project's settings; with ``include_content`` also its authored content.
 
         Content means the Story Bible, script revisions, scenes and shots, with remapped ids
-        and copied reference images. Takes, generated media, tasks, exports, timelines and
-        workflows are never copied.
+        and copied reference images. ``story_bible_only`` (the next episode of a series) copies
+        the Story Bible and its reference images but no script revisions, scenes or shots.
+        Takes, generated media, tasks, exports, timelines and workflows are never copied.
         """
         original = await self.repository.get_project(project_id)
         if original is None:
@@ -214,7 +224,7 @@ class ProjectService:
         project_id_new = f"proj_{uuid.uuid4().hex[:10]}"
         cloned = Project(
             id=project_id_new,
-            name=f"{original.name} (Copy)",
+            name=(name or f"{original.name} (Copy)")[:255],
             description=original.description,
             aspect_ratio=original.aspect_ratio,
             fps=original.fps,
@@ -228,11 +238,15 @@ class ProjectService:
             project_id=project_id_new,
             revision_number=1,
             commit_message=f"Duplicated from {original.id}",
-            snapshot_json={"duplicated_from": original.id, "include_content": include_content},
+            snapshot_json={
+                "duplicated_from": original.id,
+                "include_content": include_content or story_bible_only,
+                "story_bible_only": story_bible_only,
+            },
         )
-        if include_content:
+        if include_content or story_bible_only:
             return await ProjectContentDuplicator(self.repository, self.storage).duplicate(
-                original, cloned, revision, actor
+                original, cloned, revision, actor, story_bible_only=story_bible_only
             )
         return await self.repository.create_project_bundle(cloned, revision), DuplicatedContentCounts()
 
@@ -760,12 +774,26 @@ class AssetService:
                     shot.generation_state = ShotGenerationState.NOT_STARTED
             if asset.id in (shot.reference_asset_ids or []):
                 shot.reference_asset_ids = [ref for ref in shot.reference_asset_ids if ref != asset.id]
+                # Its role tag goes with it (shot_state.reference_tags).
+                shot.shot_state = pruned_shot_state(
+                    shot.shot_state, cast=shot.subject_codes or [], reference_asset_ids=shot.reference_asset_ids
+                )
             if shot.first_frame_asset_id == asset.id:
                 shot.first_frame_asset_id = None
             if shot.last_frame_asset_id == asset.id:
                 shot.last_frame_asset_id = None
         for entry in bible:
             entry.reference_asset_ids = [ref for ref in entry.reference_asset_ids if ref != asset.id]
+            profile = stored_profile(entry.mutable_attributes)
+            if profile is not None and any(r.asset_id == asset.id for r in profile.references):
+                # The deleted image leaves the typed references too (a deleted canonical outdates
+                # the sheets); in typed mode the id list is derived again.
+                ids = [r.asset_id for r in profile.references if r.asset_id != asset.id]
+                hashes = {a.id: a.sha256 for a in await self.repository.list_project_assets_by_ids(asset.project_id, ids)}
+                profile = remove_asset(profile, asset.id, sha_of=hashes.get)
+                entry.mutable_attributes = {**entry.mutable_attributes, "dna": profile.model_dump(mode="json")}
+                if reference_mode(profile) == "typed":
+                    entry.reference_asset_ids = derived_reference_ids(profile)
         if deleted_take_ids:
             tasks = (
                 await session.execute(

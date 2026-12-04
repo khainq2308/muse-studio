@@ -327,6 +327,38 @@ export function useStartFirstFrameBatch(projectId: string) {
   return { ...mutation, mutate };
 }
 
+export type FirstFrameQcRequest = components["schemas"]["FirstFrameQcIn"];
+
+/**
+ * Check shot first frames against the Story Bible with the vision chat model
+ * (`POST /api/v1/projects/{project_id}/first-frame-qc`, 202). One chat turn per frame; no image or
+ * video generation is spent. Results arrive on the shots (`first_frame_qc`).
+ */
+export function useStartFirstFrameQc(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationKey: queryKeys.referenceImageActions(sessionVersion, projectId),
+    mutationFn: ({
+      request,
+      projectId: scopeProjectId,
+    }: { request: FirstFrameQcRequest } & MutationScope) =>
+      apiPost("/api/v1/projects/{project_id}/first-frame-qc", request, {
+        pathParams: { project_id: scopeProjectId },
+      }),
+    onSettled: (_data, _error, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.projectShots(variables.sessionVersion, variables.projectId),
+      }),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (request: FirstFrameQcRequest) => rawMutate({ request, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
+}
+
 /**
  * The project's first-frame jobs, newest first (`GET .../reference-image-jobs`): the source of
  * the Shot stage's "rendering" markers and batch progress, so they survive a reload.

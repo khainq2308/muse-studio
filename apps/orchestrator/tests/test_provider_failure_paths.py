@@ -340,6 +340,33 @@ async def test_download_valid_mp4_succeeds_with_take_and_real_boundary_frames(en
     assert env.script.count("GET", f"/v1/media/{EXTERNAL_ID}.mp4") == 1
 
 
+async def test_a_re_delivered_earlier_file_fails_without_a_second_take(env: Env, tmp_path: Path) -> None:
+    # muse.ai answered a new task with the clip of an earlier one (2026-10-29): same bytes, no new video.
+    require_ffmpeg()
+    mp4 = make_tiny_mp4(tmp_path)
+    env.script.media = lambda _r: httpx.Response(200, content=mp4, headers={"content-type": "video/mp4"})
+    first = await dispatch_then_poll(env)
+    assert (await snapshot(env, first.id)).task.state == QueueTaskState.SUCCEEDED
+    files_before = sorted(generated_files(env))
+
+    response = await env.client.post("/api/v1/queue/tasks", json={
+        "shot_id": env.shot_id, "connection_id": env.connection_id, "task_type": "video",
+        "model_id": "muse-video-v1", "force_retry": True,
+    })
+    assert response.status_code == 201, response.text
+    second_id = response.json()["id"]
+    assert (await step(env, second_id)).state == QueueTaskState.RUNNING
+    await step(env, second_id)
+
+    snap = await snapshot(env, second_id)
+    assert snap.task.state == QueueTaskState.FAILED
+    assert (snap.task.error_category, snap.task.retryable) == ("duplicate_result", False)
+    assert "same file as take 1" in (snap.task.error_message_redacted or "")
+    assert snap.task.take_id is None and snap.takes == 1 and snap.leases == 0
+    assert snap.shot.selected_take_id == first.take_id
+    assert sorted(generated_files(env)) == files_before
+
+
 # --- verify_downloaded_artifact with artifacts the adapter would not produce -----------------
 
 

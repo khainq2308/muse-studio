@@ -1,0 +1,189 @@
+{
+ "labeller": "operator (human)",
+ "labelled_at": "2026-10-31T05:40:00Z",
+ "method": "blind: no model result shown",
+ "labels": {
+  "sht_be501977": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "pass",
+    "note": ""
+   }
+  },
+  "sht_5172ef03": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "not_visible",
+    "note": "khung hình cắt ngang hông"
+   }
+  },
+  "sht_cd9dcc00": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "pass",
+    "note": ""
+   }
+  },
+  "sht_d007b39a": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "not_visible",
+    "note": "khung hình cắt ngang thắt lưng"
+   }
+  },
+  "sht_d62ce866": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "fail",
+    "note": "chỏm tóc sừng dựng ở bên phải của Conan (bị đảo bên)"
+   },
+   "CONAN_SCALE": {
+    "status": "pass",
+    "note": ""
+   }
+  },
+  "sht_3f4a6672": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "pass",
+    "note": ""
+   }
+  },
+  "sht_65e7d6da": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "pass",
+    "note": ""
+   }
+  },
+  "sht_e92a5d07": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "pass",
+    "note": ""
+   }
+  },
+  "sht_37c4ae05": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "pass",
+    "note": ""
+   }
+  },
+  "sht_c3937327": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "not_visible",
+    "note": "cận cảnh bán thân"
+   }
+  },
+  "sht_ca5db93a": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "not_visible",
+    "note": "cắt ngang eo"
+   }
+  },
+  "sht_0ec485e6": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "pass",
+    "note": ""
+   }
+  },
+  "sht_58cad7c1": {
+   "CONAN_FACE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_HAIR_STYLE": {
+    "status": "pass",
+    "note": ""
+   },
+   "CONAN_SCALE": {
+    "status": "not_visible",
+    "note": "cắt ngang đùi"
+   }
+  }
+ }
+}

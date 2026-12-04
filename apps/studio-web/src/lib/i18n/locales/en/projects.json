@@ -72,6 +72,25 @@
       "itemsCount_one": "{{count}} item",
       "itemsCount_other": "{{count}} items",
       "objectLabel": "object"
+    },
+    "newEpisode": {
+      "open": "New episode",
+      "title": "New episode",
+      "description": "Start the next episode of the series. The new project reuses the whole Story Bible, so characters, places and drawing style stay the same; you only import a new script.",
+      "episodeWord": "Episode",
+      "nameLabel": "Episode name",
+      "keptTitle": "Kept",
+      "freshTitle": "Starts fresh",
+      "keptCharacters": "Characters and DNA",
+      "keptPlaces": "Places and props",
+      "keptReferences": "Reference and style images",
+      "keptSettings": "Settings: frame, fps, language",
+      "freshScript": "Script",
+      "freshShots": "Scenes, shots, takes and videos",
+      "cancel": "Cancel",
+      "create": "Create episode",
+      "creating": "Creating episode…",
+      "action": "create a new episode"
     }
   },
   "resources": {

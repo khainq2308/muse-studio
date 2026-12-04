@@ -1,0 +1,1159 @@
+{
+ "sht_be501977": {
+  "CONAN_FACE": {
+   "status": "uncertain",
+   "calls": [
+    "uncertain",
+    "pass"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "uncertain",
+      "frame": ""
+     },
+     "ears": {
+      "verdict": "uncertain",
+      "frame": ""
+     },
+     "nose": {
+      "verdict": "uncertain",
+      "frame": ""
+     },
+     "eye_shape": {
+      "verdict": "uncertain",
+      "frame": ""
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Round, wide-cheeked face tapering to a small, rounded chin"
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "Moderately large, rounded ears protruding slightly at the sides of the head, one clearly visible in three-quarter view"
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small, tiny dot-like nose between and just below the eyes"
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Very large, round eyes, wide and tall relative to the face"
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "uncertain",
+   "calls": [
+    "uncertain",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "uncertain",
+      "frame": ""
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Fringe of several pointed locks across the forehead, pointed locks over the ears, and a prominent upright pointed cowlick on top, seen from a three-quarter angle"
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "uncertain",
+   "calls": [
+    "uncertain",
+    "pass"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "uncertain",
+      "frame": ""
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "same",
+      "frame": "Whole body visible, chibi proportions at about three to three-and-a-half heads tall, with a large head, short torso and short legs, allowing for the walking pose"
+     }
+    }
+   ]
+  }
+ },
+ "sht_5172ef03": {
+  "CONAN_FACE": {
+   "status": "uncertain",
+   "calls": [
+    "uncertain",
+    "pass"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "In three-quarter view, a round, full-cheeked outline tapering smoothly to a small rounded chin, with no angular jaw."
+     },
+     "ears": {
+      "verdict": "uncertain",
+      "frame": "Only a small sliver of one ear is visible at the side of the head, largely hidden by the head angle and hair; the other ear is not visible."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "A very small, short, slightly pointed tip just below the glasses bridge, barely protruding from the face."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Both eyes are large and rounded-oval; the nearer eye is large and round, the farther eye is narrower in width from the three-quarter angle but similar in height."
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Round, wide face with full cheeks, a short jaw and a small rounded chin, seen in three-quarter view."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One ear visible, large relative to the head, rounded in outline and sticking out sideways."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small, short nose, appearing as a tiny point/bump between the eyes."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Large, tall round/oval eyes occupying a large part of the face."
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Fringe formed by several pointed locks across the forehead, a pointed lock down beside the temple, and a prominent upright pointed cowlick on top with additional pointed spikes sweeping to the side; the back of the head is not shown."
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky hair silhouette with pointed fringe locks over the forehead, a pointed lock over the ear, and an upright pointed cowlick on top."
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Only the head and upper torso are shown, cut off below the torso; legs and feet are not shown, so total height cannot be counted."
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Only the head and upper torso are visible; the body is cropped below the waist and the legs are not shown, so head-count cannot be judged."
+     }
+    }
+   ]
+  }
+ },
+ "sht_cd9dcc00": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "In near-profile, a rounded full cheek with a soft jaw curve tapering to a small, slightly pointed chin."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One near-side ear clearly visible, medium-large and rounded oval with a curved inner fold, set slightly proud of the head."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "In profile, a very small, short pointed protrusion at mid-face."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "A large, tall round-oval eye, wide relative to the face."
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "In three-quarter view facing right, a rounded, full cheek with the jaw tapering down to a small, slightly pointed chin."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One large, rounded, outward-protruding ear at the mid-side of the head, with a curved inner fold."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "A small, short, pointed protrusion in the middle of the face, seen in three-quarter view."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "A large, tall, rounded-oval eye, wide relative to the face, seen in three-quarter view."
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "A rounded dome silhouette with pointed fringe locks over the forehead, a pointed lock over the ear side, an upright pointed cowlick on top, and a small pointed lock at the back."
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "A large rounded hair mass with pointed fringe locks across the forehead, pointed locks at the sides, a thick upright pointed cowlick on top, and a pointed tuft at the back of the head."
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "same",
+      "frame": "Whole body visible, about four heads tall, with a large head, short torso and short legs."
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "same",
+      "frame": "The whole body is visible and is about four heads tall, with a large head relative to a short torso and legs."
+     }
+    }
+   ]
+  }
+ },
+ "sht_d007b39a": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Rounded, full cheeks with a soft jaw tapering to a small, rounded chin, seen in three-quarter view."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One ear visible, medium-large with a rounded outer outline, protruding from the side of the head."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small, short, pointed nose."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Very large, tall round eyes."
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Rounded outline with full cheeks and a soft jaw curving into a small, slightly narrow chin, seen in three-quarter view."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One ear visible, relatively large with a rounded outer outline, protruding slightly from the side of the head."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small, short pointed nose in three-quarter view."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Very large, rounded oval eyes with curved upper lids, one slightly foreshortened by the three-quarter angle."
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Uneven fringe locks across the forehead, pointed locks above the ears, a single upright cowlick on the crown, and a pointed lock at the back."
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky fringe with several pointed locks across the forehead, pointed locks over the ears, and upright pointed cowlicks on top and at the back top of the head."
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Only the head and upper torso are visible while seated; total body height cannot be measured."
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Only the head and upper torso are visible, seated and cropped, so the full body height in heads cannot be judged."
+     }
+    }
+   ]
+  }
+ },
+ "sht_d62ce866": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Round face with full, rounded cheeks, a soft curved jaw with no sharp angle, and a small rounded chin, seen in a slightly turned three-quarter view."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "Large ears protruding sideways from the head with a rounded outline; one ear is fully visible with a rounded inner curve and the other is partly visible at the side of the head."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small nose, shown as a tiny pointed triangular tip centred between the eyes below the glasses."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Very large, round to oval eyes, wide open with strongly curved upper lids, occupying a large part of the face."
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Round face with full cheeks and a small rounded chin, seen in near-front three-quarter view"
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "Fairly large, rounded ears visible on both sides of the head and sticking out slightly"
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small and minimal, appearing as a tiny protrusion in the near-front view"
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Very large, round eyes that are wide relative to the face"
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky fringe of several pointed locks across the forehead, an upright pointed tuft on top of the head, pointed locks at the sides, and a small pointed lock behind the ear at the back of the jaw."
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky fringe with several pointed locks across the forehead, short locks over the ears, and a single upright cowlick on top"
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "uncertain",
+   "calls": [
+    "uncertain",
+    "uncertain"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "uncertain",
+      "frame": "The whole body from head to shoes is visible, but he is seated with knees bent and legs dangling, so a standing head-count cannot be measured from this pose."
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "uncertain",
+      "frame": "Seated with bent, dangling legs, so a standing head-count cannot be measured from this pose"
+     }
+    }
+   ]
+  }
+ },
+ "sht_3f4a6672": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Round, wide face with full cheeks, a short rounded jaw and a small chin, seen in near-frontal view"
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One ear visible at the side of the head, relatively large, rounded and protruding sideways"
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small, tiny dot-like nose in the centre of the face"
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Very large, round eyes that occupy a large portion of the face, wide open"
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Three-quarter front view with a round, full-cheeked outline, soft jawline and a small rounded chin, mouth open in a run."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One large, rounded ear visible protruding sideways from the side of the head."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small and subtle nose, appearing as a tiny bump between the eyes in three-quarter view."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Very large, round-oval eyes, wide open, occupying a large proportion of the face."
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky fringe with several pointed locks across the forehead, pointed side locks, and a small upright cowlick sticking up at the top-back of the head"
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky silhouette with several pointed fringe locks across the forehead, pointed locks at the sides, and a single upright pointed cowlick on the top of the crown."
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Body is visible from head to lower legs, but the feet are cut off by the bottom edge of the frame, so total height cannot be counted"
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Whole body is not fully visible, with the lower legs and feet cropped at the bottom edge, so total height in heads cannot be measured."
+     }
+    }
+   ]
+  }
+ },
+ "sht_65e7d6da": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "uncertain"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "In three-quarter profile facing left, a rounded full cheek, a soft jaw with no angular corner, and a small rounded chin."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One ear fully visible, relatively large for the head, a rounded oval protruding from the side of the head with a curved inner fold."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "A very small pointed protrusion on the profile edge of the face, just below the glasses line and above the mouth."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "The near eye is very large and tall with a rounded oval outline; the far eye is foreshortened by the angle but keeps the same large rounded outline."
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Seen in three-quarter view facing left, with a rounded, full cheek, a soft jawline and a small, rounded chin."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One ear is visible on the side of the head, a large rounded oval that protrudes slightly from the head outline."
+     },
+     "nose": {
+      "verdict": "uncertain",
+      "frame": "Only a very tiny bump is discernible at the edge of the face, too small at this size to resolve its outline or projection."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "The visible eye is large and round-oval, tall relative to the face, with a curved upper outline."
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky fringe of several pointed locks over the forehead, a rounded back of the head, and a thick pointed upright cowlick at the top-back with a small thin lock below it."
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "The hair silhouette has several pointed fringe locks across the forehead, a pointed lock over the ear area, spiky locks on top, and a single thick pointed cowlick sticking up and back from the crown."
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "The body is visible from the head to the ankles, but the feet are cut off by the bottom edge of the frame, so a complete head-count cannot be made."
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "The torso and legs are visible, but the feet are cut off at the bottom edge, so the total height in head-lengths cannot be counted."
+     }
+    }
+   ]
+  }
+ },
+ "sht_e92a5d07": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Round, full cheek in three-quarter view, with a soft jaw tapering to a small, slightly pointed chin."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One ear visible, fairly large and rounded, with a curved outer rim and a simple inner curve, set at the side of the head."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Small and short in three-quarter view, with only a slight, pointed protrusion from the face."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "One eye clearly visible, very large and round-oval, tall relative to the face."
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Round, full cheek curving smoothly to a small rounded chin in three-quarter profile, with a short jaw line under the ear"
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One large rounded ear, oval in outline with a curved inner fold, set high on the side of the head"
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small, short pointed tip protruding only slightly from the face profile below the glasses"
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Large tall oval eye, wide relative to the face, with a rounded outline"
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky fringe with several pointed locks across the forehead, short hair at the sides, pointed locks at the back, and a prominent upright cowlick on top toward the back."
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Rounded dome with several pointed fringe locks across the forehead, a tall pointed upright tuft on the top and back, and short pointed locks behind the ear and at the nape, with the ear left exposed"
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "The body is cropped at the lower legs, so the full height from head to feet cannot be measured."
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Body is cut off at the ankles at the bottom edge and bent forward, so total height cannot be measured"
+     }
+    }
+   ]
+  }
+ },
+ "sht_37c4ae05": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Near-profile face with a full rounded cheek, a jaw line sloping down-forward to a small rounded chin, and a slightly tucked lower face from looking down."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One large, tall, rounded-oval ear on the side of the head, with a curved inner fold and a small lower lobe."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "A small pointed triangular protrusion in profile, projecting forward from the face."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "One large, tall oval eye seen from the side, narrowed by the profile angle and looking down-forward."
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Near-profile view with a rounded cheek, a jaw line sloping down to a small pointed chin, and a gently sloping forehead."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One ear visible in side view, medium-sized and rounded-oval with a curved inner fold, set at mid-head height."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "A small pointed triangular protrusion in profile, extending modestly from the plane of the face."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "One eye visible in side view, large and oval with a curved upper lid and a pointed outer corner."
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Rounded dome with several long pointed fringe locks sweeping forward over the forehead, short locks by the ear, a thick upright cowlick on top with a smaller sharp spike behind it, and a sharp spike at the lower back of the head."
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "A single thick upright cowlick on top, several short pointed fringe locks over the forehead, a pointed lock in front of the ear, and short spiky hair at the back."
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Body is crouched with bent legs and the feet cut off at the bottom edge, so standing height in heads cannot be measured."
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Body is crouched with knees bent and feet cropped at the lower edge, so standing height in heads cannot be measured."
+     }
+    }
+   ]
+  }
+ },
+ "sht_c3937327": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Wide rounded outline, full cheeks bulging at the sides, jaw tapering smoothly inward to a small rounded chin."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "Both ears visible at the sides of the head, large relative to the head, with a rounded outline protruding outward."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small nose centred between the eyes, a tiny angular pointed shape with low height relative to the face."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Both eyes very large, tall rounded-oval in shape, wide open, occupying a large portion of the upper face."
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Wide, round outline with full cheeks, a softly rounded jaw tapering to a small, narrow chin."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "Both ears visible at the sides, medium-large with a rounded outer outline and slightly protruding."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small, short nose in the centre of the face with a tiny pointed tip and minimal projection."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Very large, tall, wide oval eyes occupying a large portion of the face."
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Hair covers the top and sides of the head, with a fringe of several pointed locks across the forehead including a central lock descending between the eyes, spiky locks extending outward at the sides, and an upright pointed tuft on top toward the back."
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Fringe of several pointed locks across the forehead with a longer central lock, spiky locks at the sides over the ears, and a tall pointed upright cowlick at the top-back."
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Only the head and upper shoulders and chest are shown; the lower body, legs, and feet are cropped out, so total body height cannot be measured."
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Only the head and upper chest are visible, so total body height cannot be measured."
+     }
+    }
+   ]
+  }
+ },
+ "sht_ca5db93a": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "In three-quarter view, round full cheeks tapering to a small, slightly pointed chin with a soft jawline"
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One ear clearly visible, relatively large with a rounded outer edge and a curved inner shape"
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small nose, appearing as a tiny pointed tip in three-quarter view"
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Large round eyes, the nearer eye fully round and the farther eye slightly narrower from the angle"
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Rounded full cheek, small rounded jaw and small chin seen in three-quarter view."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One large rounded ear visible on the side of the head, with a rounded top and a defined inner curve."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "A small short pointed nose seen in profile."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Very large round to oval eyes, large relative to the face."
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky fringe with several pointed locks over the forehead, pointed locks at the sides, and a tall upright pointed cowlick on top"
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky fringe across the forehead, pointed locks over the ear area, and a single upright pointed cowlick on the top/back of the head."
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Only the head and upper torso are visible; the rest of the body is cropped out"
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Only the head, upper torso and one arm are visible; the lower body is not shown."
+     }
+    }
+   ]
+  }
+ },
+ "sht_0ec485e6": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "fail"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "Round outline with full cheeks, a small rounded chin and a slightly wide lower face in three-quarter view"
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "Moderately large, rounded ears that protrude slightly from the sides of the head"
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "Very small, tiny dot-like nose"
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Large, round, wide oval eyes"
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "different",
+      "frame": "In three-quarter view the face tapers from the cheeks to a narrower, more pointed chin, with fairly straight, diagonal jaw lines and less wide, rounded cheeks."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "The near ear is clearly visible, medium-sized with a rounded outline and a simple inner curve, protruding sideways; the far ear is mostly hidden."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "A very small, short wedge-shaped nose just below the bridge of the glasses, centred on the face."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "Large round-oval eyes; the near eye is large and round, the far eye is narrower, as expected in three-quarter view, with rounded lower outlines."
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "pass"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky fringe across the forehead, pointed locks at the sides, and a single upright cowlick on top"
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Hair silhouette has several pointed fringe locks across the forehead with a central lock falling between the eyes, spiky locks over and beside the ears, and a single upright pointed cowlick on top."
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "not_visible",
+   "calls": [
+    "not_visible",
+    "not_visible"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Crouching pose with lower legs cut off by the bottom edge, so full standing height is not shown"
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "The body is crouching with bent legs and is partly hidden behind the chair arm, so a standing head-count cannot be measured."
+     }
+    }
+   ]
+  }
+ },
+ "sht_58cad7c1": {
+  "CONAN_FACE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "uncertain"
+   ],
+   "features": [
+    {
+     "face_shape": {
+      "verdict": "same",
+      "frame": "In near-profile, a rounded cheek, soft jaw line and small rounded chin, with the forehead sloping gently into the face outline."
+     },
+     "ears": {
+      "verdict": "same",
+      "frame": "One ear fully visible, large relative to the head, with a rounded outer outline and protruding slightly from the side of the head."
+     },
+     "nose": {
+      "verdict": "same",
+      "frame": "In profile, a small to moderate pointed triangular protrusion from the face."
+     },
+     "eye_shape": {
+      "verdict": "same",
+      "frame": "One eye visible in profile, a large almond-oval shape, wide and rounded with a pointed inner corner."
+     }
+    },
+    {
+     "face_shape": {
+      "verdict": "uncertain",
+      "frame": ""
+     },
+     "ears": {
+      "verdict": "uncertain",
+      "frame": ""
+     },
+     "nose": {
+      "verdict": "uncertain",
+      "frame": ""
+     },
+     "eye_shape": {
+      "verdict": "uncertain",
+      "frame": ""
+     }
+    }
+   ]
+  },
+  "CONAN_HAIR_STYLE": {
+   "status": "pass",
+   "calls": [
+    "pass",
+    "uncertain"
+   ],
+   "features": [
+    {
+     "hairstyle": {
+      "verdict": "same",
+      "frame": "Spiky fringe across the forehead, pointed locks above and behind the ear, a small pointed lock at the nape, and a thick upright cowlick pointing up and back on top."
+     }
+    },
+    {
+     "hairstyle": {
+      "verdict": "uncertain",
+      "frame": ""
+     }
+    }
+   ]
+  },
+  "CONAN_SCALE": {
+   "status": "uncertain",
+   "calls": [
+    "not_visible",
+    "uncertain"
+   ],
+   "features": [
+    {
+     "proportions": {
+      "verdict": "not_visible",
+      "frame": "Body is cropped below the upper legs, with lower legs and feet out of frame, so total height in heads cannot be measured."
+     }
+    },
+    {
+     "proportions": {
+      "verdict": "uncertain",
+      "frame": ""
+     }
+    }
+   ]
+  }
+ }
+}

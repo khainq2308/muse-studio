@@ -15,6 +15,7 @@ import viWorkspaceOverview from "./locales/vi/workspace-overview.json";
 import viProjects from "./locales/vi/projects.json";
 import viConnections from "./locales/vi/connections.json";
 import viScriptStudio from "./locales/vi/script-studio.json";
+import viCharacterDna from "./locales/vi/character-dna.json";
 import viShotBoard from "./locales/vi/shot-board.json";
 import viWorkflowCanvas from "./locales/vi/workflow-canvas.json";
 import viQueueMonitor from "./locales/vi/queue-monitor.json";
@@ -29,6 +30,7 @@ import enWorkspaceOverview from "./locales/en/workspace-overview.json";
 import enProjects from "./locales/en/projects.json";
 import enConnections from "./locales/en/connections.json";
 import enScriptStudio from "./locales/en/script-studio.json";
+import enCharacterDna from "./locales/en/character-dna.json";
 import enShotBoard from "./locales/en/shot-board.json";
 import enWorkflowCanvas from "./locales/en/workflow-canvas.json";
 import enQueueMonitor from "./locales/en/queue-monitor.json";
@@ -46,6 +48,7 @@ export const resources = {
     projects: viProjects,
     connections: viConnections,
     "script-studio": viScriptStudio,
+    "character-dna": viCharacterDna,
     "shot-board": viShotBoard,
     "workflow-canvas": viWorkflowCanvas,
     "queue-monitor": viQueueMonitor,
@@ -60,6 +63,7 @@ export const resources = {
     projects: enProjects,
     connections: enConnections,
     "script-studio": enScriptStudio,
+    "character-dna": enCharacterDna,
     "shot-board": enShotBoard,
     "workflow-canvas": enWorkflowCanvas,
     "queue-monitor": enQueueMonitor,

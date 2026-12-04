@@ -1046,9 +1046,12 @@ class StudioRepository:
     async def get_shot(self, shot_id: str) -> ShotRecord | None:
         return await self.session.get(ShotRecord, shot_id)
 
-    async def has_project_pipeline_records(self, project_id: str) -> bool:
-        """Return True if the project has any scenes, shots, or story bible entries."""
-        for model in (ShotRecord, SceneRecord, StoryBibleEntry):
+    async def has_project_pipeline_records(
+        self, project_id: str, *, include_story_bible: bool = True
+    ) -> bool:
+        """Return True if the project has any scenes, shots, or (by default) story bible entries."""
+        models = (ShotRecord, SceneRecord, StoryBibleEntry) if include_story_bible else (ShotRecord, SceneRecord)
+        for model in models:
             res = await self.session.execute(
                 select(model.id).where(model.project_id == project_id).limit(1)
             )
@@ -1056,7 +1059,9 @@ class StudioRepository:
                 return True
         return False
 
-    async def delete_project_pipeline_records(self, project_id: str) -> None:
+    async def delete_project_pipeline_records(
+        self, project_id: str, *, keep_story_bible: bool = False
+    ) -> None:
         # Preserve the original deletion order for child records and associated constraints.
         await self.session.execute(
             delete(ShotRecord).where(ShotRecord.project_id == project_id)
@@ -1064,6 +1069,8 @@ class StudioRepository:
         await self.session.execute(
             delete(SceneRecord).where(SceneRecord.project_id == project_id)
         )
+        if keep_story_bible:
+            return
         await self.session.execute(
             delete(StoryBibleEntry).where(StoryBibleEntry.project_id == project_id)
         )
@@ -1112,6 +1119,13 @@ class StudioRepository:
 
     async def get_asset(self, asset_id: str) -> Asset | None:
         return await self.session.get(Asset, asset_id)
+
+    async def find_project_asset_by_sha256(self, project_id: str, sha256: str) -> Asset | None:
+        """An asset of the project whose file has this content hash, if any."""
+        result = await self.session.execute(
+            select(Asset).where(Asset.project_id == project_id, Asset.sha256 == sha256).limit(1)
+        )
+        return result.scalar_one_or_none()
 
     async def list_project_assets(
         self, project_id: str, asset_type: str | None, limit: int, offset: int

@@ -7,13 +7,14 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
-from muse_orchestrator.services.script_v2 import analyze_v2, is_v2
+from muse_orchestrator.services.script_v2 import InheritedBible, analyze_v2, is_v2
 
 
 @dataclass
 class ParsedScriptProposal:
     characters: list[dict[str, Any]] = field(default_factory=list)
     locations: list[dict[str, Any]] = field(default_factory=list)
+    # Empty when a MuseFlow v2 script has no [STYLE] and keeps the inherited style entry.
     style: dict[str, Any] = field(default_factory=dict)
     scenes: list[dict[str, Any]] = field(default_factory=list)
     shots: list[dict[str, Any]] = field(default_factory=list)
@@ -312,17 +313,19 @@ class ScriptAnalyzerService:
         raw_text: str,
         default_style: str = "2D Anime Detective Cinema",
         frame: tuple[str, int] | None = None,
+        inherited: InheritedBible | None = None,
     ) -> ParsedScriptProposal:
         """Parse a script deterministically. CPU-bound: call via ``asyncio.to_thread``.
 
         Raises ScriptParseError for inputs that cannot be represented safely (oversized
         script, out-of-range SCENE numbers) and ScriptValidationError when a ``MUSEFLOW 2``
-        script fails validation. ``frame`` is the project (aspect ratio, fps).
+        script fails validation. ``frame`` is the project (aspect ratio, fps). ``inherited``: Story
+        Bible entries a v2 script may use without defining them (ignored by the lenient analyzer).
         """
         if len(raw_text) > MAX_SCRIPT_CHARS:
             raise ScriptParseError(f"Script exceeds {MAX_SCRIPT_CHARS} characters.")
         if is_v2(raw_text):
-            return _analyze_strict(raw_text, frame)
+            return _analyze_strict(raw_text, frame, inherited)
         warnings: list[str] = []
         all_lines: list[str] = []
         for line_no, line in enumerate(raw_text.splitlines(), start=1):
@@ -741,8 +744,10 @@ class ScriptAnalyzerService:
         )
 
 
-def _analyze_strict(raw_text: str, frame: tuple[str, int] | None) -> ParsedScriptProposal:
-    result = analyze_v2(raw_text, frame)
+def _analyze_strict(
+    raw_text: str, frame: tuple[str, int] | None, inherited: InheritedBible | None = None
+) -> ParsedScriptProposal:
+    result = analyze_v2(raw_text, frame, inherited)
     if result.errors:
         first = result.errors[0].render()
         more = len(result.errors) - 1
@@ -763,7 +768,7 @@ def _analyze_strict(raw_text: str, frame: tuple[str, int] | None) -> ParsedScrip
     return ParsedScriptProposal(
         characters=result.characters,
         locations=result.locations,
-        style=result.style,
+        style=result.style or {},
         scenes=result.scenes,
         shots=result.shots,
         props=result.props,

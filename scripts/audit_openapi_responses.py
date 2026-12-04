@@ -38,6 +38,16 @@ def _schema_is_generic(
 
     schema_type = schema.get("type")
     properties = schema.get("properties")
+    patterns = schema.get("patternProperties")
+    if (not isinstance(properties, dict) or not properties) and isinstance(patterns, dict) and patterns:
+        # A map whose keys must match a pattern (Pydantic's dict[Ident, Model]) is a map contract
+        # exactly like a typed additionalProperties: typed only if every value schema is.
+        additional = schema.get("additionalProperties")
+        if additional is True or (
+            isinstance(additional, dict) and _schema_is_generic(additional, components, seen_refs)
+        ):
+            return True
+        return any(_schema_is_generic(value, components, seen_refs) for value in patterns.values())
     if schema_type == "object":
         if not isinstance(properties, dict) or not properties:
             # A typed additionalProperties schema is an intentional map contract;

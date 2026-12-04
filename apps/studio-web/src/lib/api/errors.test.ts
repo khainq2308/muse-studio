@@ -87,6 +87,14 @@ describe("shared API error classification", () => {
     expect(apiRetryDelay(1, new Error("network"))).toBe(2_000);
   });
 
+  it("explains an unreachable server in the user's language instead of the browser's message", () => {
+    const message = actionErrorMessage(new TypeError("Failed to fetch"), "", "tạo sheet");
+    expect(message).toBe(
+      "Không kết nối được máy chủ studio để tạo sheet. Kiểm tra máy chủ, rồi làm mới trang trước khi thử lại.",
+    );
+    expect(message).not.toContain("Failed to fetch");
+  });
+
   it("surfaces validation detail for failed write actions", () => {
     const invalid = new ApiError({
       status: 422,

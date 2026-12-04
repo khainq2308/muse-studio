@@ -118,7 +118,12 @@
       "savedRevisions": "Saved Script Revisions ({{count}})",
       "revisionApplied": "Applied",
       "revisionDraft": "Draft",
-      "loadRevisionAria": "Load v{{version}} into the editor"
+      "loadRevisionAria": "Load v{{version}} into the editor",
+      "series": {
+        "label": "New episode of a series: keep the Story Bible",
+        "help": "Reuse the {{count}} Story Bible entries with their reference images and style. The script only defines new characters, sets and props; only scenes and shots are replaced.",
+        "overwriteShotsWarning": "The Story Bible stays. Existing scenes and shots will be replaced by the new script."
+      }
     }
   },
   "bible": {
@@ -140,7 +145,10 @@
       "referenceAssets_one": "{{count}} reference image",
       "referenceAssets_other": "{{count}} reference images",
       "locked": "Reference lock required",
-      "editAria": "Edit {{name}} ({{code}})"
+      "editAria": "Edit {{name}} ({{code}})",
+      "dnaBadge": "DNA {{count}}/{{total}}",
+      "dnaAria": "Character DNA: {{count}} of {{total}} fields",
+      "dnaV2Badge": "DNA v2"
     },
     "editor": {
       "editTitle": "Edit entry: {{codeName}}",
@@ -199,7 +207,48 @@
       "generateReferenceSummary": "The image model draws {{name}} from the look, outfit and style locked in the Story Bible. The image is attached to this entry right away; shots with {{name}} use it through their first-frame image.",
       "generateReferenceAction": "generate a reference image",
       "generateReferenceUnsaved": "Save this entry before generating a reference image.",
-      "advanced": "Advanced: entry type and code"
+      "advanced": "Advanced: entry type and code",
+      "characterTraits": "Extra description & acting",
+      "characterTraitsPlaceholder": "Details outside the DNA. Write the acting cue last as \"acting: …\".",
+      "dna": {
+        "title": "Character DNA",
+        "subtitle": "The character's fixed identity. Every prompt with this character repeats the block below word for word; each shot only changes the action, emotion, camera and setting.",
+        "completeness": "{{count}}/{{total}}",
+        "signatureBadge": "Instantly recognisable",
+        "previewLabel": "Identity block in the prompt",
+        "previewEmpty": "No description yet. Fill in the DNA to lock the character's identity.",
+        "fields": {
+          "face": {
+            "label": "Face",
+            "placeholder": "Round child face, small simple nose"
+          },
+          "eyes": {
+            "label": "Eyes",
+            "placeholder": "Large blue eyes with simple white highlights"
+          },
+          "hair": {
+            "label": "Hair",
+            "placeholder": "Dark brown spiky hair, cowlick at the crown"
+          },
+          "build": {
+            "label": "Build",
+            "placeholder": "Small, child proportions"
+          },
+          "apparent_age": {
+            "label": "Apparent age",
+            "placeholder": "About 7 years old"
+          },
+          "expression": {
+            "label": "Signature expression",
+            "placeholder": "Calm, sharp eyes when deducing"
+          },
+          "signature_detail": {
+            "label": "Signature detail",
+            "placeholder": "Large round black-rimmed glasses — one detail recognised at a glance"
+          }
+        },
+        "v2Notice": "This character uses a DNA v2 profile (a source and an approval state for every field). The profile is edited through the /story-bible/{code}/dna API; the Studio profile editor comes in step 1E. Saving this entry leaves the profile unchanged."
+      }
     }
   },
   "validation": {

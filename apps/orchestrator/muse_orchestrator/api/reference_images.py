@@ -6,8 +6,13 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from muse_orchestrator.api.arq_dispatch import schedule_reference_image_batch, schedule_reference_image_job
-from muse_orchestrator.api.dependencies import get_reference_image_service
+from muse_orchestrator.api.arq_dispatch import (
+    schedule_frame_qc_batch,
+    schedule_reference_image_batch,
+    schedule_reference_image_job,
+)
+from muse_orchestrator.api.dependencies import get_frame_qc_service, get_reference_image_service
+from muse_orchestrator.application.frame_qc_service import FrameQcService
 from muse_orchestrator.application.reference_image_service import (
     MAX_PROMPT_CHARS,
     ReferenceImageService,
@@ -35,6 +40,30 @@ class BibleReferenceGenerateIn(ReferenceImageGenerateIn):
     reference_asset_ids: list[str] = Field(default_factory=list, max_length=MAX_REFERENCE_IMAGES)
 
 
+class CharacterSheetGenerateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    connection_id: str = Field(..., min_length=1, max_length=64)
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
+    kind: Literal["canonical", "face_sheet", "turnaround", "prop_sheet"]
+    # turnaround: the outfit (default the active one); prop_sheet: the signature prop.
+    outfit_id: str | None = Field(default=None, pattern=r"^[a-z0-9_]+$", max_length=64)
+    prop_id: str | None = Field(default=None, pattern=r"^[a-z0-9_]+$", max_length=64)
+    # face_sheet: the views, named by the anatomical side (D46); default all five.
+    panels: list[Literal["front", "left_three_quarter", "right_three_quarter", "left_profile", "right_profile"]] | None = Field(
+        default=None, min_length=1, max_length=5
+    )
+    # canonical: how many candidate designs (spec 6.5: three); one for every other kind.
+    count: int = Field(default=1, ge=1, le=3)
+
+
+class SheetSpecOut(BaseModel):
+    kind: Literal["canonical", "face_sheet", "turnaround", "prop_sheet"]
+    outfit_id: str | None = None
+    prop_id: str | None = None
+    panels: list[str] | None = None
+
+
 class FirstFrameBatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -48,7 +77,7 @@ class FirstFrameBatchIn(BaseModel):
 
 class SkippedShotOut(BaseModel):
     shot_id: str
-    reason: Literal["chained", "has_first_frame", "job_running"]
+    reason: Literal["chained", "has_first_frame", "job_running", "shot_state_blocker", "operator_references_exceed_budget"]
 
 
 class ProviderQuestionOut(BaseModel):
@@ -57,6 +86,26 @@ class ProviderQuestionOut(BaseModel):
     kind: Literal["question", "approval", "stalled"]
     text: str
     options: list[str]
+
+
+class ReferenceSlotOut(BaseModel):
+    asset_id: str
+    slot_class: Literal["style", "operator_shot", "character", "scene_master", "location", "prop", "group"]
+    reason: str
+    character: str | None = None
+
+
+class ReferenceCoverageOut(BaseModel):
+    reference: Literal["full_reference", "group_reference", "text_only"]
+    reason: str
+    planned: Literal["in_frame", "out_of_frame"]
+
+
+class ReferenceSelectionOut(BaseModel):
+    slots: list[ReferenceSlotOut]
+    coverage: dict[str, ReferenceCoverageOut]
+    warning: str | None = None
+    error: str | None = None
 
 
 class ReferenceImageJobOut(BaseModel):
@@ -73,6 +122,12 @@ class ReferenceImageJobOut(BaseModel):
     aspect_ratio: str
     prompt: str
     reference_asset_ids: list[str]
+    # Why each image was sent (slot class, reason) and each cast member's coverage
+    # (full_reference, group_reference, text_only); docs/CHARACTER_DNA_SPEC.md 6.4, 6.6. Null on
+    # Story Bible reference jobs and on jobs staged before migration 0018.
+    reference_selection: ReferenceSelectionOut | None = None
+    # The typed character sheet the job draws (its result becomes a candidate reference); null otherwise.
+    sheet: SheetSpecOut | None = None
     external_task_id: str | None
     result_asset_id: str | None
     error_message: str | None
@@ -84,6 +139,15 @@ class ReferenceImageJobOut(BaseModel):
     stale: bool
     created_at: str
     finished_at: str | None
+
+
+def _selection_out(record: Any) -> ReferenceSelectionOut | None:
+    if not isinstance(record, dict):
+        return None
+    try:
+        return ReferenceSelectionOut.model_validate(record)
+    except ValueError:
+        return None  # a record this version does not read is shown as none
 
 
 def _serialize(job: Any, stale: set[str] | frozenset[str] = frozenset()) -> ReferenceImageJobOut:
@@ -98,6 +162,8 @@ def _serialize(job: Any, stale: set[str] | frozenset[str] = frozenset()) -> Refe
         aspect_ratio=job.aspect_ratio,
         prompt=job.prompt,
         reference_asset_ids=list(job.reference_asset_ids or []),
+        reference_selection=_selection_out(getattr(job, "reference_selection", None)),
+        sheet=SheetSpecOut.model_validate(job.sheet) if isinstance(getattr(job, "sheet", None), dict) else None,
         external_task_id=job.external_task_id,
         result_asset_id=job.result_asset_id,
         error_message=job.error_message_redacted,
@@ -136,6 +202,33 @@ async def generate_bible_reference_image(
     )
     await schedule_reference_image_job(request, job.id)
     return _serialize(job)
+
+
+@router.post(
+    "/story-bible/{code_name}/sheets",
+    response_model=list[ReferenceImageJobOut],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def generate_character_sheets(
+    project_id: str,
+    code_name: str,
+    payload: CharacterSheetGenerateIn,
+    request: Request,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> list[ReferenceImageJobOut]:
+    """Draw typed references of a DNA version-2 character (docs/CHARACTER_DNA_SPEC.md 6.2, 6.5): up to
+    three canonical candidates, a face sheet, an outfit's turnaround or a signature prop's sheet, from
+    approved values only and against the approved canonical image. Each result joins the profile's
+    references as a candidate for the operator to approve or reject. Spends one image generation per job.
+    """
+    jobs = await service.create_sheet_jobs(
+        project_id, code_name, kind=payload.kind, connection_id=payload.connection_id, model_id=payload.model_id,
+        outfit_id=payload.outfit_id, prop_id=payload.prop_id, panels=payload.panels, count=payload.count,
+    )
+    for job in jobs:
+        await schedule_reference_image_job(request, job.id)
+    return [_serialize(job) for job in jobs]
 
 
 @router.post(
@@ -268,3 +361,55 @@ async def list_reference_image_jobs(
         for kind in {job.target_kind for job in jobs}:
             stale |= stale_job_ids(job for job in jobs if job.target_kind == kind)
     return ReferenceImageJobListOut(items=[_serialize(job, stale) for job in jobs])
+
+
+class FirstFrameQcIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    connection_id: str = Field(..., min_length=1, max_length=64)
+    # Vision-capable chat model of the connection; the gateway's chat model by default.
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
+    # Default: every shot of the project that has a first frame.
+    shot_ids: list[str] | None = Field(default=None, max_length=1000)
+    # Skip shots whose current first frame was already checked.
+    only_unchecked: bool = True
+
+
+class QcSkippedShotOut(BaseModel):
+    shot_id: str
+    reason: Literal["no_first_frame", "check_in_progress", "already_checked", "not_found"]
+
+
+class FirstFrameQcOut(BaseModel):
+    queued: list[str]
+    skipped: list[QcSkippedShotOut]
+
+
+@router.post(
+    "/first-frame-qc",
+    response_model=FirstFrameQcOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def check_first_frames(
+    project_id: str,
+    payload: FirstFrameQcIn,
+    request: Request,
+    service: FrameQcService = Depends(get_frame_qc_service),
+    actor: str = Depends(verify_single_admin),
+) -> FirstFrameQcOut:
+    """Check shot first frames against the Story Bible with the vision chat model, one at a time.
+
+    Each shot's ``first_frame_qc`` becomes queued, then done (verdict pass/review, per-character
+    result, issues) or failed. Shots without a first frame, with a check in progress, or already
+    checked (``only_unchecked``) are skipped and listed. At most 100 per request; each
+    check is one chat turn on the provider and spends no image or video generation.
+    """
+    queued, skipped = await service.stage(
+        project_id,
+        connection_id=payload.connection_id,
+        model_id=payload.model_id,
+        shot_ids=payload.shot_ids,
+        only_unchecked=payload.only_unchecked,
+    )
+    await schedule_frame_qc_batch(request, project_id, queued)
+    return FirstFrameQcOut(queued=queued, skipped=[QcSkippedShotOut(**item) for item in skipped])

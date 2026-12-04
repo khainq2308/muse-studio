@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   BookOpenText,
   Clapperboard,
+  Dna,
   FolderCog,
   FileVideo,
   FolderOpen,
@@ -40,6 +41,7 @@ import { THEME_PREFERENCES, type ThemePreference } from "@/lib/theme/storage";
 
 const STAGE_ORDER: ProjectModule[] = [
   "script-studio",
+  "character-dna",
   "shot-board",
   "timeline-editor",
   "deliver",
@@ -50,6 +52,7 @@ const STAGE_ORDER: ProjectModule[] = [
 
 const STAGE_ICONS: Record<ProjectModule, LucideIcon> = {
   "script-studio": BookOpenText,
+  "character-dna": Dna,
   "shot-board": LayoutGrid,
   "timeline-editor": Clapperboard,
   deliver: FileVideo,

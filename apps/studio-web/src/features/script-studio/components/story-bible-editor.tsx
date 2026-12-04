@@ -14,12 +14,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { BibleReferenceGenerator } from "@/features/script-studio/components/bible-reference-generator";
+import { CharacterDnaPanel } from "@/features/script-studio/components/character-dna-panel";
 import { ReferenceAssetPreview } from "@/features/script-studio/components/reference-asset-preview";
 import {
   BIBLE_ENTRY_LIMITS,
+  CHARACTER_DNA_FIELDS,
   STORY_BIBLE_ENTRY_TYPES,
   bibleEntryFormDefaults,
   buildBibleEntryCreateRequest,
+  isCharacterDnaV2,
   parseListText,
   storyBibleEntryLabel,
   type BibleEntryCreateRequest,
@@ -126,6 +129,22 @@ function buildBibleEntryFormSchema(t: ScriptStudioT, existingEntry: StoryBibleEn
         ),
       negative_constraints_text: styleListRefinement(t, t("attributes.negative_constraints")),
       forbidden_terms_text: styleListRefinement(t, t("attributes.forbidden_terms")),
+      dna: z.object(
+        Object.fromEntries(
+          CHARACTER_DNA_FIELDS.map(({ key }) => [
+            key,
+            z
+              .string()
+              .max(
+                BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars,
+                maxChars(
+                  t(`bible.editor.dna.fields.${key}.label`),
+                  BIBLE_ENTRY_LIMITS.mutableStringAttrMaxChars,
+                ),
+              ),
+          ]),
+        ) as Record<(typeof CHARACTER_DNA_FIELDS)[number]["key"], z.ZodString>,
+      ),
     })
     .superRefine((values, ctx) => {
       const request = buildBibleEntryCreateRequest(values, existingEntry);
@@ -294,6 +313,8 @@ export function StoryBibleEditor({
 
   const entryType = watch("entry_type");
   const referenceAssetIds = watch("reference_asset_ids");
+  const dna = watch("dna");
+  const traits = watch("immutable_traits");
 
   // A generated reference was already appended on the server. Mirror it in the form so a later
   // save keeps it: a clean form takes it as its new baseline, a form with unsaved edits keeps
@@ -696,13 +717,38 @@ export function StoryBibleEditor({
           {renderFieldError("display_name")}
         </div>
 
+        {entryType === "character" && isCharacterDnaV2(entry?.mutable_attributes) && (
+          <p
+            data-testid="character-dna-v2-notice"
+            className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground md:col-span-2"
+          >
+            {t("bible.editor.dna.v2Notice")}
+          </p>
+        )}
+        {entryType === "character" && !isCharacterDnaV2(entry?.mutable_attributes) && (
+          <CharacterDnaPanel
+            idPrefix={idPrefix}
+            dna={dna}
+            traits={traits}
+            register={register}
+            errors={errors}
+            disabled={busy}
+          />
+        )}
+
         <div className="space-y-1 md:col-span-2">
           <label htmlFor={fieldId("immutable_traits")} className="text-sm font-medium">
-            {t("bible.editor.immutableTraits")}
+            {entryType === "character"
+              ? t("bible.editor.characterTraits")
+              : t("bible.editor.immutableTraits")}
           </label>
           <textarea
             rows={3}
-            placeholder={t("bible.editor.immutableTraitsPlaceholder")}
+            placeholder={
+              entryType === "character"
+                ? t("bible.editor.characterTraitsPlaceholder")
+                : t("bible.editor.immutableTraitsPlaceholder")
+            }
             maxLength={BIBLE_ENTRY_LIMITS.immutableTraitsMaxChars}
             className={inputClass}
             {...fieldProps("immutable_traits")}

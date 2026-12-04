@@ -149,10 +149,16 @@ class GenerationGuardError(ValueError):
         return self.decision.code
 
 
+# A blocker about the still image's reference budget refuses first frames only, never the video
+# (``services/reference_selection.STILL_FIELD``).
+_STILL_ONLY_FIELDS = frozenset({"reference_asset_ids.still"})
+
+
 def lint_blockers(shot: Any) -> list[dict[str, Any]]:
     return [
         issue for issue in (getattr(shot, "lint_report_json", None) or [])
         if isinstance(issue, dict) and issue.get("severity") == "blocker"
+        and issue.get("field") not in _STILL_ONLY_FIELDS
     ]
 
 
@@ -300,8 +306,10 @@ async def evaluate_generation_guard(
 # history_log entry (the same mechanism as the dispatch conditioning marker).
 
 
-def request_snapshot_entry(shot: Any, conditioning: ConditioningFrame) -> str:
+def request_snapshot_entry(shot: Any, conditioning: ConditioningFrame, *, prompt_mode: str = "full") -> str:
     payload = {
+        # "motion": the image-to-video prompt was sent (``ShotRecord.motion_prompt``).
+        "prompt_mode": prompt_mode,
         "duration_seconds": float(shot.duration_seconds),
         "aspect_ratio": str(shot.aspect_ratio),
         "conditioning_first_frame": conditioning.asset_id,

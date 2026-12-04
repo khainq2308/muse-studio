@@ -1,0 +1,240 @@
+{
+ "model": "flow-image",
+ "removed": {
+  "char_daiki_kurosawa": [
+   "ast_7fca2f91e7"
+  ],
+  "char_inspector_megure": [
+   "ast_a5e22793e7"
+  ],
+  "char_kenji_yamada": [
+   "ast_cdabac5ca0"
+  ],
+  "char_kogoro_mori": [
+   "ast_9fb486ed3a"
+  ],
+  "char_ran_mori": [
+   "ast_4dc37e659f"
+  ],
+  "char_shadow_culprit": [
+   "ast_cd41ac8ca7"
+  ],
+  "char_yuka_kobayashi": [
+   "ast_ace52b247d"
+  ],
+  "loc_hallway_2f": [
+   "ast_699e3d2c63"
+  ],
+  "loc_library": [
+   "ast_09003e6cc7"
+  ],
+  "loc_living_room": [
+   "ast_4976be841a"
+  ],
+  "loc_manor_exterior": [
+   "ast_a6b065c73c"
+  ]
+ },
+ "jobs": [
+  {
+   "target": "loc_hallway_2f",
+   "job_id": "rij_1b8151adb1",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nLocation reference of Second-floor hallway: a wide establishing view that shows the full layout, no people, no characters.\nLayout: long straight hallway seen from the top of the stairs, dark wood floor, burgundy wallpaper on both walls with NO windows anywhere in the hallway, lantern-style brass wall lamps on both sides; NO side doors along the walls, the library door at the far end of the hallway; the library door is a single wooden door with one brass handle, not a double door.\nLighting: dim flat yellow wall-lamp light.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_2c9c0ca49a",
+   "error": ""
+  },
+  {
+   "target": "loc_library",
+   "job_id": "rij_e2172b00dc",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nLocation reference of Library: a wide establishing view that shows the full layout, no people, no characters.\nLayout: rectangular library; its single wooden entrance door, with an interior sliding brass bolt, is in the SOUTH wall behind the camera, so wide views of the room never show the door; tall bookshelves on the screen-LEFT wall with ONE dark brown tufted leather armchair in front of them (the only armchair in the room); oak desk slightly LEFT of center with a green-shaded desk lamp, an antique desk clock and one small bronze horse statuette, no other sculptures or busts; one tall window with small square panes and a brass latch on the back wall behind the desk; stone fireplace in the back screen-RIGHT corner.\nLighting: flat green desk-lamp light and flat blue night colour from the window.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_e250750448",
+   "error": ""
+  },
+  {
+   "target": "loc_living_room",
+   "job_id": "rij_9efab0bb3f",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nLocation reference of Main living room: a wide establishing view that shows the full layout, no people, no characters.\nLayout: staircase on the screen-LEFT side, large window on the back wall in the center, brown leather sofa in the center facing the camera, stone fireplace on the screen-RIGHT wall, tall pendulum clock to the right of the fireplace, red Persian rug in the center, antique clocks on the walls.\nLighting: flat warm yellow fireplace and lamp light, flat blue night colour through the window.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_6a9b66ece6",
+   "error": ""
+  },
+  {
+   "target": "loc_manor_exterior",
+   "job_id": "rij_aa07ec310f",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nLocation reference of Moonlight Manor exterior: a wide establishing view that shows the full layout, no people, no characters.\nLayout: two-story Western gray stone manor, steep black roof, clock tower at the LEFT corner, pine forest around it, gothic iron gate in the foreground, gravel path from the gate to the lit front door.\nLighting: night storm with flat blue night colours and flat yellow light from the front door.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_427a3c24c5",
+   "error": ""
+  },
+  {
+   "target": "char_daiki_kurosawa",
+   "job_id": "rij_923d577821",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nCharacter reference sheet of Daiki Kurosawa: a single full-body front view, standing in a neutral pose, arms relaxed, the whole figure visible from head to shoes, plain light-gray studio background, even soft lighting, no other characters.\nAppearance: face: gentle oval face with soft wrinkles at the eyes and mouth, clean-shaven; eyes: narrow, kind dark-brown eyes behind small round wire-rimmed glasses; hair: short, neatly combed silver-white hair with a side part; build: about 170 cm, about 7 heads tall, thin with slightly hunched shoulders; taller than Ran, a head shorter than Kogoro; apparent age: early 60s; signature expression: polite, worried smile with drawn brows; signature detail: small round wire-rimmed glasses and a dark brown cardigan; acting: polite and worried; later deeply asleep, breathing slowly.\nOutfit: dark brown cardigan over a white shirt, gray trousers.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_34d7bdfffa",
+   "error": ""
+  },
+  {
+   "target": "char_inspector_megure",
+   "job_id": "rij_7df1be098e",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nCharacter reference sheet of Inspector Megure: a single full-body front view, standing in a neutral pose, arms relaxed, the whole figure visible from head to shoes, plain light-gray studio background, even soft lighting, no other characters.\nAppearance: face: round, full, jowly middle-aged face with a thick mustache; eyes: small dark eyes under heavy brows; hair: mostly hidden by his hat; short dark hair at the sides; build: stocky and somewhat overweight with a round belly, about 6.5 heads tall, broad shoulders, planted stance; about Ran's height, noticeably shorter and wider than Kogoro; apparent age: early 40s police inspector; signature expression: stern furrowed frown, gruff exasperation at Kogoro; signature detail: a hat he never takes off (it hides a scar), thick mustache, round build; acting: stern but good-natured veteran inspector; sighs at Kogoro, trusts Conan's hints.\nOutfit: tan trench coat, brown fedora hat, dark suit, white shirt, dark tie.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_29373c9566",
+   "error": ""
+  },
+  {
+   "target": "char_kenji_yamada",
+   "job_id": "rij_ca78d87f5b",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nCharacter reference sheet of Kenji Yamada: a single full-body front view, standing in a neutral pose, arms relaxed, the whole figure visible from head to shoes, plain light-gray studio background, even soft lighting, no other characters.\nAppearance: face: long narrow face, thin eyebrows, faint lines beside the mouth; eyes: narrow dark eyes; hair: neatly combed gray hair parted on the left side; build: about 178 cm, about 7.5 heads tall, slim and slightly stooped; almost Kogoro's height with narrower shoulders; apparent age: late 50s; signature expression: composed formal face; eyes glance aside when nervous; signature detail: black butler vest with a black tie; acting: formal and calm on the surface, nervous glances when the theft is mentioned.\nOutfit: black vest, white shirt, black tie, black trousers.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_86050f8282",
+   "error": ""
+  },
+  {
+   "target": "char_kogoro_mori",
+   "job_id": "rij_41268db942",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nCharacter reference sheet of Kogoro Mori: a single full-body front view, standing in a neutral pose, arms relaxed, the whole figure visible from head to shoes, plain light-gray studio background, even soft lighting, no other characters.\nAppearance: face: angular middle-aged face, high cheekbones, short neat black mustache; eyes: narrow dark eyes, often half-lidded or comically wide; hair: short black hair slicked back, two loose locks hanging across the forehead; build: fairly tall and fit, about 180 cm, about 7.5 heads tall, broad shoulders, slouching swagger; the tallest of the cast, Ran's head at his chin, Conan's head at his waist; apparent age: late 30s man; signature expression: smug overconfident grin; when 'sleeping' slumped with eyes shut; signature detail: short mustache and two loose locks over slicked-back hair; acting: overconfident and loud; when tranquilized, sits slumped with head bowed and eyes closed.\nOutfit: grey-blue suit, white shirt, dark blue tie, black leather shoes.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_979541d0bd",
+   "error": ""
+  },
+  {
+   "target": "char_ran_mori",
+   "job_id": "rij_f385ea9ccb",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nCharacter reference sheet of Ran Mori: a single full-body front view, standing in a neutral pose, arms relaxed, the whole figure visible from head to shoes, plain light-gray studio background, even soft lighting, no other characters.\nAppearance: face: fair-skinned soft oval face, gentle features, small mouth; eyes: big bluish-purple eyes, warm and kind; hair: long straight dark brown hair to the hips, tucked behind the ears, short bangs with one pointed horn-like tuft rising at the front; build: 165 cm, 52 kg, about 7 heads tall, slender yet athletic karate build, upright posture; her eyes at Shinichi's chin, the top of her head at Kogoro's chin; apparent age: 17-year-old high-school girl; signature expression: warm gentle smile; a fierce karate glare when angry; signature detail: the pointed horn-like tuft of hair rising from her bangs; acting: kind, brave, protective of others; a karate champion.\nOutfit: pastel pink hoodie, navy jeans, white sneakers.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_6dacadcba2",
+   "error": ""
+  },
+  {
+   "target": "char_shadow_culprit",
+   "job_id": "rij_2f49b81694",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nCharacter reference sheet of The culprit: a single full-body front view, standing in a neutral pose, arms relaxed, the whole figure visible from head to shoes, plain light-gray studio background, even soft lighting, no other characters.\nAppearance: face: featureless solid black head; eyes: two sharp, slanted glowing white eyes; hair: none visible: the head is a solid black silhouette; build: a tall, slim adult silhouette, about 178 cm, about 7.5 heads tall; apparent age: indeterminate adult; signature expression: menacing stare of the white eyes; signature detail: the whole figure is solid black except the white eyes; acting: slow, careful, secretive movements.\nOutfit: none visible; the whole figure is solid black.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_9c50bc0fdb",
+   "error": ""
+  },
+  {
+   "target": "char_yuka_kobayashi",
+   "job_id": "rij_bd67f3ebe8",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nCharacter reference sheet of Yuka Kobayashi: a single full-body front view, standing in a neutral pose, arms relaxed, the whole figure visible from head to shoes, plain light-gray studio background, even soft lighting, no other characters.\nAppearance: face: soft oval face, small nose; eyes: large light-brown eyes; hair: chestnut-brown chin-length bob with straight bangs; build: petite, about 155 cm, about 6.5 heads tall, narrow shoulders; the top of her head at Ran's eye level; apparent age: mid-20s; signature expression: anxious, hands clasped in front of her; signature detail: soft moss-green knit cardigan worn open; acting: anxious but sincere.\nOutfit: beige knit dress, soft moss-green wool knit cardigan worn open with small buttons, not a jacket.\nStyle: 2D Japanese TV anime screencap in the style of the Detective Conan TV series, clean thin uniform dark line art, flat cel colours with a single hard-edged shadow tone; large expressive eyes with simple white highlights, small simple noses and mouths, consistent TV-anime character proportions, simple painted backgrounds with clean shapes, even readable mid-key lighting, saturated mid-tones; flat TV look, not painterly, not semi-realistic, no detailed skin texture, no volumetric light, no lens flare, no depth of field, no film grain; no text, subtitles or watermark TV anime limited animation: held poses and only the described motion, lip movement only while a character speaks, keep the exact faces, hair, outfits, screen sides and lighting, the camera does only the described move and adds nothing on its own; palette: clear saturated TV-anime colours; night interiors in a blue-tinted flat palette with flat warm yellow lamp and fireplace light; flashbacks in desaturated sepia.\nAvoid: bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters or props appearing or disappearing, wrong door and window positions, thick or glowing fishing line, jerky or flickering motion, camera shake, 3D CGI, live-action, photorealistic, semi-realistic painting, heavy skin texture, blood, wounds, garbled text, subtitles, logo, watermark, text, captions, watermark.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_c2b7f6e7bc",
+   "error": ""
+  },
+  {
+   "target": "char_conan_edogawa canonical 1",
+   "job_id": "rij_880b754c56",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nCharacter design of Conan Edogawa: one full-body view from the front, standing straight in a neutral pose, arms relaxed at the sides, the whole figure visible from head to shoes, the face clearly visible and unobstructed. The character alone.\nFace: round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes.\nHair: black, short, spiky, one upright pointed cowlick at the top of the head, on his own left side.\nHair from the front: a fringe of separate pointed locks falling over the forehead to just above the glasses, one lock dipping between the eyes; longer pointed locks flaring outward above both ears; one upright pointed cowlick at the top of the head, on his own left side.\nHair from the back: a rounded dome of short hair cut close at the nape, ending in a few short pointed tips at the neck; pointed locks flaring outward above both ears; the upright cowlick at the top, on his own left side (the left of the image).\nSkin: light peach.\nBody: small 7-year-old boy, exactly 4 heads tall, apparent age 7.\nOutfit: white shirt, red bow tie, navy blazer, grey shorts, red sneakers with white trim.\nAlways with: large black-rimmed glasses on the face; silver wristwatch on the left wrist (the character's own left).\nExact colours, never lighter, browner or another hue: hair black (pure jet black, not dark brown); eyes blue; navy blazer; grey shorts.\nPlain light-gray background, even soft studio lighting, no shadows on the background, no scenery, no text, no labels, no captions, no watermark. Every view shows the same character with the same face, hair, proportions and colours.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_9375bffb77",
+   "error": ""
+  },
+  {
+   "target": "char_conan_edogawa canonical 2",
+   "job_id": "rij_e6a31991fd",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nCharacter design of Conan Edogawa: one full-body view from the front, standing straight in a neutral pose, arms relaxed at the sides, the whole figure visible from head to shoes, the face clearly visible and unobstructed. The character alone.\nFace: round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes.\nHair: black, short, spiky, one upright pointed cowlick at the top of the head, on his own left side.\nHair from the front: a fringe of separate pointed locks falling over the forehead to just above the glasses, one lock dipping between the eyes; longer pointed locks flaring outward above both ears; one upright pointed cowlick at the top of the head, on his own left side.\nHair from the back: a rounded dome of short hair cut close at the nape, ending in a few short pointed tips at the neck; pointed locks flaring outward above both ears; the upright cowlick at the top, on his own left side (the left of the image).\nSkin: light peach.\nBody: small 7-year-old boy, exactly 4 heads tall, apparent age 7.\nOutfit: white shirt, red bow tie, navy blazer, grey shorts, red sneakers with white trim.\nAlways with: large black-rimmed glasses on the face; silver wristwatch on the left wrist (the character's own left).\nExact colours, never lighter, browner or another hue: hair black (pure jet black, not dark brown); eyes blue; navy blazer; grey shorts.\nPlain light-gray background, even soft studio lighting, no shadows on the background, no scenery, no text, no labels, no captions, no watermark. Every view shows the same character with the same face, hair, proportions and colours.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_d4d6d47ad1",
+   "error": ""
+  },
+  {
+   "target": "char_conan_edogawa canonical 3",
+   "job_id": "rij_e9bf42f989",
+   "state": "succeeded",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nCharacter design of Conan Edogawa: one full-body view from the front, standing straight in a neutral pose, arms relaxed at the sides, the whole figure visible from head to shoes, the face clearly visible and unobstructed. The character alone.\nFace: round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes.\nHair: black, short, spiky, one upright pointed cowlick at the top of the head, on his own left side.\nHair from the front: a fringe of separate pointed locks falling over the forehead to just above the glasses, one lock dipping between the eyes; longer pointed locks flaring outward above both ears; one upright pointed cowlick at the top of the head, on his own left side.\nHair from the back: a rounded dome of short hair cut close at the nape, ending in a few short pointed tips at the neck; pointed locks flaring outward above both ears; the upright cowlick at the top, on his own left side (the left of the image).\nSkin: light peach.\nBody: small 7-year-old boy, exactly 4 heads tall, apparent age 7.\nOutfit: white shirt, red bow tie, navy blazer, grey shorts, red sneakers with white trim.\nAlways with: large black-rimmed glasses on the face; silver wristwatch on the left wrist (the character's own left).\nExact colours, never lighter, browner or another hue: hair black (pure jet black, not dark brown); eyes blue; navy blazer; grey shorts.\nPlain light-gray background, even soft studio lighting, no shadows on the background, no scenery, no text, no labels, no captions, no watermark. Every view shows the same character with the same face, hair, proportions and colours.",
+   "references": [
+    "ast_15a8d4b076"
+   ],
+   "asset": "ast_7bcfad5c12",
+   "error": ""
+  }
+ ],
+ "yuka_redo": {
+  "wrong_asset": [
+   "ast_c2b7f6e7bc"
+  ],
+  "job_id": "rij_72f51ed4f7",
+  "state": "succeeded",
+  "asset": "ast_ef6e7cf694",
+  "reason": "first result was the uploaded style image (driver took an upload tile)"
+ },
+ "conan_sheets": [
+  {
+   "kind": "face_sheet",
+   "job_id": "rij_d29f7aaf46",
+   "state": "failed",
+   "asset": null,
+   "references": [
+    "ast_15a8d4b076",
+    "ast_9375bffb77"
+   ],
+   "error": "[duplicate_result] muse.ai returned an image already stored as ast_979541d0bd; no new image was generated.",
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nThe attached character image (after the style image, if any) is the approved canonical design: copy its face, hair, colours and proportions exactly; only the views and the pose change.\nFace reference sheet of Conan Edogawa, matching the attached canonical design exactly. Top row, left to right, 5 head-and-shoulders views at the same size and height:\n1. front view: the face looks straight at the viewer.\n2. three-quarter view of the character's LEFT side: the face points toward the left side of the image, the character's left cheek toward the viewer.\n3. profile of the character's LEFT side: the face points to the left edge of the image, only the left cheek and left ear are seen.\n4. three-quarter view of the character's RIGHT side: the face points toward the right side of the image, the character's right cheek toward the viewer.\n5. profile of the character's RIGHT side: the face points to the right edge of the image, only the right cheek and right ear are seen.\nBottom row, front view, the same face: neutral, smiling, surprised, serious.\nFace: round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes.\nHair: black, short, spiky, one upright pointed cowlick at the top of the head, on his own left side.\nHair from the front: a fringe of separate pointed locks falling over the forehead to just above the glasses, one lock dipping between the eyes; longer pointed locks flaring outward above both ears; one upright pointed cowlick at the top of the head, on his own left side.\nHair from the back: a rounded dome of short hair cut close at the nape, ending in a few short pointed tips at the neck; pointed locks flaring outward above both ears; the upright cowlick at the top, on his own left side (the left of the image).\nSkin: light peach.\nIn every view: large black-rimmed glasses.\nExact colours, never lighter, browner or another hue: hair black (pure jet black, not dark brown); eyes blue; blue blazer; grey shorts.\nPlain light-gray background, even soft studio lighting, no shadows on the background, no scenery, no text, no labels, no captions, no watermark. Every view shows the same character with the same face, hair, proportions and colours."
+  },
+  {
+   "kind": "turnaround",
+   "job_id": "rij_5e3c3fc3ac",
+   "state": "succeeded",
+   "asset": "ast_2546584c90",
+   "references": [
+    "ast_15a8d4b076",
+    "ast_9375bffb77"
+   ],
+   "error": null,
+   "prompt": "The FIRST attached image is a style reference only: match its line art, cel shading, colouring and level of detail exactly, but do not copy its characters, poses, composition or setting.\nThe attached character image (after the style image, if any) is the approved canonical design: copy its face, hair, colours and proportions exactly; only the views and the pose change.\nTurnaround sheet of Conan Edogawa, matching the attached canonical design exactly: four full-body views side by side at the same scale on one ground line, with thin horizontal guide lines marking each head height: 1. front; 2. three-quarter view, the character's left side toward the viewer (the body turned toward the left side of the image); 3. profile of the character's left side (facing the left edge of the image); 4. back view. Neutral standing pose, arms slightly away from the body.\nFace: round childlike face with large ears and a small pointed nose, large round wide-open eyes, blue eyes.\nHair: black, short, spiky, one upright pointed cowlick at the top of the head, on his own left side.\nHair from the front: a fringe of separate pointed locks falling over the forehead to just above the glasses, one lock dipping between the eyes; longer pointed locks flaring outward above both ears; one upright pointed cowlick at the top of the head, on his own left side.\nHair from the back: a rounded dome of short hair cut close at the nape, ending in a few short pointed tips at the neck; pointed locks flaring outward above both ears; the upright cowlick at the top, on his own left side (the left of the image).\nSkin: light peach.\nBody: small 7-year-old boy, exactly 4 heads tall, apparent age 7.\nOutfit: white shirt, red bow tie, blue blazer, grey shorts, red sneakers with white trim.\nAlways with: large black-rimmed glasses on the face; silver wristwatch on the left wrist (the character's own left).\nExact colours, never lighter, browner or another hue: hair black (pure jet black, not dark brown); eyes blue; blue blazer; grey shorts.\nPlain light-gray background, even soft studio lighting, no shadows on the background, no scenery, no text, no labels, no captions, no watermark. Every view shows the same character with the same face, hair, proportions and colours."
+  },
+  {
+   "kind": "face_sheet (redo after driver fix)",
+   "job_id": "rij_3be0fc1104",
+   "state": "succeeded",
+   "asset": "ast_12e49fe2e9",
+   "references": [
+    "ast_15a8d4b076",
+    "ast_9375bffb77"
+   ],
+   "error": null
+  }
+ ]
+}

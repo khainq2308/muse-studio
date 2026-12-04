@@ -15,6 +15,7 @@ import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
 const QueueMonitorPage = lazyWithRetry(() => import("@/features/queue-monitor"));
 const ScriptStudioPage = lazyWithRetry(() => import("@/features/script-studio"));
+const CharacterDnaPage = lazyWithRetry(() => import("@/features/character-dna"));
 const ShotBoardPage = lazyWithRetry(() => import("@/features/shot-board"));
 const WorkflowCanvasPage = lazyWithRetry(() => import("@/features/workflow-canvas"));
 const TimelineEditorPage = lazyWithRetry(() =>
@@ -73,6 +74,8 @@ export default function ProjectModuleRoute() {
     <Suspense fallback={<ModuleLoadingFallback />}>
       {module === "script-studio" ? (
         <ScriptStudioModule key={projectId} projectId={projectId} />
+      ) : module === "character-dna" ? (
+        <CharacterDnaPage key={projectId} projectId={projectId} />
       ) : module === "queue-monitor" ? (
         <QueueMonitorPage key={projectId} projectId={projectId} />
       ) : module === "shot-board" ? (

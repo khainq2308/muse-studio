@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from muse_orchestrator.services.script_v2 import V2_EXAMPLE, ScriptIssue, analyze_v2
+from muse_orchestrator.services.script_v2 import InheritedBible, V2_EXAMPLE, ScriptIssue, analyze_v2
 
 ChatFn = Callable[[list[dict[str, str]]], Awaitable[str]]
 ProgressFn = Callable[[int, int], Awaitable[None]]
@@ -36,12 +36,16 @@ Output ONLY v2 text: no explanations, no Markdown, no code fences.
 Format rules:
 - Header: the line "MUSEFLOW 2", then sections [STYLE], [CHAR], [SET], optional [PROP], [NEGATIVE], [VIDEO SUFFIX].
 - [STYLE] fields: "Chất liệu", "Chỉ đạo hình ảnh", "Bảng màu", "Khung hình" (e.g. 16:9, 24fps), "Âm thanh trong video: có", and "Giọng dẫn" when any narration exists.
-- [CHAR] entry: "CODE: Display Name" then indented "Ngoại hình", "Trang phục", optional "Diễn xuất", and "Giọng" for every character who speaks.
+- [CHAR] entry: "CODE: Display Name" then the character DNA, one field per line: "Khuôn mặt" (face shape and fixed marks), "Mắt" (shape, colour), "Tóc" (style, colour, length), "Vóc dáng" (height, build, body proportions), "Độ tuổi cảm nhận", "Biểu cảm" (signature expression), "Phụ kiện nhận diện" (one detail that identifies the character at a glance: glasses, a pendant, a scar, a hair tuft); then "Trang phục", optional "Diễn xuất", and "Giọng" for every character who speaks. Every DNA field is concrete and visual, never vague ("large round black-rimmed glasses", not "glasses"); the compiler repeats it verbatim in every shot, so it must hold in every scene.
 - [SET] entry: "CODE: Display Name" then "Bố cục" naming fixed positions by wall or screen side (e.g. "door on the SOUTH wall"), optional "Ánh sáng".
 - [PROP] entry: "CODE: description" on one line, only for props that recur or matter to the plot.
 - CODE identifiers are UPPER_SNAKE_CASE and unique. Use the same code everywhere.
 - Scene: "CẢNH n (m:ss–m:ss): Title", then "Bối cảnh: SET_CODE | state (time, weather, light)".
-- Shot: "SHOT n.k (Ds): Title" with fields: Nhân vật, Cỡ cảnh, Góc máy, Chuyển động máy, Bố cục, Khung đầu, Khung cuối, Hành động; optional Trang phục (CODE=outfit; ...), Đạo cụ, Thoại, Âm thanh, Nhạc, Negative, Nối khung.
+- Shot: "SHOT n.k (Ds): Title" with fields: Nhân vật, Cỡ cảnh, Góc máy, Chuyển động máy, Bố cục, Khung đầu, Khung cuối, Hành động; optional Trang phục (CODE=outfit; ...), Đạo cụ, Hướng, Cảm xúc, Ánh sáng, Liên tục, Thoại, Âm thanh, Nhạc, Negative, Nối khung.
+- Liên tục: facts that start in this shot and must stay true in the later shots of the scene, as "subject: state; subject: state" (e.g. "Library door: broken open; KENJI: coil of fishing line in his vest pocket"). Later shots inherit them automatically; write only what changes, and "subject: -" when a fact ends.
+- Hướng: the screen direction of each visible character as "CODE: screen-left|center|screen-right, looks|walks screen-left|screen-right|at camera|away; ..." (e.g. "CONAN: screen-right, looks screen-left at KENJI; KENJI: screen-left, looks screen-right"). Write it in the scene's first shot for everyone present and again whenever a character's side or facing changes; later shots inherit it. A change of side needs a shot whose Hướng says the character walks or moves there.
+- Cảm xúc: the visible emotion and facial expression of each character in the shot (e.g. "Kenji: forced calm, sweat on his temple; Conan: sharp, narrowed eyes"). Write it for every shot with a character whose feeling matters.
+- Ánh sáng: only when this shot's lighting differs from the set's default (a lightning flash, a flashlight beam, a sepia flashback); otherwise leave it out.
 - Nhân vật: CHAR codes of characters VISIBLE in the frame, comma-separated, or "—". Never list someone who is only mentioned or only heard.
 - Cỡ cảnh: one of extreme_wide, wide, medium_wide, medium, medium_close_up, close_up, extreme_close_up, over_the_shoulder, two_shot.
 - Góc máy: one of eye_level, low, high, overhead, dutch, pov.
@@ -51,6 +55,14 @@ Format rules:
 - Khung đầu / Khung cuối: the exact first and last frame state; "—" only for pure atmosphere shots.
 - Thoại: one line per field: [time] SPEAKER [(ngoài khung)] [(delivery)]: "line". SPEAKER is a CHAR code or NARRATOR. An on-screen speaker must be in Nhân vật; narration is NARRATOR (ngoài khung). About 2.5 spoken words per second must fit in the shot.
 - Nối khung: "cắt" (default) or "nối tiếp" when the shot continues the previous one without a cut.
+
+Directing rules (TV-anime cutting; each shot becomes one short generated clip):
+- One shot is one cut with ONE main action. Small motion (lip movement, blinks, a glance, a nod) may accompany it; a second main action means a second shot.
+- Screen direction: in Hướng (and in Bố cục), give each visible character's screen side (screen-left / center / screen-right) and where they face or look. Within a scene a character keeps the same side in every shot; a reverse shot mirrors framing and eyeline (A looks screen-right, B looks screen-left). A character only changes side when a shot shows them walking there.
+- Start each scene with a wide or medium_wide establishing shot of the set and everyone present; after 4–6 closer shots, re-establish with a wide shot.
+- Camera: dialogue and reaction shots are static. Otherwise use only a slow push_in, a slow pan, or tracking that follows a walking character. Avoid orbit, crane and handheld.
+- Mark surprise, realisation and reveals with a short close_up or extreme_close_up reaction shot instead of extra motion.
+- Keep weather where it belongs: for an indoor scene, say in Khung đầu where the rain or snow is seen (e.g. "rain visible only through the window").
 
 Language: write everything a video model reads (appearance, outfit, layout, framing, start/end frames, action, negatives, voice descriptions) in English. Keep titles, spoken lines and narration in {language}.
 Keep every story beat of the source; do not invent plot, characters or places. Split long scenes into several shots.
@@ -187,6 +199,25 @@ def _settings_note(language: str, aspect_ratio: str, fps: int) -> str:
     return f"Project settings: frame {aspect_ratio}, {fps}fps; spoken language: {language}."
 
 
+def series_note(inherited: InheritedBible | None) -> str:
+    """Tell the model which Story Bible codes an episode reuses instead of defining again."""
+    if inherited is None or not (inherited.characters or inherited.sets or inherited.props or inherited.has_style):
+        return ""
+    parts = []
+    if inherited.characters:
+        parts.append("CHAR: " + ", ".join(f"{code} ({name})" for code, (name, _voice) in sorted(inherited.characters.items())))
+    if inherited.sets:
+        parts.append("SET: " + ", ".join(sorted(inherited.sets)))
+    if inherited.props:
+        parts.append("PROP: " + ", ".join(sorted(inherited.props)))
+    style = " The [STYLE] already exists: omit [STYLE], [NEGATIVE] and [VIDEO SUFFIX]." if inherited.has_style else ""
+    return (
+        "\nThis script is a new episode of a series. These Story Bible codes already exist and must be "
+        "reused exactly, never defined again: " + "; ".join(parts) + "." + style +
+        " Define in the header only NEW characters, places and props; omit a section that would be empty."
+    )
+
+
 async def normalize_script(
     raw: str,
     chat: ChatFn,
@@ -195,10 +226,14 @@ async def normalize_script(
     aspect_ratio: str = "16:9",
     fps: int = 24,
     progress: ProgressFn | None = None,
+    inherited: InheritedBible | None = None,
 ) -> NormalizationResult:
-    """Convert ``raw`` to v2 text with ``chat``; validate and repair once per failing block."""
+    """Convert ``raw`` to v2 text with ``chat``; validate and repair once per failing block.
+
+    ``inherited``: the Story Bible of the series an episode reuses (codes are not defined again).
+    """
     system = {"role": "system", "content": RULES.replace("{language}", language)}
-    settings_note = _settings_note(language, aspect_ratio, fps)
+    settings_note = _settings_note(language, aspect_ratio, fps) + series_note(inherited)
     preamble, scenes = split_source(raw)
     batches = batch_scenes(scenes) if scenes else [[raw]]
     total = 1 + len(batches)
@@ -233,7 +268,7 @@ async def normalize_script(
     blocks = renumber(blocks)
     text, ranges = _assemble(header, blocks)
     header_end = header.count("\n") + 1
-    result = analyze_v2(text, (aspect_ratio, fps))
+    result = analyze_v2(text, (aspect_ratio, fps), inherited)
     failing = _issues_by_block(result.issues, ranges, header_end)
     repaired: list[int] = []
     if failing:
@@ -258,7 +293,7 @@ async def normalize_script(
                 repaired.append(index)
         blocks = renumber(blocks)
         text, _ranges = _assemble(header, blocks)
-        result = analyze_v2(text, (aspect_ratio, fps))
+        result = analyze_v2(text, (aspect_ratio, fps), inherited)
     return NormalizationResult(
         content=text,
         issues=[issue.as_dict() for issue in result.issues],

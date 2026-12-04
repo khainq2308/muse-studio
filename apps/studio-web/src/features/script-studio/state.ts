@@ -71,7 +71,7 @@ export const BIBLE_ENTRY_LIMITS = {
   displayNameMinChars: 1,
   displayNameMaxChars: 255,
   immutableTraitsMaxChars: 8_000,
-  mutableAttributesMaxJsonChars: 32_768,
+  mutableAttributesMaxJsonChars: 131_072,
   mutableStringAttrMaxChars: 512,
   maxReferenceAssets: 32,
   referenceAssetIdMaxChars: 64,
@@ -189,6 +189,96 @@ function readStringListAttr(
   return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
 }
 
+/**
+ * Character DNA (docs/SCRIPT_FORMAT_V2.md): the fixed identity attributes the script parser
+ * compiles into `immutable_traits` as `face: …; eyes: …; …` in this order, and keeps in
+ * `mutable_attributes.dna`. `promptLabel` must match `CHAR_DNA_FIELDS` in `services/script_v2.py`.
+ */
+export const CHARACTER_DNA_FIELDS = [
+  { key: "face", promptLabel: "face" },
+  { key: "eyes", promptLabel: "eyes" },
+  { key: "hair", promptLabel: "hair" },
+  { key: "build", promptLabel: "build" },
+  { key: "apparent_age", promptLabel: "apparent age" },
+  { key: "expression", promptLabel: "signature expression" },
+  { key: "signature_detail", promptLabel: "signature detail" },
+] as const;
+
+export type CharacterDnaKey = (typeof CHARACTER_DNA_FIELDS)[number]["key"];
+export type CharacterDna = Record<CharacterDnaKey, string>;
+
+const ACTING_PREFIX = "acting: ";
+
+export function emptyCharacterDna(): CharacterDna {
+  return Object.fromEntries(CHARACTER_DNA_FIELDS.map(({ key }) => [key, ""])) as CharacterDna;
+}
+
+/**
+ * Whether the entry holds a DNA version-2 profile (docs/CHARACTER_DNA_SPEC.md). Its fields are not
+ * the seven text fields below; it is edited through `/story-bible/{code}/dna`, and the editor here
+ * must keep it untouched (the API refuses an upsert that changes it).
+ */
+export function isCharacterDnaV2(
+  attrs: StoryBibleEntry["mutable_attributes"] | undefined,
+): boolean {
+  const raw = attrs?.dna;
+  return (
+    !!raw &&
+    typeof raw === "object" &&
+    !Array.isArray(raw) &&
+    (raw as Record<string, unknown>).schema_version === 2
+  );
+}
+
+/** The DNA stored on an entry; missing or non-string fields are empty. */
+export function readCharacterDna(
+  attrs: StoryBibleEntry["mutable_attributes"] | undefined,
+): CharacterDna {
+  const raw = attrs?.dna;
+  const dna = emptyCharacterDna();
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || isCharacterDnaV2(attrs)) return dna;
+  for (const { key } of CHARACTER_DNA_FIELDS) {
+    const value = (raw as Record<string, unknown>)[key];
+    if (typeof value === "string") dna[key] = value;
+  }
+  return dna;
+}
+
+export function characterDnaFilledCount(dna: CharacterDna): number {
+  return CHARACTER_DNA_FIELDS.filter(({ key }) => dna[key].trim().length > 0).length;
+}
+
+function dnaSegments(dna: CharacterDna): string[] {
+  return CHARACTER_DNA_FIELDS.filter(({ key }) => dna[key].trim()).map(
+    ({ key, promptLabel }) => `${promptLabel}: ${dna[key].trim()}`,
+  );
+}
+
+/** `immutable_traits` without the compiled DNA segments: the free description and the acting cue. */
+export function splitCharacterTraits(traits: string, dna: CharacterDna): string {
+  let rest = traits;
+  for (const segment of dnaSegments(dna)) {
+    rest = rest.replace(`; ${segment}`, "").replace(segment, "");
+  }
+  return rest
+    .split("; ")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join("; ");
+}
+
+/**
+ * Compile the free description and the DNA the way the script parser does: description first,
+ * then the DNA in fixed order, then the `acting:` cue.
+ */
+export function composeCharacterTraits(base: string, dna: CharacterDna): string {
+  const text = base.trim();
+  const actingAt = text.startsWith(ACTING_PREFIX) ? 0 : text.indexOf(`; ${ACTING_PREFIX}`);
+  const description = actingAt < 0 ? text : text.slice(0, actingAt).trim();
+  const acting = actingAt < 0 ? "" : text.slice(actingAt === 0 ? 0 : actingAt + 2).trim();
+  return [description, ...dnaSegments(dna), acting].filter(Boolean).join("; ");
+}
+
 export interface BibleEntryFormValues {
   entry_type: StoryBibleEntryType;
   code_name: string;
@@ -202,17 +292,23 @@ export interface BibleEntryFormValues {
   color_palette: string;
   negative_constraints_text: string;
   forbidden_terms_text: string;
+  /** Character entries only; empty fields are left out of the compiled traits. */
+  dna: CharacterDna;
 }
 
 export function bibleEntryFormDefaults(entry?: StoryBibleEntry | null): BibleEntryFormValues {
   const attrs = entry?.mutable_attributes;
   const isCharacter = entry ? entry.entry_type === "character" : true;
+  const dna = isCharacter ? readCharacterDna(attrs) : emptyCharacterDna();
   return {
     entry_type:
       entry && isKnownStoryBibleEntryType(entry.entry_type) ? entry.entry_type : "character",
     code_name: entry?.code_name ?? "",
     display_name: entry?.display_name ?? "",
-    immutable_traits: entry?.immutable_traits ?? "",
+    // A character's DNA is edited in its own fields; the traits field keeps the rest.
+    immutable_traits: isCharacter
+      ? splitCharacterTraits(entry?.immutable_traits ?? "", dna)
+      : (entry?.immutable_traits ?? ""),
     requires_reference_lock: isCharacter ? (entry?.requires_reference_lock ?? false) : false,
     reference_asset_ids: [...(entry?.reference_asset_ids ?? [])],
     current_outfit: readStringAttr(attrs, "current_outfit"),
@@ -221,6 +317,7 @@ export function bibleEntryFormDefaults(entry?: StoryBibleEntry | null): BibleEnt
     color_palette: readStringAttr(attrs, "color_palette"),
     negative_constraints_text: readStringListAttr(attrs, "negative_constraints").join(", "),
     forbidden_terms_text: readStringListAttr(attrs, "forbidden_terms").join(", "),
+    dna,
   };
 }
 
@@ -254,6 +351,14 @@ export function buildBibleEntryCreateRequest(
     const outfit = values.current_outfit.trim();
     if (outfit) mutableAttributes.current_outfit = outfit;
     else delete mutableAttributes.current_outfit;
+    // A version-2 profile was copied above and stays exactly as stored.
+    if (!isCharacterDnaV2(existingEntry?.mutable_attributes)) {
+      const dna = Object.fromEntries(
+        CHARACTER_DNA_FIELDS.map(({ key }) => [key, values.dna[key].trim()]).filter(([, v]) => v),
+      );
+      if (Object.keys(dna).length > 0) mutableAttributes.dna = dna;
+      else delete mutableAttributes.dna;
+    }
   } else if (values.entry_type === "location") {
     const timeOfDay = values.time_of_day.trim();
     if (timeOfDay) mutableAttributes.time_of_day = timeOfDay;
@@ -267,7 +372,10 @@ export function buildBibleEntryCreateRequest(
     entry_type: values.entry_type,
     code_name: values.code_name.trim(),
     display_name: values.display_name.trim(),
-    immutable_traits: values.immutable_traits.trim(),
+    immutable_traits:
+      values.entry_type === "character"
+        ? composeCharacterTraits(values.immutable_traits, values.dna)
+        : values.immutable_traits.trim(),
     mutable_attributes: mutableAttributes,
     reference_asset_ids: values.reference_asset_ids
       .map((id) => id.trim())
@@ -302,7 +410,8 @@ function mutableAttributeLabel(key: string): string {
 export function summarizeMutableAttributes(entry: StoryBibleEntry): MutableAttributeSummaryItem[] {
   const items: MutableAttributeSummaryItem[] = [];
   for (const [key, rawValue] of Object.entries(entry.mutable_attributes ?? {})) {
-    if (rawValue === null || rawValue === undefined) continue;
+    // The character DNA has its own display (badge on the card, fields in the editor).
+    if (rawValue === null || rawValue === undefined || key === "dna" || key === "dna_v1") continue;
     const label = mutableAttributeLabel(key);
     if (Array.isArray(rawValue)) {
       const text = rawValue
@@ -325,6 +434,8 @@ export interface ScriptImportFormValues {
   source_format: ScriptSourceFormat;
   auto_apply_proposal: boolean;
   replace_existing: boolean;
+  /** Keep the Story Bible: the script is a new episode reusing the series' codes. */
+  keep_story_bible: boolean;
 }
 
 export function buildScriptImportRequest(values: ScriptImportFormValues): ScriptImportRequest {
@@ -333,6 +444,8 @@ export function buildScriptImportRequest(values: ScriptImportFormValues): Script
     source_format: values.source_format,
     auto_apply_proposal: values.auto_apply_proposal,
     replace_existing: values.auto_apply_proposal ? values.replace_existing : false,
+    // Also sent for a draft: it decides which codes the script may use without defining them.
+    keep_story_bible: values.keep_story_bible,
   };
 }
 
@@ -482,13 +595,14 @@ export function mapBibleEntryError(error: unknown): BibleEntryErrorMapping {
 }
 
 export type ScriptImportField =
-  "raw_content" | "source_format" | "auto_apply_proposal" | "replace_existing";
+  "raw_content" | "source_format" | "auto_apply_proposal" | "replace_existing" | "keep_story_bible";
 
 const SCRIPT_IMPORT_FIELDS: readonly ScriptImportField[] = [
   "raw_content",
   "source_format",
   "auto_apply_proposal",
   "replace_existing",
+  "keep_story_bible",
 ];
 
 function isScriptImportField(value: unknown): value is ScriptImportField {

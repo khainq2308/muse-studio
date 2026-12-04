@@ -4,6 +4,30 @@ import type { components } from "@/lib/api/schema";
 import i18n from "@/lib/i18n";
 
 export type ProjectShot = components["schemas"]["ProjectShotOut"];
+export type FirstFrameQc = components["schemas"]["FirstFrameQcResultOut"];
+
+/** A check older than this is treated as abandoned (worker gone), so polling stops. */
+export const QC_POLL_WINDOW_MS = 30 * 60 * 1000;
+
+/** Whether a first-frame check is still waiting or running within the polling window. */
+export function isQcInFlight(
+  qc: FirstFrameQc | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  if (!qc || (qc.state !== "queued" && qc.state !== "running")) return false;
+  const queuedAt = qc.queued_at ? Date.parse(qc.queued_at) : Number.NaN;
+  return Number.isNaN(queuedAt) || now - queuedAt < QC_POLL_WINDOW_MS;
+}
+
+/** Shots whose current first frame has no finished check yet (what "check all" would queue). */
+export function uncheckedFirstFrameShots(shots: readonly ProjectShot[]): ProjectShot[] {
+  return shots.filter((shot) => {
+    if (!shot.first_frame_asset_id) return false;
+    const qc = shot.first_frame_qc;
+    if (!qc || !qc.current || qc.outdated) return true;
+    return qc.state === "failed";
+  });
+}
 export type ShotUpdate = components["schemas"]["ShotUpdateIn"];
 export type ShotReview = components["schemas"]["ShotReviewOut"];
 export type ShotApprovalState = components["schemas"]["ShotApprovalState"];
@@ -33,6 +57,10 @@ export type ShotEditField =
   | "approval_state"
   | "subject_codes"
   | "audio_notes"
+  | "emotion"
+  | "lighting"
+  | "continuity_state"
+  | "screen_direction"
   | "shot_negative_prompt";
 
 export const SHOT_APPROVAL_STATES = [
@@ -148,7 +176,7 @@ export const SHOT_LIMITS = {
   actionBoundaryMaxChars: 10_000,
   /** `subject_codes`: characters in the shot. */
   maxSubjects: 32,
-  /** `audio_notes`, `shot_negative_prompt` (MuseFlow v2 fields). */
+  /** `audio_notes`, `emotion`, `lighting`, `shot_negative_prompt` (MuseFlow v2 fields). */
   notesMaxChars: 10_000,
 } as const;
 
@@ -180,6 +208,14 @@ export interface ShotEditValues {
   /** Story Bible character codes in the shot, in the order they were picked. */
   subject_codes: string[];
   audio_notes: string;
+  /** Emotion and expression of the shot ("Cảm xúc"); in the first-frame, full and motion prompts. */
+  emotion: string;
+  /** This shot's lighting ("Ánh sáng"); replaces the location's default lighting. */
+  lighting: string;
+  /** Facts that hold in later shots of the scene ("Liên tục": `subject: state; …`). */
+  continuity_state: string;
+  /** Each character's screen side and facing ("Hướng": `CODE: screen-left, looks screen-right; …`). */
+  screen_direction: string;
   shot_negative_prompt: string;
 }
 
@@ -199,6 +235,10 @@ export function shotEditDefaults(shot: ProjectShot): ShotEditValues {
     approval_state: shot.approval_state,
     subject_codes: [...(shot.subject_codes ?? [])],
     audio_notes: shot.audio_notes ?? "",
+    emotion: shot.emotion ?? "",
+    lighting: shot.lighting ?? "",
+    continuity_state: shot.continuity_state ?? "",
+    screen_direction: shot.screen_direction ?? "",
     shot_negative_prompt: shot.shot_negative_prompt ?? "",
   };
 }
@@ -236,6 +276,18 @@ export function buildShotUpdate(shot: ProjectShot, values: ShotEditValues): Shot
   }
   const audioNotes = values.audio_notes.trim();
   if (audioNotes !== (shot.audio_notes ?? "").trim()) update.audio_notes = audioNotes;
+  const emotion = values.emotion.trim();
+  if (emotion !== (shot.emotion ?? "").trim()) update.emotion = emotion;
+  const lighting = values.lighting.trim();
+  if (lighting !== (shot.lighting ?? "").trim()) update.lighting = lighting;
+  const continuityState = values.continuity_state.trim();
+  if (continuityState !== (shot.continuity_state ?? "").trim()) {
+    update.continuity_state = continuityState;
+  }
+  const screenDirection = values.screen_direction.trim();
+  if (screenDirection !== (shot.screen_direction ?? "").trim()) {
+    update.screen_direction = screenDirection;
+  }
   const negative = values.shot_negative_prompt.trim();
   if (negative !== (shot.shot_negative_prompt ?? "").trim()) update.shot_negative_prompt = negative;
   return update;
@@ -268,6 +320,10 @@ const SHOT_EDIT_FIELDS: readonly ShotEditField[] = [
   "approval_state",
   "subject_codes",
   "audio_notes",
+  "emotion",
+  "lighting",
+  "continuity_state",
+  "screen_direction",
   "shot_negative_prompt",
 ];
 

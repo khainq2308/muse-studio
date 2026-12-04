@@ -49,6 +49,21 @@ describe("summarizeFirstFrameJobs", () => {
     expect(activity.anyActive).toBe(true);
   });
 
+  it("counts a stalled job once, apart from failures, and retries only shots with no newer job", () => {
+    const activity = summarizeFirstFrameJobs([
+      // s1 was answered with a single job after its batch job failed: not retried again.
+      job("j9", "s1", { state: "running" }),
+      job("j4", "s4", { batch_id: "b1", state: "running", stale: true }),
+      job("j3", "s3", { batch_id: "b1", state: "failed" }),
+      job("j2", "s2", { batch_id: "b1", state: "succeeded" }),
+      job("j1", "s1", { batch_id: "b1", state: "failed" }),
+    ]);
+    expect(activity.batch?.failed.map((j) => j.id)).toEqual(["j3", "j1"]);
+    expect(activity.batch?.stalled.map((j) => j.id)).toEqual(["j4"]);
+    expect(activity.batch?.stale).toBe(1);
+    expect(activity.batch?.retryable.map((j) => j.target_id)).toEqual(["s3", "s4"]);
+  });
+
   it("treats a stale job as finished and reports no batch for single jobs", () => {
     const activity = summarizeFirstFrameJobs([job("j1", "s1", { state: "running", stale: true })]);
     expect(activity.pendingByShot.size).toBe(0);

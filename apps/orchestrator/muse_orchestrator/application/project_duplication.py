@@ -31,6 +31,8 @@ from muse_orchestrator.services.asset_storage import (
     LocalAssetStorage,
     SavedAssetFile,
 )
+from muse_orchestrator.services.shot_state import remap_reference_tags
+from muse_orchestrator.services.character_references import profile_asset_ids, remap_profile_assets
 
 # Reference images the provider path can load (see GenerationQueueService.load_reference_data_uris).
 REFERENCE_IMAGE_MIME_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
@@ -109,15 +111,24 @@ class ProjectContentDuplicator:
         self.storage = storage
 
     async def duplicate(
-        self, original: Project, cloned: Project, revision: ProjectRevision, actor: str
+        self, original: Project, cloned: Project, revision: ProjectRevision, actor: str,
+        *, story_bible_only: bool = False,
     ) -> tuple[Project, DuplicatedContentCounts]:
         entries, revisions, scenes, shots = await self.repository.list_project_duplicable_content(original.id)
+        if story_bible_only:
+            # The next episode keeps the series' Story Bible and starts with an empty script.
+            revisions, scenes, shots = [], [], []
         new_project_id = cloned.id
 
         referenced: list[str] = []
         for row in [*entries, *shots]:
             for value in row.reference_asset_ids or []:
                 if isinstance(value, str) and value not in referenced:
+                    referenced.append(value)
+        for row in entries:
+            # Typed references of a version-2 profile, candidates and rejected ones included.
+            for value in profile_asset_ids(row.mutable_attributes if isinstance(row.mutable_attributes, dict) else None):
+                if value not in referenced:
                     referenced.append(value)
         # Project scoping: only this project's assets can be copied.
         candidates = {
@@ -162,6 +173,7 @@ class ProjectContentDuplicator:
                     id=_new_id("sbe"),
                     project_id=new_project_id,
                     reference_asset_ids=_mapped_list(asset_map, row.reference_asset_ids),
+                    mutable_attributes=remap_profile_assets(row.mutable_attributes, asset_map),
                 )
                 for row in entries
             ]
@@ -183,10 +195,13 @@ class ProjectContentDuplicator:
                         previous_shot_id=shot_map.get(row.previous_shot_id or ""),
                         next_shot_id=shot_map.get(row.next_shot_id or ""),
                         reference_asset_ids=_mapped_list(asset_map, row.reference_asset_ids),
+                        shot_state=remap_reference_tags(row.shot_state, asset_map),
                         # Generated history is not copied (takes, frames, conditioning frame).
                         selected_take_id=None,
                         first_frame_asset_id=None,
                         last_frame_asset_id=None,
+                        # The check judged a frame of the original project.
+                        first_frame_qc=None,
                         generation_state=(
                             ShotGenerationState.BLOCKED_REFERENCE
                             if row.generation_state == ShotGenerationState.BLOCKED_REFERENCE
@@ -212,6 +227,7 @@ class ProjectContentDuplicator:
                 details_redacted={
                     "duplicated_from": original.id,
                     "include_content": True,
+                    "story_bible_only": story_bible_only,
                     "story_bible_entries": counts.story_bible_entries,
                     "script_revisions": counts.script_revisions,
                     "scenes": counts.scenes,

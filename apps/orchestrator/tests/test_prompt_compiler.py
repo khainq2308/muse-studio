@@ -241,3 +241,23 @@ def test_boundaries_ending_in_other_punctuation_get_a_single_period() -> None:
 def test_action_ending_in_sentence_punctuation_is_not_doubled() -> None:
     for action in ("He waits!", "He waits?", "He waits…", "He waits."):
         assert _action_of(action, "Seated", "") == f"Action: {action} Starts: Seated."
+
+
+def test_a_side_flip_is_linted_except_from_overhead_or_pov() -> None:
+    from dataclasses import replace
+
+    previous = make_shot(shot_id="shot-1", sequence_index=1)
+    flipped = replace(
+        make_shot(),
+        screen_direction="CONAN: screen-left",
+        own_screen_direction="CONAN: screen-left",
+        previous_screen_direction="CONAN: screen-right",
+    )
+    codes = [i.code for i in compile_shot(flipped, previous).lint_issues]
+    assert codes.count("SCREEN_DIRECTION_FLIP") == 1
+    for angle in ("overhead", "pov"):
+        overhead = replace(flipped, camera_angle=angle)
+        assert "SCREEN_DIRECTION_FLIP" not in [i.code for i in compile_shot(overhead, previous).lint_issues]
+        # A flip out of an overhead shot is not a flip either.
+        after_overhead = compile_shot(flipped, replace(previous, camera_angle=angle)).lint_issues
+        assert "SCREEN_DIRECTION_FLIP" not in [i.code for i in after_overhead]

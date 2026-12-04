@@ -20,22 +20,56 @@ from muse_orchestrator.core.config import SecretRedactor, settings
 from muse_orchestrator.core.security import vault
 from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models.domain import Asset, ReferenceImageJob, ShotRecord, StoryBibleEntry
-from muse_orchestrator.providers.base import ErrorCategory, ImageGenerationRequest, ProviderFailure
+from muse_orchestrator.providers.base import ErrorCategory, ImageGenerationRequest, ProviderFailure, StoredMedia
 from muse_orchestrator.providers.muse2api_adapter import CANCELLED_ERROR_CODE, Muse2ApiAdapter
 from muse_orchestrator.services.asset_storage import AssetStorageError, media_rel_path
 from muse_orchestrator.services.generation_queue import GenerationQueueService, verify_downloaded_artifact
+from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
+from muse_orchestrator.services.screen_direction import for_cast
+from muse_orchestrator.services.reference_selection import STILL_FIELD
+from muse_orchestrator.services.shot_context import dna_blocks, load_shot_context, prop_lines, still_selection
+from muse_orchestrator.services.character_prompt import budget_for
+from muse_orchestrator.application.script_normalization_service import _chat_provider
+from muse_orchestrator.services.character_dna import DnaEditError, approved_values
+from muse_orchestrator.services.character_references import add_candidate, migrating, record_check, stored_profile
+from muse_orchestrator.services.sheet_check import (
+    compare_prompt,
+    comparison_pairs,
+    describe_prompt,
+    parse_comparison,
+    parse_description,
+)
+from muse_orchestrator.services.sheet_prompts import (
+    DEFAULT_PANELS,
+    canonical_candidate_prompt,
+    face_sheet_prompt,
+    missing_for_sheets,
+    prop_sheet_prompt,
+    turnaround_prompt,
+)
+from muse_orchestrator.services.image_framing import crop_to_aspect
 from muse_orchestrator.services.reference_prompts import (
     MAX_REFERENCE_IMAGES,
     REFERENCE_ENTRY_TYPES,
     bible_reference_prompt,
     shot_first_frame_prompt,
-    shot_reference_asset_ids,
+    master_frame_note,
+    style_reference_id,
+    with_style_note,
+    with_style_reference,
 )
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_IMAGE_MODEL = "muse-image"
 TARGET_BIBLE_ENTRY = "bible_entry"
+SHEET_CHECK_MODEL = "muse-chat"
+SHEET_CHECK_TIMEOUT_SECONDS = 600.0
+# Said on every sheet request: the canonical image is the design to copy, not a scene to redraw.
+CANONICAL_NOTE = (
+    "The attached character image (after the style image, if any) is the approved canonical design: copy its face, "
+    "hair, colours and proportions exactly; only the views and the pose change."
+)
 TARGET_SHOT_FIRST_FRAME = "shot_first_frame"
 MAX_PROMPT_CHARS = 8000
 MAX_BATCH_JOBS = 100
@@ -114,6 +148,18 @@ def _redacted_question(question: dict[str, Any] | None, secrets: list[str]) -> d
     }
 
 
+
+# Shot-state lint that blocks every generation of the shot, its first frame included
+# (docs/CHARACTER_DNA_SPEC.md 8.1.1, 8.3). Other linter blockers keep their own paths.
+FIRST_FRAME_BLOCKERS = frozenset({"POV_SOURCE_MISSING", "PROP_DESTROYED"})
+
+
+def first_frame_blockers(shot: Any) -> list[str]:
+    return [
+        str(issue.get("code")) for issue in shot.lint_report_json or []
+        if isinstance(issue, dict) and issue.get("severity") == "blocker" and issue.get("code") in FIRST_FRAME_BLOCKERS
+    ]
+
 class _JobFailed(Exception):
     def __init__(self, message: str, question: dict[str, Any] | None = None) -> None:
         super().__init__(message)
@@ -128,10 +174,13 @@ class ReferenceImageService:
         *,
         provider_factory: ImageProviderFactory = _image_provider,
         sleep: Sleep = asyncio.sleep,
+        chat_provider_factory: Callable[[Any], Any] | None = None,
     ) -> None:
         self.repository = repository
         self.provider_factory = provider_factory
         self.sleep = sleep
+        # The sheet check's vision chat (spec 9.5); the gateway connection of the image job.
+        self.chat_provider_factory = chat_provider_factory or _chat_provider
 
     # --- create -------------------------------------------------------------------------
 
@@ -164,10 +213,87 @@ class ReferenceImageService:
                 category="too_many_reference_images",
                 retryable=False,
             )
-        refs = list(dict.fromkeys(a for a in (reference_asset_ids or []) if a))
+        style = await self._style(project_id)
+        text = (prompt or "").strip() or bible_reference_prompt(entry, style)
+        text, refs = with_style_reference(
+            text, list(dict.fromkeys(a for a in (reference_asset_ids or []) if a)), style
+        )
+        if len(refs) > MAX_REFERENCE_IMAGES:
+            # The operator's images are never cut (spec 6.4): the request is refused instead.
+            raise ApplicationError(
+                422,
+                f"Ảnh style và ảnh tham chiếu đã chọn vượt giới hạn {MAX_REFERENCE_IMAGES} ảnh; bỏ bớt ảnh.",
+                category="operator_references_exceed_budget",
+                retryable=False,
+            )
         await self._validate_references(project_id, refs)
-        text = (prompt or "").strip() or bible_reference_prompt(entry, await self._style(project_id))
         return await self._stage(project, connection, model_id, TARGET_BIBLE_ENTRY, entry.id, text, refs)
+
+    async def create_sheet_jobs(
+        self,
+        project_id: str,
+        code_name: str,
+        *,
+        kind: str,
+        connection_id: str,
+        model_id: str | None,
+        outfit_id: str | None = None,
+        prop_id: str | None = None,
+        panels: list[str] | None = None,
+        count: int = 1,
+    ) -> list[ReferenceImageJob]:
+        """Stage jobs drawing a typed reference of a version-2 character (spec 6.2, 6.5): canonical
+        candidates (up to three), a face sheet, an outfit's turnaround or a signature prop's sheet. Each
+        result joins ``references[]`` as a candidate for the operator; nothing is approved here."""
+        project = await self._project(project_id)
+        connection = await self._connection(connection_id)
+        entry = await self.repository.get_story_bible_entry(project_id, code_name)
+        if entry is None or entry.entry_type != "character":
+            raise ApplicationError(404, "Không tìm thấy nhân vật trong Story Bible.")
+        profile = stored_profile(entry.mutable_attributes)
+        if profile is None:
+            raise ApplicationError(409, "Nhân vật chưa nâng cấp lên DNA v2.", category="dna_not_upgraded", retryable=False)
+        if not profile.references:
+            raise ApplicationError(
+                409, "Nhập ảnh tham chiếu hiện có trước (/dna/references/import-legacy).",
+                category="dna_references_not_imported", retryable=False,
+            )
+        missing = missing_for_sheets(profile, kind)
+        if kind == "turnaround":
+            outfit_id = outfit_id or profile.active_outfit_id
+            if outfit_id not in {o.id for o in profile.outfits}:
+                raise ApplicationError(422, f"Không có trang phục '{outfit_id}'.", category="dna_reference_invalid", retryable=False)
+        if kind == "prop_sheet":
+            approved = approved_values(profile)
+            if not prop_id or f"signature_props.{prop_id}" not in approved:
+                missing.append(f"an approved signature prop '{prop_id}'")
+        if missing:
+            raise ApplicationError(
+                409, "Chưa đủ dữ liệu đã duyệt để vẽ sheet: " + "; ".join(missing) + ".",
+                category="dna_sheet_not_ready", retryable=False,
+            )
+        style = await self._style(project_id)
+        if kind == "canonical":
+            prompt, refs = canonical_candidate_prompt(profile, entry.display_name), []
+        else:
+            canonical = next(r.asset_id for r in profile.references if r.kind == "canonical" and r.status == "approved")
+            refs = [canonical]
+            prompt = (face_sheet_prompt(profile, entry.display_name, panels or DEFAULT_PANELS) if kind == "face_sheet"
+                      else turnaround_prompt(profile, entry.display_name, outfit_id or profile.active_outfit_id)
+                      if kind == "turnaround" else prop_sheet_prompt(profile, entry.display_name, prop_id or ""))
+            prompt = f"{CANONICAL_NOTE}\n{prompt}"
+        prompt, refs = with_style_reference(prompt, refs, style)
+        await self._validate_references(project_id, refs)
+        spec = {"kind": kind, "outfit_id": outfit_id if kind == "turnaround" else None,
+                "prop_id": prop_id if kind == "prop_sheet" else None,
+                "panels": list(panels or DEFAULT_PANELS) if kind == "face_sheet" else None}
+        jobs = []
+        for _ in range(count if kind == "canonical" else 1):
+            job = await self._stage(project, connection, model_id, TARGET_BIBLE_ENTRY, entry.id, prompt, refs, commit=False)
+            job.sheet = spec
+            jobs.append(job)
+        await self.repository.commit_pipeline_changes()
+        return jobs
 
     async def create_shot_first_frame_job(
         self,
@@ -190,6 +316,14 @@ class ReferenceImageService:
                 category="first_frame_from_upstream",
                 retryable=False,
             )
+        blockers = first_frame_blockers(shot)
+        if blockers:
+            raise ApplicationError(
+                422,
+                f"Shot còn lỗi chặn từ shot state ({', '.join(blockers)}); sửa trước khi tạo khung đầu.",
+                category="shot_state_blocked",
+                retryable=False,
+            )
         entries, style = await self._bible(project_id)
         return await self._stage_first_frame(project, connection, model_id, shot, entries, style, prompt)
 
@@ -205,7 +339,9 @@ class ReferenceImageService:
         """Stage one first-frame job per eligible shot, in shot order; return (jobs, skipped).
 
         Skipped: chained shots (their first frame comes from the previous shot), shots that
-        already have a first frame when ``only_missing``, and shots with a job still running.
+        already have a first frame when ``only_missing``, shots with a job still running, and
+        shots whose shot state has a blocker (``first_frame_blockers``) and shots whose own images exceed
+        the still-image budget (spec 6.4).
         The worker renders the batch one image at a time (see ``run_batch``).
         """
         project = await self._project(project_id)
@@ -231,6 +367,11 @@ class ReferenceImageService:
                 skipped.append({"shot_id": shot.id, "reason": "has_first_frame"})
             elif shot.id in busy:
                 skipped.append({"shot_id": shot.id, "reason": "job_running"})
+            elif first_frame_blockers(shot):
+                skipped.append({"shot_id": shot.id, "reason": "shot_state_blocker"})
+            elif any(isinstance(i, dict) and i.get("code") == "OPERATOR_REFERENCES_EXCEED_BUDGET"
+                     and i.get("field") == STILL_FIELD for i in shot.lint_report_json or []):
+                skipped.append({"shot_id": shot.id, "reason": "operator_references_exceed_budget"})
             else:
                 eligible.append(shot)
         if len(eligible) > MAX_BATCH_JOBS:
@@ -239,12 +380,17 @@ class ReferenceImageService:
                 category="batch_too_large", retryable=False,
             )
         batch_id = f"rib_{uuid.uuid4().hex[:10]}"
-        staged = [
-            await self._stage_first_frame(
-                project, connection, model_id, shot, entries, style, None, commit=False, batch_id=batch_id
-            )
-            for shot in eligible
-        ]
+        staged = []
+        for shot in eligible:
+            try:
+                staged.append(await self._stage_first_frame(
+                    project, connection, model_id, shot, entries, style, None, commit=False, batch_id=batch_id
+                ))
+            except ApplicationError as exc:
+                # A shot whose stored lint predates the budget check: skipped, not the whole batch.
+                if exc.category != "operator_references_exceed_budget":
+                    raise
+                skipped.append({"shot_id": shot.id, "reason": "operator_references_exceed_budget"})
         await self.repository.commit_pipeline_changes()
         return staged, skipped
 
@@ -257,13 +403,43 @@ class ReferenceImageService:
         entries: dict[str, StoryBibleEntry], style: StoryBibleEntry | None, prompt: str | None,
         *, commit: bool = True, batch_id: str | None = None,
     ) -> ReferenceImageJob:
-        refs = shot_reference_asset_ids(shot, entries)
-        await self._validate_references(project.id, refs)
-        text = (prompt or "").strip() or shot_first_frame_prompt(shot, entries, style)
-        return await self._stage(
-            project, connection, model_id, TARGET_SHOT_FIRST_FRAME, shot.id, text, refs,
-            commit=commit, batch_id=batch_id,
+        continuity_state, direction = await scene_carried(self.repository, shot)
+        previous_end, master_frame = await scene_neighbours(self.repository, shot)
+        characters = [(c, e.display_name) for c, e in entries.items() if e.entry_type == "character"]
+        cast = [(c, n) for c, n in characters if c in (shot.subject_codes or [])]
+        context, profiles, names = await load_shot_context(
+            self.repository, shot, entries, for_cast(direction, cast, characters)
         )
+        text = (prompt or "").strip() or shot_first_frame_prompt(
+            shot, entries, style, continuity_state, context.direction, previous_end,
+            views=context.views, prop_states=prop_lines(context.opening_props),
+            dna_blocks=dna_blocks(context, profiles, names, budget_for(settings.prompt_budgets), kind="first_frame"),
+        )
+        # Style, the operator's images, then the slots of the shot's intent (spec 6.4).
+        selection = still_selection(context, shot, entries, style_reference_id(style), master_frame)
+        if selection.error:
+            raise ApplicationError(
+                422,
+                f"OPERATOR_REFERENCES_EXCEED_BUDGET: {len(shot.reference_asset_ids or [])} ảnh tham chiếu của shot"
+                + (" cùng ảnh style" if style_reference_id(style) else "")
+                + f" vượt giới hạn {MAX_REFERENCE_IMAGES} ảnh của khung đầu; bỏ bớt ảnh.",
+                category="operator_references_exceed_budget",
+                retryable=False,
+            )
+        refs = selection.asset_ids
+        text = with_style_note(text, refs, style)
+        note = master_frame_note(refs, master_frame)
+        if note:
+            text = f"{text}\n{note}"
+        await self._validate_references(project.id, refs)
+        job = await self._stage(
+            project, connection, model_id, TARGET_SHOT_FIRST_FRAME, shot.id, text, refs,
+            commit=False, batch_id=batch_id,
+        )
+        job.reference_selection = selection.record()
+        if commit:
+            await self.repository.commit_pipeline_changes()
+        return job
 
     async def list_jobs(self, project_id: str, *, target_kind: str | None, limit: int) -> list[ReferenceImageJob]:
         await self._project(project_id)
@@ -430,7 +606,67 @@ class ReferenceImageService:
         job.state = "succeeded"
         job.finished_at = datetime.now(timezone.utc)
         await session.commit()
+        if job.sheet:
+            await self._check_sheet(job, asset.id, connection)
         return job.state
+
+    async def _check_sheet(self, job: ReferenceImageJob, asset_id: str, connection: Any) -> None:
+        """The sheet check (spec 9.5) in two stages: a blind description of the new image (and of the
+        canonical image, once), then a text-only comparison with the approved values and the canonical
+        description. Advisory (D21): it records unconfirmed disagreements and never rejects the sheet;
+        a failure is recorded on the reference, the image stays."""
+        session = self.repository.session
+        provider = self.chat_provider_factory(connection)
+        entry = await session.get(StoryBibleEntry, job.target_id)
+        profile = stored_profile(entry.mutable_attributes if entry is not None else None)
+        if entry is None or profile is None:
+            return
+        now = datetime.now(timezone.utc).isoformat()
+        description: dict[str, str] | None = None
+        try:
+            description = await self._describe(provider, job.project_id, asset_id)
+            canonical = next((r for r in profile.references if r.kind == "canonical" and r.status == "approved"), None)
+            canonical_text = None
+            if job.sheet.get("kind") != "canonical" and canonical is not None:
+                canonical_text = canonical.description or await self._describe(provider, job.project_id, canonical.asset_id)
+                if canonical.description is None:
+                    profile = record_check(profile, canonical.asset_id, description=canonical_text, disagreements=[],
+                                           model_id=SHEET_CHECK_MODEL, now=now)
+            pairs = comparison_pairs(profile, description, job.sheet.get("outfit_id"), canonical_text)
+            disagreements: list[dict[str, str]] = []
+            if pairs:
+                reply = await self._chat_text(provider, [{"role": "user", "content": compare_prompt(pairs)}])
+                disagreements = parse_comparison(reply, pairs)
+            profile = record_check(profile, asset_id, description=description, disagreements=disagreements,
+                                   model_id=SHEET_CHECK_MODEL, now=now)
+        except (ProviderFailure, ValueError, DnaEditError) as exc:
+            message = exc.message if isinstance(exc, ProviderFailure) else str(exc)
+            try:
+                profile = record_check(profile, asset_id, description=description, disagreements=[],
+                                       model_id=SHEET_CHECK_MODEL, now=now, error=f"check failed: {message}")
+            except DnaEditError:
+                return
+        entry.mutable_attributes = {**entry.mutable_attributes, "dna": profile.model_dump(mode="json")}
+        await session.commit()
+
+    async def _describe(self, provider: Any, project_id: str, asset_id: str) -> dict[str, str]:
+        uri = await GenerationQueueService.load_first_frame_data_uri(
+            self.repository.session, SimpleNamespace(project_id=project_id), asset_id=asset_id
+        )
+        if uri is None:
+            raise ValueError(f"image {asset_id} cannot be loaded")
+        content = [{"type": "text", "text": describe_prompt()}, {"type": "image_url", "image_url": {"url": uri}}]
+        return parse_description(await self._chat_text(provider, [{"role": "user", "content": content}]))
+
+    async def _chat_text(self, provider: Any, messages: list[dict[str, Any]]) -> str:
+        for delay in (*BUSY_RETRY_DELAYS_SECONDS, None):
+            try:
+                return await provider.chat_completion(messages, SHEET_CHECK_MODEL, timeout=SHEET_CHECK_TIMEOUT_SECONDS)
+            except ProviderFailure as exc:
+                if not exc.retryable or delay is None:
+                    raise
+                await self.sleep(delay)
+        raise AssertionError("unreachable")  # pragma: no cover
 
     async def run_batch(self, job_ids: list[str]) -> dict[str, str]:
         """Worker entry point for a batch: run the jobs one after another (one gateway account)."""
@@ -569,6 +805,18 @@ class ReferenceImageService:
         try:
             stored = await provider.download_result(result_ref, dest_dir)
             await verify_downloaded_artifact(stored.local_path, "image", connection.provider_type, stored.mime_type)
+            if job.target_kind == TARGET_SHOT_FIRST_FRAME:
+                stored = await self._crop_to_aspect(stored, job.aspect_ratio)
+            # muse.ai sometimes attaches an earlier file from its workspace instead of a new render
+            # (2026-10-30: the "head turned right" frame came back as the "turned left" one after its
+            # own render failed). The same bytes are never a new image.
+            duplicate = await self.repository.find_project_asset_by_sha256(job.project_id, stored.sha256)
+            if duplicate is not None:
+                raise ProviderFailure(
+                    ErrorCategory.DUPLICATE_RESULT,
+                    f"muse.ai returned an image already stored as {duplicate.id}; no new image was generated.",
+                    retryable=False,
+                )
             rel_path = media_rel_path(stored.local_path, settings.media_root)
         except (ProviderFailure, AssetStorageError):
             if stored is not None:
@@ -595,12 +843,42 @@ class ReferenceImageService:
         self.repository.session.add(asset)
         return asset
 
+    @staticmethod
+    async def _crop_to_aspect(stored: StoredMedia, aspect_ratio: str) -> StoredMedia:
+        """A first frame in the project's aspect ratio; the video model follows the frame's shape."""
+        try:
+            cropped = await asyncio.to_thread(crop_to_aspect, stored.local_path, aspect_ratio)
+        except (OSError, ValueError) as exc:
+            raise AssetStorageError(f"The first frame could not be cropped to {aspect_ratio}.") from exc
+        if cropped is None:
+            return stored
+        _unlink_quietly(stored.local_path)
+        logger.info("First frame cropped to %s (%dx%d).", aspect_ratio, cropped.width, cropped.height)
+        return StoredMedia(cropped.local_path, cropped.mime_type, cropped.size_bytes, cropped.sha256)
+
     async def _attach(self, job: ReferenceImageJob, asset: Asset) -> None:
         session = self.repository.session
         if job.target_kind == TARGET_BIBLE_ENTRY:
             entry = await session.get(StoryBibleEntry, job.target_id)
             if entry is None:
                 raise _JobFailed("The Story Bible entry was deleted while the image was rendering.")
+            if job.sheet:
+                # A typed sheet: a candidate of its kind for the operator (spec 6.2).
+                spec = job.sheet
+                profile = add_candidate(
+                    stored_profile(entry.mutable_attributes), asset.id, str(spec.get("kind")),
+                    now=datetime.now(timezone.utc).isoformat(), outfit_id=spec.get("outfit_id"),
+                    prop_id=spec.get("prop_id"), panels=spec.get("panels"),
+                )
+                entry.mutable_attributes = {**entry.mutable_attributes, "dna": profile.model_dump(mode="json")}
+                return
+            if migrating(entry.mutable_attributes):
+                # A version-2 entry with typed references: the image waits for the operator to classify
+                # it; the id list is derived and has a single writer (spec 6.7).
+                profile = add_candidate(stored_profile(entry.mutable_attributes), asset.id, "legacy",
+                                        now=datetime.now(timezone.utc).isoformat())
+                entry.mutable_attributes = {**entry.mutable_attributes, "dna": profile.model_dump(mode="json")}
+                return
             entry.reference_asset_ids = [*(entry.reference_asset_ids or []), asset.id]
             return
         shot = await session.get(ShotRecord, job.target_id)

@@ -8,6 +8,7 @@
     "system": "Hệ thống",
     "modules": {
       "scriptStudio": "Kịch bản",
+      "characterDna": "Nhân vật & DNA",
       "shotBoard": "Shot",
       "queueMonitor": "Hàng đợi",
       "timelineEditor": "Dựng",
@@ -80,6 +81,7 @@
     "actionTokenRejected": "Token quản trị cấu hình bị từ chối khi thử {{action}}. Hãy cập nhật token và kết nối lại.",
     "actionPermissionDenied": "Phiên làm việc hiện tại không có quyền {{action}}.",
     "actionTimeout": "Không thể xác nhận yêu cầu {{action}} đã hoàn tất (quá thời gian). Hãy làm mới trước khi thử lại.",
+    "actionNetwork": "Không kết nối được máy chủ studio để {{action}}. Kiểm tra máy chủ, rồi làm mới trang trước khi thử lại.",
     "actionFailed": "Không thể {{action}}: {{message}}"
   },
   "units": {

@@ -1,5 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { Calendar, Copy, CopyPlus, History, LoaderCircle, Pencil } from "lucide-react";
+import {
+  Calendar,
+  Clapperboard,
+  Copy,
+  CopyPlus,
+  History,
+  LoaderCircle,
+  Pencil,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/shared/page-header";
@@ -7,6 +15,7 @@ import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import { useDuplicateProject, useProjects, type ProjectDuplicate } from "@/entities/project/api";
 import { useProjectRevisions } from "@/features/projects/api";
+import { NewEpisodeDialog } from "@/features/projects/components/new-episode-dialog";
 import { ProjectProfileForm } from "@/features/projects/components/project-profile-form";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
 import { formatDateTime } from "@/lib/i18n/formatters";
@@ -26,6 +35,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
   const [duplicated, setDuplicated] = useState<ProjectDuplicate | null>(null);
   const [pendingMode, setPendingMode] = useState<"settings" | "content" | null>(null);
   const [editing, setEditing] = useState(false);
+  const [episodeOpen, setEpisodeOpen] = useState(false);
 
   const currentProject = projectsQuery.data?.find((item) => item.id === projectId);
   const revisions = revisionsQuery.data ?? [];
@@ -37,6 +47,15 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
         description={t("settings.description")}
         actions={
           <>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!currentProject || duplicateMutation.isPending}
+              onClick={() => setEpisodeOpen(true)}
+            >
+              <Clapperboard className="size-4" aria-hidden="true" />
+              {t("settings.newEpisode.open")}
+            </Button>
             {(["settings", "content"] as const).map((mode) => {
               const busy = duplicateMutation.isPending && pendingMode === mode;
               const Icon = mode === "content" ? CopyPlus : Copy;
@@ -73,6 +92,15 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
           </>
         }
       />
+
+      {currentProject && episodeOpen && (
+        <NewEpisodeDialog
+          projectId={projectId}
+          projectName={currentProject.name}
+          open={episodeOpen}
+          onOpenChange={setEpisodeOpen}
+        />
+      )}
 
       {duplicated && (
         <div

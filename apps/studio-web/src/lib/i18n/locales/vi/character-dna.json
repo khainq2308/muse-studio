@@ -1,0 +1,398 @@
+{
+  "title": "DNA Nhân vật & Quy tắc QC",
+  "subtitle": "Bảng tương quan tỷ lệ diễn viên, Model Sheet chuẩn hóa và ma trận quy tắc kiểm định QC",
+  "loading": "Đang tải hồ sơ DNA nhân vật...",
+  "missingValue": "—",
+  "emptyCast": {
+    "title": "Chưa có nhân vật nào trong Story Bible",
+    "description": "Hãy phân tích kịch bản hoặc thêm nhân vật trong mục Kịch bản để bắt đầu thiết kế DNA nhân vật."
+  },
+  "modes": {
+    "lineup": "Tương quan tỷ lệ (Lineup)",
+    "sheet": "Model Sheet",
+    "review": "Duyệt & So sánh",
+    "backToLineup": "Bảng dàn trang",
+    "shortcutsHint": "Phím tắt: G Dàn trang · S Model Sheet · R Duyệt ảnh · J/K Đổi nhân vật · 1–5 Chọn góc",
+    "label": "Chế độ xem"
+  },
+  "readiness": {
+    "castReadyCount": "{{ready}}/{{total}} sẵn sàng",
+    "dnaV2": "Cấu trúc DNA v2",
+    "fields": "Thuộc tính cốt lõi",
+    "references": "Ảnh Reference chuẩn",
+    "rules": "Quy tắc kiểm định QC",
+    "ready": "Đạt",
+    "incomplete": "Chưa đủ",
+    "unmetTitle": "Trạng thái sẵn sàng cho Prompt"
+  },
+  "lineup": {
+    "title": "Bảng tương quan chiều cao",
+    "subtitle": "Chỉ nhân vật có chiều cao (cm) thực tế mới được vẽ theo cột trên mặt đất chung; tỷ lệ đầu/thân chỉ hiển thị kèm.",
+    "filterAll": "Tất cả ({{count}})",
+    "filterReady": "Sẵn sàng ({{count}})",
+    "filterIncomplete": "Cần bổ sung ({{count}})",
+    "baselineLabel": "0.0 H (Mặt đất chuẩn)",
+    "headsUnit": "{{count}} H",
+    "heightCmUnit": "{{cm}} cm",
+    "unscaledTitle": "Chưa có chiều cao (cm) ({{count}})",
+    "unscaledHint": "Nhân vật ở DNA v1 hoặc chưa khai báo chiều cao — không tự suy đoán.",
+    "relationsTitle": "Mốc neo chiều cao tương đối",
+    "openSheet": "Bổ sung chiều cao →",
+    "groundLabel": "0 cm (mặt đất)",
+    "unscaledV1": "DNA v1",
+    "unscaledHeads": "{{count}} H, chưa có cm",
+    "unscaledNoData": "chưa có cm"
+  },
+  "nav": {
+    "title": "Diễn viên",
+    "searchPlaceholder": "Tìm diễn viên...",
+    "shotCount": "{{count}} shot",
+    "ready": "Đã đồng bộ với Story Bible",
+    "needsWork": "Cần bổ sung",
+    "unmetItems": "{{count}} đề xuất",
+    "upgradeV2": "Nâng cấp lên DNA v2",
+    "v1Notice": "Nhân vật này đang dùng cấu trúc v1 cũ. Nâng cấp lên DNA v2 để mở khóa thông số giải phẫu và quy tắc QC.",
+    "upgrading": "Đang nâng cấp…",
+    "upgradeConfirmTitle": "Nâng cấp {{name}} lên DNA v2?",
+    "upgradeConfirmBody": "Hồ sơ DNA v2 được tạo từ mô tả hiện có và lưu vào Story Bible. Các giá trị suy ra ở trạng thái đề xuất, cần bạn duyệt trước khi dùng trong prompt.",
+    "noMatch": "Không có diễn viên khớp từ khoá.",
+    "noProportion": "Chưa có tỷ lệ",
+    "noProportionV1": "DNA v1",
+    "shortcutAngles": "Góc nhìn",
+    "shortcutCharacters": "Đổi nhân vật"
+  },
+  "rail": {
+    "identity": "Nhận diện",
+    "physical": "Tỷ lệ",
+    "face": "Gương mặt",
+    "hair": "Mái tóc",
+    "wardrobe": "Tủ đồ",
+    "props": "Đạo cụ",
+    "references": "Reference",
+    "rules": "Quy tắc QC"
+  },
+  "sheet": {
+    "title": "Model Sheet",
+    "guidelinesToggle": "Lưới tỷ lệ đầu",
+    "orthographicTitle": "5 Góc mặt chuẩn",
+    "noPanelImage": "Chưa có ảnh cho ô này",
+    "generateAngle": "Tạo Sheet AI",
+    "backViewSpecTitle": "Đặc tả mặt sau",
+    "backViewHair": "Tóc nhìn từ sau",
+    "backViewOutfit": "Trang phục mặt sau",
+    "canonicalTitle": "Canonical",
+    "turnaroundTitle": "Turnaround",
+    "colorModelTitle": "Bảng màu chuẩn",
+    "approxSwatchNote": "Ô màu hiển thị xấp xỉ từ tên màu; văn bản gốc là chuẩn.",
+    "calloutsTitle": "Điểm nhấn đạo cụ",
+    "noCallouts": "Chưa khai báo đạo cụ hoặc lọn tóc nhận diện đặc trưng.",
+    "strandCallout": "Lọn tóc đặc trưng",
+    "propAnchor": "Vị trí: {{part}} ({{side}})",
+    "short": {
+      "canonical": "Chuẩn",
+      "turnaround": "Xoay",
+      "front": "Chính",
+      "left_three_quarter": "3/4 T",
+      "right_three_quarter": "3/4 P",
+      "left_profile": "Ngh. T",
+      "right_profile": "Ngh. P"
+    }
+  },
+  "editor": {
+    "title": "Đặc tả DNA",
+    "save": "Lưu thay đổi",
+    "saving": "Đang lưu...",
+    "saved": "Đã lưu vào Story Bible ✓",
+    "dirtyCount": "Có {{count}} thay đổi chưa lưu",
+    "approveAll": "Duyệt tất cả",
+    "approveCount": "Duyệt cả {{count}}",
+    "approving": "Đang duyệt...",
+    "approved": "Đã duyệt toàn bộ thuộc tính",
+    "citedByRules": "{{count}} quy tắc QC",
+    "editResetsRuleNote": "Sửa trường đã duyệt sẽ chuyển các quy tắc QC phụ thuộc về trạng thái chờ duyệt lại.",
+    "status": {
+      "approved": "Đã duyệt",
+      "proposed": "đề xuất chờ duyệt",
+      "conflict": "Xung đột",
+      "missing": "Trống",
+      "needsRevalidation": "Cần duyệt lại"
+    },
+    "tabs": {
+      "identity": "Nhận diện & Tỷ lệ",
+      "physical": "Tỷ lệ cơ thể",
+      "faceHair": "Gương mặt & Tóc",
+      "outfits": "Trang phục",
+      "props": "Đạo cụ"
+    },
+    "identity": {
+      "title": "Nhận diện & Tỷ lệ cơ thể",
+      "name": "Tên chuẩn",
+      "codeName": "Mã định danh",
+      "apparentAge": "Tuổi hình ảnh",
+      "storyAge": "Tuổi cốt truyện",
+      "gender": "Giới tính",
+      "nationality": "Phiên bản chuẩn",
+      "role": "Vai trò",
+      "summary": "Tóm tắt nhận diện",
+      "roles": {
+        "main": "Chính",
+        "supporting": "Phụ",
+        "antagonist": "Phản diện",
+        "extra": "Quần chúng"
+      }
+    },
+    "physical": {
+      "title": "Tỷ lệ cơ thể & Vóc dáng",
+      "headToBody": "Tỷ lệ đầu/thân",
+      "headToBodyHint": "Đơn vị đầu (2.0 – 9.0 H).",
+      "height": "Chiều cao (cm)",
+      "build": "Vóc dáng",
+      "shoulders": "Bờ vai",
+      "limbs": "Tay chân",
+      "skinTone": "Màu da",
+      "posture": "Tư thế",
+      "heightRelations": "Tương quan chiều cao",
+      "headsSuffix": "đầu ({{build}})",
+      "relativeTo": "so với {{name}}",
+      "relativeToRatio": "so với {{name}} (×{{ratio}})"
+    },
+    "faceHair": {
+      "faceTitle": "Gương mặt & Kiến trúc tóc",
+      "faceShape": "Đặc điểm mặt",
+      "eyeShape": "Dáng mắt",
+      "eyeColor": "Màu mắt",
+      "eyelids": "Chân mày",
+      "faceMarks": "Sống mũi / Dấu hiệu",
+      "hairTitle": "Kiến trúc mái tóc",
+      "hairColor": "Màu tóc",
+      "hairStyle": "Kiểu tóc",
+      "hairTexture": "Chất tóc",
+      "bangs": "Tóc mái",
+      "hairLength": "Độ dài tóc",
+      "signatureStrands": "Lọn tóc đặc trưng",
+      "viewFront": "Tóc mặt trước",
+      "viewThreeQuarter": "Tóc góc 3/4",
+      "viewProfile": "Tóc góc nghiêng",
+      "viewBack": "Tóc nhìn từ sau"
+    },
+    "outfits": {
+      "title": "Trang phục đang mặc",
+      "activeLabel": "Mặc định",
+      "setActive": "Đặt làm mặc định",
+      "outerwear": "Áo khoác ngoài",
+      "upperBody": "Áo trong",
+      "lowerBody": "Trang phục dưới",
+      "footwear": "Giày dép",
+      "backView": "Mặt sau trang phục",
+      "accessories": "Chi tiết phụ kiện",
+      "addOutfit": "Thêm trang phục",
+      "outfitId": "Mã trang phục",
+      "outfitName": "Tên trang phục"
+    },
+    "props": {
+      "title": "Đạo cụ nhận diện",
+      "addProp": "Thêm đạo cụ",
+      "propId": "Mã đạo cụ",
+      "propName": "Mô tả",
+      "attachment": "Vị trí gắn",
+      "ownership": "Phạm vi",
+      "linkedOutfits": "Trang phục đi kèm"
+    },
+    "sections": "Nhóm thuộc tính",
+    "proposedCount": "{{count}} đề xuất chờ duyệt",
+    "approveField": "Duyệt trường này",
+    "invalidNumbers": "{{count}} ô số chưa hợp lệ",
+    "noChanges": "Không có thay đổi chưa lưu",
+    "discard": "Bỏ thay đổi chưa lưu"
+  },
+  "references": {
+    "title": "Thư viện Reference",
+    "empty": "Chưa có ảnh tham chiếu nào được phân loại",
+    "importLegacy": "Nhập ảnh từ Story Bible",
+    "generateSheet": "+ Tạo Sheet AI",
+    "generating": "Đang tạo...",
+    "canonical": "Canonical",
+    "turnaround": "Turnaround",
+    "faceSheet": "Face Sheet (5 góc)",
+    "propSheet": "Prop Sheet",
+    "views": {
+      "front": "Chính diện",
+      "left_three_quarter": "3/4 Trái",
+      "right_three_quarter": "3/4 Phải",
+      "left_profile": "Nghiêng Trái",
+      "right_profile": "Nghiêng Phải",
+      "leftThreeQuarter": "3/4 Trái",
+      "rightThreeQuarter": "3/4 Phải",
+      "profile": "Nghiêng"
+    },
+    "status": {
+      "approved": "Đã duyệt",
+      "legacy": "Di sản",
+      "candidate": "Ứng viên",
+      "rejected": "Từ chối",
+      "needs_revalidation": "Cần duyệt lại"
+    },
+    "approveAction": "Duyệt làm Reference chuẩn",
+    "rejectAction": "Từ chối",
+    "classifyAction": "Lưu phân loại",
+    "modal": {
+      "title": "Tạo Character Sheet bằng AI",
+      "kind": "Loại Sheet",
+      "connection": "Kết nối Model",
+      "count": "Số lượng",
+      "submit": "Bắt đầu tạo",
+      "cancel": "Hủy"
+    },
+    "count": "{{count}} ảnh tham chiếu",
+    "emptyHint": "Nhấn \"+ Tạo Sheet AI\" để vẽ sheet từ DNA đã duyệt.",
+    "emptyHintImport": "Nhập ảnh có sẵn từ Story Bible trước, sau đó có thể tạo sheet.",
+    "kind": {
+      "canonical": "Canonical",
+      "face_sheet": "Face Sheet",
+      "turnaround": "Turnaround",
+      "group": "Ảnh nhóm",
+      "prop_sheet": "Prop Sheet",
+      "legacy": "Chưa phân loại"
+    },
+    "classifyTitle": "Phân loại ảnh"
+  },
+  "review": {
+    "title": "Duyệt & So sánh Reference",
+    "subtitle": "Đối chiếu ảnh ứng viên với bản chuẩn đã duyệt và rà soát theo danh sách QC.",
+    "sideBySide": "Song song",
+    "wipe": "Thanh gạt",
+    "approvedSlot": "Bản chuẩn đã duyệt",
+    "candidateSlot": "Ứng viên đang duyệt",
+    "noApproved": "Chưa có ảnh chuẩn đã duyệt.",
+    "noCandidates": "Chưa có ảnh ứng viên chờ duyệt.",
+    "checklistTitle": "Danh sách kiểm tra trực quan (Manual QC)",
+    "checklistDisclaimer": "Hỗ trợ đạo diễn đối chiếu bằng mắt với các quy tắc QC trước khi bấm duyệt (không tự động gắn nhãn PASS).",
+    "disagreementsTitle": "Cảnh báo lệch thông số từ Sheet Check",
+    "confirmConflict": "Xác nhận xung đột",
+    "compareMode": "Cách so sánh",
+    "filmstrip": "Danh sách ảnh tham chiếu",
+    "disagreementsAdvisory": "Kết quả kiểm tra tự động chỉ là gợi ý; chỉ thành xung đột khi bạn xác nhận.",
+    "disagreement": "Kỳ vọng \"{{expected}}\", ảnh mô tả \"{{seen}}\"."
+  },
+  "rules": {
+    "title": "Quy tắc kiểm định QC",
+    "subtitle": "Tự động kiểm tra khi vùng cơ thể xuất hiện trong Shot",
+    "empty": "Chưa có quy tắc QC nào cho nhân vật này.",
+    "propose": "+ Trích xuất lại",
+    "proposing": "Đang phân tích...",
+    "approveAll": "Phê duyệt tất cả quy tắc ({{count}})",
+    "approving": "Đang duyệt...",
+    "searchPlaceholder": "Tìm mã quy tắc hoặc thuộc tính...",
+    "filterAll": "Tất cả",
+    "ruleId": "Mã quy tắc",
+    "target": "Trường nguồn",
+    "condition": "Vùng hiển thị",
+    "constraint": "Điều kiện",
+    "severity": "Mức độ",
+    "status": {
+      "proposed": "Đề xuất",
+      "approved": "Đã duyệt"
+    },
+    "delete": "Xóa quy tắc",
+    "proposedCount": "{{count}} quy tắc đề xuất chờ duyệt",
+    "categoryFilter": "Lọc theo nhóm",
+    "category": {
+      "identity": "Nhận diện",
+      "proportion": "Tỷ lệ",
+      "hair": "Tóc",
+      "outfit": "Trang phục",
+      "signature_prop": "Đạo cụ"
+    },
+    "severityLabel": {
+      "critical": "Nghiêm trọng",
+      "major": "Chính",
+      "minor": "Nhẹ"
+    },
+    "approveRule": "Duyệt quy tắc này",
+    "deleteConfirmTitle": "Xóa quy tắc {{id}}?",
+    "deleteConfirmBody": "Quy tắc bị xóa không còn được dùng trong prompt và kiểm tra QC. Có thể đề xuất lại sau.",
+    "expected": {
+      "accept": "Chấp nhận: {{words}}",
+      "reject": "Loại: {{words}}",
+      "propAt": "{{prop}} ở {{part}} ({{side}})",
+      "propAbsent": "Không có {{prop}} ở vùng {{region}}",
+      "proportion": "Tỷ lệ so với {{name}}: ×{{ratio}} (±{{tolerance}})"
+    }
+  },
+  "errors": {
+    "storyBible": "Không tải được Story Bible: {{message}}",
+    "retry": "Thử lại",
+    "shots": "Không tải được danh sách shot; số shot của mỗi nhân vật có thể thiếu.",
+    "dna": "Không tải được DNA của {{name}}: {{message}}"
+  },
+  "inspector": {
+    "label": "Bảng thuộc tính nhân vật"
+  },
+  "leaveGuard": {
+    "title": "Bỏ các thay đổi DNA chưa lưu?",
+    "description": "Một số nhân vật có thay đổi DNA chưa lưu. Rời trang sẽ mất các thay đổi đó.",
+    "confirm": "Bỏ thay đổi và rời trang"
+  },
+  "image": {
+    "loading": "Đang nạp ảnh…",
+    "loadFailed": "Không tải được ảnh"
+  },
+  "actions": {
+    "generateSheet": "tạo sheet",
+    "importLegacy": "nhập ảnh từ Story Bible",
+    "approveReference": "duyệt ảnh tham chiếu",
+    "rejectReference": "từ chối ảnh tham chiếu",
+    "confirmConflict": "xác nhận xung đột",
+    "classify": "lưu phân loại ảnh",
+    "approveFields": "duyệt thuộc tính DNA",
+    "saveFields": "lưu thuộc tính DNA",
+    "upgrade": "nâng cấp DNA v2",
+    "proposeRules": "đề xuất quy tắc QC",
+    "approveRules": "duyệt quy tắc QC",
+    "deleteRule": "xóa quy tắc QC"
+  },
+  "sheetDialog": {
+    "description": "Sheet được vẽ từ các giá trị DNA đã duyệt của {{name}}; ảnh tạo ra vào thư viện Reference ở trạng thái ứng viên để bạn duyệt.",
+    "outfit": "Trang phục",
+    "prop": "Đạo cụ đã duyệt",
+    "model": "Model ảnh",
+    "cost": "Sẽ tạo {{count}} ảnh trên nhà cung cấp thật (muse2api), tốn {{count}} lượt ảnh. Mỗi ảnh thường mất 1–2 phút.",
+    "submit": "Tạo {{count}} ảnh",
+    "blocked": {
+      "noConnection": "Cần một kết nối muse2api đang bật để tạo sheet.",
+      "noReferences": "Nhập ảnh tham chiếu hiện có từ Story Bible trước khi tạo sheet.",
+      "noCanonical": "Cần duyệt một ảnh Canonical trước; sheet loại này được vẽ dựa trên ảnh Canonical.",
+      "noApprovedProp": "Chưa có đạo cụ nhận diện nào được duyệt.",
+      "noPanels": "Chọn ít nhất một góc mặt.",
+      "notV2": "Nâng cấp nhân vật lên DNA v2 trước khi tạo sheet."
+    }
+  },
+  "sheetJobs": {
+    "title": "Tiến độ tạo sheet",
+    "running": "{{label}}: đang tạo… thường mất 1–2 phút.",
+    "waiting": "{{label}}: model ảnh đang hỏi lại, cần bạn trả lời.",
+    "succeeded": "{{label}}: đã tạo xong, ảnh đã vào thư viện Reference ở trạng thái ứng viên.",
+    "failed": "{{label}}: không tạo được ảnh. {{message}}",
+    "stale": "{{label}}: worker không còn báo tiến độ. Kiểm tra worker rồi tạo lại."
+  },
+  "anchor": {
+    "part": {
+      "face": "mặt",
+      "head": "đầu",
+      "neck": "cổ",
+      "chest": "ngực",
+      "wrist": "cổ tay",
+      "hand": "tay",
+      "waist": "thắt lưng",
+      "back": "lưng",
+      "pocket": "túi",
+      "none": "không gắn"
+    },
+    "side": {
+      "left": "trái",
+      "right": "phải",
+      "center": "giữa",
+      "none": "không xác định"
+    }
+  }
+}

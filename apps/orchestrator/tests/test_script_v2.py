@@ -146,3 +146,66 @@ def test_scripts_without_the_marker_keep_the_lenient_analyzer() -> None:
     assert not is_v2("SCENE 1: Roof\nSHOT 1: a\n")
     proposal = ScriptAnalyzerService.analyze_script("SCENE 1: Roof\nSHOT 1: a\n")
     assert proposal.shots[0]["location_code"] == "loc_roof"
+
+
+_CONAN_APPEARANCE = "  Ngoại hình: small 7-year-old boy, spiky black hair, blue eyes, large black-rimmed glasses\n"
+_CONAN_DNA = (
+    "  Phụ kiện nhận diện: large round black-rimmed glasses\n"
+    "  Khuôn mặt: round child face, small simple nose\n"
+    "  Mắt: large blue eyes\n"
+    "  Tóc: dark brown spiky hair with a cowlick at the crown\n"
+    "  Vóc dáng: small, child proportions\n"
+    "  Độ tuổi cảm nhận: 7 years old\n"
+    "  Biểu cảm: calm, sharp when thinking\n"
+)
+
+
+def _conan(result) -> dict:
+    return next(c for c in result.characters if c["code_name"] == "char_conan_edogawa")
+
+
+def test_character_dna_compiles_in_a_fixed_order_and_is_kept_structured() -> None:
+    result = analyze_v2(EXAMPLE.replace(_CONAN_APPEARANCE, _CONAN_DNA), ("16:9", 24))
+    assert result.errors == [] and result.issues == []
+    conan = _conan(result)
+    # Written out of order in the script, compiled in CHAR_DNA_FIELDS order, then the acting cue.
+    assert conan["immutable_traits"] == (
+        "face: round child face, small simple nose; eyes: large blue eyes; "
+        "hair: dark brown spiky hair with a cowlick at the crown; build: small, child proportions; "
+        "apparent age: 7 years old; signature expression: calm, sharp when thinking; "
+        "signature detail: large round black-rimmed glasses; acting: observant, calm, restrained expressions"
+    )
+    assert conan["mutable_attributes"]["dna"]["signature_detail"] == "large round black-rimmed glasses"
+
+
+def test_partial_dna_warns_and_a_character_without_any_look_is_an_error() -> None:
+    partial = EXAMPLE.replace(_CONAN_APPEARANCE, "  Mắt: large blue eyes\n  Tóc: dark brown spiky hair\n")
+    issues = analyze_v2(partial, ("16:9", 24)).issues
+    assert [(i.level, i.code) for i in issues] == [("warning", "V2_DNA_INCOMPLETE")]
+    assert "Khuôn mặt" in issues[0].message and "Phụ kiện nhận diện" in issues[0].message
+    assert _conan(analyze_v2(partial)).get("immutable_traits", "").startswith("eyes: large blue eyes; hair:")
+
+    without_look = EXAMPLE.replace(_CONAN_APPEARANCE, "")
+    assert ("error", "V2_MISSING_FIELD") in _codes(without_look, ("16:9", 24))
+
+
+def test_appearance_and_dna_together_keep_the_appearance_first() -> None:
+    both = EXAMPLE.replace(_CONAN_APPEARANCE, _CONAN_APPEARANCE + "  Phụ kiện nhận diện: silver wristwatch\n")
+    traits = _conan(analyze_v2(both))["immutable_traits"]
+    assert traits.startswith("small 7-year-old boy") and "; signature detail: silver wristwatch;" in traits
+
+
+def test_shot_emotion_and_lighting_are_parsed() -> None:
+    marker = "  SHOT 1.1 ("
+    at = EXAMPLE.index(marker)
+    line_end = EXAMPLE.index("\n", at)
+    script = (
+        EXAMPLE[: line_end + 1]
+        + "    Cảm xúc: tense, eyes wide\n    Ánh sáng: a white lightning flash fills the room\n"
+        + EXAMPLE[line_end + 1 :]
+    )
+    result = analyze_v2(script, ("16:9", 24))
+    assert result.errors == []
+    first = result.shots[0]
+    assert (first["emotion"], first["lighting"]) == ("tense, eyes wide", "a white lightning flash fills the room")
+    assert (result.shots[1]["emotion"], result.shots[1]["lighting"]) == ("", "")

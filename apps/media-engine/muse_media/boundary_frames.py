@@ -110,3 +110,45 @@ def extract_boundary_frames(
         source_frame_count=metadata.frame_count,
         source_duration_seconds=metadata.duration_seconds,
     )
+
+
+@dataclass(frozen=True)
+class SampledFrame:
+    path: str
+    # The requested time and the decoded frame actually taken for it.
+    time_seconds: float
+    frame_index: int
+
+
+def extract_frames_at(
+    video_path: str | Path,
+    output_dir: str | Path,
+    times: list[float],
+    *,
+    ffmpeg_bin: str = "ffmpeg",
+    ffprobe_bin: str = "ffprobe",
+    timeout_seconds: float = 180.0,
+) -> list[SampledFrame]:
+    """Extract one decoded frame per requested time (intra-clip sampling, spec 9.6).
+
+    A time maps to the decoded frame index ``round(time * frames / duration)``, clamped to the clip;
+    a time at or past the end takes the last decoded frame, as ``extract_boundary_frames`` does.
+    """
+    source = Path(video_path).expanduser().resolve()
+    metadata = probe_video(source, ffprobe_bin=ffprobe_bin, timeout_seconds=min(timeout_seconds, 30.0))
+    target_dir = Path(output_dir).expanduser().resolve()
+    target_dir.mkdir(parents=True, exist_ok=True)
+    last = metadata.frame_count - 1
+    per_second = metadata.frame_count / metadata.duration_seconds if metadata.duration_seconds > 0 else 0.0
+    frames: list[SampledFrame] = []
+    try:
+        for number, time in enumerate(times):
+            index = max(0, min(last, round(max(0.0, time) * per_second)))
+            output = target_dir / f"sample_{number:02d}.png"
+            _extract_frame(source, output, index, ffmpeg_bin=ffmpeg_bin, timeout_seconds=timeout_seconds)
+            frames.append(SampledFrame(str(output), time, index))
+    except Exception:
+        for frame in frames:
+            Path(frame.path).unlink(missing_ok=True)
+        raise
+    return frames

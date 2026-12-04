@@ -99,16 +99,8 @@ export function ConfirmActionDialog({
             {error}
           </div>
         )}
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={destructive ? "destructive" : "default"}
-            onClick={onConfirm}
-            disabled={isSubmitting}
-          >
-            {confirmLabel}
-          </Button>
+        {/* Same order as every other dialog (leave guard, sheet, batch): cancel, then the action, right-aligned. */}
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             size="sm"
@@ -118,6 +110,15 @@ export function ConfirmActionDialog({
             disabled={isSubmitting}
           >
             {t("actions.cancel")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={destructive ? "destructive" : "default"}
+            onClick={onConfirm}
+            disabled={isSubmitting}
+          >
+            {confirmLabel}
           </Button>
         </div>
       </DialogContent>

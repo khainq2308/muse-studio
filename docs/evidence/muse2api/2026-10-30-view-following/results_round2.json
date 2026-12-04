@@ -1,0 +1,37 @@
+{
+ "note": "round 2: screen-term view sentence, no references (gateway references: 0)",
+ "cases": {
+  "front": {
+   "images": [
+    {
+     "file": "front_1.png"
+    },
+    {
+     "file": "front_2.png"
+    },
+    {
+     "file": "front_3.png"
+    },
+    {
+     "file": "front_4.png"
+    }
+   ]
+  },
+  "front_turn_left": {
+   "images": [
+    {
+     "file": "front_turn_left_1.png"
+    },
+    {
+     "file": "front_turn_left_2.png"
+    },
+    {
+     "file": "front_turn_left_3.png"
+    },
+    {
+     "file": "front_turn_left_4.png"
+    }
+   ]
+  }
+ }
+}

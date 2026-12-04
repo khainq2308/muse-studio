@@ -1,0 +1,1821 @@
+{
+ "sht_be501977": {
+  "frame_asset_id": "ast_c3ccfea0ba",
+  "cast": [
+   "char_kogoro_mori",
+   "char_ran_mori",
+   "char_conan_edogawa"
+  ],
+  "references_sent": [
+   "char_ran_mori",
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Man in a grey suit holding a black umbrella on the left",
+     "character": "Kogoro Mori"
+    },
+    {
+     "description": "Girl in a pink hoodie holding a transparent umbrella in the middle",
+     "character": "Ran Mori"
+    },
+    {
+     "description": "Small boy in a blue blazer holding a yellow umbrella on the right",
+     "character": "Conan Edogawa"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "RAN_HAIR",
+     "status": "pass",
+     "seen": "Long straight dark-brown hair falling past her shoulders down her back",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_TUFT",
+     "status": "pass",
+     "seen": "A small pointed tuft rises from the top of her bangs",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_HOODIE",
+     "status": "pass",
+     "seen": "Pastel pink hoodie",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_EYES",
+     "status": "uncertain",
+     "seen": "Eyes are visible but very small at this distance, so bluish-purple colour cannot be clearly distinguished",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "Large round black-rimmed glasses on his face",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "uncertain",
+     "seen": "Wrists are very small at this distance; no silver watch can be clearly distinguished on either wrist",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "uncertain",
+     "seen": "Hair looks very dark, but night lighting makes black versus dark brown indistinguishable",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "Navy blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "pass",
+     "seen": "Grey shorts",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "pass",
+     "seen": "Small child with child proportions, roughly half the adults' height, with the top of his head near adult waist/hip level",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_5172ef03": {
+  "frame_asset_id": "ast_0ca9f95c8e",
+  "cast": [
+   "char_ran_mori",
+   "char_conan_edogawa"
+  ],
+  "references_sent": [
+   "char_ran_mori",
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Tall girl on the left in a pink hoodie holding a clear umbrella",
+     "character": "Ran Mori"
+    },
+    {
+     "description": "Small boy on the right in a blue blazer with a red bow tie holding a yellow umbrella",
+     "character": "Conan Edogawa"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "RAN_HAIR",
+     "status": "pass",
+     "seen": "Long straight dark-brown hair falling down her back to about waist/lower-back level",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_TUFT",
+     "status": "pass",
+     "seen": "A single pointed horn-like tuft rises from the top of her bangs",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_HOODIE",
+     "status": "pass",
+     "seen": "Pastel pink hoodie with hood, drawstrings and kangaroo pocket",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_EYES",
+     "status": "pass",
+     "seen": "Large eyes with bluish-purple irises",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "Large round glasses with black rims",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "fail",
+     "seen": "Left wrist holding the yellow umbrella shows a white shirt cuff and blue sleeve with no silver wristwatch",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "fail",
+     "seen": "Dark brown hair, not black, on the front and side/back of his head",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "Navy-blue blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "not_visible",
+     "seen": "Lower body is cropped below the blazer, so no shorts are shown",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "not_visible",
+     "seen": "Neither character's full body is shown; both are cropped and Conan stands on a raised step, so full standing height cannot be judged",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_cd9dcc00": {
+  "frame_asset_id": "ast_b466c2837d",
+  "cast": [
+   "char_daiki_kurosawa",
+   "char_kenji_yamada",
+   "char_yuka_kobayashi",
+   "char_kogoro_mori",
+   "char_ran_mori",
+   "char_conan_edogawa"
+  ],
+  "references_sent": [
+   "char_kenji_yamada",
+   "char_yuka_kobayashi",
+   "char_ran_mori"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Tall man in blue suit on the left",
+     "character": "Kogoro Mori"
+    },
+    {
+     "description": "Girl in pink hoodie",
+     "character": "Ran Mori"
+    },
+    {
+     "description": "Small boy in blue blazer with red bow tie",
+     "character": "Conan Edogawa"
+    },
+    {
+     "description": "Older grey-haired man bowing in brown cardigan on the right",
+     "character": "Daiki Kurosawa"
+    },
+    {
+     "description": "Grey-haired man in black vest and tie behind the bowing man",
+     "character": "Kenji Yamada"
+    },
+    {
+     "description": "Woman with brown bob in green cardigan on the right",
+     "character": "Yuka Kobayashi"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "Short, neatly combed grey hair parted on the side",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "Black vest over a white shirt with a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "Long narrow older face with thin eyebrows",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "pass",
+     "seen": "Tall slim standing figure, not short or heavy",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_HAIR",
+     "status": "pass",
+     "seen": "Chestnut-brown chin-length bob with straight bangs",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_CARDIGAN",
+     "status": "pass",
+     "seen": "Moss-green cardigan worn open over a beige knit dress",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_EYES",
+     "status": "pass",
+     "seen": "Large light-brown eyes",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_HEIGHT",
+     "status": "not_applicable",
+     "seen": "Ran and Yuka are at different depths, Yuka farther back by the fireplace and Ran in the foreground, so a same-depth height comparison cannot be made",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_HAIR",
+     "status": "pass",
+     "seen": "Long straight dark-brown hair reaching down her back",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_TUFT",
+     "status": "pass",
+     "seen": "One pointed horn-like tuft rising from her bangs",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_HOODIE",
+     "status": "pass",
+     "seen": "Pastel pink hoodie",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_EYES",
+     "status": "pass",
+     "seen": "Large bluish-purple eyes",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "Large round black-rimmed glasses",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "uncertain",
+     "seen": "Both wrists are visible but very small in this wide shot; no watch can be clearly distinguished on either wrist",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "pass",
+     "seen": "Black hair",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "Navy blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "pass",
+     "seen": "Grey shorts",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "pass",
+     "seen": "Small child, top of his head about at Ran's waist/hip level, far shorter than the adults",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_430f4be8": {
+  "frame_asset_id": "ast_41ba645630",
+  "cast": [
+   "char_kenji_yamada"
+  ],
+  "references_sent": [
+   "char_kenji_yamada"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "older man with grey hair in close-up, wearing a white shirt, black vest and black tie",
+     "character": "Kenji Yamada"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "short, neatly combed grey hair, parted on the side",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "white shirt with a black butler vest over it and a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "long narrow face of a man in his late fifties with thin eyebrows",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "not_visible",
+     "seen": "only the head and upper chest are shown; the full body is out of frame",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_0b30784b": {
+  "frame_asset_id": "ast_196bb16a7a",
+  "cast": [
+   "char_daiki_kurosawa",
+   "char_kenji_yamada"
+  ],
+  "references_sent": [
+   "char_kenji_yamada"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Older man on the left with glasses, white hair, wearing a brown cardigan over a white shirt and holding a book",
+     "character": "Daiki Kurosawa"
+    },
+    {
+     "description": "Man on the right with grey hair, wearing a black vest over a white shirt with a black tie and holding a tray with a cup",
+     "character": "Kenji Yamada"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "Short, neatly combed grey hair parted on the side",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "Black butler vest over a white shirt with a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "Long narrow face of a man in his late fifties, thin eyebrows",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "not_visible",
+     "seen": "Full body is not shown; Kenji is cropped below the thighs and his feet are out of frame, so tall, slim, slightly stooped build cannot be fully judged",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_d007b39a": {
+  "frame_asset_id": "ast_5dfbc80a44",
+  "cast": [
+   "char_conan_edogawa"
+  ],
+  "references_sent": [
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "A young boy with spiky hair and glasses, wearing a blue blazer and red bow tie, sitting on a sofa",
+     "character": "Conan Edogawa"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "Large black-rimmed glasses on his face",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "not_visible",
+     "seen": "Neither wrist is visible; arms are cut off by the frame and hidden by the sofa",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "fail",
+     "seen": "Dark brown hair on the front of his head, not black",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "Navy blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "not_visible",
+     "seen": "Lower body is out of frame and hidden by the sofa; no shorts or trousers are shown",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "not_visible",
+     "seen": "Only the upper body is shown; no full body and no adult beside him for scale comparison",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_d62ce866": {
+  "frame_asset_id": "ast_eb839bddb1",
+  "cast": [
+   "char_kenji_yamada",
+   "char_kogoro_mori",
+   "char_ran_mori",
+   "char_conan_edogawa"
+  ],
+  "references_sent": [
+   "char_kenji_yamada",
+   "char_ran_mori",
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "man seated on the left in a grey-blue suit with a moustache",
+     "character": "Kogoro Mori"
+    },
+    {
+     "description": "girl seated in the centre in a pink hoodie",
+     "character": "Ran Mori"
+    },
+    {
+     "description": "small boy seated centre-right in a blue blazer with glasses and a red bow tie",
+     "character": "Conan Edogawa"
+    },
+    {
+     "description": "older man standing on the right pouring tea, wearing a black vest",
+     "character": "Kenji Yamada"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "short, neatly combed grey hair, parted and swept to the side/back",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "black butler vest over a white shirt with a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "long narrow face of an older man with wrinkles and thin eyebrows, seen in profile",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "uncertain",
+     "seen": "tall slim standing figure with long legs, but his feet are cropped out of frame and his posture is upright, so full height and slight stoop cannot be fully confirmed",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_HAIR",
+     "status": "pass",
+     "seen": "long straight dark-brown hair falling past her shoulders and down her back",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_TUFT",
+     "status": "pass",
+     "seen": "one pointed horn-like tuft of hair rising from her bangs on top of her head",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_HOODIE",
+     "status": "pass",
+     "seen": "pastel pink hoodie with drawstrings",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_EYES",
+     "status": "pass",
+     "seen": "large eyes with bluish-purple irises",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "large round black-rimmed glasses on his face",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "fail",
+     "seen": "his left wrist is visible with a white shirt cuff and bare skin, with no silver watch on it",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "fail",
+     "seen": "hair is dark brown, not black, on the top and sides of his head",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "navy blue blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "pass",
+     "seen": "grey shorts",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "pass",
+     "seen": "small child with a large head and short legs dangling from the sofa, much smaller than the seated adults beside him",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_4331cb6a": {
+  "frame_asset_id": "ast_ff7e1a6aad",
+  "cast": [
+   "char_yuka_kobayashi"
+  ],
+  "references_sent": [
+   "char_yuka_kobayashi"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Young woman in left foreground in profile, with chin-length brown bob, green cardigan, holding a folder in a hallway",
+     "character": "Yuka Kobayashi"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "YUKA_HAIR",
+     "status": "pass",
+     "seen": "Chestnut-brown chin-length bob with straight bangs in profile; no long hair and no ponytail",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_CARDIGAN",
+     "status": "pass",
+     "seen": "Moss-green knit cardigan worn open over a beige knit dress/top",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_EYES",
+     "status": "pass",
+     "seen": "Large light-brown eyes in profile; not blue",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_HEIGHT",
+     "status": "not_applicable",
+     "seen": "Ran is not in frame; only Yuka is present and her body is cropped below the waist",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_3f4a6672": {
+  "frame_asset_id": "ast_4fc273cf39",
+  "cast": [
+   "char_conan_edogawa",
+   "char_kogoro_mori"
+  ],
+  "references_sent": [
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Young boy in the foreground running toward the camera, wearing glasses, a blue blazer, white shirt, red bow tie and grey shorts",
+     "character": "Conan Edogawa"
+    },
+    {
+     "description": "Adult man behind him running toward the camera, wearing a grey suit and tie, with a moustache",
+     "character": "Kogoro Mori"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "Large round glasses with black rims on his face",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "pass",
+     "seen": "Silver wristwatch on his left wrist, on the viewer's right side of his body; no watch on his right wrist",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "pass",
+     "seen": "Dark, near-black hair on the front of his head",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "Navy-blue blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "pass",
+     "seen": "Light grey shorts",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "uncertain",
+     "seen": "Small child proportions with a large head and short body, but he is much closer to the camera than the adult and his feet are cropped at the bottom edge, so a reliable head-to-adult-waist comparison cannot be made",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_b833fbea": {
+  "frame_asset_id": "ast_9f21c87099",
+  "cast": [
+   "char_kogoro_mori",
+   "char_yuka_kobayashi"
+  ],
+  "references_sent": [
+   "char_yuka_kobayashi"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "woman on the left with a short brown bob, green cardigan and worried expression, hands clasped",
+     "character": "Yuka Kobayashi"
+    },
+    {
+     "description": "man on the right seen from behind in a blue-grey suit, with black hair and a moustache in profile, hand on a door handle",
+     "character": "Kogoro Mori"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "YUKA_HAIR",
+     "status": "pass",
+     "seen": "chestnut-brown chin-length bob with straight bangs across the forehead; no ponytail or long hair",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_CARDIGAN",
+     "status": "pass",
+     "seen": "moss-green open knit cardigan worn over a beige knit top",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_EYES",
+     "status": "pass",
+     "seen": "large eyes with light grey-brown irises, not blue",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_HEIGHT",
+     "status": "not_applicable",
+     "seen": "Ran is absent from the frame and Yuka is shown only from the waist up, so no same-depth height comparison is possible",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_65e7d6da": {
+  "frame_asset_id": "ast_c25ac14ad6",
+  "cast": [
+   "char_kogoro_mori",
+   "char_conan_edogawa"
+  ],
+  "references_sent": [
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Tall adult man in a grey-blue suit on the left side of the hallway",
+     "character": "Kogoro Mori"
+    },
+    {
+     "description": "Small young boy in a blue blazer, red bow tie and glasses on the right side of the hallway",
+     "character": "Conan Edogawa"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "Large round black-rimmed glasses on his face",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "pass",
+     "seen": "Silver wristwatch on his left wrist, with no watch on his right wrist",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "pass",
+     "seen": "Dark black hair on the front and back of his head",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "Navy blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "pass",
+     "seen": "Grey shorts",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "pass",
+     "seen": "Small child about 4 heads tall, much shorter than the adult beside him, with the top of his head around the adult's waist level",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_e92a5d07": {
+  "frame_asset_id": "ast_0a8de1b302",
+  "cast": [
+   "char_conan_edogawa",
+   "char_daiki_kurosawa"
+  ],
+  "references_sent": [
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "young boy in a blue blazer, white shirt, red bow tie and glasses standing on the right and touching the old man's neck",
+     "character": "Conan Edogawa"
+    },
+    {
+     "description": "elderly man with grey hair and glasses slumped face-down over a wooden desk on the left",
+     "character": "Daiki Kurosawa"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "large round black-rimmed glasses on his face",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "pass",
+     "seen": "silver wristwatch on the wrist of his hanging arm on the right side of his body, his left wrist; no watch on the reaching right wrist",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "fail",
+     "seen": "dark brown hair on the front bangs and the spiky back, not black",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "navy blue blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "pass",
+     "seen": "light grey shorts",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "uncertain",
+     "seen": "child-sized proportions with a large head, but his feet are cropped at the bottom edge and the adult is bent over the desk, so a standing waist-height comparison cannot be measured",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_5d7eb63a": {
+  "frame_asset_id": "ast_73325d96ff",
+  "cast": [
+   "char_ran_mori"
+  ],
+  "references_sent": [
+   "char_ran_mori"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Young woman with long dark-brown hair and a pointed tuft, wearing a pink hoodie, holding a phone to her ear in a library",
+     "character": "Ran Mori"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "RAN_HAIR",
+     "status": "pass",
+     "seen": "Long straight dark-brown hair, visible in front as bangs and behind the shoulder extending well down the back",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_TUFT",
+     "status": "pass",
+     "seen": "One pointed horn-like tuft of hair rising from the top of her bangs",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_HOODIE",
+     "status": "pass",
+     "seen": "Pastel pink hoodie with drawstrings and a hood",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_EYES",
+     "status": "pass",
+     "seen": "Large bluish-purple eyes",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_fa432553": {
+  "frame_asset_id": "ast_fc51a2e9b0",
+  "cast": [
+   "char_kogoro_mori",
+   "char_yuka_kobayashi"
+  ],
+  "references_sent": [
+   "char_yuka_kobayashi"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Man on the left in a blue suit with a moustache, pointing at the girl",
+     "character": "Kogoro Mori"
+    },
+    {
+     "description": "Girl on the right with a chin-length brown bob, wearing a green cardigan over a beige dress, hands clasped nervously",
+     "character": "Yuka Kobayashi"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "YUKA_HAIR",
+     "status": "pass",
+     "seen": "Chestnut-brown chin-length bob with straight bangs seen from the front; no long hair or ponytail",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_CARDIGAN",
+     "status": "pass",
+     "seen": "Moss-green knit cardigan worn open over a beige dress/top",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_EYES",
+     "status": "fail",
+     "seen": "Large wide eyes with pale blue-grey irises, not light-brown eyes",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_HEIGHT",
+     "status": "not_applicable",
+     "seen": "Ran is not in frame, so no same-depth height comparison with Ran is possible",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_76f1b1ad": {
+  "frame_asset_id": "ast_5010eeca9e",
+  "cast": [
+   "char_ran_mori",
+   "char_yuka_kobayashi"
+  ],
+  "references_sent": [
+   "char_ran_mori",
+   "char_yuka_kobayashi"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "person on the left wearing a pink hoodie and blue jeans, walking",
+     "character": "Ran Mori"
+    },
+    {
+     "description": "person on the right wearing a green cardigan over a beige dress, standing by the fireplace",
+     "character": "Yuka Kobayashi"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "RAN_HAIR",
+     "status": "pass",
+     "seen": "long straight dark-brown hair falling down her back past her shoulders",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_TUFT",
+     "status": "pass",
+     "seen": "single pointed horn-like tuft rising from her bangs at the top of her head",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_HOODIE",
+     "status": "pass",
+     "seen": "pastel pink hoodie with drawstrings and a front pocket",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_EYES",
+     "status": "pass",
+     "seen": "large bluish-purple eyes",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_HAIR",
+     "status": "pass",
+     "seen": "chestnut-brown chin-length bob with straight bangs",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_CARDIGAN",
+     "status": "pass",
+     "seen": "moss-green knit cardigan worn open over a beige dress",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_EYES",
+     "status": "pass",
+     "seen": "large light-brown eyes",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_HEIGHT",
+     "status": "not_applicable",
+     "seen": "Ran is in the foreground on the left and Yuka is further back on the right by the fireplace, so they are not at the same depth for a direct height comparison",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_e0ee4eef": {
+  "frame_asset_id": "ast_f3f4fa9d76",
+  "cast": [
+   "char_yuka_kobayashi"
+  ],
+  "references_sent": [
+   "char_yuka_kobayashi"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "A girl with a chestnut-brown chin-length bob and straight bangs, crying, wearing a moss-green cardigan over a beige knit top and holding a folder in a library at night",
+     "character": "Yuka Kobayashi"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "YUKA_HAIR",
+     "status": "pass",
+     "seen": "Chestnut-brown chin-length bob with straight bangs, seen from the front",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_CARDIGAN",
+     "status": "pass",
+     "seen": "Moss-green knit cardigan worn open over a beige knit top",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_EYES",
+     "status": "pass",
+     "seen": "Large eyes with brown irises, not blue",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_HEIGHT",
+     "status": "not_applicable",
+     "seen": "Ran is not in frame, and only Yuka's upper body is shown, so no height comparison at the same depth can be made",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_37c4ae05": {
+  "frame_asset_id": "ast_6fd0821e57",
+  "cast": [
+   "char_conan_edogawa"
+  ],
+  "references_sent": [
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "A young boy crouching on the right side of the frame in profile facing left, wearing glasses, a blue blazer, red bow tie and red shoes",
+     "character": "Conan Edogawa"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "Large round black-rimmed glasses on his face in profile",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "pass",
+     "seen": "Silver wristwatch on the wrist of the arm resting on his knee, on the side facing the camera, his left side",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "fail",
+     "seen": "Dark brown hair, not pure black",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "Navy blue blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "pass",
+     "seen": "Light grey shorts",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "pass",
+     "seen": "Small child with a large head relative to his body and short limbs, crouching, with childlike proportions and no adult proportions",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_1d1fc3f5": {
+  "frame_asset_id": "ast_9dccfc0a17",
+  "cast": [
+   "char_kenji_yamada"
+  ],
+  "references_sent": [
+   "char_kenji_yamada"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Older grey-haired man in a butler vest standing in the doorway on the right side of the frame, seen in profile looking into the room",
+     "character": "Kenji Yamada"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "short, neatly combed grey hair parted on the side, visible in profile",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "white shirt with a black vest over it and a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "long narrow face of an older man in his late fifties with thin eyebrows, seen in profile",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "not_visible",
+     "seen": "only the upper torso is visible in the doorway; the legs and full body are not shown, so height, slimness and stoop cannot be judged",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_d347b413": {
+  "frame_asset_id": "ast_139d38bd7d",
+  "cast": [
+   "char_kenji_yamada"
+  ],
+  "references_sent": [
+   "char_kenji_yamada"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Older man seated in the background on the left behind a desk",
+     "character": "Kenji Yamada"
+    },
+    {
+     "description": "Person in the foreground on the right, only a raised hand and part of the shoulder and torso visible",
+     "character": "unknown"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "Short, neatly combed grey hair, parted on the side",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "White shirt with a black vest and a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "Long narrow face of an older man in his late fifties, with thin eyebrows and wrinkles",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "not_visible",
+     "seen": "Only the upper body is visible while seated behind a desk; full body, height and posture are not shown",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_c3937327": {
+  "frame_asset_id": "ast_00269eca99",
+  "cast": [
+   "char_conan_edogawa"
+  ],
+  "references_sent": [
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "A young boy in close-up facing the camera, wearing round glasses, a blue blazer, white shirt and red bow tie",
+     "character": "Conan Edogawa"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "Large round glasses with black rims on his face",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "fail",
+     "seen": "A silver wristwatch is visible on the wrist at the bottom left of the frame, which is the character's right wrist; his left wrist is not visible",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "fail",
+     "seen": "Hair on the front and top of the head is brown, not black",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "Navy blue blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "not_visible",
+     "seen": "Lower body is cropped out of frame; no shorts or trousers are shown",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "not_visible",
+     "seen": "Only head and upper torso are shown in close-up; full body and any adult for scale are not shown",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_ca5db93a": {
+  "frame_asset_id": "ast_0b23ed46f4",
+  "cast": [
+   "char_conan_edogawa"
+  ],
+  "references_sent": [
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "boy in profile on a black background, wearing glasses and a blue blazer, raising one arm to show a wristwatch",
+     "character": "Conan Edogawa"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "large round black-rimmed glasses on his face",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "pass",
+     "seen": "silver wristwatch on the raised wrist, the character's left wrist; the right wrist is not shown",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "fail",
+     "seen": "dark brown hair on the front bangs and on the back/top of the head, not black hair",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "navy blue blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "not_visible",
+     "seen": "lower body is cropped out below the waist, no shorts or trousers visible",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "not_visible",
+     "seen": "only the upper body is shown, full body and height proportions cannot be judged",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_0ec485e6": {
+  "frame_asset_id": "ast_59a50ebd39",
+  "cast": [
+   "char_conan_edogawa",
+   "char_kogoro_mori"
+  ],
+  "references_sent": [
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "adult man in a grey suit sitting asleep in a brown leather armchair on the left",
+     "character": "Kogoro Mori"
+    },
+    {
+     "description": "small boy crouching beside the armchair on the right holding a pocket watch",
+     "character": "Conan Edogawa"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "large round black-rimmed glasses on his face",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "pass",
+     "seen": "silver wristwatch band on the wrist of the hand holding the pocket watch, on the viewer's right side which is the character's left wrist",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "fail",
+     "seen": "dark brown hair on the front and top with medium-brown side spikes, not black hair",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "navy blue blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "pass",
+     "seen": "light grey shorts below the blazer",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "pass",
+     "seen": "small child with a large head relative to his body, crouched beside the seated adult with the top of his head at about the adult's waist/elbow level, much shorter than the adult",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_1c5de4ff": {
+  "frame_asset_id": "ast_dc580764f6",
+  "cast": [
+   "char_kogoro_mori",
+   "char_ran_mori",
+   "char_yuka_kobayashi",
+   "char_kenji_yamada"
+  ],
+  "references_sent": [
+   "char_ran_mori",
+   "char_yuka_kobayashi",
+   "char_kenji_yamada"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Seated man on the left in a grey suit, eyes closed, in a green armchair",
+     "character": "Kogoro Mori"
+    },
+    {
+     "description": "Girl in the centre-right in a pink hoodie and blue jeans, with long dark hair and a pointed tuft",
+     "character": "Ran Mori"
+    },
+    {
+     "description": "Girl in the centre-right in a green cardigan over a beige dress, with a short brown bob",
+     "character": "Yuka Kobayashi"
+    },
+    {
+     "description": "Older man on the far right in a black vest over a white shirt with a black tie, with grey hair",
+     "character": "Kenji Yamada"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "RAN_HAIR",
+     "status": "pass",
+     "seen": "Long straight dark-brown hair falling down her back past her shoulders",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_TUFT",
+     "status": "pass",
+     "seen": "Single pointed horn-like tuft rising from her bangs on top of her head",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_HOODIE",
+     "status": "pass",
+     "seen": "Pastel pink hoodie with hood and drawstrings",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_EYES",
+     "status": "uncertain",
+     "seen": "Side profile with small, distant eyes; bluish-purple colour is not clearly discernible",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_HAIR",
+     "status": "pass",
+     "seen": "Chin-length chestnut-brown bob with straight bangs",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_CARDIGAN",
+     "status": "pass",
+     "seen": "Moss-green knit cardigan worn open over a beige knit dress",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_EYES",
+     "status": "uncertain",
+     "seen": "Side profile with large eyes visible, but light-brown colour is not clearly discernible at this distance",
+     "answered": true
+    },
+    {
+     "rule_id": "YUKA_HEIGHT",
+     "status": "pass",
+     "seen": "Standing at the same depth as Ran and clearly shorter, with the top of her head around Ran's eye to forehead level",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "Short, neatly combed grey hair parted on the side",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "Black butler vest over a white shirt with a black tie, no suit jacket",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "Long narrow older face in side profile with thin eyebrows",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "pass",
+     "seen": "Tall and slim, standing slightly stooped beside the girls",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_506aacc1": {
+  "frame_asset_id": "ast_6edd9c702b",
+  "cast": [
+   "char_kogoro_mori",
+   "char_kenji_yamada"
+  ],
+  "references_sent": [
+   "char_kenji_yamada"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Seated man in a grey suit with eyes closed in a brown armchair on the left",
+     "character": "Kogoro Mori"
+    },
+    {
+     "description": "Standing older man in a black vest over a white shirt with a black tie near the fireplace on the right",
+     "character": "Kenji Yamada"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "Short, neatly combed grey hair, parted on the side, seen in profile",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "Black butler vest over a white shirt with a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "Long narrow face of an older man in his late fifties with thin eyebrows",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "pass",
+     "seen": "Tall and slim standing figure with a slightly stooped, forward-leaning posture and hands behind his back",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_9fd128c3": {
+  "frame_asset_id": "ast_406f1a8759",
+  "cast": [
+   "char_kenji_yamada"
+  ],
+  "references_sent": [
+   "char_kenji_yamada"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Older man in the foreground with short grey hair, surprised expression, wearing a black vest over a white shirt with a black tie",
+     "character": "Kenji Yamada"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "Short, neatly combed grey hair parted on the side, visible from the front",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "Black butler vest over a white shirt with a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "Long narrow face of a man in his late fifties with thin eyebrows",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "not_visible",
+     "seen": "Only the head and upper torso are shown in a close-up; the full body is out of frame",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_49a6b78d": {
+  "frame_asset_id": "ast_8606e8c001",
+  "cast": [
+   "char_kenji_yamada"
+  ],
+  "references_sent": [
+   "char_kenji_yamada"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Older man with short grey hair, sweating and worried, wearing a black vest over a white shirt with a black tie, with a clenched fist raised",
+     "character": "Kenji Yamada"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "Short, neatly combed grey hair parted on the side",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "Black butler vest over a white shirt with a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "Long narrow face of a man in his late fifties, with thin eyebrows",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "not_visible",
+     "seen": "Only the upper body and raised fist are shown; the full body is out of frame, so height, slimness and posture cannot be judged",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_7bca97a8": {
+  "frame_asset_id": "ast_e4b8a8fd3f",
+  "cast": [
+   "char_kenji_yamada"
+  ],
+  "references_sent": [
+   "char_kenji_yamada"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Older man with short grey hair standing on the right side of the library holding a spool of thread",
+     "character": "Kenji Yamada"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "Short, neatly combed grey hair parted on the side, with a small tuft on top",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "White long-sleeved shirt with a black vest over it and a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "Long narrow face of an older man in his late fifties to sixties, with thin eyebrows, seen in three-quarter profile",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "not_visible",
+     "seen": "Visible torso and upper legs appear slim and he leans slightly forward, but his feet and lower legs are cropped out of frame so his full body height and build cannot be seen",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_d272b780": {
+  "frame_asset_id": "ast_03be10307c",
+  "cast": [
+   "char_kenji_yamada"
+  ],
+  "references_sent": [
+   "char_kenji_yamada"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Older man in profile on the right side of the frame, wearing a white shirt, black vest and black tie",
+     "character": "Kenji Yamada"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "KENJI_HAIR",
+     "status": "pass",
+     "seen": "Short, neatly combed grey hair, parted on the side",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_OUTFIT",
+     "status": "pass",
+     "seen": "Black butler vest over a white shirt with a black tie",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_FACE",
+     "status": "pass",
+     "seen": "Long narrow face of an older man in his late fifties, with thin eyebrows and wrinkles",
+     "answered": true
+    },
+    {
+     "rule_id": "KENJI_BUILD",
+     "status": "not_visible",
+     "seen": "Only the upper body and part of a bent knee are visible, seated/crouched; full body height and build are not shown",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_a0c1d878": {
+  "frame_asset_id": "ast_eb362fdd70",
+  "cast": [
+   "char_kogoro_mori",
+   "char_ran_mori"
+  ],
+  "references_sent": [
+   "char_ran_mori"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Adult man on the left in a grey suit, laughing with hands on hips",
+     "character": "Kogoro Mori"
+    },
+    {
+     "description": "Young woman on the right in a pink hoodie with long dark hair",
+     "character": "Ran Mori"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "RAN_HAIR",
+     "status": "uncertain",
+     "seen": "Long straight dark-brown hair falling past her shoulders, but its length to the lower back is not shown in this cropped front-facing shot",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_TUFT",
+     "status": "pass",
+     "seen": "One pointed horn-like tuft of hair rising from her bangs at the top of her head",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_HOODIE",
+     "status": "pass",
+     "seen": "Pastel pink hoodie with drawstrings and a kangaroo pocket",
+     "answered": true
+    },
+    {
+     "rule_id": "RAN_EYES",
+     "status": "pass",
+     "seen": "Large bluish-purple eyes",
+     "answered": true
+    }
+   ]
+  }
+ },
+ "sht_58cad7c1": {
+  "frame_asset_id": "ast_fca9e72eb4",
+  "cast": [
+   "char_conan_edogawa"
+  ],
+  "references_sent": [
+   "char_conan_edogawa"
+  ],
+  "result": {
+   "people_seen": [
+    {
+     "description": "Boy on the right side of the frame in profile, wearing glasses, a blue blazer and a red bow tie",
+     "character": "Conan Edogawa"
+    }
+   ],
+   "rules": [
+    {
+     "rule_id": "CONAN_GLASSES",
+     "status": "pass",
+     "seen": "Large round black-rimmed glasses on his face in side profile",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_WATCH_LEFT",
+     "status": "pass",
+     "seen": "Silver wristwatch on the wrist facing the camera, his left wrist; no watch on the other wrist",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_HAIR_COLOR",
+     "status": "fail",
+     "seen": "Hair is dark brown, not black, on the front bangs and the back of the head",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_OUTFIT_TOP",
+     "status": "pass",
+     "seen": "Navy blue blazer over a white shirt with a red bow tie",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_SHORTS",
+     "status": "pass",
+     "seen": "Grey shorts below the blazer",
+     "answered": true
+    },
+    {
+     "rule_id": "CONAN_CHILD_SCALE",
+     "status": "not_visible",
+     "seen": "Body is cropped at the lower legs with no feet visible and no adult beside him for scale comparison",
+     "answered": true
+    }
+   ]
+  }
+ }
+}

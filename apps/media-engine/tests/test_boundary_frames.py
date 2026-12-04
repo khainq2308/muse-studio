@@ -77,3 +77,45 @@ def test_extract_boundary_frames_uses_last_decoded_index_and_hashes(
     assert Path(result.first_frame_path).read_bytes() == PNG_BYTES
     assert result.first_frame_sha256 == result.last_frame_sha256
     assert result.source_frame_count == 72
+
+
+def test_extract_frames_at_maps_times_to_decoded_indices(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from muse_media.boundary_frames import extract_frames_at
+
+    source = tmp_path / "input.mp4"
+    source.write_bytes(b"placeholder")
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        if command[0] == "ffprobe":
+            return subprocess.CompletedProcess(command, 0, json.dumps(FFPROBE_RESPONSE), "")
+        Path(command[-1]).write_bytes(PNG_BYTES)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    frames = extract_frames_at(source, tmp_path / "samples", [0.0, 1.5, 3.0, 9.0])
+    # 72 frames over 3 s: 24 per second; a time past the end takes the last decoded frame.
+    assert [f.frame_index for f in frames] == [0, 36, 71, 71]
+    assert "select=eq(n\\,36)" in calls[2]
+    assert all(Path(f.path).read_bytes() == PNG_BYTES for f in frames)
+
+
+def test_extract_frames_at_removes_what_it_wrote_when_a_frame_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from muse_media.boundary_frames import extract_frames_at
+
+    source = tmp_path / "input.mp4"
+    source.write_bytes(b"placeholder")
+
+    def fake_run(command, **kwargs):
+        if command[0] == "ffprobe":
+            return subprocess.CompletedProcess(command, 0, json.dumps(FFPROBE_RESPONSE), "")
+        if "select=eq(n\\,36)" in command:
+            return subprocess.CompletedProcess(command, 1, "", "boom")
+        Path(command[-1]).write_bytes(PNG_BYTES)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    with pytest.raises(MediaProcessingError):
+        extract_frames_at(source, tmp_path / "samples", [0.0, 1.5])
+    assert list((tmp_path / "samples").iterdir()) == []
