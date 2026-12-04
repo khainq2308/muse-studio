@@ -6,7 +6,8 @@ import logging
 
 from muse_orchestrator.application.services import ApplicationError
 from muse_orchestrator.infrastructure.repositories import StudioRepository
-from muse_orchestrator.models.domain import GenerationTaskRecord, ShotRecord
+from muse_orchestrator.core.config import settings
+from muse_orchestrator.models.domain import GenerationTaskRecord, ShotRecord, ShotTakeRecord
 from muse_orchestrator.providers.base import ErrorCategory, ProviderFailure
 from muse_orchestrator.services.generation_queue import (
     GenerationQueueService,
@@ -14,7 +15,9 @@ from muse_orchestrator.services.generation_queue import (
     TaskNotAwaitingInputError,
     TaskNotFoundError,
     TaskStateConflictError,
+    conditioning_first_frame_of,
 )
+from muse_orchestrator.services.seam_check import measure_seam, stored_path
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +107,36 @@ class QueueTaskService:
         except LookupError as exc:
             raise ApplicationError(404, "Take không thuộc về Shot này.") from exc
         return shot, unlocked
+
+    async def check_take_seam(self, shot_id: str, take_id: str) -> ShotTakeRecord:
+        """Measure (again) how closely a take's frame 0 matches the still it was conditioned on.
+
+        Local FFmpeg work, no provider call. 404 when the take is not a take of this shot; 409 when
+        it was rendered without a first frame or has no extracted frame 0. A seam that cannot be
+        measured is stored as NULL, like at take creation.
+        """
+        take = await self.repository.get_shot_take(take_id)
+        if take is None or take.shot_id != shot_id:
+            raise ApplicationError(404, "Take không thuộc về Shot này.")
+        task = await self.repository.get_generation_task(take.task_id)
+        still_id = conditioning_first_frame_of(task) if task is not None else None
+        if not still_id or not take.first_frame_asset_id:
+            raise ApplicationError(409, "Take này không được sinh từ khung đầu, nên không có mối nối để kiểm tra.")
+        still = await self.repository.get_asset(still_id)
+        opening = await self.repository.get_asset(take.first_frame_asset_id)
+        score = None
+        if (
+            still is not None and opening is not None
+            and still.project_id == take.project_id and opening.project_id == take.project_id
+        ):
+            score = await measure_seam(
+                stored_path(settings.media_root, still.storage_rel_path),
+                stored_path(settings.media_root, opening.storage_rel_path),
+            )
+        take.seam_reference_asset_id = still_id
+        take.seam_similarity = score
+        await self.repository.commit_pipeline_changes()
+        return take
 
     async def pause_task(self, task_id: str) -> GenerationTaskRecord:
         try:

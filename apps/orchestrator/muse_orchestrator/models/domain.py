@@ -543,6 +543,10 @@ class ShotTakeRecord(Base):
     continuity_flagged: Mapped[bool] = mapped_column(Boolean, default=False)
     director_notes: Mapped[str] = mapped_column(Text, default="")
     is_selected: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Seam check (services/seam_check.py): how closely the take's frame 0 matches the still it was
+    # conditioned on (0..1), and that still. NULL when there was none, or it could not be measured.
+    seam_similarity: Mapped[float | None] = mapped_column(Float, nullable=True)
+    seam_reference_asset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 

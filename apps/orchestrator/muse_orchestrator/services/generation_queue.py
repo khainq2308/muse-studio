@@ -36,6 +36,7 @@ from muse_orchestrator.providers.base import (
     ProviderFailure, ErrorCategory, StoredMedia, ProviderTaskStatus, InteractiveProvider,
     CancellableProvider, CancelOutcome,
 )
+from muse_orchestrator.services.seam_check import measure_seam, seam_verdict, stored_path
 from muse_orchestrator.services.arq_dispatch import generation_step_token
 from muse_orchestrator.services.prompt_compiler import MOTION_PROMPT_VERSION
 from muse_orchestrator.services.continuity_state import scene_carried
@@ -2472,6 +2473,7 @@ class GenerationQueueService:
                     db, task, shot, conn, exc, raw_secret, "boundary-frame extraction", lease_token
                 )
         all_paths = [stored.local_path, *(frame.path for frame in boundary_artifacts)]
+        seam = await GenerationQueueService._measure_take_seam(db, task, conn, boundary_artifacts)
 
         # Extraction runs outside the event loop; re-check cancellation before persisting artifacts.
         await db.refresh(task)
@@ -2500,8 +2502,32 @@ class GenerationQueueService:
 
         return await GenerationQueueService._persist_take(
             db, task, shot, conn, stored, boundary_artifacts, rel_path, frame_rel_paths, raw_secret,
-            lease_token,
+            lease_token, seam=seam,
         )
+
+    @staticmethod
+    async def _measure_take_seam(
+        db: AsyncSession,
+        task: GenerationTaskRecord,
+        conn: ProviderConnection,
+        boundary_artifacts: list[_BoundaryFrameArtifact],
+    ) -> tuple[str, float | None] | None:
+        """``(conditioning still, score)`` of a video take rendered on a first frame, else None.
+
+        Mock takes carry demo frames that cannot match anything, so they are not measured. The score
+        is None when the seam could not be measured; that never fails the take.
+        """
+        if task.task_type != "video" or conn.provider_type == "mock":
+            return None
+        still_id = conditioning_first_frame_of(task)
+        opening = next((frame for frame in boundary_artifacts if frame.position == "first"), None)
+        if not still_id or opening is None:
+            return None
+        still = await db.get(Asset, still_id)
+        if still is None or still.project_id != task.project_id:
+            return (still_id, None)
+        score = await measure_seam(stored_path(settings.media_root, still.storage_rel_path), opening.path)
+        return (still_id, score)
 
     @staticmethod
     async def _persist_take(
@@ -2515,6 +2541,8 @@ class GenerationQueueService:
         frame_rel_paths: dict[str, str],
         raw_secret: str,
         lease_token: str,
+        *,
+        seam: tuple[str, float | None] | None = None,
     ) -> GenerationTaskRecord:
         """Allocate the take number, persist assets/take and complete the task."""
         # Serialize take-number selection per shot on databases that support row locks.
@@ -2605,6 +2633,8 @@ class GenerationQueueService:
             prompt_hash=task.prompt_hash,
             account_used=task.account_used,
             is_selected=is_first_take and stale_conditioning is None,
+            seam_reference_asset_id=seam[0] if seam else None,
+            seam_similarity=seam[1] if seam else None,
         )
         if not await _insert_take_with_number_retry(db, take):
             _unlink_quietly(stored.local_path, *(frame.path for frame in boundary_artifacts))
@@ -2631,6 +2661,11 @@ class GenerationQueueService:
         task.history_log = list(task.history_log or []) + [
             f"Completed! Saved asset={asset_id}, take={take_id}, last_frame={last_frame_aid}."
         ]
+        if seam is not None:
+            task.history_log = list(task.history_log) + [
+                f"Seam check: frame 0 against {seam[0]} scored {seam[1]} ({seam_verdict(seam[1])})."
+                if seam[1] is not None else f"Seam check: frame 0 against {seam[0]} could not be measured."
+            ]
         if stale_conditioning is None:
             shot.generation_state = ShotGenerationState.SUCCEEDED
         else:

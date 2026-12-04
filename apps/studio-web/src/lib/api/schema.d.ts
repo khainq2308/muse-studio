@@ -1553,6 +1553,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/queue/shots/{shot_id}/takes/{take_id}/seam-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Shot Take Seam
+         * @description Measure (again) whether a take starts from the still it was conditioned on.
+         *
+         *     Local FFmpeg comparison, no provider call or quota. 404 when the take is not a take of this
+         *     shot; 409 when the take was rendered without a first frame.
+         */
+        post: operations["check_shot_take_seam_api_v1_queue_shots__shot_id__takes__take_id__seam_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/queue/shots/{shot_id}/takes/{take_id}/select": {
         parameters: {
             query?: never;
@@ -4769,6 +4792,21 @@ export interface components {
             model_id: string;
             /** Prompt Hash */
             prompt_hash: string;
+            /**
+             * Seam Reference Asset Id
+             * @description The conditioning still the seam was measured against.
+             */
+            seam_reference_asset_id: string | null;
+            /**
+             * Seam Similarity
+             * @description How closely frame 0 matches the still the video was conditioned on (0..1); null when the take had no first frame, is a mock take, or was not measured.
+             */
+            seam_similarity: number | null;
+            /**
+             * Seam Verdict
+             * @description match: the take starts from its first frame; drift: it most likely does not; review: in between. Null when not measured.
+             */
+            seam_verdict: ("match" | "review" | "drift") | null;
             /** Shot Id */
             shot_id: string;
             /** Take Number */
@@ -17365,6 +17403,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShotTakeOut"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    check_shot_take_seam_api_v1_queue_shots__shot_id__takes__take_id__seam_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                shot_id: string;
+                take_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotTakeOut"];
                 };
             };
             /** @description Invalid request */

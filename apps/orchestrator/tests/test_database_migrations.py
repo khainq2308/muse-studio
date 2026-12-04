@@ -10,7 +10,7 @@ from muse_orchestrator.core.database import _run_alembic_upgrade
 from muse_orchestrator.models.domain import Base as CurrentBase
 from sqlalchemy import Column, String, Table, create_engine, inspect, text
 
-HEAD_REVISION = "0019_reference_image_job_sheet"
+HEAD_REVISION = "0020_shot_take_seam_check"
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
 
@@ -49,7 +49,7 @@ def test_revision_history_is_linear_and_ends_at_expected_head() -> None:
     script = ScriptDirectory.from_config(Config(str(ALEMBIC_INI)))
     assert script.get_heads() == [HEAD_REVISION]
     history = [revision.revision for revision in script.walk_revisions(base="base", head="heads")]
-    assert list(reversed(history)) == ["0001_bootstrap", "0002_uniqueness", "0003_awaiting_input", "0004_lease_owner_token", "0005_workflow_run_history", "0006_shot_script_v2_fields", "0007_script_normalization_jobs", "0008_reference_image_jobs", "0009_reference_image_job_batch", "0010_reference_image_job_question", "0011_shot_motion_prompt", "0012_shot_emotion_lighting", "0013_shot_continuity_state", "0014_shot_first_frame_qc", "0015_shot_screen_direction", "0016_shot_scene_master", "0017_shot_state_entry_state", "0018_reference_image_job_selection", HEAD_REVISION]
+    assert list(reversed(history)) == ["0001_bootstrap", "0002_uniqueness", "0003_awaiting_input", "0004_lease_owner_token", "0005_workflow_run_history", "0006_shot_script_v2_fields", "0007_script_normalization_jobs", "0008_reference_image_jobs", "0009_reference_image_job_batch", "0010_reference_image_job_question", "0011_shot_motion_prompt", "0012_shot_emotion_lighting", "0013_shot_continuity_state", "0014_shot_first_frame_qc", "0015_shot_screen_direction", "0016_shot_scene_master", "0017_shot_state_entry_state", "0018_reference_image_job_selection", "0019_reference_image_job_sheet", HEAD_REVISION]
 
 
 def test_migrated_schema_matches_orm_metadata_without_drift(tmp_path: Path, monkeypatch) -> None:

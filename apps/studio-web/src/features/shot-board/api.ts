@@ -158,6 +158,32 @@ export interface SelectTakeVariables {
  * last frame follows the selected take and frame-chained downstream shots may be re-pointed,
  * so the whole project shot list and every take view are invalidated.
  */
+/**
+ * Measure again whether a take starts from the still it was conditioned on: local FFmpeg work on
+ * the server, no provider call or quota. 409 when the take was rendered without a first frame.
+ */
+export function useCheckTakeSeam(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationKey: queryKeys.shotTakeActions(sessionVersion, projectId),
+    mutationFn: ({ shotId, takeId }: SelectTakeVariables & MutationScope) =>
+      apiPost("/api/v1/queue/shots/{shot_id}/takes/{take_id}/seam-check", undefined, {
+        pathParams: { shot_id: shotId, take_id: takeId },
+      }),
+    onSettled: (_data, _error, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.shotTakesPrefix(variables.sessionVersion, variables.projectId),
+      }),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (variables: SelectTakeVariables) => rawMutate({ ...variables, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
+}
+
 export function useSelectTake(projectId: string) {
   const sessionVersion = useSessionStore((state) => state.sessionVersion);
   const queryClient = useQueryClient();

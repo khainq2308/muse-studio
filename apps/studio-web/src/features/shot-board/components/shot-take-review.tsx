@@ -17,6 +17,7 @@ import {
   useCompareTakes,
   useFlagTakeContinuity,
   useSelectTake,
+  useCheckTakeSeam,
   useShotTakes,
 } from "@/features/shot-board/api";
 import { ContinuityFlagForm } from "@/features/shot-board/components/continuity-flag-form";
@@ -38,7 +39,7 @@ import {
   type ShotTake,
   type ShotTakeSelection,
 } from "@/features/shot-board/takes";
-import { authErrorMessage, isAuthError } from "@/lib/api/errors";
+import { actionErrorMessage, authErrorMessage, isAuthError } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 import { aspectRatioValue, useMediaAspect } from "@/lib/media/aspect";
 import { useSessionStore } from "@/lib/stores/session-store";
@@ -88,6 +89,7 @@ export function ShotTakeReview({
   const sessionVersion = useSessionStore((state) => state.sessionVersion);
   const takesQuery = useShotTakes(projectId, shot.id);
   const selectMutation = useSelectTake(projectId);
+  const seamMutation = useCheckTakeSeam(projectId);
   const flagMutation = useFlagTakeContinuity(projectId);
 
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -418,6 +420,13 @@ export function ShotTakeReview({
           onClearFlag={() => clearFlag(focusedTake)}
           durationSeconds={shot.duration_seconds}
           fps={fps}
+          onCheckSeam={() => seamMutation.mutate({ shotId: shot.id, takeId: focusedTake.id })}
+          seamChecking={seamMutation.isPending}
+          seamError={
+            seamMutation.error && seamMutation.variables?.takeId === focusedTake.id
+              ? actionErrorMessage(seamMutation.error, activeAdminToken, t("takes.seam.action"))
+              : null
+          }
         >
           {flagTakeId === focusedTake.id && (
             <div className="glass mx-auto max-w-2xl rounded-2xl p-4">
