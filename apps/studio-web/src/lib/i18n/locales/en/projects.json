@@ -69,9 +69,19 @@
       "loading": "Loading project revisions...",
       "emptyTitle": "No revisions committed yet",
       "emptyDescription": "Project revisions are recorded when a project is created or duplicated.",
-      "itemsCount_one": "{{count}} item",
-      "itemsCount_other": "{{count}} items",
-      "objectLabel": "object"
+      "initialTitle": "Project created",
+      "duplicatedTitle": "Duplicated from “{{name}}”",
+      "copySettings": "Settings only.",
+      "copyBible": "Settings and the Story Bible.",
+      "copyAll": "Settings and all content: Story Bible, script, scenes and shots.",
+      "fields": {
+        "name": "Name",
+        "aspect_ratio": "Aspect ratio",
+        "fps": "Frame rate",
+        "style_preset": "Style",
+        "language": "Language",
+        "output_profile": "Output quality"
+      }
     },
     "newEpisode": {
       "open": "New episode",

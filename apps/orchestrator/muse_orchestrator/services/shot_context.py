@@ -14,7 +14,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from muse_orchestrator.services.character_dna import CharacterDnaV2, PropAt, approved_values, is_v2, readiness
+from muse_orchestrator.services.character_dna import (
+    RULE_CATEGORY_WORDS,
+    CharacterDnaV2,
+    PropAt,
+    approved_values,
+    is_v2,
+    readiness,
+)
 from muse_orchestrator.services.character_prompt import (
     PromptBudget,
     first_frame_block,
@@ -352,11 +359,11 @@ def rule_issues(context: ShotContext, entries: Mapping[str, Any], profiles: Mapp
     for code in context.effective.characters:
         profile = _profile(entries[code]) if code in entries else None
         if profile is not None and code not in profiles and readiness(profile):
-            waiting.append(f"{names.get(code, code)} ({len(readiness(profile))})")
+            waiting.append(f"{names.get(code, code)} (còn thiếu {len(readiness(profile))} mục)")
     if waiting:
         issues.append(StateIssue(
             "CHARACTER_NOT_READY", "warning",
-            "Nhân vật DNA v2 chưa đủ điều kiện (readiness), prompt vẫn dùng dữ liệu v1: " + ", ".join(waiting) + ".",
+            "DNA mới (v2) của các nhân vật này chưa sẵn sàng nên prompt vẫn dùng mô tả cũ: " + ", ".join(waiting) + ".",
             "subject_codes",
         ))
     contradicted = []
@@ -369,11 +376,11 @@ def rule_issues(context: ShotContext, entries: Mapping[str, Any], profiles: Mapp
                 place = scope.props.get(getattr(predicate, "prop_id", ""))
                 if isinstance(predicate, PropAt) and place is not None and place.kind == "state" and (
                         place.body_part, place.side) == (predicate.body_part, predicate.side):
-                    contradicted.append(f"{names.get(code, code)}: {rule.rule_id}")
+                    contradicted.append(f"{RULE_CATEGORY_WORDS.get(rule.category, rule.category)} của {names.get(code, code)}")
     if contradicted:
         issues.append(StateIssue(
             "RULE_CONTRADICTED_BY_STATE", "warning",
-            "Trạng thái đạo cụ của shot đặt đạo cụ vào vị trí rule cấm: " + ", ".join(dict.fromkeys(contradicted)) + ".",
+            "Trạng thái đạo cụ của shot đặt đạo cụ vào chỗ DNA cấm: " + ", ".join(dict.fromkeys(contradicted)) + ".",
             "shot_state.props",
         ))
     return issues

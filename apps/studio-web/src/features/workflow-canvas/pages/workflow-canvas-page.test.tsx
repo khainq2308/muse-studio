@@ -448,9 +448,9 @@ describe("WorkflowCanvasPage: loading and creating", () => {
 
     expect(api.to("POST", BASE).map((call) => call.body)).toEqual([
       {
-        name: "Script to Batch Film Pipeline",
+        name: "Từ kịch bản đến phim",
         description:
-          "Typed DAG pipeline with Merkle cache keys and human-in-the-loop approval gates",
+          "Đọc kịch bản, dựng Story Bible và shot, sinh video rồi ghép và xuất phim; dừng ở các bước cần bạn duyệt.",
         use_default_m3_template: true,
         template: "m3_default",
       },

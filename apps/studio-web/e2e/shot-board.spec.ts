@@ -351,7 +351,7 @@ test("launches a batch after confirmation and lists frame-chain warnings and blo
   );
   await expect(warning.getByRole("listitem")).toHaveText(["Shot 2 · Chase"]);
   await expect(result.getByTestId("batch-blocked-shots")).toContainText(
-    /Shot 3 · Rooftop: (?:Prompt Linter blocker|Lỗi chặn Prompt Linter) MISSING_REFERENCE: Reference image required for HERO\./,
+    /Shot 3 · Rooftop: (?:Blocked|Bị chặn): Reference image required for HERO\./,
   );
 
   const launches = requests.filter((request) => request.pathname.endsWith("/batch/launch"));

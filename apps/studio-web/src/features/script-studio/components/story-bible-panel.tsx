@@ -313,24 +313,29 @@ function EntryCard({
             <span className="text-xs">{t("storyBible.noReference")}</span>
           </div>
         )}
-        {dnaV2 && (
+        {/* One badge, named by what it means: a detailed (v2) profile, or how much of the basic
+            description is filled. The tooltip says where each is edited. */}
+        {dnaV2 ? (
           <span
             data-testid={`story-bible-dna-${entry.code_name}`}
-            className="pointer-events-none absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-xs text-white backdrop-blur"
+            title={t("bible.card.dnaV2Hint")}
+            className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-xs text-white backdrop-blur"
           >
             <Fingerprint className="size-3" aria-hidden="true" />
             {t("bible.card.dnaV2Badge")}
           </span>
-        )}
-        {dnaCount > 0 && (
-          <span
-            data-testid={`story-bible-dna-${entry.code_name}`}
-            aria-label={t("bible.card.dnaAria", { count: dnaCount, total: dnaTotal })}
-            className="pointer-events-none absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-xs text-white backdrop-blur"
-          >
-            <Fingerprint className="size-3" aria-hidden="true" />
-            {t("bible.card.dnaBadge", { count: dnaCount, total: dnaTotal })}
-          </span>
+        ) : (
+          dnaCount > 0 && (
+            <span
+              data-testid={`story-bible-dna-${entry.code_name}`}
+              aria-label={t("bible.card.dnaAria", { count: dnaCount, total: dnaTotal })}
+              title={t("bible.card.dnaHint", { count: dnaCount, total: dnaTotal })}
+              className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-xs text-white backdrop-blur"
+            >
+              <Fingerprint className="size-3" aria-hidden="true" />
+              {t("bible.card.dnaBadge", { count: dnaCount, total: dnaTotal })}
+            </span>
+          )
         )}
         {usedBy && (
           <span className="pointer-events-none absolute right-2 bottom-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-xs text-white backdrop-blur">

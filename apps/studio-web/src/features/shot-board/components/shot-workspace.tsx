@@ -608,7 +608,7 @@ export function ShotWorkspace({
                 <Pencil aria-hidden="true" />
                 {t("workspace.editShot")}
               </Button>
-              <ShotDetails shot={shot} shots={shots} />
+              <ShotDetails shot={shot} shots={shots} entities={entities} />
             </div>
           ) : (
             <ContinuityPanel

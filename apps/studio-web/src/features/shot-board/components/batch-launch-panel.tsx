@@ -307,9 +307,7 @@ function blockedShotReason(shot: ProjectShot | undefined): string {
   const blockers = shotLintBlockers(shot.lint_report);
   if (blockers.length > 0) {
     return blockers
-      .map((issue) =>
-        i18n.t("shot-board:batchResult.lintBlocker", { code: issue.code, message: issue.message }),
-      )
+      .map((issue) => i18n.t("shot-board:batchResult.lintBlocker", { message: issue.message }))
       .join("; ");
   }
   if (

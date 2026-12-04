@@ -167,10 +167,10 @@ export function WorkflowCanvasPage({
   const [workflow, setWorkflow] = useState<WorkflowCreateResponse | null>(null);
   const [draft, setDraft] = useState<WorkflowGraph | null>(null);
   const [flowNodes, setFlowNodes, onFlowNodesChange] = useNodesState<WorkflowFlowNode>([]);
-  const [workflowName, setWorkflowName] = useState("Script to Batch Film Pipeline");
-  const [workflowDesc, setWorkflowDesc] = useState(
-    "Typed DAG pipeline with Merkle cache keys and human-in-the-loop approval gates",
-  );
+  // Plain-language defaults in the UI language ("Typed DAG … Merkle cache keys" meant nothing
+  // to a director); the user can rename both before creating.
+  const [workflowName, setWorkflowName] = useState(() => t("create.defaultName"));
+  const [workflowDesc, setWorkflowDesc] = useState(() => t("create.defaultDescription"));
   const [template, setTemplate] = useState<WorkflowTemplate>(DEFAULT_TEMPLATE);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
@@ -362,8 +362,8 @@ export function WorkflowCanvasPage({
     setGraphSavedVersion(null);
     createWorkflow.mutate(
       {
-        name: workflowName.trim() || "Script to Batch Film Pipeline",
-        description: workflowDesc.trim() || "M3 Default Typed DAG Workflow",
+        name: workflowName.trim() || t("create.defaultName"),
+        description: workflowDesc.trim() || t("create.defaultDescription"),
         use_default_m3_template: true,
         template,
       },

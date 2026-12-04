@@ -91,6 +91,47 @@ describe("ShotDetails", () => {
   });
 });
 
+describe("ShotDetails names", () => {
+  it("shows the cast, location, shot size and camera motion by name, not by code", () => {
+    const shot = makeShot({
+      subject_codes: ["char_daiki", "char_unknown"],
+      location_code: "loc_living_room",
+      shot_size: "wide",
+      camera_motion: "static",
+    });
+    const entities = new Map([
+      [
+        "char_daiki",
+        {
+          code_name: "char_daiki",
+          display_name: "Daiki Kurosawa",
+          entry_type: "character",
+          reference_asset_ids: [],
+        },
+      ],
+      [
+        "loc_living_room",
+        {
+          code_name: "loc_living_room",
+          display_name: "Phòng khách",
+          entry_type: "location",
+          reference_asset_ids: [],
+        },
+      ],
+    ]) as unknown as Parameters<typeof ShotDetails>[0]["entities"];
+    render(<ShotDetails shot={shot} shots={[shot]} entities={entities} />);
+    const details = screen.getByTestId("shot-details");
+
+    expect(details).toHaveTextContent("Daiki Kurosawa");
+    expect(details).not.toHaveTextContent("@char_daiki");
+    // An entry missing from the Story Bible still shows its code rather than nothing.
+    expect(details).toHaveTextContent("char_unknown");
+    expect(field(details, "Bối cảnh")).toHaveTextContent(/^Phòng khách$/);
+    expect(field(details, "Cỡ cảnh")).toHaveTextContent(/^Toàn cảnh$/);
+    expect(field(details, "Chuyển động máy quay")).not.toHaveTextContent("static");
+  });
+});
+
 describe("ShotPromptLint", () => {
   it("shows the compiled prompt read-only with the lint report, and a dash when empty", () => {
     const shot = makeShot({

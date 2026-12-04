@@ -264,7 +264,9 @@ def test_lint_warns_about_a_v2_character_that_is_not_ready_and_a_state_a_rule_fo
     right = {f"{definition}#1": {"state": "worn", "holder": CONAN, "placement": {"body_part": "wrist", "side": "right"}}}
     context, _ = _context(profile, right)
     assert [i.code for i in context.issues] == ["RULE_CONTRADICTED_BY_STATE"]
-    assert "CONAN_WATCH" in context.issues[0].message
+    # Named by what the rule covers, not by its id.
+    assert "đạo cụ đặc trưng của" in context.issues[0].message
+    assert "CONAN_WATCH" not in context.issues[0].message
 
 
 # --- API -----------------------------------------------------------------------------------------

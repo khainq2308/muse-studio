@@ -10178,7 +10178,7 @@
       "WorkflowCreateIn": {
         "properties": {
           "description": {
-            "default": "M3 Default Typed DAG Workflow",
+            "default": "Đọc kịch bản, dựng Story Bible và shot, sinh video rồi ghép và xuất phim; dừng ở các bước cần duyệt.",
             "maxLength": 4000,
             "title": "Description",
             "type": "string"
@@ -10193,7 +10193,7 @@
             "type": "array"
           },
           "name": {
-            "default": "Script to Batch Film Pipeline",
+            "default": "Từ kịch bản đến phim",
             "maxLength": 255,
             "minLength": 1,
             "title": "Name",

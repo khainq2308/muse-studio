@@ -146,9 +146,11 @@
       "referenceAssets_other": "{{count}} reference images",
       "locked": "Reference lock required",
       "editAria": "Edit {{name}} ({{code}})",
-      "dnaBadge": "DNA {{count}}/{{total}}",
-      "dnaAria": "Character DNA: {{count}} of {{total}} fields",
-      "dnaV2Badge": "DNA v2"
+      "dnaBadge": "Basic DNA {{count}}/{{total}}",
+      "dnaAria": "Basic DNA: {{count}} of {{total}} description fields filled",
+      "dnaV2Badge": "Detailed DNA",
+      "dnaHint": "Basic DNA: {{count}} of {{total}} character description fields filled. Upgrade to detailed DNA on the Characters & DNA screen for check rules and per-view reference images.",
+      "dnaV2Hint": "Detailed DNA: a full character profile with check rules and per-view reference images, edited on the Characters & DNA screen."
     },
     "editor": {
       "editTitle": "Edit entry: {{codeName}}",

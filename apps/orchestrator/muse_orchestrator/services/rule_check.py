@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from muse_orchestrator.services.character_dna import (
+    RULE_CATEGORY_WORDS,
     BODY_PARTS,
     RULE_REGIONS,
     AttributeEquals,
@@ -443,12 +444,12 @@ def judge(
                                     "planned": "in_frame" if person.planned_in_frame else "out_of_frame"})
             if state == "absent" and person.planned_in_frame:
                 result.review = True
-                result.issues.append(f"{person.name} is planned in the frame but not seen.")
+                result.issues.append(f"Không thấy {person.name} trong khung dù shot có nhân vật này.")
         elif state == "present":
             result.unexpected.append({"code": "UNEXPECTED_CHARACTER_PRESENT", "character": person.code,
                                       "severity": "major"})
             result.review = True
-            result.issues.append(f"{person.name} is in the frame but not in the shot's cast.")
+            result.issues.append(f"{person.name} xuất hiện trong khung nhưng không có trong danh sách nhân vật của shot.")
         if not person.in_cast and state != "present":
             continue
         for item in person.rules:
@@ -482,13 +483,16 @@ def judge(
                 "calls": [c.status for c in calls], "unconfirmed": rule.category not in RELIABLE_CATEGORIES,
             }
             result.rules.append(entry)
-            label = f"{person.name}: {rule.rule_id}"
+            # Named by what the rule covers, not its id ("Tóc của Conan", not CONAN_HAIR_COLOR): the
+            # id stays in the structured entry above for the DNA screen.
+            label = f"{RULE_CATEGORY_WORDS.get(rule.category, rule.category)} của {person.name}"
+            sentence = label[:1].upper() + label[1:]
             if status == "fail" and rule.severity in ("critical", "major"):
                 result.review = True
-                result.issues.append(f"{label} fails — seen: {calls[0].seen} (unconfirmed)." if entry["unconfirmed"]
-                                     else f"{label} fails — seen: {calls[0].seen}.")
+                result.issues.append(f"{sentence} khác DNA — model thấy: {calls[0].seen} (chưa chắc chắn)."
+                                     if entry["unconfirmed"] else f"{sentence} khác DNA — model thấy: {calls[0].seen}.")
             elif status == "fail":
-                result.warnings.append(f"{label} — seen: {calls[0].seen}.")
+                result.warnings.append(f"{sentence} hơi khác DNA — model thấy: {calls[0].seen}.")
             elif status == "uncertain" and rule.severity == "critical":
                 result.review = True
                 result.needs_a_look.append(label)
@@ -505,5 +509,5 @@ def judge(
             continue
         result.unexpected.append({"code": "UNEXPECTED_PERSON_PRESENT", "description": name, "severity": "major"})
         result.review = True
-        result.issues.append(f"An unexpected person is in the frame ({name}).")
+        result.issues.append(f"Có người không có trong kịch bản xuất hiện trong khung ({name}).")
     return result

@@ -895,7 +895,7 @@ async def test_first_frame_qc_checks_the_frame_and_keeps_only_a_verified_pass(en
 
     checked = next(s for s in await _shots(client, pid) if s["id"] == shot["id"])["first_frame_qc"]
     assert (checked["state"], checked["verdict"], checked["current"]) == ("done", "review", True)
-    assert f"{codes[0]} is missing from the frame." in checked["issues"]
+    assert f"Không thấy {codes[0]} trong khung." in checked["issues"]
 
     # Already checked: skipped; a new first frame makes the check stale.
     again = (await client.post(f"/api/v1/projects/{pid}/first-frame-qc", json={"connection_id": cid})).json()
@@ -941,17 +941,17 @@ def test_qc_verdict_rules() -> None:
     assert parse_verdict(json.dumps({**good, "framing_ok": False}), ["char_a"])["verdict"] == "review"
     # A cast member the model did not report counts as missing.
     missing = parse_verdict(json.dumps(good), ["char_a", "char_b"])
-    assert missing["verdict"] == "review" and "char_b is missing from the frame." in missing["issues"]
+    assert missing["verdict"] == "review" and "Không thấy char_b trong khung." in missing["issues"]
     with pytest.raises(ValueError):
         parse_verdict("I cannot see the images.", ["char_a"])
     # A mirrored character fails even when the model calls the frame fine.
     flipped = parse_verdict(json.dumps({**good, "characters": [{**good["characters"][0], "facing": "left"}]}),
                             ["char_a"], {"char_a": ("right", "left")})
     assert flipped["verdict"] == "review" and flipped["direction_ok"] is False
-    assert flipped["issues"] == ["char_a stands screen-left; the screen direction says screen-right."]
+    assert flipped["issues"] == ["char_a đứng bên trái màn hình; hướng màn hình cần bên phải màn hình."]
     turned = parse_verdict(json.dumps({**good, "characters": [{**good["characters"][0], "facing": "right"}]}),
                            ["char_a"], {"char_a": ("left", "left")})
-    assert turned["issues"] == ["char_a faces right; the screen direction says left."]
+    assert turned["issues"] == ["char_a nhìn sang phải; hướng màn hình cần nhìn sang trái."]
     assert parse_verdict(json.dumps(good), ["char_a"], {"char_a": ("left", "left")})["verdict"] == "pass"
 
 
@@ -982,7 +982,7 @@ def test_qc_checklist_decides_the_framing_item_by_item() -> None:
                                          for c in all_ok["checks"]]}
     result = parse_verdict(json.dumps(missing_prop), [], None, checklist, shot)
     assert result["verdict"] == "review" and result["framing_ok"] is False
-    assert "the statuette lying on the floor (by the desk, tipped over) — seen: no statuette." in result["issues"]
+    assert "the statuette lying on the floor (by the desk, tipped over) — model thấy: no statuette." in result["issues"]
     unanswered = parse_verdict(json.dumps({**all_ok, "checks": all_ok["checks"][:-1]}), [], None, checklist, shot)
     assert unanswered["verdict"] == "review"
     broken = {**all_ok, "checks": [c if c["n"] != 5 else {"n": 5, "ok": False, "seen": "door intact"}
@@ -990,9 +990,9 @@ def test_qc_checklist_decides_the_framing_item_by_item() -> None:
     assert parse_verdict(json.dumps(broken), [], None, checklist, shot)["continuity_ok"] is False
     # Shot size within one step passes; further away, or another camera angle, does not.
     wide = parse_verdict(json.dumps({**all_ok, "shot_size_seen": "medium"}), [], None, checklist, shot)
-    assert wide["issues"] == ["Shot size: the script wants extreme_close_up, the frame is medium."]
+    assert wide["issues"] == ["Cỡ cảnh: kịch bản cần đặc tả, khung đang là trung cảnh."]
     level = parse_verdict(json.dumps({**all_ok, "camera_angle_seen": "eye level"}), [], None, checklist, shot)
-    assert level["issues"] == ["Camera angle: the script wants high, the frame is eye_level."]
+    assert level["issues"] == ["Góc máy: kịch bản cần góc cao, khung đang là ngang tầm mắt."]
 
 
 

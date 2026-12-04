@@ -5292,7 +5292,7 @@ export interface components {
         WorkflowCreateIn: {
             /**
              * Description
-             * @default M3 Default Typed DAG Workflow
+             * @default Đọc kịch bản, dựng Story Bible và shot, sinh video rồi ghép và xuất phim; dừng ở các bước cần duyệt.
              */
             description: string;
             /** Edges */
@@ -5301,7 +5301,7 @@ export interface components {
             }[];
             /**
              * Name
-             * @default Script to Batch Film Pipeline
+             * @default Từ kịch bản đến phim
              */
             name: string;
             /** Nodes */

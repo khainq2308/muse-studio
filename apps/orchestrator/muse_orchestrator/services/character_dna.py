@@ -27,6 +27,11 @@ SourceType = Literal["operator", "canonical", "script", "wiki", "ai"]
 SOURCE_PRECEDENCE: dict[str, int] = {"operator": 1, "canonical": 2, "script": 3, "wiki": 4, "ai": 5}
 BODY_PARTS = ("face", "head", "neck", "chest", "wrist", "hand", "waist", "back", "pocket", "none")
 SIDES = ("left", "right", "center", "none")
+# What a rule covers, as messages name it to the user instead of the rule id.
+RULE_CATEGORY_WORDS = {
+    "identity": "khuôn mặt", "hair": "tóc", "proportion": "tỷ lệ cơ thể", "outfit": "trang phục",
+    "signature_prop": "đạo cụ đặc trưng",
+}
 
 Text = Annotated[str, Field(max_length=600)]
 ShortText = Annotated[str, Field(max_length=200)]

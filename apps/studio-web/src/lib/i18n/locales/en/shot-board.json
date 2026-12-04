@@ -404,7 +404,7 @@
     "skipped": "Skipped (unchanged or an existing task already covers them):",
     "follow": "Follow progress in Generation Queue",
     "shotNotFound": "Shot not found in the current shot list.",
-    "lintBlocker": "Prompt Linter blocker {{code}}: {{message}}",
+    "lintBlocker": "Blocked: {{message}}",
     "noReason": "The batch response does not include a reason. Current state: {{state}}."
   },
   "edit": {

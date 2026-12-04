@@ -51,10 +51,11 @@ def _check_graph_size(nodes: Any, edges: Any, ui_layout: Any) -> None:
 
 
 class WorkflowCreateIn(BaseModel):
-    name: str = Field(
-        default="Script to Batch Film Pipeline", min_length=1, max_length=255
+    name: str = Field(default="Từ kịch bản đến phim", min_length=1, max_length=255)
+    description: str = Field(
+        default="Đọc kịch bản, dựng Story Bible và shot, sinh video rồi ghép và xuất phim; dừng ở các bước cần duyệt.",
+        max_length=4000,
     )
-    description: str = Field(default="M3 Default Typed DAG Workflow", max_length=4000)
     use_default_m3_template: bool = Field(default=True)
     # Built-in graph used when use_default_m3_template is true and no nodes are given:
     # m3_default (script -> prompts -> gate) or production_v1 (adds VideoGenerate ->

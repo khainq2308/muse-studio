@@ -15,6 +15,7 @@ import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
 import { useDuplicateProject, useProjects, type ProjectDuplicate } from "@/entities/project/api";
 import { useProjectRevisions } from "@/features/projects/api";
+import { revisionSummary } from "@/features/projects/revision-summary";
 import { NewEpisodeDialog } from "@/features/projects/components/new-episode-dialog";
 import { ProjectProfileForm } from "@/features/projects/components/project-profile-form";
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
@@ -31,6 +32,9 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
   const activeAdminToken = useSessionStore((state) => state.adminToken);
   const projectsQuery = useProjects();
   const revisionsQuery = useProjectRevisions(projectId);
+  const projectNames = new Map(
+    (projectsQuery.data ?? []).map((project) => [project.id, project.name]),
+  );
   const duplicateMutation = useDuplicateProject();
   const [duplicated, setDuplicated] = useState<ProjectDuplicate | null>(null);
   const [pendingMode, setPendingMode] = useState<"settings" | "content" | null>(null);
@@ -252,7 +256,7 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
         >
           <ul className="space-y-3">
             {revisions.map((rev) => {
-              const snapshotEntries = Object.entries(rev.snapshot_json ?? {});
+              const summary = revisionSummary(rev, projectNames, t);
               return (
                 <li
                   key={rev.id}
@@ -263,27 +267,24 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
                       <span className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
                         r{rev.revision_number}
                       </span>
-                      <p className="text-sm font-semibold text-foreground">{rev.commit_message}</p>
+                      <p className="text-sm font-semibold text-foreground">{summary.title}</p>
                     </div>
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <Calendar className="size-3.5" aria-hidden="true" />
                       {formatDateTime(rev.created_at)}
                     </span>
                   </div>
+                  {summary.detail && (
+                    <p className="mt-2 text-xs text-muted-foreground">{summary.detail}</p>
+                  )}
 
-                  {snapshotEntries.length > 0 && (
-                    <dl className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-border bg-secondary/40 p-2.5 text-xs sm:grid-cols-4">
-                      {snapshotEntries.slice(0, 8).map(([key, value]) => (
-                        <div key={key} className="min-w-0">
-                          <dt className="truncate font-mono text-xs text-muted-foreground">
-                            {key}
-                          </dt>
-                          <dd className="truncate font-medium text-foreground">
-                            {typeof value === "object" && value !== null
-                              ? Array.isArray(value)
-                                ? t("settings.revisions.itemsCount", { count: value.length })
-                                : t("settings.revisions.objectLabel")
-                              : String(value)}
+                  {summary.fields.length > 0 && (
+                    <dl className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-border bg-secondary/40 p-2.5 text-xs sm:grid-cols-3 lg:grid-cols-6">
+                      {summary.fields.map((field) => (
+                        <div key={field.key} className="min-w-0">
+                          <dt className="truncate text-xs text-muted-foreground">{field.label}</dt>
+                          <dd className="truncate font-medium text-foreground" title={field.value}>
+                            {field.value}
                           </dd>
                         </div>
                       ))}
