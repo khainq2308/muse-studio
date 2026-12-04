@@ -7,7 +7,7 @@ type GetResponse<Path extends ApiGetPath> = ReturnType<typeof apiGet<Path>>;
 describe("OpenAPI-inferred API client responses", () => {
   it("derives project and connection responses from generated component schemas", () => {
     expectTypeOf<GetResponse<"/api/v1/projects">>().toEqualTypeOf<
-      Promise<components["schemas"]["ProjectOut"][]>
+      Promise<components["schemas"]["ProjectListItemOut"][]>
     >();
     expectTypeOf<GetResponse<"/api/v1/connections">>().toEqualTypeOf<
       Promise<components["schemas"]["ConnectionOut"][]>

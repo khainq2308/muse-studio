@@ -308,7 +308,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Projects */
+        /**
+         * List Projects
+         * @description Every project, most recently active first (see ``last_activity_at``).
+         */
         get: operations["list_projects_api_v1_projects_get"];
         put?: never;
         /** Create Project */
@@ -3635,6 +3638,48 @@ export interface components {
             include_content: boolean;
             /** Language */
             language: string;
+            /** Name */
+            name: string;
+            /** Output Profile */
+            output_profile: string;
+            /** Style Preset */
+            style_preset: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ProjectListItemOut */
+        ProjectListItemOut: {
+            /** Aspect Ratio */
+            aspect_ratio: string;
+            /**
+             * Asset Count
+             * @default 0
+             */
+            asset_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current Revision Num */
+            current_revision_num: number;
+            /** Description */
+            description: string;
+            /** Fps */
+            fps: number;
+            /** Id */
+            id: string;
+            /** Language */
+            language: string;
+            /**
+             * Last Activity At
+             * Format: date-time
+             * @description Latest change to the project or its shots, Story Bible entries, generation tasks, image jobs or timelines; updated_at only follows the project's own settings.
+             */
+            last_activity_at: string;
             /** Name */
             name: string;
             /** Output Profile */
@@ -8276,7 +8321,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProjectOut"][];
+                    "application/json": components["schemas"]["ProjectListItemOut"][];
                 };
             };
             /** @description Invalid request */

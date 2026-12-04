@@ -57,6 +57,15 @@ class ProjectOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class ProjectListItemOut(ProjectOut):
+    last_activity_at: datetime = Field(
+        description=(
+            "Latest change to the project or its shots, Story Bible entries, generation tasks, "
+            "image jobs or timelines; updated_at only follows the project's own settings."
+        )
+    )
+
+
 class ProjectDuplicateIn(BaseModel):
     model_config = {"extra": "forbid"}
 
@@ -151,11 +160,15 @@ async def update_project(
     return _project_out(project)
 
 
-@router.get("", response_model=list[ProjectOut])
+@router.get("", response_model=list[ProjectListItemOut])
 async def list_projects(
     service: ProjectService = Depends(get_project_service),
-) -> list[ProjectOut]:
-    return [_project_out(project, asset_count) for project, asset_count in await service.list_projects()]
+) -> list[ProjectListItemOut]:
+    """Every project, most recently active first (see ``last_activity_at``)."""
+    return [
+        ProjectListItemOut(**_project_out(project, asset_count).model_dump(), last_activity_at=last_activity)
+        for project, asset_count, last_activity in await service.list_projects()
+    ]
 
 
 @router.post(

@@ -710,7 +710,14 @@ class StudioRepository:
         await self.session.refresh(project)
         return project
 
-    async def list_projects_with_asset_counts(self) -> list[tuple[Project, int]]:
+    async def list_projects_with_asset_counts(self) -> list[tuple[Project, int, datetime]]:
+        """Every project with its asset count and last activity, most recently active first.
+
+        A project row's ``updated_at`` only moves when its own settings change. Its last activity
+        is the latest ``updated_at`` of the project or of its shots, Story Bible entries (DNA edits
+        included), generation tasks, image jobs and timelines, so "continue where I left off"
+        follows the work rather than the settings.
+        """
         projects = (
             (
                 await self.session.execute(
@@ -724,7 +731,23 @@ class StudioRepository:
             select(Asset.project_id, func.count(Asset.id)).group_by(Asset.project_id)
         )
         counts = {project_id: count for project_id, count in counts_result.all()}
-        return [(project, int(counts.get(project.id, 0))) for project in projects]
+        activity: dict[str, datetime] = {project.id: project.updated_at for project in projects}
+        for model in (
+            ShotRecord,
+            StoryBibleEntry,
+            GenerationTaskRecord,
+            ReferenceImageJob,
+            TimelineSequenceRecord,
+        ):
+            latest = await self.session.execute(
+                select(model.project_id, func.max(model.updated_at)).group_by(model.project_id)
+            )
+            for project_id, updated_at in latest.all():
+                if project_id in activity and updated_at is not None and updated_at > activity[project_id]:
+                    activity[project_id] = updated_at
+        rows = [(project, int(counts.get(project.id, 0)), activity[project.id]) for project in projects]
+        rows.sort(key=lambda row: row[2], reverse=True)
+        return rows
 
     async def save_project(self, project: Project, audit_event: AuditEvent | None = None) -> Project:
         self.session.add(project)

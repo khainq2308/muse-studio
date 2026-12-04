@@ -94,6 +94,7 @@ export function ShotFirstFrameGenerator({
         start.error ? actionErrorMessage(start.error, adminToken, t("firstFrame.action")) : null
       }
       job={job.data ?? serverJob}
+      failureNote={shot.first_frame_asset_id ? t("firstFrame.failedKept") : null}
       onStart={(connectionId, modelId) =>
         start.mutate(shot.id, { connection_id: connectionId, model_id: modelId })
       }

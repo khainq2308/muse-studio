@@ -104,6 +104,7 @@
     "queued": "queued",
     "succeeded": "done",
     "failed": "failed",
+    "failedKeptFrame": "failed · current first frame kept",
     "declined": "model asked back",
     "stale": "worker not responding",
     "firstFrame": "First frame",

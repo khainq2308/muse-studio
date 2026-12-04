@@ -5266,6 +5266,83 @@
         "title": "ProjectDuplicateOut",
         "type": "object"
       },
+      "ProjectListItemOut": {
+        "properties": {
+          "aspect_ratio": {
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "asset_count": {
+            "default": 0,
+            "title": "Asset Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_revision_num": {
+            "title": "Current Revision Num",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "last_activity_at": {
+            "description": "Latest change to the project or its shots, Story Bible entries, generation tasks, image jobs or timelines; updated_at only follows the project's own settings.",
+            "format": "date-time",
+            "title": "Last Activity At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "output_profile": {
+            "title": "Output Profile",
+            "type": "string"
+          },
+          "style_preset": {
+            "title": "Style Preset",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "aspect_ratio",
+          "fps",
+          "style_preset",
+          "language",
+          "output_profile",
+          "current_revision_num",
+          "created_at",
+          "updated_at",
+          "last_activity_at"
+        ],
+        "title": "ProjectListItemOut",
+        "type": "object"
+      },
       "ProjectOut": {
         "properties": {
           "aspect_ratio": {
@@ -14686,6 +14763,7 @@
     },
     "/api/v1/projects": {
       "get": {
+        "description": "Every project, most recently active first (see ``last_activity_at``).",
         "operationId": "list_projects_api_v1_projects_get",
         "parameters": [
           {
@@ -14711,7 +14789,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ProjectOut"
+                    "$ref": "#/components/schemas/ProjectListItemOut"
                   },
                   "title": "Response List Projects Api V1 Projects Get",
                   "type": "array"

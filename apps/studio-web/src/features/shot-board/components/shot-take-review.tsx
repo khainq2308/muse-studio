@@ -257,6 +257,9 @@ export function ShotTakeReview({
   const hasViewerFrame = Boolean(
     focusedTake || (shot.selected_take_id && shot.last_frame_asset_id),
   );
+  // Before any take exists the first frame is the picture the take will start from: show it
+  // in the viewer instead of an empty well (status overlays below still cover it).
+  const firstFrameInViewer = !hasViewerFrame && Boolean(shot.first_frame_asset_id);
   const previousShot = shot.previous_shot_id
     ? shots.find((candidate) => candidate.id === shot.previous_shot_id)
     : undefined;
@@ -291,7 +294,7 @@ export function ShotTakeReview({
           data-testid="shot-viewer"
           className={cn(
             "relative flex size-full items-center justify-center overflow-hidden rounded-2xl bg-media-well shadow-viewer",
-            !hasViewerFrame && "hatch",
+            !hasViewerFrame && !firstFrameInViewer && "hatch",
           )}
         >
           {playing && focusedTake ? (
@@ -314,6 +317,24 @@ export function ShotTakeReview({
               still
               emptyText={t("frames.noLast")}
             />
+          ) : firstFrameInViewer ? (
+            <>
+              <TakeMedia
+                assetId={shot.first_frame_asset_id}
+                label={t("frames.viewerFirstOf", { label: shotLabel(shot) })}
+                maxBytes={FRAME_PREVIEW_MAX_BYTES}
+                variant="hero"
+                fill
+                still
+                emptyText={t("frames.noTakeYet")}
+              />
+              <span
+                data-testid="shot-viewer-first-frame"
+                className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm"
+              >
+                {t("frames.viewerFirstFrameBadge")}
+              </span>
+            </>
           ) : (
             <TakeMedia
               assetId={shot.selected_take_id ? shot.last_frame_asset_id : null}

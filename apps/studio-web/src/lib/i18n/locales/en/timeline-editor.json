@@ -29,7 +29,8 @@
     "assemble": "Assemble timeline",
     "readyCount_one": "{{count}}/{{total}} shot with a selected take goes into the timeline.",
     "readyCount_other": "{{count}}/{{total}} shots with a selected take go into the timeline.",
-    "openShots": "Open Shot to generate takes"
+    "openShots": "Open Shot to generate takes",
+    "noTakes": "No shot has a selected take yet. Select takes in the Shot stage before assembling."
   },
   "timeline": {
     "lanes": {

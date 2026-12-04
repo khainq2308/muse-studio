@@ -339,6 +339,35 @@ describe("Shot Board take review", () => {
     );
   });
 
+  it("shows a shot's first frame in the viewer before it has any take", async () => {
+    stubObjectUrls();
+    const withFirstFrame = shots.map((shot) =>
+      shot.id === "shot-2" ? { ...shot, first_frame_asset_id: "frame-2-first" } : shot,
+    );
+    const requests = stubApi(
+      baseHandler(({ pathname }) =>
+        pathname === "/api/v1/projects/project-1/shots"
+          ? { status: 200, body: withFirstFrame }
+          : undefined,
+      ),
+    );
+    mount();
+
+    await openReview("Shot 2 · Chase");
+    const viewer = await screen.findByTestId("shot-viewer");
+    const still = await within(viewer).findByRole("img", {
+      name: "Trình xem: khung đầu của Shot 2 · Chase",
+    });
+    expect(still.getAttribute("src")).toMatch(/^blob:media-/);
+    expect(within(viewer).getByTestId("shot-viewer-first-frame")).toHaveTextContent(
+      "Khung đầu · chưa có take",
+    );
+    expect(viewer).not.toHaveClass("hatch");
+    expect(
+      requests.some((request) => request.pathname === "/api/v1/assets/frame-2-first/download"),
+    ).toBe(true);
+  });
+
   it.each(["queued", "running", "awaiting_input"] as const)(
     "hides the first-take hint while a %s task exists for a shot without takes",
     async (state) => {

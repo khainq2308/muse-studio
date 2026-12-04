@@ -6,6 +6,8 @@ import type { components } from "@/lib/api/schema";
 import { useSessionStore } from "@/lib/stores/session-store";
 
 export type Project = components["schemas"]["ProjectOut"];
+/** A project as `GET /api/v1/projects` lists it: with `last_activity_at` (work inside it). */
+export type ProjectListItem = components["schemas"]["ProjectListItemOut"];
 export type ProjectCreateRequest = components["schemas"]["ProjectCreateIn"];
 export type ProjectDuplicate = components["schemas"]["ProjectDuplicateOut"];
 export type ProjectUpdateRequest = components["schemas"]["ProjectUpdateIn"];

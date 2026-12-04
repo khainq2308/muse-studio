@@ -102,6 +102,7 @@
     "queued": "đang chờ",
     "succeeded": "xong",
     "failed": "lỗi",
+    "failedKeptFrame": "lỗi · giữ khung đầu hiện có",
     "declined": "model hỏi lại",
     "stale": "worker không phản hồi",
     "firstFrame": "Khung đầu",

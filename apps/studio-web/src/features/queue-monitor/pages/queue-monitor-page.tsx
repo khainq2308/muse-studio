@@ -183,54 +183,6 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label={t("summary.label")}>
-        <article className="glass rounded-2xl p-4">
-          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-            {t("summary.total")}
-          </p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.total_tasks ?? 0}</p>
-        </article>
-        <article className="glass rounded-2xl p-4">
-          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-            {t("summary.active")}
-          </p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.active_tasks ?? 0}</p>
-        </article>
-        <article className="glass rounded-2xl p-4">
-          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-            {t("summary.failed")}
-          </p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.failed_tasks ?? 0}</p>
-        </article>
-      </div>
-
-      <div className="flex flex-col gap-2 sm:max-w-xs">
-        <label htmlFor="queue-state-filter" className="text-sm font-medium">
-          {t("filter.label")}
-        </label>
-        <select
-          id="queue-state-filter"
-          value={stateFilter}
-          onChange={(event) => {
-            const nextFilter = event.target.value as QueueTaskFilter;
-            clearFeedback();
-            setStateFilter(nextFilter);
-            setPageState({ scope: projectId + ":" + nextFilter, offset: 0 });
-          }}
-          className={cn(
-            "h-9 rounded-full border border-border bg-[var(--glass-strong)] px-3.5 text-sm",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          )}
-        >
-          <option value="all">{t("filter.all")}</option>
-          {QUEUE_TASK_STATES.map((state) => (
-            <option key={state} value={state}>
-              {queueTaskStateLabel(state)}
-            </option>
-          ))}
-        </select>
-      </div>
-
       {actionError && (
         <div
           role="alert"
@@ -287,20 +239,56 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
         </div>
       )}
 
-      {Array.isArray(imageJobs.data?.items) && imageJobs.data.items.length > 0 && (
-        <section aria-label={t("images.heading")} className="glass space-y-3 rounded-3xl p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-3 px-1">
-            <h2 className="text-lg font-semibold tracking-tight">{t("images.heading")}</h2>
-            <span className="text-xs text-muted-foreground">{t("images.hint")}</span>
-          </div>
-          <ImageJobList jobs={imageJobs.data.items} shots={shotsById} entries={entriesById} />
-        </section>
-      )}
-
       <section aria-label={t("tasks.label")} className="glass space-y-3 rounded-3xl p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3 px-1">
           <h2 className="text-lg font-semibold tracking-tight">{t("tasks.heading")}</h2>
           <span className="text-xs text-muted-foreground">{t("tasks.autoRefresh")}</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label={t("summary.label")}>
+          <article className="glass rounded-2xl p-4">
+            <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+              {t("summary.total")}
+            </p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.total_tasks ?? 0}</p>
+          </article>
+          <article className="glass rounded-2xl p-4">
+            <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+              {t("summary.active")}
+            </p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.active_tasks ?? 0}</p>
+          </article>
+          <article className="glass rounded-2xl p-4">
+            <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+              {t("summary.failed")}
+            </p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.failed_tasks ?? 0}</p>
+          </article>
+        </div>
+        <div className="flex flex-col gap-2 sm:max-w-xs">
+          <label htmlFor="queue-state-filter" className="text-sm font-medium">
+            {t("filter.label")}
+          </label>
+          <select
+            id="queue-state-filter"
+            value={stateFilter}
+            onChange={(event) => {
+              const nextFilter = event.target.value as QueueTaskFilter;
+              clearFeedback();
+              setStateFilter(nextFilter);
+              setPageState({ scope: projectId + ":" + nextFilter, offset: 0 });
+            }}
+            className={cn(
+              "h-9 rounded-full border border-border bg-[var(--glass-strong)] px-3.5 text-sm",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            )}
+          >
+            <option value="all">{t("filter.all")}</option>
+            {QUEUE_TASK_STATES.map((state) => (
+              <option key={state} value={state}>
+                {queueTaskStateLabel(state)}
+              </option>
+            ))}
+          </select>
         </div>
         <QueryState
           isLoading={tasksQuery.isPending || isPageOutOfRange}
@@ -364,6 +352,16 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
           </nav>
         )}
       </section>
+
+      {Array.isArray(imageJobs.data?.items) && imageJobs.data.items.length > 0 && (
+        <section aria-label={t("images.heading")} className="glass space-y-3 rounded-3xl p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-3 px-1">
+            <h2 className="text-lg font-semibold tracking-tight">{t("images.heading")}</h2>
+            <span className="text-xs text-muted-foreground">{t("images.hint")}</span>
+          </div>
+          <ImageJobList jobs={imageJobs.data.items} shots={shotsById} entries={entriesById} />
+        </section>
+      )}
     </section>
   );
 }

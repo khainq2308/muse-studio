@@ -206,4 +206,28 @@ describe("mentionNames", () => {
       "Main living room",
     ]);
   });
+
+  it("does not let an article, a common noun or a form of address stand for a character", () => {
+    expect(mentionNames({ entry_type: "character", display_name: "The culprit" })).toEqual([
+      "The culprit",
+    ]);
+    expect(mentionNames({ entry_type: "character", display_name: "Inspector Megure" })).toEqual([
+      "Inspector Megure",
+      "Inspector",
+      "Megure",
+    ]);
+    expect(mentionNames({ entry_type: "character", display_name: "Ông Bảy Lâm" })).toEqual([
+      "Ông Bảy Lâm",
+      "Bảy",
+      "Lâm",
+    ]);
+  });
+
+  it("leaves the word 'the' in a shot line alone when a character is called 'The culprit'", () => {
+    const names = mentionNames({ entry_type: "character", display_name: "The culprit" });
+    const segments = mentionSegments("the black hands loop the line; The culprit runs", names);
+    expect(segments.filter((segment) => segment.mention).map((segment) => segment.text)).toEqual([
+      "The culprit",
+    ]);
+  });
 });

@@ -93,6 +93,8 @@
     "noFirst": "Không có frame đầu",
     "noLast": "Không có frame cuối",
     "noTakeYet": "Chưa có take",
+    "viewerFirstOf": "Trình xem: khung đầu của {{label}}",
+    "viewerFirstFrameBadge": "Khung đầu · chưa có take",
     "viewerBlockedUpstream": "{{shot}} đang chờ frame cuối từ {{previous}}",
     "viewerBlockedUpstreamHint": "Sinh và chọn một take cho {{previous}} trước; frame cuối của nó sẽ tự truyền sang đây làm frame đầu.",
     "viewerBlockedReference": "{{shot}} đang bị chặn do thiếu ảnh tham chiếu",
@@ -624,6 +626,7 @@
     "title": "Tạo ảnh khung đầu cho “{{title}}”",
     "summary": "Model ảnh vẽ khung mở đầu của shot từ cỡ cảnh, bố cục, khung đầu, cùng ảnh tham chiếu của nhân vật, bối cảnh và đạo cụ trong Story Bible (tối đa 4). Video tiếp theo của shot sẽ bắt đầu từ ảnh này; muse.ai có thể dùng nó như tham chiếu thay vì khớp từng điểm ảnh.",
     "replaces": "Ảnh khung đầu hiện tại của shot sẽ được thay bằng ảnh mới.",
+    "failedKept": "Khung đầu hiện có của shot vẫn được giữ.",
     "chained": "Shot nối khung lấy khung đầu từ khung cuối của shot trước.",
     "action": "tạo ảnh khung đầu"
   },

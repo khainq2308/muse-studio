@@ -136,6 +136,16 @@ describe("ImageGenerationControl", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/không còn báo tiến độ/);
   });
 
+  it("says under a failure that the image the target has is kept", () => {
+    renderControl({
+      job: job({ state: "failed", error_message: "render did not start" }),
+      failureNote: "The shot keeps its current first frame.",
+    });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("render did not start");
+    expect(alert).toHaveTextContent("The shot keeps its current first frame.");
+  });
+
   it("keeps the confirmation open with the error when the start fails", async () => {
     const user = userEvent.setup();
     const { rerender, onStart } = renderControl();

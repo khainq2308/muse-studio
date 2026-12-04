@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ImageJobList } from "@/features/queue-monitor/components/image-job-list";
@@ -73,5 +74,46 @@ describe("ImageJobList", () => {
       />,
     );
     expect(within(screen.getByTestId("image-job-list")).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("says a failed first frame kept the shot's current one, without calling the shot broken", () => {
+    const shots = new Map([
+      [
+        "shot-1",
+        {
+          id: "shot-1",
+          sequence_index: 6,
+          title: "Chào đón",
+          first_frame_asset_id: "ast-drawn",
+        } as ProjectShot,
+      ],
+      ["shot-2", { id: "shot-2", sequence_index: 11, title: "Khay trà" } as ProjectShot],
+    ]);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ImageJobList
+          jobs={[
+            job("replaced", { state: "failed", error_message: "render did not start" }),
+            job("still-missing", {
+              target_id: "shot-2",
+              state: "failed",
+              error_message: "reference 3 was not added",
+            }),
+          ]}
+          shots={shots}
+          entries={new Map()}
+        />
+      </QueryClientProvider>,
+    );
+    const [replaced, missing] = within(screen.getByTestId("image-job-list")).getAllByRole(
+      "listitem",
+    );
+    expect(replaced).toHaveTextContent("Khung đầu · lỗi · giữ khung đầu hiện có");
+    const kept = within(replaced!).getByText("lỗi · giữ khung đầu hiện có");
+    expect(kept).toHaveClass("text-warning");
+    expect(kept).not.toHaveClass("text-destructive");
+    expect(kept).toHaveAttribute("title", "render did not start");
+    expect(missing).toHaveTextContent("Khung đầu · lỗi");
+    expect(within(missing!).getByText("lỗi")).toHaveClass("text-destructive");
   });
 });

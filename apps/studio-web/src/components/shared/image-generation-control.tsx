@@ -40,6 +40,8 @@ interface ImageGenerationControlProps {
    * note (`null` = same prompt). Without it the question is shown as an error only.
    */
   onRetry?: (job: ReferenceImageJob, note: string | null) => void;
+  /** Shown under a failure, e.g. that the image the target already has is kept. */
+  failureNote?: string | null;
 }
 
 const fieldClass =
@@ -63,6 +65,7 @@ export function ImageGenerationControl({
   job,
   onStart,
   onRetry,
+  failureNote,
 }: ImageGenerationControlProps) {
   const { t } = useTranslation();
   const idPrefix = useId();
@@ -107,7 +110,13 @@ export function ImageGenerationControl({
         {buttonLabel}
       </Button>
       {blockedReason && <p className="text-xs text-muted-foreground">{blockedReason}</p>}
-      <JobStatus projectId={projectId} job={job} busy={isStarting} onRetry={onRetry} />
+      <JobStatus
+        projectId={projectId}
+        job={job}
+        busy={isStarting}
+        onRetry={onRetry}
+        failureNote={failureNote}
+      />
 
       {open && (
         <ConfirmActionDialog
@@ -172,11 +181,13 @@ function JobStatus({
   job,
   busy,
   onRetry,
+  failureNote,
 }: {
   projectId: string;
   job: ReferenceImageJob | undefined;
   busy: boolean;
   onRetry?: (job: ReferenceImageJob, note: string | null) => void;
+  failureNote?: string | null;
 }) {
   const { t } = useTranslation();
   if (!job) return null;
@@ -196,10 +207,13 @@ function JobStatus({
   }
   if (job.state === "failed") {
     return (
-      <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive">
-        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        {t("imageGeneration.failed", { message: job.error_message ?? "" })}
-      </p>
+      <div role="alert" className="space-y-0.5 text-xs">
+        <p className="flex items-start gap-1.5 text-destructive">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          {t("imageGeneration.failed", { message: job.error_message ?? "" })}
+        </p>
+        {failureNote && <p className="pl-5 text-muted-foreground">{failureNote}</p>}
+      </div>
     );
   }
   if (job.state === "succeeded") {

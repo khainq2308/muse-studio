@@ -45,6 +45,7 @@ const PROJECT = {
   aspect_ratio: "16:9",
   fps: 24,
   updated_at: "2026-10-20T10:00:00Z",
+  last_activity_at: "2026-10-20T10:00:00Z",
 };
 
 function makeShot(overrides: Record<string, unknown> = {}) {
@@ -161,6 +162,28 @@ describe("OverviewPage", () => {
     await waitFor(() => expect(inbox).toHaveTextContent("Kết nối Provider A cần kiểm tra"));
     expect(inbox).toHaveTextContent("Bị chặn: thiếu ảnh tham chiếu");
     expect(screen.getByRole("list", { name: "Cập nhật gần đây" })).toBeInTheDocument();
+  });
+
+  it("continues the project with the most recent work, not the most recent settings edit", async () => {
+    const edited = {
+      ...PROJECT,
+      id: "proj-2",
+      name: "Settings Only",
+      updated_at: "2026-10-25T10:00:00Z",
+      last_activity_at: "2026-10-25T10:00:00Z",
+    };
+    const worked = { ...PROJECT, last_activity_at: "2026-11-02T08:00:00Z" };
+    stubApi({
+      "/api/v1/projects": () => json([edited, worked]),
+      "/api/v1/connections": () => json([CONNECTION]),
+      "/api/v1/projects/proj-1/shots": () => json([makeShot({ id: "s1", sequence_index: 1 })]),
+      "/api/v1/projects/proj-2/shots": () => json([]),
+      "/api/v1/queue/tasks": () => json(EMPTY_TASKS),
+    });
+    mount();
+
+    const hero = await screen.findByTestId("overview-hero");
+    expect(within(hero).getByRole("heading", { name: "Paper Moon" })).toBeInTheDocument();
   });
 
   it("points the hero at Deliver once every shot has a take and an export succeeded", async () => {

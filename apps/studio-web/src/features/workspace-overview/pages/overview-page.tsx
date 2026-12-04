@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
 import { useProjectExportHistory } from "@/entities/export/api";
 import { useConnections } from "@/entities/connection/api";
-import { useProjects, type Project } from "@/entities/project/api";
+import { useProjects, type ProjectListItem } from "@/entities/project/api";
 import { projectShotsQueryOptions, type ProjectShot } from "@/entities/shot/api";
 import { groupShotsByScene } from "@/entities/shot/order";
 import { useReferenceImageJobList } from "@/entities/reference-image/api";
@@ -55,7 +55,7 @@ export function OverviewPage() {
 
   const allProjects = projectQuery.data ?? [];
   const recentProjects = [...allProjects]
-    .sort((a, b) => compareNewestFirst(a.updated_at, b.updated_at))
+    .sort((a, b) => compareNewestFirst(a.last_activity_at, b.last_activity_at))
     .slice(0, RECENT_PROJECT_LIMIT);
 
   const shotQueries = useQueries({
@@ -210,7 +210,7 @@ function HeroAndInbox({
   connections,
   children,
 }: {
-  project: Project;
+  project: ProjectListItem;
   state: ProgressState;
   shotsQuery: UseQueryResult<ProjectShot[]>;
   connections: ConnectionState;
