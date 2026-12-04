@@ -98,14 +98,28 @@ describe("shot board helpers in English", () => {
 });
 
 describe("fittedCardWidth", () => {
-  it("widens two-shot scenes to fill the row, within bounds", () => {
-    // 1290 px: two 2-shot scenes per row at 240 px, widened to 292 px.
-    expect(fittedCardWidth(1290, 240, 2)).toBe(292);
-    // One-shot scenes: three per row at 900 px, widened to 273 px.
-    expect(fittedCardWidth(900, 240, 1)).toBe(273);
-    // Never wider than 1.5x the base, never narrower than the base.
-    expect(fittedCardWidth(300, 160, 1)).toBe(240);
-    expect(fittedCardWidth(500, 240, 2)).toBe(240);
-    expect(fittedCardWidth(0, 240, 2)).toBeNull();
+  it("widens cards until the scenes fill their rows, within bounds", () => {
+    // Two-shot scenes, two per row.
+    expect(fittedCardWidth(1290, 240, [2, 2, 2, 2])).toBe(292);
+    // One-shot scenes: two big cards fill a 900 px row as well as three small ones, and win.
+    expect(fittedCardWidth(900, 240, [1, 1, 1, 1, 1, 1])).toBe(430);
+    // Never wider than 2x the base.
+    expect(fittedCardWidth(300, 140, [1])).toBe(280);
+    expect(fittedCardWidth(0, 240, [2])).toBeNull();
+  });
+
+  it("fits mixed two- and three-shot scenes instead of assuming one scene length", () => {
+    // The Conan v4 script at 1440 px (1376 px of content). Assuming two-shot scenes gave 314 px
+    // cards, so every three-shot scene sat alone with a quarter of its row empty.
+    const scenes = [2, 3, 3, 3, 2, 3, 2, 3, 3, 2, 3, 3, 2, 2, 2, 2, 4, 3, 2, 2, 2, 2];
+    expect(fittedCardWidth(1376, 240, scenes)).toBe(432);
+    // Three-shot scenes now fill a row exactly: 3 cards and 2 connectors.
+    expect(3 * 432 + 2 * 40).toBe(1376);
+  });
+
+  it("never makes a card wider than the row on a narrow screen", () => {
+    // A two-shot scene wraps to one card per row; the card and its connector still fit.
+    expect(fittedCardWidth(500, 240, [2])).toBe(460);
+    expect(fittedCardWidth(350, 240, [2, 3])).toBe(310);
   });
 });

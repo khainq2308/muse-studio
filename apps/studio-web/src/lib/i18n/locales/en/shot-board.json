@@ -225,6 +225,7 @@
     "theTake": "the take",
     "takeById": "take {{id}}",
     "newTake": "Generate a new take",
+    "newTakeShort": "New take",
     "openCompare": "Open compare",
     "closeCompare": "Close compare",
     "info": "Take info",

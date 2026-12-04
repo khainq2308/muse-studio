@@ -97,7 +97,7 @@
     "pollingStopped": "Auto-refresh stopped after 30 minutes. The status shown may be out of date.",
     "pollingRefresh": "Refresh",
     "letterboxNotice": "{{export}} differs from the timeline's aspect ratio ({{timeline}}): frames will get black bars (letterbox) to fit.",
-    "storyPoster": "Shot 1 · no timeline yet"
+    "storyPoster": "Film frame · no timeline yet"
   },
   "sequence": {
     "assemble": "Assemble timeline",
@@ -151,6 +151,7 @@
     "warnings": "Assembly warnings ({{count}})",
     "noClips": "No video clips in this sequence yet. Generate and select shot takes in the Shot stage, then re-assemble.",
     "allRemoved": "Every clip was removed from the draft.",
+    "noTimeline": "Once assembled, the clips, music and subtitles appear here in time order, to trim, reorder and set transitions.",
     "subtitles": "Subtitles saved ({{format}}) · embedded into MP4",
     "audio": "Export audio: {{summary}}"
   },

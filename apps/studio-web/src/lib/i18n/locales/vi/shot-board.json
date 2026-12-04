@@ -222,6 +222,7 @@
     "theTake": "take",
     "takeById": "take {{id}}",
     "newTake": "Sinh take mới",
+    "newTakeShort": "Take mới",
     "openCompare": "Mở so sánh",
     "closeCompare": "Đóng so sánh",
     "info": "Thông tin take",

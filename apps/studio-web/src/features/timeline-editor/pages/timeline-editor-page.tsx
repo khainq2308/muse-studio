@@ -743,7 +743,9 @@ export function TimelineEditorPage({
 
           <section aria-label={t("track.region")} className="glass min-w-0 rounded-2xl p-4">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <h2 className="text-sm font-semibold">{timeline ? timeline.name : "Sequence"}</h2>
+              <h2 className="text-sm font-semibold">
+                {timeline ? timeline.name : t("track.region")}
+              </h2>
               {timeline && (
                 <span className="font-mono text-xs text-muted-foreground">
                   {timeline.resolution} · {timeline.fps} fps · {timeline.aspect_ratio}
@@ -885,6 +887,12 @@ export function TimelineEditorPage({
                   ))}
                 </ul>
               </div>
+            )}
+
+            {!timeline && isNoTimelineYet && (
+              <p className="mt-3 rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground">
+                {t("track.noTimeline")}
+              </p>
             )}
 
             {timeline && clips.length === 0 && (

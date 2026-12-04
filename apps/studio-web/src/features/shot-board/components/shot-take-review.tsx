@@ -493,12 +493,18 @@ export function ShotTakeReview({
                   aria-label={t("takes.newTake")}
                   title={t("takes.newTake")}
                   className={cn(
-                    "grid place-items-center rounded-lg border-2 border-dashed border-border text-lg text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-40",
+                    "flex flex-col items-center justify-center gap-0.5 rounded-lg border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-40",
                     aspect.portrait ? "w-12" : "w-24",
                   )}
                   style={{ aspectRatio: aspect.ratio }}
                 >
                   <Plus className="size-4" aria-hidden="true" />
+                  {/* A bare "+" did not say what it adds; portrait wells are too narrow. */}
+                  {!aspect.portrait && (
+                    <span aria-hidden="true" className="text-xs leading-tight">
+                      {t("takes.newTakeShort")}
+                    </span>
+                  )}
                 </button>
               </li>
               <li className="flex shrink-0 items-center gap-1 self-center pl-1">
@@ -531,6 +537,7 @@ export function ShotTakeReview({
                   onClick={refresh}
                   aria-busy={takesQuery.isFetching}
                   aria-label={t("takes.refreshNamed", { label: shotLabel(shot) })}
+                  title={t("takes.refreshNamed", { label: shotLabel(shot) })}
                 >
                   <RefreshCw
                     className={cn(takesQuery.isFetching && "animate-spin")}

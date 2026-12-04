@@ -170,8 +170,9 @@ export function SequenceSettings({
 
       {musicSection}
 
-      <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-2">
-        <label className="space-y-1.5">
+      {/* Stacked: the inspector is too narrow for the format label beside the cue editor. */}
+      <div className="grid gap-3">
+        <label className="block max-w-40 space-y-1.5">
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Subtitles className="size-3" aria-hidden="true" />
             {t("settings.subtitleFormat")}

@@ -140,26 +140,79 @@ export function shotLintSummary(shot: Pick<ProjectShot, "lint_report">): ShotLin
 /** Gap between scenes (gap-x-10) and the connector between two cards (w-6 + mx-2), in px. */
 const SCENE_GAP_PX = 40;
 const CONNECTOR_PX = 40;
-/** Cards grow up to this factor of their base width to fill the row. */
-const MAX_GROWTH = 1.5;
+/** Cards grow up to this factor of their base width to fill the rows. */
+const MAX_GROWTH = 2;
+/** Fills within this much of the best count as equal; the larger card then wins. */
+const FILL_TOLERANCE = 0.01;
 
 /**
- * Card width that fills the row: as many scenes of the usual size as fit at the base width,
- * then the cards widened to use the rest (up to MAX_GROWTH). Null until the width is known.
+ * Average empty share of the rows when scenes of these sizes wrap at this card width, as the
+ * storyboard's flex rows lay them out. The last row is left out (it is naturally partial) unless
+ * it is the only one. A scene wider than the row wraps its own cards.
+ */
+function emptyShare(containerPx: number, cardPx: number, sceneSizes: readonly number[]): number {
+  const rows: number[] = [];
+  let row = 0;
+  for (const size of sceneSizes) {
+    const n = Math.max(1, size);
+    const width = n * cardPx + (n - 1) * CONNECTOR_PX;
+    if (width > containerPx) {
+      if (row > 0) rows.push(row);
+      const perRow = Math.max(
+        1,
+        Math.floor((containerPx + CONNECTOR_PX) / (cardPx + CONNECTOR_PX)),
+      );
+      rows.push(perRow * cardPx + (perRow - 1) * CONNECTOR_PX);
+      row = 0;
+    } else if (row === 0) {
+      row = width;
+    } else if (row + SCENE_GAP_PX + width <= containerPx) {
+      row += SCENE_GAP_PX + width;
+    } else {
+      rows.push(row);
+      row = width;
+    }
+  }
+  if (row > 0) rows.push(row);
+  const counted = rows.length > 1 ? rows.slice(0, -1) : rows;
+  return (
+    counted.reduce((sum, used) => sum + (containerPx - used) / containerPx, 0) / counted.length
+  );
+}
+
+/**
+ * Card width that fills the storyboard rows best for the scenes actually shown: every width from
+ * the base up to MAX_GROWTH times it is laid out like the flex rows, and the one leaving the
+ * least empty space wins (the larger on a tie). Scripts mix scene lengths (two- and three-shot
+ * scenes), so one assumed scene length leaves rows a quarter empty. Never wider than the row
+ * (less a connector), so cards never overflow it. Null until the width is known.
  */
 export function fittedCardWidth(
   containerPx: number,
   basePx: number,
-  shotsPerScene: number,
+  sceneSizes: readonly number[],
 ): number | null {
   if (containerPx <= 0 || basePx <= 0) return null;
-  const n = Math.max(1, shotsPerScene);
-  const sceneAt = (card: number) => n * card + (n - 1) * CONNECTOR_PX;
-  const scenes = Math.max(
+  const sizes = sceneSizes.length > 0 ? sceneSizes : [1];
+  const widest = Math.max(
     1,
-    Math.floor((containerPx + SCENE_GAP_PX) / (sceneAt(basePx) + SCENE_GAP_PX)),
+    Math.min(
+      Math.round(basePx * MAX_GROWTH),
+      sizes.some((size) => size > 1) ? containerPx - CONNECTOR_PX : containerPx,
+    ),
   );
-  const free = containerPx - (scenes - 1) * SCENE_GAP_PX - scenes * (n - 1) * CONNECTOR_PX;
-  const card = Math.floor(free / (scenes * n));
-  return Math.max(Math.min(card, Math.round(basePx * MAX_GROWTH)), Math.min(basePx, containerPx));
+  const narrowest = Math.min(basePx, widest);
+  let best = narrowest;
+  let bestEmpty = Infinity;
+  for (let card = narrowest; card <= widest; card += 1) {
+    const empty = emptyShare(containerPx, card, sizes);
+    if (
+      empty < bestEmpty - FILL_TOLERANCE ||
+      (empty <= bestEmpty + FILL_TOLERANCE && card > best)
+    ) {
+      best = card;
+      bestEmpty = Math.min(empty, bestEmpty);
+    }
+  }
+  return best;
 }

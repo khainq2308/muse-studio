@@ -320,11 +320,20 @@ export function CharacterStageCanvas({
 
         <div className="relative z-20 flex max-w-full flex-col items-center justify-center gap-3.5 lg:flex-row">
           <div className="flex flex-col items-center">
-            <div className="relative flex h-44 w-52 flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-card shadow-xl sm:h-48 sm:w-56 xl:h-52">
+            {/* The image grows with the window (beside the callouts) so the sheet can be read,
+                and the panel hugs it whatever its shape; a fixed 13rem box left a model sheet
+                tiny in the middle of the canvas. The empty state keeps a panel of that size. */}
+            <div
+              className={cn(
+                "relative flex min-h-44 min-w-52 flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-card shadow-xl",
+                !activeSlotReference?.asset_id &&
+                  "h-[clamp(11rem,48dvh,28rem)] w-[clamp(13rem,26vw,26rem)]",
+              )}
+            >
               <DnaAssetImage
                 assetId={activeSlotReference?.asset_id}
                 alt={`${character.display_name} — ${activeSlotTitle}`}
-                className="max-h-full max-w-full object-contain p-3"
+                className="max-h-[clamp(11rem,48dvh,28rem)] max-w-[clamp(13rem,26vw,26rem)] object-contain p-2"
                 empty={
                   <div className="flex flex-col items-center justify-center space-y-2.5 p-6 text-center text-xs text-muted-foreground">
                     <div className="flex size-12 items-center justify-center rounded-2xl border border-border bg-muted">

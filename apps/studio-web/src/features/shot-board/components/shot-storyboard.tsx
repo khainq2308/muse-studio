@@ -105,18 +105,17 @@ export function ShotStoryboard({
   const layout = cardLayout(aspect);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const containerWidth = useElementWidth(container);
-  // The usual scene length (most scenes of a MuseFlow v2 script have two shots).
-  const shotsPerScene = useMemo(() => {
-    const counts = new Map<number, number>();
-    for (const group of groups)
-      counts.set(group.shots.length, (counts.get(group.shots.length) ?? 0) + 1);
-    return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 1;
-  }, [groups]);
+  // Shots per scene in display order: the card width is fitted to how these scenes wrap.
+  const sceneSizes = useMemo(() => groups.map((group) => group.shots.length), [groups]);
   const rootPx =
     typeof document === "undefined"
       ? 16
       : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const cardPx = fittedCardWidth(containerWidth, layout.widthRem * rootPx, shotsPerScene);
+  const basePx = layout.widthRem * rootPx;
+  const cardPx = useMemo(
+    () => fittedCardWidth(containerWidth, basePx, sceneSizes),
+    [containerWidth, basePx, sceneSizes],
+  );
   const cardWidthRem = cardPx ? cardPx / rootPx : layout.widthRem;
   const itemStyle = {
     "--cv-w": `${cardWidthRem + 4.5}rem`,

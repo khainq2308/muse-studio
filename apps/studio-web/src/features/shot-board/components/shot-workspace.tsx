@@ -2,6 +2,7 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  ImageOff,
   LayoutGrid,
   Pencil,
   TriangleAlert,
@@ -641,14 +642,19 @@ function FrameChain({
   const aspect = useMediaAspect();
   const label = shotLabel(shot);
   const chainedFrom = shot.continuity_mode === "frame_chain" ? predecessor : undefined;
-  const well = cn(
-    "relative shrink-0 overflow-hidden rounded-lg bg-media-well",
-    aspect.portrait ? "w-12" : "w-20",
-  );
+  const lastFrameAssetId = shot.selected_take_id ? shot.last_frame_asset_id : null;
+  // An empty slot reads as "nothing yet" (dashed, an icon) rather than a black frame.
+  const well = (assetId: string | null) =>
+    cn(
+      "relative grid shrink-0 place-items-center overflow-hidden rounded-lg",
+      assetId ? "bg-media-well" : "border border-dashed border-border text-muted-foreground",
+      aspect.portrait ? "w-12" : "w-20",
+    );
   return (
     <div className="grid grid-cols-2 gap-3 text-xs">
       <div className="flex items-center gap-2.5">
-        <span className={well} style={{ aspectRatio: aspect.ratio }}>
+        <span className={well(shot.first_frame_asset_id)} style={{ aspectRatio: aspect.ratio }}>
+          {!shot.first_frame_asset_id && <ImageOff className="size-4" aria-hidden="true" />}
           <TakeMedia
             assetId={shot.first_frame_asset_id}
             label={t("frames.firstOf", { label })}
@@ -671,9 +677,10 @@ function FrameChain({
         </span>
       </div>
       <div className="flex items-center gap-2.5">
-        <span className={well} style={{ aspectRatio: aspect.ratio }}>
+        <span className={well(lastFrameAssetId)} style={{ aspectRatio: aspect.ratio }}>
+          {!lastFrameAssetId && <ImageOff className="size-4" aria-hidden="true" />}
           <TakeMedia
-            assetId={shot.selected_take_id ? shot.last_frame_asset_id : null}
+            assetId={lastFrameAssetId}
             label={t("frames.lastOf", { label })}
             maxBytes={FRAME_PREVIEW_MAX_BYTES}
             variant="cover"

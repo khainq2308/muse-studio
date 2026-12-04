@@ -7,6 +7,7 @@ import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { TakeMedia } from "@/components/shared/take-media";
 import { Button } from "@/components/ui/button";
 import { useProjectShots } from "@/entities/shot/api";
+import { posterFrame } from "@/entities/shot/poster";
 import {
   useCancelExport,
   useDownloadExportedAsset,
@@ -179,18 +180,12 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       ? shot.last_frame_asset_id
       : null;
   }, [clips, shotsQuery.data]);
-  // No timeline yet: the first shot's image (a take frame, else its first frame), faded, so the
-  // stage previews the film instead of showing an empty black box.
-  const storyPosterAssetId = useMemo(() => {
-    if (posterAssetId) return null;
-    const first = [...(shotsQuery.data ?? [])].sort(
-      (a, b) => a.sequence_index - b.sequence_index,
-    )[0];
-    if (!first) return null;
-    return (
-      (first.selected_take_id ? first.last_frame_asset_id : null) ?? first.first_frame_asset_id
-    );
-  }, [posterAssetId, shotsQuery.data]);
+  // No timeline yet: the project's poster frame (the first take frame, else the first drawn first
+  // frame, as on the overview), faded, so the stage previews the film instead of an empty box.
+  const storyPosterAssetId = useMemo(
+    () => (posterAssetId ? null : posterFrame(shotsQuery.data ?? [])),
+    [posterAssetId, shotsQuery.data],
+  );
 
   // Only preview the rendered video after a successful export of the currently saved sequence.
   const renderedPreviewAssetId =
@@ -201,6 +196,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       ? exportStatus.output_asset_id
       : null;
   const showingRenderedPreview = Boolean(renderedPreviewAssetId);
+  const hasStageImage = Boolean(renderedPreviewAssetId ?? posterAssetId ?? storyPosterAssetId);
   const stageCaption = t(
     showingRenderedPreview
       ? "deliver.renderedPreview"
@@ -245,7 +241,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
       <div
         data-testid="deliver-page"
         data-project-id={projectId}
-        className="relative isolate grid items-center gap-8 lg:min-h-[calc(100dvh-var(--app-chrome-h))] lg:grid-cols-[minmax(0,1fr)_34rem] lg:px-6"
+        className="relative isolate grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_34rem] lg:px-6 lg:pt-4"
       >
         <FrameAmbient assetId={posterAssetId ?? storyPosterAssetId} />
         <figure className="flex flex-col items-center gap-3 lg:items-end">
@@ -287,14 +283,16 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
               </span>
             )}
             {/* The caption labels the frame on the frame itself, like the timeline chip. */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/55 px-2 py-1 text-xs text-white backdrop-blur"
-            >
-              {stageCaption}
-            </span>
+            {hasStageImage && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/55 px-2 py-1 text-xs text-white backdrop-blur"
+              >
+                {stageCaption}
+              </span>
+            )}
           </AspectStage>
-          <figcaption className="sr-only">{stageCaption}</figcaption>
+          {hasStageImage && <figcaption className="sr-only">{stageCaption}</figcaption>}
         </figure>
 
         <section
@@ -302,9 +300,12 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
           className="glass space-y-6 rounded-3xl p-6 sm:p-7"
         >
           <header className="space-y-2">
-            <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
-              {t("deliver.eyebrow")}
-            </p>
+            {/* Without a timeline the heading itself says "Deliver"; do not say it twice. */}
+            {timeline && (
+              <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+                {t("deliver.eyebrow")}
+              </p>
+            )}
             <h1 id="deliver-heading" className="text-3xl font-semibold tracking-tight">
               {timeline ? timeline.name : t("deliverTitle")}
             </h1>
