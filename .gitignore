@@ -26,3 +26,7 @@ apps/studio-web/playwright-report/
 apps/studio-web/test-results/
 # Full-pipeline E2E evidence reports (scripts/live_e2e.sh); curate by hand into docs/evidence/
 apps/orchestrator/.live-e2e-reports/
+# Local tooling output: Playwright MCP snapshots, editor settings, TypeScript incremental build info
+.playwright-mcp/
+.vscode/
+*.tsbuildinfo
