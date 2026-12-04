@@ -1451,7 +1451,9 @@ describe("Character DNA in the Story Bible", () => {
     mount("script");
 
     const card = await screen.findByTestId("story-bible-entry-char_conan");
-    expect(within(card).getByTestId("story-bible-dna-char_conan")).toHaveTextContent("DNA 2/7");
+    expect(within(card).getByTestId("story-bible-dna-char_conan")).toHaveTextContent(
+      "DNA cơ bản 2/7",
+    );
     // The card shows the free description, not the compiled "face: …; eyes: …" text.
     expect(card).toHaveTextContent("acting: calm, observant");
     expect(card).not.toHaveTextContent("face: round child face");

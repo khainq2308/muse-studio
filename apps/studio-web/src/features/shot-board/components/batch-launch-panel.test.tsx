@@ -173,7 +173,7 @@ describe("BatchLaunchPanel", () => {
         .map((item) => item.textContent),
     ).toEqual(["Shot 2 · Chase", "shot-unknown"]);
     expect(within(result).getByTestId("batch-blocked-shots")).toHaveTextContent(
-      "Shot 2 · Chase: Lỗi chặn Prompt Linter MISSING_REF: Reference missing",
+      "Shot 2 · Chase: Bị chặn: Reference missing",
     );
     expect(result).toHaveTextContent(
       "Bỏ qua (không thay đổi hoặc đã có tác vụ xử lý): Shot 3 · Rooftop",

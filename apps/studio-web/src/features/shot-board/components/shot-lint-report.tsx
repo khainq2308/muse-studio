@@ -39,6 +39,9 @@ export function ShotLintReport({ issues, label }: ShotLintReportProps) {
           <li
             key={`${issue.code}:${issue.field ?? ""}:${index}`}
             data-severity={severity}
+            data-code={issue.code}
+            // The rule code and field are for whoever reports a bug, not for reading.
+            title={issue.field ? `${issue.code} · ${issue.field}` : issue.code}
             className={cn(
               "flex items-start gap-2 rounded-md border p-2 text-xs",
               SEVERITY_TONES[severity],
@@ -46,9 +49,7 @@ export function ShotLintReport({ issues, label }: ShotLintReportProps) {
           >
             <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0">
-              <span className="font-semibold">{t(`lint.severity.${severity}`)}</span>{" "}
-              <code className="break-all">{issue.code}</code>
-              {issue.field && <span className="text-muted-foreground"> ({issue.field})</span>}:{" "}
+              <span className="font-semibold">{t(`lint.severity.${severity}`)}:</span>{" "}
               <span className="break-words text-foreground">{issue.message}</span>
             </span>
           </li>

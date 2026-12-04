@@ -35,7 +35,9 @@
         "name": "Planning: script to approval",
         "description": "Script → story bible → scenes → shots → prompts → approval gate. Generates no media."
       }
-    }
+    },
+    "defaultName": "Script to film",
+    "defaultDescription": "Reads the script, builds the Story Bible and shots, generates video, then assembles and exports the film; it stops where you need to approve."
   },
   "layout": {
     "save": "Save canvas layout",

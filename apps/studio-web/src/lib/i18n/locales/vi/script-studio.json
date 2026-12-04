@@ -134,9 +134,11 @@
       "locked": "Khóa tham chiếu bắt buộc",
       "editAria": "Chỉnh sửa {{name}} ({{code}})",
       "referenceAssets": "{{count}} ảnh tham chiếu",
-      "dnaBadge": "DNA {{count}}/{{total}}",
-      "dnaAria": "DNA nhân vật: {{count}} trên {{total}} trường",
-      "dnaV2Badge": "DNA v2"
+      "dnaBadge": "DNA cơ bản {{count}}/{{total}}",
+      "dnaAria": "DNA cơ bản: đã điền {{count}} trên {{total}} trường mô tả",
+      "dnaV2Badge": "DNA chi tiết",
+      "dnaHint": "DNA cơ bản: đã điền {{count}} trên {{total}} trường mô tả nhân vật. Nâng lên DNA chi tiết ở màn Nhân vật & DNA để có quy tắc kiểm tra và ảnh tham chiếu theo góc nhìn.",
+      "dnaV2Hint": "DNA chi tiết: hồ sơ nhân vật đầy đủ với quy tắc kiểm tra và ảnh tham chiếu theo góc nhìn, sửa ở màn Nhân vật & DNA."
     },
     "editor": {
       "editTitle": "Chỉnh sửa mục: {{codeName}}",

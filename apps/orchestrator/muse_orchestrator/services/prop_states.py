@@ -166,7 +166,7 @@ class _Builder:
         if inst is not None and inst.destroyed:
             self._issue(bucket, key, StateIssue(
                 "PROP_DESTROYED", "blocker",
-                f"'{instance_id}' đã bị phá hủy ở cảnh trước; dùng instance mới (replaces) thay vì dùng lại.",
+                f"'{instance_id}' đã bị phá hủy ở cảnh trước; hãy dùng một bản mới của đạo cụ thay vì dùng lại.",
                 field_name,
             ))
             return False
@@ -288,7 +288,7 @@ class _Builder:
             if _place_unknown(inst.state):
                 self._issue(self.timeline.issues, shot.shot_id, StateIssue(
                     "PROP_LOCATION_UNKNOWN", "warning",
-                    f"Shot định cho thấy '{inst.instance_id}' nhưng chưa biết nó đang ở đâu; đặt trạng thái trong shot_state.props.",
+                    f"Shot định cho thấy '{inst.instance_id}' nhưng chưa biết nó đang ở đâu; hãy ghi vị trí của nó trong trạng thái đạo cụ của shot.",
                     "shot_state.props",
                 ))
         for inst in self.known.values():

@@ -754,7 +754,7 @@ def lint_shot_state(
     if camera_angle == "pov" and stored.pov is None:
         issues.append(StateIssue(
             "POV_SOURCE_MISSING", "blocker",
-            "Shot góc nhìn nhân vật (pov) chưa có shot_state.pov: chọn nhân vật đang nhìn (hoặc 'unnamed').",
+            "Shot góc nhìn nhân vật chưa cho biết ai đang nhìn: chọn nhân vật đó, hoặc một người không tên.",
             "shot_state.pov",
         ))
     pov_code = stored.pov.character if stored.pov is not None else None
@@ -767,14 +767,14 @@ def lint_shot_state(
     if unspecified:
         issues.append(StateIssue(
             "CHARACTER_VIEW_UNSPECIFIED", "warning",
-            f"Shot cần biết nhân vật được nhìn từ phía nào nhưng chưa đặt camera_view: {', '.join(unspecified)}.",
+            f"Chưa chọn máy quay nhìn nhân vật từ phía nào (chính diện, nghiêng, sau lưng…): {', '.join(unspecified)}.",
             "shot_state.characters",
         ))
     twice = [names.get(c, c) for c, own in stored.characters.items() if own.outfit_id is not None and outfit_overrides.get(c)]
     if twice:
         issues.append(StateIssue(
             "OUTFIT_DEFINED_TWICE", "warning",
-            f"Trang phục được đặt hai lần (shot_state và outfit_overrides), shot_state được dùng: {', '.join(twice)}.",
+            f"Trang phục được đặt ở hai chỗ (trạng thái nhân vật của shot và trang phục thay thế); dùng trạng thái của shot: {', '.join(twice)}.",
             "shot_state.characters",
         ))
     return issues

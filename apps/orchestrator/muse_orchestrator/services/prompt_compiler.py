@@ -49,6 +49,12 @@ INTERIOR_WEATHER_RULE = (
 INTERIOR_NEGATIVE = "rain falling indoors, puddles or wet floor indoors"
 
 
+# Shot fields as lint messages name them to the user.
+_FIELD_WORDS = {
+    "composition": "phần bố cục", "action": "phần hành động", "camera_motion": "phần chuyển động máy",
+    "continuity_notes": "ghi chú nối cảnh",
+}
+
 def location_is_interior(name: str, anchors: str, space: object = None) -> bool:
     """Whether a location is indoors: the Story Bible's ``space`` attribute
     (``interior``/``exterior``) when set, else inferred from the name, then the anchors.
@@ -271,9 +277,8 @@ def _lint_inter_shot_continuity(
                     "LOCATION_CONTINUITY_BREAK",
                     "warning",
                     (
-                        f"Location changes from '{previous_shot.location_id}' to "
-                        f"'{shot.location_id}' inside the same scene; confirm this is intentional "
-                        "or split the scene."
+                        f"Bối cảnh đổi từ '{previous_shot.location_id}' sang '{shot.location_id}' "
+                        "trong cùng một cảnh; xác nhận là cố ý hoặc tách thành cảnh mới."
                     ),
                     "location_id",
                 )
@@ -289,8 +294,8 @@ def _lint_inter_shot_continuity(
                 "ACTION_HANDOFF_CONFLICT",
                 "warning",
                 (
-                    "The previous shot's ending state conflicts with this shot's starting state; "
-                    "review the transition or describe the intervening action."
+                    "Trạng thái cuối của shot trước mâu thuẫn với trạng thái đầu của shot này; "
+                    "xem lại chỗ chuyển hoặc mô tả hành động xảy ra ở giữa."
                 ),
                 "action_start",
             )
@@ -303,8 +308,8 @@ def _lint_inter_shot_continuity(
                 "ACTION_HANDOFF_UNSPECIFIED",
                 "warning",
                 (
-                    "The adjacent shots use a generic or empty action handoff; specify the exact "
-                    "visual state at the end of the previous shot and start of this shot."
+                    "Hai shot liền nhau chưa mô tả rõ chỗ nối hành động; ghi cụ thể hình ảnh lúc "
+                    "shot trước kết thúc và lúc shot này bắt đầu."
                 ),
                 "action_start",
             )
@@ -483,7 +488,7 @@ class PromptCompiler:
                 LintIssue(
                     "BLOCKED_REFERENCE",
                     "blocker",
-                    "Thiếu reference_asset_ids bắt buộc.",
+                    "Shot bắt buộc có ảnh tham chiếu nhưng chưa có ảnh nào.",
                     "reference_asset_ids",
                 )
             )
@@ -494,7 +499,7 @@ class PromptCompiler:
                     LintIssue(
                         "BLOCKED_REFERENCE",
                         "blocker",
-                        f"Asset '{asset_id}' không tồn tại.",
+                        f"Ảnh tham chiếu '{asset_id}' không còn tồn tại.",
                         "reference_asset_ids",
                     )
                 )
@@ -506,7 +511,7 @@ class PromptCompiler:
                     LintIssue(
                         "UNKNOWN_CHARACTER",
                         "blocker",
-                        f"Nhân vật '{cid}' chưa có trong Bible.",
+                        f"Nhân vật '{cid}' chưa có trong Story Bible.",
                         "subject_ids",
                     )
                 )
@@ -517,7 +522,7 @@ class PromptCompiler:
                     LintIssue(
                         "BLOCKED_REFERENCE",
                         "blocker",
-                        f"Thiếu ref asset '{c.required_ref_asset_id}'.",
+                        f"{c.name} bắt buộc có ảnh tham chiếu nhưng chưa có ảnh ('{c.required_ref_asset_id}').",
                         "subject_ids",
                     )
                 )
@@ -543,7 +548,7 @@ class PromptCompiler:
                         LintIssue(
                             "CAMERA_MOTION_CONFLICT",
                             "blocker",
-                            f"Camera '{shot.camera_motion}' mâu thuẫn với '{text_field}'.",
+                            f"Máy quay đứng yên ('{shot.camera_motion}') nhưng {_FIELD_WORDS[text_field]} lại tả máy quay chuyển động.",
                             text_field,
                         )
                     )
@@ -567,7 +572,7 @@ class PromptCompiler:
                         LintIssue(
                             "FORBIDDEN_TERM",
                             "warning",
-                            f"'{text_field}' chứa thuật ngữ bị Style Bible cấm: '{normalized_term}'.",
+                            f"{_FIELD_WORDS[text_field][:1].upper()}{_FIELD_WORDS[text_field][1:]} có từ Style Bible cấm dùng: '{normalized_term}'.",
                             text_field,
                         )
                     )
@@ -589,7 +594,7 @@ class PromptCompiler:
             if pid in (props or {}):
                 prop_texts.append(f"{pid.removeprefix('prop_').replace('_', ' ')} ({props[pid]}){state}")
             else:
-                issues.append(LintIssue("UNKNOWN_PROP", "warning", f"Đạo cụ '{pid}' chưa có trong Bible.", "prop_codes"))
+                issues.append(LintIssue("UNKNOWN_PROP", "warning", f"Đạo cụ '{pid}' chưa có trong Story Bible.", "prop_codes"))
         # Props a cast member holds although the shot does not list them (spec 8.3).
         for pid, state in shot.prop_states.items():
             if pid not in shot.prop_ids:

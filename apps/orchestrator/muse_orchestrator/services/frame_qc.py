@@ -27,6 +27,20 @@ QC_FACINGS = (*FACINGS, "unknown")
 QC_VERSION = 3
 SHOT_SIZE_ORDER = ("extreme_wide", "wide", "medium_wide", "medium", "medium_close_up", "close_up", "extreme_close_up")
 CAMERA_ANGLES = ("eye_level", "low", "high", "overhead", "dutch", "pov")
+
+# Words shown to the user in QC issues (the Studio UI is Vietnamese-first, like the lint messages);
+# the values themselves stay in the verdict's structured fields.
+_SIZE_WORDS = {
+    "extreme_wide": "toàn cảnh rộng", "wide": "toàn cảnh", "medium_wide": "trung cảnh rộng",
+    "medium": "trung cảnh", "medium_close_up": "cận trung", "close_up": "cận cảnh",
+    "extreme_close_up": "đặc tả",
+}
+_ANGLE_WORDS = {
+    "eye_level": "ngang tầm mắt", "low": "góc thấp", "high": "góc cao", "overhead": "từ trên xuống",
+    "dutch": "góc nghiêng", "pov": "góc nhìn nhân vật",
+}
+_SIDE_WORDS = {"left": "bên trái màn hình", "right": "bên phải màn hình"}
+_FACING_WORDS = {"left": "nhìn sang trái", "right": "nhìn sang phải", "camera": "nhìn vào máy", "away": "quay lưng"}
 _SIZE_TOLERANCE = 1
 
 
@@ -307,7 +321,7 @@ def parse_verdict(
                 continuity_ok = False
             else:
                 framing_ok = False
-            issues.append(f"{check['item']} — seen: {seen or 'no answer'}.")
+            issues.append(f"{check['item']} — model thấy: {seen or 'không trả lời'}.")
     size_seen = str(data.get("shot_size_seen") or "").strip().lower().replace(" ", "_").replace("-", "_")
     angle_seen = str(data.get("camera_angle_seen") or "").strip().lower().replace(" ", "_").replace("-", "_")
     if shot is not None and checklist is not None:
@@ -316,27 +330,27 @@ def parse_verdict(
             SHOT_SIZE_ORDER.index(want_size) - SHOT_SIZE_ORDER.index(size_seen)
         ) > _SIZE_TOLERANCE:
             framing_ok = False
-            issues.append(f"Shot size: the script wants {want_size}, the frame is {size_seen}.")
+            issues.append(f"Cỡ cảnh: kịch bản cần {_SIZE_WORDS[want_size]}, khung đang là {_SIZE_WORDS[size_seen]}.")
         want_angle = str(shot.camera_angle or "")
         if want_angle in CAMERA_ANGLES and angle_seen in CAMERA_ANGLES and want_angle != angle_seen:
             framing_ok = False
-            issues.append(f"Camera angle: the script wants {want_angle}, the frame is {angle_seen}.")
+            issues.append(f"Góc máy: kịch bản cần {_ANGLE_WORDS[want_angle]}, khung đang là {_ANGLE_WORDS[angle_seen]}.")
     for c in characters:
         want_side, want_facing = (expected or {}).get(c["code"], (None, None))
         if not c["present"]:
             continue
         if want_side and want_side != "center" and c["screen_side"] in ("left", "right") and c["screen_side"] != want_side:
             direction_ok = False
-            issues.append(f"{c['code']} stands screen-{c['screen_side']}; the screen direction says screen-{want_side}.")
+            issues.append(f"{c['code']} đứng {_SIDE_WORDS[c['screen_side']]}; hướng màn hình cần {_SIDE_WORDS.get(want_side, want_side)}.")
         if want_facing and c["facing"] != "unknown" and c["facing"] != want_facing:
             direction_ok = False
-            issues.append(f"{c['code']} faces {c['facing']}; the screen direction says {want_facing}.")
+            issues.append(f"{c['code']} {_FACING_WORDS.get(c['facing'], c['facing'])}; hướng màn hình cần {_FACING_WORDS.get(want_facing, want_facing)}.")
     all_good = all(c["present"] and c["matches_reference"] is not False for c in characters)
     for c in characters:
         if not c["present"]:
-            issues.append(f"{c['code']} is missing from the frame.")
+            issues.append(f"Không thấy {c['code']} trong khung.")
         elif c["matches_reference"] is False:
-            issues.append(f"{c['code']} does not match the reference sheet.")
+            issues.append(f"{c['code']} không giống ảnh tham chiếu.")
     # Without a checklist the model's own verdict must also say pass (version 1 checks).
     said_pass = checklist is not None or str(data.get("verdict") or "").strip().lower() == "pass"
     verdict = ("pass" if said_pass and all_good and framing_ok and continuity_ok and direction_ok
@@ -365,12 +379,12 @@ def apply_identity(verdict: dict[str, Any], identity: Mapping[str, Any]) -> dict
     out = {**verdict, "identity": dict(identity)}
     if identity.get("error"):
         out["verdict"] = "review"
-        out["issues"] = [*verdict.get("issues", []), f"The identity check did not finish: {identity['error']}"]
+        out["issues"] = [*verdict.get("issues", []), f"Chưa kiểm tra xong nhận diện nhân vật: {identity['error']}"]
         return out
     out["warnings"] = list(identity.get("warnings") or [])
     out["needs_a_look"] = list(identity.get("needs_a_look") or [])
     if identity.get("review"):
         out["verdict"] = "review"
         out["issues"] = list(dict.fromkeys([*verdict.get("issues", []), *(identity.get("issues") or []),
-                                            *(f"Needs a look: {x}." for x in out["needs_a_look"])]))
+                                            *(f"Cần xem lại: {x}." for x in out["needs_a_look"])]))
     return out

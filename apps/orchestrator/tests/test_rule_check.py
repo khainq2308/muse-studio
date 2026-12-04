@@ -95,7 +95,9 @@ def test_a_watch_on_the_wrong_wrist_or_missing_fails() -> None:
     right = {**SEEN, "props": {**SEEN["props"], "watch": "right wrist"}}
     result = _judge([_conan()], [right], [right])
     assert _status(result, "CONAN_WATCH")["status"] == "fail" and result.review
-    assert any("CONAN_WATCH fails — seen: right wrist (unconfirmed)" in i for i in result.issues)
+    # Named by what the rule covers, never by its id.
+    assert "Đạo cụ đặc trưng của Conan Edogawa khác DNA — model thấy: right wrist (chưa chắc chắn)." in result.issues
+    assert not any("CONAN_WATCH" in i for i in result.issues)
     none = {**SEEN, "props": {**SEEN["props"], "watch": "none"}}
     assert _status(_judge([_conan()], [none], [none]), "CONAN_WATCH")["status"] == "fail"
 
@@ -106,8 +108,8 @@ def test_a_colour_outside_the_vocabulary_fails_and_a_minor_fail_is_only_a_warnin
     assert _status(result, "CONAN_HAIR_COLOR")["status"] == "fail" and result.review
     eye = _status(result, "CONAN_EYE_COLOR")
     assert eye["status"] == "fail" and eye["severity"] == "minor"
-    assert any("CONAN_EYE_COLOR" in w for w in result.warnings)
-    assert not any("CONAN_EYE_COLOR" in i for i in result.issues)
+    assert any(w.startswith("Khuôn mặt của Conan Edogawa hơi khác DNA") for w in result.warnings)
+    assert not any("hơi khác" in i for i in result.issues)
 
 
 def test_two_descriptions_that_disagree_make_a_critical_rule_uncertain_and_need_a_look() -> None:
@@ -115,7 +117,7 @@ def test_two_descriptions_that_disagree_make_a_critical_rule_uncertain_and_need_
     result = _judge([_conan()], [SEEN], [other])
     watch = _status(result, "CONAN_WATCH")
     assert watch["status"] == "uncertain" and watch["calls"] == ["pass", "fail"]
-    assert result.review and result.needs_a_look == ["Conan Edogawa: CONAN_WATCH"]
+    assert result.review and result.needs_a_look == ["đạo cụ đặc trưng của Conan Edogawa"]
     # A major rule uses the first description alone.
     darker = {**SEEN, "hair_color": "dark brown"}
     assert _status(_judge([_conan()], [SEEN], [darker]), "CONAN_HAIR_COLOR")["calls"] == ["pass"]
@@ -162,7 +164,7 @@ def _ran(in_cast: bool, **kw) -> rc.Person:
 def test_a_cast_member_planned_in_frame_but_absent_is_a_major_issue() -> None:
     result = _judge([_conan(), _ran(True)], [SEEN, {"name": "Ran Mori", "present": False}])
     assert {"code": RAN, "observed": "absent", "planned": "in_frame"} in result.presence
-    assert "Ran Mori is planned in the frame but not seen." in result.issues and result.review
+    assert "Không thấy Ran Mori trong khung dù shot có nhân vật này." in result.issues and result.review
     pov = _judge([_conan(), _ran(True, planned_in_frame=False)], [SEEN])
     assert {"code": RAN, "observed": "absent", "planned": "out_of_frame"} in pov.presence and not pov.review
 
@@ -197,9 +199,9 @@ def test_the_identity_group_sets_the_verdict_by_severity() -> None:
     assert apply_identity(base, {"review": False, "warnings": ["minor"]}) == {
         **base, "identity": {"review": False, "warnings": ["minor"]}, "warnings": ["minor"], "needs_a_look": []}
     flagged = apply_identity(base, {"review": True, "issues": ["X fails"], "needs_a_look": ["Conan: W"]})
-    assert flagged["verdict"] == "review" and flagged["issues"] == ["X fails", "Needs a look: Conan: W."]
+    assert flagged["verdict"] == "review" and flagged["issues"] == ["X fails", "Cần xem lại: Conan: W."]
     failed = apply_identity(base, {"error": "no JSON"})
-    assert failed["verdict"] == "review" and "did not finish" in failed["issues"][0]
+    assert failed["verdict"] == "review" and "Chưa kiểm tra xong" in failed["issues"][0]
 
 
 # --- the frame check with the identity group (end to end, fake chat) ----------------------------------
@@ -247,7 +249,7 @@ async def test_the_first_frame_check_adds_the_identity_group_for_a_ready_charact
     assert (hair["status"], hair["seen"], hair["unconfirmed"]) == ("fail", "dark brown", True)
     assert next(r for r in qc["identity"]["rules"] if r["rule_id"] == "CONAN_WATCH")["status"] == "pass"
     assert {"code": CONAN, "observed": "present", "planned": "in_frame"} in qc["identity"]["presence"]
-    assert any("CONAN_HAIR_COLOR fails" in i for i in qc["issues"])
+    assert any(i.startswith("Tóc của Conan Edogawa khác DNA") for i in qc["issues"])
 
 
 # --- replies of the live run (docs/evidence/muse2api/2026-10-31-identity-check-pilot) -----------------

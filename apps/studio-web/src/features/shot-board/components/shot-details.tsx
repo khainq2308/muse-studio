@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { StoryBibleEntity } from "@/entities/story-bible/api";
 import { EntityChip } from "@/features/shot-board/components/entity-chip";
 import { ShotLintReport } from "@/features/shot-board/components/shot-lint-report";
+import { cameraMotionLabel, shotSizeLabel } from "@/features/shot-board/shot-labels";
 import {
   shotApprovalLabel,
   shotContinuityLabel,
@@ -70,24 +71,24 @@ function assetId(value: string | null): ReactNode {
 export function ShotDetails({
   shot,
   shots,
+  entities,
 }: {
   shot: ProjectShot;
   /** All shots of the project, to name the previous/next shot. */
   shots: readonly ProjectShot[];
+  /** Story Bible entries by code, to show names instead of codes. */
+  entities?: ReadonlyMap<string, StoryBibleEntity>;
 }) {
   const { t } = useTranslation("shot-board");
+  const locationCode = shot.location_code.trim();
   return (
     <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="shot-details">
       <Field label={t("details.action")} wide>
+        {/* The cast by name (as in the Prompt tab), not by Story Bible code. */}
         {shot.subject_codes.length > 0 && (
-          <span className="mr-1.5 inline-flex flex-wrap gap-1 align-middle">
+          <span className="mb-1.5 flex flex-wrap gap-1.5">
             {shot.subject_codes.map((code) => (
-              <span
-                key={code}
-                className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary"
-              >
-                @{code}
-              </span>
+              <EntityChip key={code} code={code} entity={entities?.get(code)} kind="character" />
             ))}
           </span>
         )}
@@ -99,9 +100,21 @@ export function ShotDetails({
       <Field label={t("details.actionEnd")} wide>
         {textOrMissing(shot.action_end)}
       </Field>
-      <Field label={t("details.location")}>{textOrMissing(shot.location_code)}</Field>
-      <Field label={t("details.shotSize")}>{textOrMissing(shot.shot_size)}</Field>
-      <Field label={t("details.cameraMotion")}>{textOrMissing(shot.camera_motion)}</Field>
+      <Field label={t("details.location")}>
+        {locationCode ? (
+          <span title={locationCode}>
+            {entities?.get(locationCode)?.display_name ?? locationCode}
+          </span>
+        ) : (
+          MISSING
+        )}
+      </Field>
+      <Field label={t("details.shotSize")}>
+        {shot.shot_size ? shotSizeLabel(shot.shot_size) : MISSING}
+      </Field>
+      <Field label={t("details.cameraMotion")}>
+        {shot.camera_motion ? cameraMotionLabel(shot.camera_motion) : MISSING}
+      </Field>
       <Field label={t("details.duration")}>{formatSeconds(shot.duration_seconds)}</Field>
       <Field label={t("details.approval")}>{shotApprovalLabel(shot.approval_state)}</Field>
       <Field label={t("details.generation")}>{shotGenerationLabel(shot.generation_state)}</Field>

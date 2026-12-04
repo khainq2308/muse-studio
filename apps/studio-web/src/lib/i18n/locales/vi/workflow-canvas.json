@@ -35,7 +35,9 @@
         "name": "Lập kế hoạch: từ kịch bản đến cổng duyệt",
         "description": "Kịch bản → Story Bible → cảnh → shot → prompt → cổng duyệt. Không sinh media."
       }
-    }
+    },
+    "defaultName": "Từ kịch bản đến phim",
+    "defaultDescription": "Đọc kịch bản, dựng Story Bible và shot, sinh video rồi ghép và xuất phim; dừng ở các bước cần bạn duyệt."
   },
   "layout": {
     "save": "Lưu bố cục canvas",

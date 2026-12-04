@@ -202,9 +202,11 @@ describe("ShotEditPanel", () => {
     expect(prompt.tagName).toBe("P");
     expect(prompt).toHaveTextContent("close-up handheld shot of the hero running");
     expect(screen.getByRole("status")).toHaveTextContent("Duyệt: Cần xem lại");
-    expect(screen.getByRole("list", { name: "Prompt Linter sau khi lưu" })).toHaveTextContent(
-      "MISSING_REF",
-    );
+    const lint = screen.getByRole("list", { name: "Prompt Linter sau khi lưu" });
+    expect(lint).toHaveTextContent("Chặn: Reference missing");
+    // The rule code is a tooltip for bug reports, not text to read.
+    expect(lint).not.toHaveTextContent("MISSING_REF");
+    expect(lint.querySelector("li")).toHaveAttribute("title", "MISSING_REF");
   });
 
   it("warns that changing continuity clears an existing first frame", async () => {

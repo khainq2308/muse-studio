@@ -396,7 +396,7 @@
     "skipped": "Bỏ qua (không thay đổi hoặc đã có tác vụ xử lý):",
     "follow": "Theo dõi tiến độ trong Hàng đợi sinh media",
     "shotNotFound": "Không tìm thấy shot trong danh sách hiện tại.",
-    "lintBlocker": "Lỗi chặn Prompt Linter {{code}}: {{message}}",
+    "lintBlocker": "Bị chặn: {{message}}",
     "noReason": "Phản hồi của đợt sinh không kèm lý do. Trạng thái hiện tại: {{state}}."
   },
   "edit": {

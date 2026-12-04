@@ -68,8 +68,19 @@
       "loading": "Đang tải lịch sử revision...",
       "emptyTitle": "Chưa có revision nào được ghi lại",
       "emptyDescription": "Các revision dự án được tự động ghi lại khi tạo mới hoặc nhân bản dự án.",
-      "itemsCount": "{{count}} mục",
-      "objectLabel": "đối tượng"
+      "initialTitle": "Tạo dự án",
+      "duplicatedTitle": "Nhân bản từ “{{name}}”",
+      "copySettings": "Chỉ sao chép cài đặt.",
+      "copyBible": "Sao chép cài đặt và Story Bible.",
+      "copyAll": "Sao chép cài đặt cùng toàn bộ nội dung: Story Bible, kịch bản, scene và shot.",
+      "fields": {
+        "name": "Tên",
+        "aspect_ratio": "Khung hình",
+        "fps": "Tốc độ khung hình",
+        "style_preset": "Phong cách",
+        "language": "Ngôn ngữ",
+        "output_profile": "Chất lượng xuất"
+      }
     },
     "newEpisode": {
       "open": "Tạo tập mới",
