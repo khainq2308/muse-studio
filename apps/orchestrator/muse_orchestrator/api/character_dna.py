@@ -22,7 +22,7 @@ class CharacterDnaOut(BaseModel):
     # 1 = the seven free-text fields; 2 = the structured profile.
     schema_version: Literal[1, 2]
     # The version-2 profile (docs/CHARACTER_DNA_SPEC.md section 3); null for version 1.
-    profile: dict[str, JsonValue] | None
+    profile: CharacterDnaV2 | None
     # Unmet readiness items (spec 13.1); empty means ready. Null for version 1.
     readiness: list[str] | None
     # legacy: the entry's reference_asset_ids is authoritative; typed: it is derived from the
@@ -116,7 +116,7 @@ def _out(code_name: str, profile: CharacterDnaV2 | None, *, dry_run: bool = Fals
     if profile is None:
         return {"code_name": code_name, "schema_version": 1, "profile": None, "readiness": None, "dry_run": dry_run}
     return {
-        "code_name": code_name, "schema_version": 2, "profile": profile.model_dump(mode="json"),
+        "code_name": code_name, "schema_version": 2, "profile": profile,
         "readiness": CharacterDnaService.readiness(profile), "dry_run": dry_run,
         "reference_mode": CharacterDnaService.reference_mode(profile),
     }

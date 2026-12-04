@@ -1857,6 +1857,42 @@ export interface components {
             /** Proxy Url */
             proxy_url?: string | null;
         };
+        /** ActionCondition */
+        ActionCondition: {
+            /** Keyword */
+            keyword: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "action";
+        };
+        /** Alternative */
+        Alternative: {
+            /** Source Id */
+            source_id: string;
+            value: components["schemas"]["DnaJsonValue"];
+        };
+        /** Anchor */
+        Anchor: {
+            /**
+             * Body Part
+             * @enum {string}
+             */
+            body_part: "face" | "head" | "neck" | "chest" | "wrist" | "hand" | "waist" | "back" | "pocket" | "none";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "left" | "right" | "center" | "none";
+        };
+        /** AppliesWhen */
+        AppliesWhen: {
+            /** Conditions */
+            conditions?: (components["schemas"]["WeatherCondition"] | components["schemas"]["EventCondition"] | components["schemas"]["ActionCondition"])[];
+            /** Outfit Ids */
+            outfit_ids?: string[] | null;
+        };
         /** AssetMetricsOut */
         AssetMetricsOut: {
             /** Total */
@@ -1887,6 +1923,20 @@ export interface components {
             sha256: string;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** AttributeEquals */
+        AttributeEquals: {
+            /** Accept */
+            accept?: string[][];
+            /** Path */
+            path: string;
+            /** Reject */
+            reject?: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "attribute_equals";
         };
         /** AudioTrackItemIn */
         AudioTrackItemIn: {
@@ -2182,10 +2232,7 @@ export interface components {
              * @default false
              */
             dry_run: boolean;
-            /** Profile */
-            profile: {
-                [key: string]: components["schemas"]["muse_orchestrator__api__pipeline__JsonValue-Output"];
-            } | null;
+            profile: components["schemas"]["CharacterDnaV2"] | null;
             /** Readiness */
             readiness: string[] | null;
             /** Reference Mode */
@@ -2195,6 +2242,47 @@ export interface components {
              * @enum {integer}
              */
             schema_version: 1 | 2;
+        };
+        /** CharacterDnaV2 */
+        CharacterDnaV2: {
+            /** Active Outfit Id */
+            active_outfit_id: string;
+            face?: components["schemas"]["Face"];
+            fingerprints?: components["schemas"]["Fingerprints"];
+            hair?: components["schemas"]["Hair"];
+            /** History */
+            history?: components["schemas"]["HistoryItem"][];
+            identity?: components["schemas"]["Identity"];
+            /** Outfits */
+            outfits: components["schemas"]["Outfit"][];
+            performance?: components["schemas"]["Performance"];
+            personality?: components["schemas"]["Personality"];
+            physical?: components["schemas"]["Physical"];
+            /** Provenance */
+            provenance?: {
+                [key: string]: components["schemas"]["ProvenanceRecord"];
+            };
+            /** References */
+            references?: components["schemas"]["Reference"][];
+            /** Rules */
+            rules?: components["schemas"]["Rule"][];
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 2;
+            /** Signature Props */
+            signature_props?: components["schemas"]["SignatureProp"][];
+            /** Sources */
+            sources?: {
+                [key: string]: components["schemas"]["Source"];
+            };
+            versions?: components["schemas"]["Versions"];
+            /**
+             * Voice
+             * @default
+             */
+            voice: string;
         };
         /** CharacterSheetGenerateIn */
         CharacterSheetGenerateIn: {
@@ -2611,6 +2699,9 @@ export interface components {
             changes: components["schemas"]["DnaChangeIn"][];
             source?: components["schemas"]["DnaSourceIn"] | null;
         };
+        DnaJsonValue: string | number | boolean | components["schemas"]["DnaJsonValue"][] | {
+            [key: string]: components["schemas"]["DnaJsonValue"];
+        } | null;
         /** DnaReferenceClassifyIn */
         DnaReferenceClassifyIn: {
             /**
@@ -2782,6 +2873,18 @@ export interface components {
             /** Retryable */
             retryable: boolean;
         };
+        /** EventCondition */
+        EventCondition: {
+            /** State */
+            state: string;
+            /** Subject */
+            subject: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "event";
+        };
         /**
          * ExportJobState
          * @enum {string}
@@ -2859,6 +2962,30 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Expression */
+        Expression: {
+            /**
+             * Brows
+             * @default
+             */
+            brows: string;
+            /**
+             * Eyes
+             * @default
+             */
+            eyes: string;
+            /**
+             * Intensity
+             * @default
+             * @enum {string}
+             */
+            intensity: "low" | "medium" | "high" | "";
+            /**
+             * Mouth
+             * @default
+             */
+            mouth: string;
+        };
         /** Eyeline */
         Eyeline: {
             /**
@@ -2869,6 +2996,49 @@ export interface components {
             direction: "screen_left" | "screen_right" | "camera" | "up" | "down" | "unknown";
             /** Target */
             target?: string | null;
+        };
+        /** Eyes */
+        Eyes: {
+            /**
+             * Color
+             * @default
+             */
+            color: string;
+            /**
+             * Shape
+             * @default
+             */
+            shape: string;
+        };
+        /** Face */
+        Face: {
+            /** Brows */
+            brows?: string | null;
+            /** Ears */
+            ears?: string | null;
+            eyes?: components["schemas"]["Eyes"];
+            /** Jaw Chin */
+            jaw_chin?: string | null;
+            /** Marks */
+            marks?: string[];
+            /** Mouth */
+            mouth?: string | null;
+            /** Nose */
+            nose?: string | null;
+            /**
+             * Signature
+             * @default
+             */
+            signature: string;
+        };
+        /** Fingerprints */
+        Fingerprints: {
+            /** Outfits */
+            outfits?: {
+                [key: string]: string | null;
+            };
+            /** Visual */
+            visual?: string | null;
         };
         /** FirstFrameBatchIn */
         FirstFrameBatchIn: {
@@ -2954,6 +3124,48 @@ export interface components {
             /** Warnings */
             warnings?: string[];
         };
+        /** Hair */
+        Hair: {
+            /**
+             * Bangs
+             * @default
+             */
+            bangs: string;
+            /**
+             * Color
+             * @default
+             */
+            color: string;
+            /**
+             * Length
+             * @default
+             */
+            length: string;
+            /** Signature Strands */
+            signature_strands?: string[];
+            /**
+             * Style
+             * @default
+             */
+            style: string;
+            /**
+             * Texture
+             * @default
+             */
+            texture: string;
+            views?: components["schemas"]["HairViews"];
+        };
+        /** HairViews */
+        HairViews: {
+            /** Back */
+            back?: string | null;
+            /** Front */
+            front?: string | null;
+            /** Profile */
+            profile?: string | null;
+            /** Three Quarter */
+            three_quarter?: string | null;
+        };
         /** HealthOut */
         HealthOut: {
             /**
@@ -2967,6 +3179,69 @@ export interface components {
             service: string;
             /** Status */
             status: string;
+        };
+        /** HeightRelation */
+        HeightRelation: {
+            /**
+             * Anchor
+             * @default
+             */
+            anchor: string;
+            /** Ratio */
+            ratio?: number | null;
+            /** Relative To */
+            relative_to: string;
+        };
+        /** HistoryItem */
+        HistoryItem: {
+            after?: components["schemas"]["DnaJsonValue"];
+            /** At */
+            at: string;
+            before?: components["schemas"]["DnaJsonValue"];
+            /** Path */
+            path: string;
+            /** Source Id */
+            source_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "missing" | "proposed" | "approved" | "conflict";
+        };
+        /** Identity */
+        Identity: {
+            /** Aliases */
+            aliases?: string[];
+            /**
+             * Canonical Name
+             * @default
+             */
+            canonical_name: string;
+            /**
+             * Canonical Version
+             * @default
+             */
+            canonical_version: string;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
+            /**
+             * Role
+             * @default
+             * @enum {string}
+             */
+            role: "main" | "supporting" | "antagonist" | "extra" | "";
+            /** Story Age */
+            story_age?: number | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Visual Age */
+            visual_age?: number | null;
         };
         /** IntentValue */
         IntentValue: {
@@ -3012,6 +3287,21 @@ export interface components {
             queue: components["schemas"]["QueueMetricsOut"];
             service: components["schemas"]["ServiceMetricsOut"];
             storage: components["schemas"]["StorageMetricsOut"];
+        };
+        /** Movement */
+        Movement: {
+            /** Gestures */
+            gestures?: string[];
+            /**
+             * Posture
+             * @default
+             */
+            posture: string;
+            /**
+             * Walk
+             * @default
+             */
+            walk: string;
         };
         /**
          * NodeExecutionState
@@ -3076,6 +3366,54 @@ export interface components {
             /** Total Bytes */
             total_bytes: number;
         };
+        /** Outfit */
+        Outfit: {
+            /** Back View */
+            back_view?: string | null;
+            /** Details */
+            details?: string[];
+            /**
+             * Footwear
+             * @default
+             */
+            footwear: string;
+            /** Id */
+            id: string;
+            /**
+             * Lower
+             * @default
+             */
+            lower: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Outerwear
+             * @default
+             */
+            outerwear: string;
+            /** Palette */
+            palette?: string[];
+            /**
+             * Signature
+             * @default false
+             */
+            signature: boolean;
+            /**
+             * Upper
+             * @default
+             */
+            upper: string;
+            /** Variations */
+            variations?: components["schemas"]["Variation"][];
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+        };
         /**
          * PendingInputOut
          * @description Question the provider asked the operator while the task is AWAITING_INPUT.
@@ -3092,6 +3430,68 @@ export interface components {
             options: string[];
             /** Text */
             text: string;
+        };
+        /** Performance */
+        Performance: {
+            /**
+             * Acting
+             * @default
+             */
+            acting: string;
+            /**
+             * Expression Baseline
+             * @default
+             */
+            expression_baseline: string;
+            /** Expressions */
+            expressions?: {
+                [key: string]: components["schemas"]["Expression"];
+            };
+            movement?: components["schemas"]["Movement"];
+        };
+        /** Personality */
+        Personality: {
+            /** Core Traits */
+            core_traits?: string[];
+            /**
+             * Temperament
+             * @default
+             */
+            temperament: string;
+        };
+        /** Physical */
+        Physical: {
+            /**
+             * Body Type
+             * @default
+             */
+            body_type: string;
+            /** Head To Body */
+            head_to_body?: number | null;
+            /** Height Cm */
+            height_cm?: number | null;
+            /** Height Relations */
+            height_relations?: components["schemas"]["HeightRelation"][];
+            /**
+             * Limbs
+             * @default
+             */
+            limbs: string;
+            /**
+             * Posture
+             * @default
+             */
+            posture: string;
+            /**
+             * Shoulders
+             * @default
+             */
+            shoulders: string;
+            /**
+             * Skin Tone
+             * @default
+             */
+            skin_tone: string;
         };
         /** PipelineLintIssueOut */
         PipelineLintIssueOut: {
@@ -3395,6 +3795,41 @@ export interface components {
             /** Style Preset */
             style_preset?: string | null;
         };
+        /** PropAbsent */
+        PropAbsent: {
+            /** Prop Id */
+            prop_id: string;
+            /**
+             * Region
+             * @enum {string}
+             */
+            region: "face" | "face_eyes" | "face_mouth" | "hair_front" | "hair_side" | "hair_back" | "upper_body" | "lower_body" | "left_wrist" | "right_wrist" | "left_hand" | "right_hand" | "feet" | "full_body";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "prop_absent";
+        };
+        /** PropAt */
+        PropAt: {
+            /**
+             * Body Part
+             * @enum {string}
+             */
+            body_part: "face" | "head" | "neck" | "chest" | "wrist" | "hand" | "waist" | "back" | "pocket" | "none";
+            /** Prop Id */
+            prop_id: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "left" | "right" | "center" | "none";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "prop_at";
+        };
         /** PropState */
         PropState: {
             /** Container */
@@ -3415,6 +3850,49 @@ export interface components {
             surface?: string | null;
             /** Target Character */
             target_character?: string | null;
+        };
+        /** ProportionPredicate */
+        ProportionPredicate: {
+            /** Ratio */
+            ratio: number;
+            /** Relative To */
+            relative_to: string;
+            /**
+             * Tolerance
+             * @default 0.1
+             */
+            tolerance: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "proportion";
+        };
+        /** ProvenanceRecord */
+        ProvenanceRecord: {
+            /** Alternatives */
+            alternatives?: components["schemas"]["Alternative"][];
+            /** Approved At */
+            approved_at?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Proposed At */
+            proposed_at?: string | null;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /** Source Id */
+            source_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "missing" | "proposed" | "approved" | "conflict";
         };
         /**
          * ProviderQuestionOut
@@ -3663,6 +4141,47 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * Reference
+         * @description A typed reference image of the character (spec 6.2). ``legacy`` is a version-1 reference not yet
+         *     classified; it exists only while the entry migrates (14.3).
+         */
+        Reference: {
+            /** Approved At */
+            approved_at?: string | null;
+            /** Asset Id */
+            asset_id: string;
+            /** Check */
+            check?: {
+                [key: string]: components["schemas"]["DnaJsonValue"];
+            } | null;
+            /** Created At */
+            created_at: string;
+            /** Description */
+            description?: {
+                [key: string]: string;
+            } | null;
+            /** Fingerprint */
+            fingerprint?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "canonical" | "face_sheet" | "turnaround" | "group" | "prop_sheet" | "legacy";
+            /** Members */
+            members?: string[] | null;
+            /** Outfit Id */
+            outfit_id?: string | null;
+            /** Panels */
+            panels?: ("front" | "left_three_quarter" | "right_three_quarter" | "left_profile" | "right_profile")[] | null;
+            /** Prop Id */
+            prop_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "candidate" | "approved" | "rejected" | "needs_revalidation";
+        };
         /** ReferenceCoverageOut */
         ReferenceCoverageOut: {
             /**
@@ -3789,6 +4308,51 @@ export interface components {
             snapshot_json: {
                 [key: string]: components["schemas"]["muse_orchestrator__api__response_types__JsonValue-Output"];
             };
+        };
+        /** Rule */
+        Rule: {
+            applies_when?: components["schemas"]["AppliesWhen"];
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "identity" | "hair" | "proportion" | "outfit" | "signature_prop";
+            /** Expected */
+            expected: components["schemas"]["AttributeEquals"] | components["schemas"]["PropAt"] | components["schemas"]["PropAbsent"] | components["schemas"]["ProportionPredicate"];
+            /** Forbidden */
+            forbidden?: (components["schemas"]["AttributeEquals"] | components["schemas"]["PropAt"] | components["schemas"]["PropAbsent"] | components["schemas"]["ProportionPredicate"])[];
+            /**
+             * Prompt Avoid
+             * @default
+             */
+            prompt_avoid: string;
+            /**
+             * Prompt Keep
+             * @default
+             */
+            prompt_keep: string;
+            /**
+             * Qc Method
+             * @default vision
+             * @enum {string}
+             */
+            qc_method: "vision" | "ratio_measure" | "none";
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "critical" | "major" | "minor";
+            /** Source Paths */
+            source_paths: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "approved";
+            /** Visible When */
+            visible_when: ("face" | "face_eyes" | "face_mouth" | "hair_front" | "hair_side" | "hair_back" | "upper_body" | "lower_body" | "left_wrist" | "right_wrist" | "left_hand" | "right_hand" | "feet" | "full_body")[];
         };
         /** SceneEntryState */
         SceneEntryState: {
@@ -4225,6 +4789,31 @@ export interface components {
             /** Subject Codes */
             subject_codes?: string[] | null;
         };
+        /** SignatureProp */
+        SignatureProp: {
+            default_anchor: components["schemas"]["Anchor"];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Id */
+            id: string;
+            /** Outfit Ids */
+            outfit_ids?: string[] | null;
+            /**
+             * Ownership
+             * @enum {string}
+             */
+            ownership: "always_owned" | "outfit";
+            /** Prop Code */
+            prop_code?: string | null;
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+        };
         /** SkippedShotOut */
         SkippedShotOut: {
             /**
@@ -4234,6 +4823,45 @@ export interface components {
             reason: "chained" | "has_first_frame" | "job_running" | "shot_state_blocker" | "operator_references_exceed_budget";
             /** Shot Id */
             shot_id: string;
+        };
+        /** Source */
+        Source: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Captured At */
+            captured_at: string;
+            /**
+             * Captured From
+             * @default
+             */
+            captured_from: string;
+            /** Channel */
+            channel?: ("studio" | "prompt" | "script_edit") | null;
+            /** Line */
+            line?: number | null;
+            /** Model Id */
+            model_id?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /** Revision Id */
+            revision_id?: string | null;
+            /** Stated At */
+            stated_at?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "operator" | "canonical" | "script" | "wiki" | "ai";
+            /** Url */
+            url?: string | null;
         };
         /** StorageMetricsOut */
         StorageMetricsOut: {
@@ -4548,6 +5176,41 @@ export interface components {
             severity: "warning";
             /** Shot Id */
             shot_id?: string | null;
+        };
+        /** Variation */
+        Variation: {
+            /** Change */
+            change: string;
+            /** When */
+            when: components["schemas"]["WeatherCondition"] | components["schemas"]["EventCondition"] | components["schemas"]["ActionCondition"];
+        };
+        /** Versions */
+        Versions: {
+            /**
+             * Canonical Revision
+             * @default 0
+             */
+            canonical_revision: number;
+            /**
+             * Profile
+             * @default 1
+             */
+            profile: number;
+            /**
+             * Visual
+             * @default 1
+             */
+            visual: number;
+        };
+        /** WeatherCondition */
+        WeatherCondition: {
+            /** Equals */
+            equals: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "weather";
         };
         /** WorkflowApprovalNodeOut */
         WorkflowApprovalNodeOut: {

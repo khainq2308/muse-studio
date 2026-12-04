@@ -199,6 +199,68 @@ describe("FirstFrameBatchDialog", () => {
     expect(screen.getByTestId("first-frame-batch-counts")).toBeInTheDocument();
   });
 
+  it("never redraws a failed shot that has a first frame by now, and says why", async () => {
+    const calls = stubApi(() => []);
+    const user = userEvent.setup();
+    renderDialog(
+      batchOf([
+        // sht_c got its frame another way after this job failed (attached, or kept from before).
+        job("rij_c", "sht_c", { batch_id: "rib_1", state: "failed", error_message: "[x] boom" }),
+        job("rij_b", "sht_b", { batch_id: "rib_1", state: "failed", error_message: "[x] boom" }),
+      ]),
+    );
+
+    expect(screen.getByTestId("first-frame-batch-kept")).toHaveTextContent(
+      "1 ảnh lỗi thuộc shot nay đã có khung đầu",
+    );
+    await user.click(screen.getByRole("button", { name: "Thử lại 1 ảnh lỗi" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST").slice(-1)[0]?.body).toEqual({
+        connection_id: "conn_gw",
+        model_id: "muse-image",
+        shot_ids: ["sht_b"],
+        only_missing: true,
+      }),
+    );
+  });
+
+  it("offers no retry when every failed shot already has a first frame", () => {
+    stubApi(() => []);
+    renderDialog(
+      batchOf([job("rij_c", "sht_c", { batch_id: "rib_1", state: "failed", error_message: "x" })]),
+    );
+    expect(screen.queryByRole("button", { name: /Thử lại/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId("first-frame-batch-kept")).toBeInTheDocument();
+  });
+
+  it("lists a stalled image once, not as a failure, and retries it with the failed one", async () => {
+    const calls = stubApi(() => []);
+    const user = userEvent.setup();
+    renderDialog(
+      batchOf([
+        job("rij_b", "sht_b", { batch_id: "rib_1", state: "running", stale: true }),
+        job("rij_a", "sht_a", { batch_id: "rib_1", state: "failed", error_message: "[x] boom" }),
+      ]),
+    );
+
+    const progress = screen.getByTestId("first-frame-batch-progress");
+    expect(within(progress).getByRole("status")).toHaveTextContent("Đã xong 0/2 ảnh · 1 lỗi");
+    expect(screen.getByTestId("first-frame-batch-failed")).toHaveTextContent(
+      "Butler: Worker đã ngừng báo tiến độ cho ảnh này.",
+    );
+    expect(screen.getByTestId("first-frame-batch-failed")).not.toHaveTextContent("{{count}}");
+
+    await user.click(screen.getByRole("button", { name: "Thử lại 2 ảnh lỗi" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST").slice(-1)[0]?.body).toEqual({
+        connection_id: "conn_gw",
+        model_id: "muse-image",
+        shot_ids: ["sht_a", "sht_b"],
+        only_missing: true,
+      }),
+    );
+  });
+
   it("offers the image model's question and retries that shot with the operator's answer", async () => {
     const calls = stubApi(() => []);
     const user = userEvent.setup();

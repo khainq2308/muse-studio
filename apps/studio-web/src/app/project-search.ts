@@ -1,3 +1,4 @@
+import { parseCharacterDnaSearch } from "@/features/character-dna/search";
 import { parseScriptStudioView, type ScriptStudioView } from "@/features/script-studio/search";
 import { validateShotBoardSearch, type ShotBoardSearch } from "@/features/shot-board/search";
 import { parseWorkflowRunSearch } from "@/features/workflow-canvas/search";
@@ -8,6 +9,8 @@ export interface ProjectModuleSearch extends ShotBoardSearch {
   view?: ScriptStudioView;
   /** Workflow run shown on the canvas (`?run=<run_id>`). */
   run?: string;
+  /** Character shown on the Character DNA stage (`?character=<code_name>`). */
+  character?: string;
 }
 
 /**
@@ -19,5 +22,6 @@ export function validateProjectModuleSearch(search: Record<string, unknown>): Pr
     ...validateShotBoardSearch(search),
     view: parseScriptStudioView(search.view),
     run: parseWorkflowRunSearch(search.run),
+    character: parseCharacterDnaSearch(search.character),
   };
 }

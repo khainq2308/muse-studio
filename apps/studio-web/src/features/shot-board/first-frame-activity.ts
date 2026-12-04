@@ -14,12 +14,21 @@ export interface FirstFrameBatchProgress {
   id: string;
   jobs: ReferenceImageJob[];
   done: number;
+  /** Jobs the server marked failed. */
   failed: ReferenceImageJob[];
+  /** Queued or running but silent: the worker is gone (never also counted as failed). */
+  stalled: ReferenceImageJob[];
+  /**
+   * Failed and stalled jobs that are still their shot's newest first-frame job. A shot that got a
+   * newer job since (an answered question, a single regenerate) is left out, so a retry never
+   * pays twice for the same frame.
+   */
+  retryable: ReferenceImageJob[];
   /** Jobs whose image model asked a question and waits for the operator's answer. */
   waiting: ReferenceImageJob[];
   /** Queued or running and still reported by the worker. */
   active: number;
-  /** Queued or running but silent: the worker is gone. */
+  /** `stalled.length`. */
   stale: number;
 }
 
@@ -68,16 +77,22 @@ export function summarizeFirstFrameJobs(
   let batch: FirstFrameBatchProgress | null = null;
   if (batchId) {
     const batchJobs = jobs.filter((job) => job.batch_id === batchId);
+    const failed = batchJobs.filter((job) => job.state === "failed");
+    const stalled = batchJobs.filter(
+      (job) => job.stale && !isReferenceImageJobFinished({ ...job, stale: false }),
+    );
     batch = {
       id: batchId,
       jobs: batchJobs,
       done: batchJobs.filter((job) => job.state === "succeeded").length,
-      failed: batchJobs.filter((job) => job.state === "failed"),
+      failed,
+      stalled,
+      retryable: [...failed, ...stalled].filter(
+        (job) => latestByShot.get(job.target_id)?.id === job.id,
+      ),
       waiting: batchJobs.filter(isReferenceImageJobWaiting),
       active: batchJobs.filter(isActive).length,
-      stale: batchJobs.filter(
-        (job) => job.stale && !isReferenceImageJobFinished({ ...job, stale: false }),
-      ).length,
+      stale: stalled.length,
     };
   }
   return { latestByShot, pendingByShot, batch, anyActive: pendingByShot.size > 0 };

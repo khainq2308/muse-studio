@@ -125,7 +125,9 @@ describe("ShotFrameQc", () => {
     };
     renderQc(textOnly);
     const characters = await screen.findByRole("list", { name: "Nhân vật trong khung" });
-    const chip = within(characters).getByText(/Conan Edogawa/).closest("li");
+    const chip = within(characters)
+      .getByText(/Conan Edogawa/)
+      .closest("li");
     expect(chip?.className).not.toContain("text-warning");
   });
 

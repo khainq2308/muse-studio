@@ -3,6 +3,7 @@ import type { ProjectModule } from "@/app/project-modules";
 /** i18n keys of the navigation label of each project module. */
 export const MODULE_TRANSLATION_KEYS = {
   "script-studio": "nav.modules.scriptStudio",
+  "character-dna": "nav.modules.characterDna",
   "shot-board": "nav.modules.shotBoard",
   "queue-monitor": "nav.modules.queueMonitor",
   "timeline-editor": "nav.modules.timelineEditor",

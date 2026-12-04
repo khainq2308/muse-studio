@@ -1,0 +1,401 @@
+{
+  "title": "Character DNA & QC Rules",
+  "subtitle": "Comparative cast scale lineup, standardized Model Sheet workspace and quantitative QC rules matrix",
+  "loading": "Loading character DNA profile...",
+  "missingValue": "—",
+  "emptyCast": {
+    "title": "No characters found in Story Bible",
+    "description": "Import a screenplay or create a character in Script Studio to begin designing character DNA."
+  },
+  "modes": {
+    "lineup": "Cast Lineup",
+    "sheet": "Model Sheet",
+    "review": "Review & Compare",
+    "backToLineup": "Lineup",
+    "shortcutsHint": "Shortcuts: G Lineup · S Sheet · R Review · J/K Switch Character · 1–5 Select Angle",
+    "label": "View mode"
+  },
+  "readiness": {
+    "castReadyCount": "{{ready}}/{{total}} ready",
+    "dnaV2": "DNA v2 Schema",
+    "fields": "Core Attributes",
+    "references": "Approved References",
+    "rules": "QC Rules",
+    "ready": "Ready",
+    "incomplete": "Incomplete",
+    "unmetTitle": "Prompt Readiness Status"
+  },
+  "lineup": {
+    "title": "Height Lineup",
+    "subtitle": "Only characters with a real height (cm) are drawn as columns on the shared ground; head-to-body ratios are shown as labels.",
+    "filterAll": "All ({{count}})",
+    "filterReady": "Ready ({{count}})",
+    "filterIncomplete": "Needs Work ({{count}})",
+    "baselineLabel": "0.0 H (Ground Baseline)",
+    "headsUnit": "{{count}} H",
+    "heightCmUnit": "{{cm}} cm",
+    "unscaledTitle": "No height in cm ({{count}})",
+    "unscaledHint": "The character is on DNA v1 or has no declared height — never guessed.",
+    "relationsTitle": "Relative Height Anchors",
+    "openSheet": "Add height →",
+    "groundLabel": "0 cm (ground)",
+    "unscaledV1": "DNA v1",
+    "unscaledHeads": "{{count}} H, no cm",
+    "unscaledNoData": "no cm"
+  },
+  "nav": {
+    "title": "Cast Members",
+    "searchPlaceholder": "Search cast...",
+    "shotCount": "{{count}} shots",
+    "ready": "Synced with Story Bible",
+    "needsWork": "Needs Work",
+    "unmetItems": "{{count}} proposed",
+    "upgradeV2": "Upgrade to DNA v2",
+    "v1Notice": "This character uses legacy v1 format. Upgrade to unlock structured specs and QC rules.",
+    "upgrading": "Upgrading…",
+    "upgradeConfirmTitle": "Upgrade {{name}} to DNA v2?",
+    "upgradeConfirmBody": "A DNA v2 profile is built from the existing description and stored in the Story Bible. Derived values are proposed and need your approval before prompts use them.",
+    "noMatch": "No cast member matches the search.",
+    "noProportion": "No proportions",
+    "noProportionV1": "DNA v1",
+    "shortcutAngles": "Angles",
+    "shortcutCharacters": "Switch character"
+  },
+  "rail": {
+    "identity": "Identity",
+    "physical": "Scale",
+    "face": "Face",
+    "hair": "Hair",
+    "wardrobe": "Wardrobe",
+    "props": "Props",
+    "references": "References",
+    "rules": "QC Rules"
+  },
+  "sheet": {
+    "title": "Model Sheet",
+    "guidelinesToggle": "Head Ratio Guides",
+    "orthographicTitle": "5 Standardized Face Panels",
+    "noPanelImage": "No image for this slot yet",
+    "generateAngle": "Generate AI Sheet",
+    "backViewSpecTitle": "Back View Spec",
+    "backViewHair": "Hair Back View",
+    "backViewOutfit": "Outfit Back View",
+    "canonicalTitle": "Canonical",
+    "turnaroundTitle": "Turnaround",
+    "colorModelTitle": "Standard Palette",
+    "approxSwatchNote": "Swatches are approximated from color vocabulary; the text token is authoritative.",
+    "calloutsTitle": "Detail Callouts",
+    "noCallouts": "No signature props or distinctive hair strands declared.",
+    "strandCallout": "Signature Hair Strand",
+    "propAnchor": "Anchor: {{part}} ({{side}})",
+    "short": {
+      "canonical": "Canon",
+      "turnaround": "Turn",
+      "front": "Front",
+      "left_three_quarter": "3/4 L",
+      "right_three_quarter": "3/4 R",
+      "left_profile": "Prof. L",
+      "right_profile": "Prof. R"
+    }
+  },
+  "editor": {
+    "title": "DNA Specs",
+    "save": "Save Changes",
+    "saving": "Saving...",
+    "saved": "Saved to Story Bible ✓",
+    "dirtyCount": "{{count}} unsaved changes",
+    "approveAll": "Approve All",
+    "approveCount": "Approve {{count}}",
+    "approving": "Approving...",
+    "approved": "All attributes approved",
+    "citedByRules": "{{count}} QC rules",
+    "editResetsRuleNote": "Editing an approved field resets dependent approved rules to proposed for re-confirmation.",
+    "status": {
+      "approved": "Approved",
+      "proposed": "proposed",
+      "conflict": "Conflict",
+      "missing": "Empty",
+      "needsRevalidation": "Needs Review"
+    },
+    "tabs": {
+      "identity": "Identity & Scale",
+      "physical": "Body Scale",
+      "faceHair": "Face & Hair",
+      "outfits": "Wardrobe",
+      "props": "Props"
+    },
+    "identity": {
+      "title": "Identity & Body Scale",
+      "name": "Canonical Name",
+      "codeName": "Code Name",
+      "apparentAge": "Visual Age",
+      "storyAge": "Story Age",
+      "gender": "Gender",
+      "nationality": "Canonical Version",
+      "role": "Narrative Role",
+      "summary": "Summary",
+      "roles": {
+        "main": "Main",
+        "supporting": "Supporting",
+        "antagonist": "Antagonist",
+        "extra": "Extra"
+      }
+    },
+    "physical": {
+      "title": "Body Proportions & Build",
+      "headToBody": "Head-to-Body Ratio",
+      "headToBodyHint": "Head units (2.0 – 9.0 H).",
+      "height": "Height (cm)",
+      "build": "Body Type",
+      "shoulders": "Shoulders",
+      "limbs": "Limbs",
+      "skinTone": "Skin Tone",
+      "posture": "Posture",
+      "heightRelations": "Height Relations",
+      "headsSuffix": "heads ({{build}})",
+      "relativeTo": "vs {{name}}",
+      "relativeToRatio": "vs {{name}} (×{{ratio}})"
+    },
+    "faceHair": {
+      "faceTitle": "Facial Features & Hair Architecture",
+      "faceShape": "Face Signature",
+      "eyeShape": "Eye Shape",
+      "eyeColor": "Eye Color",
+      "eyelids": "Eyebrows",
+      "faceMarks": "Nose / Marks",
+      "hairTitle": "Hair Architecture",
+      "hairColor": "Hair Color",
+      "hairStyle": "Hair Style",
+      "hairTexture": "Hair Texture",
+      "bangs": "Bangs",
+      "hairLength": "Hair Length",
+      "signatureStrands": "Signature Strands",
+      "viewFront": "Hair Front View",
+      "viewThreeQuarter": "Hair 3/4 View",
+      "viewProfile": "Hair Profile View",
+      "viewBack": "Hair Back View"
+    },
+    "outfits": {
+      "title": "Active Wardrobe",
+      "activeLabel": "Default",
+      "setActive": "Set as Default",
+      "outerwear": "Outerwear",
+      "upperBody": "Upper Body",
+      "lowerBody": "Lower Body",
+      "footwear": "Footwear",
+      "backView": "Back View",
+      "accessories": "Details",
+      "addOutfit": "Add Outfit",
+      "outfitId": "Outfit ID",
+      "outfitName": "Outfit Name"
+    },
+    "props": {
+      "title": "Signature Props",
+      "addProp": "Add Prop",
+      "propId": "Prop ID",
+      "propName": "Description",
+      "attachment": "Anchor",
+      "ownership": "Ownership",
+      "linkedOutfits": "Linked Outfits"
+    },
+    "sections": "Field groups",
+    "proposedCount": "{{count}} proposed, awaiting approval",
+    "approveField": "Approve this field",
+    "invalidNumbers": "{{count}} invalid number field(s)",
+    "noChanges": "No unsaved changes",
+    "discard": "Discard unsaved changes"
+  },
+  "references": {
+    "title": "Reference Library",
+    "empty": "No classified visual references yet",
+    "importLegacy": "Import from Story Bible",
+    "generateSheet": "+ Generate AI Sheet",
+    "generating": "Generating...",
+    "canonical": "Canonical",
+    "turnaround": "Turnaround",
+    "faceSheet": "Face Sheet (5 Angles)",
+    "propSheet": "Prop Sheet",
+    "views": {
+      "front": "Front",
+      "left_three_quarter": "3/4 Left",
+      "right_three_quarter": "3/4 Right",
+      "left_profile": "Profile L",
+      "right_profile": "Profile R",
+      "leftThreeQuarter": "3/4 Left",
+      "rightThreeQuarter": "3/4 Right",
+      "profile": "Profile"
+    },
+    "status": {
+      "approved": "Approved",
+      "legacy": "Legacy",
+      "candidate": "Candidate",
+      "rejected": "Rejected",
+      "needs_revalidation": "Needs Review"
+    },
+    "approveAction": "Approve as reference",
+    "rejectAction": "Reject",
+    "classifyAction": "Save Classification",
+    "modal": {
+      "title": "Generate Character Sheet with AI",
+      "kind": "Sheet Type",
+      "connection": "Model Connection",
+      "count": "Count",
+      "submit": "Generate Sheet",
+      "cancel": "Cancel"
+    },
+    "count_one": "{{count}} reference",
+    "count": "{{count}} references",
+    "emptyHint": "Use \"+ Generate AI Sheet\" to draw a sheet from the approved DNA.",
+    "emptyHintImport": "Import the existing Story Bible images first, then sheets can be generated.",
+    "kind": {
+      "canonical": "Canonical",
+      "face_sheet": "Face Sheet",
+      "turnaround": "Turnaround",
+      "group": "Group",
+      "prop_sheet": "Prop Sheet",
+      "legacy": "Unclassified"
+    },
+    "classifyTitle": "Classify image"
+  },
+  "review": {
+    "title": "Reference Review & Compare",
+    "subtitle": "Compare candidate references against the approved baseline and inspect against QC rules.",
+    "sideBySide": "Side by Side",
+    "wipe": "Wipe Slider",
+    "approvedSlot": "Approved Baseline",
+    "candidateSlot": "Candidate Under Review",
+    "noApproved": "No approved baseline reference yet.",
+    "noCandidates": "No candidate references awaiting review.",
+    "checklistTitle": "Visual Inspection Checklist (Manual QC)",
+    "checklistDisclaimer": "Assists the director in visually checking QC rules before approving (does not auto-stamp PASS).",
+    "disagreementsTitle": "Advisory Sheet Check Disagreements",
+    "confirmConflict": "Confirm Conflict",
+    "compareMode": "Compare mode",
+    "filmstrip": "Reference images",
+    "disagreementsAdvisory": "The automatic check is advisory; a disagreement becomes a conflict only when you confirm it.",
+    "disagreement": "Expected \"{{expected}}\", the image is described as \"{{seen}}\"."
+  },
+  "rules": {
+    "title": "QC Rules",
+    "subtitle": "Automatically evaluated when body regions are visible in a shot",
+    "empty": "No QC rules configured for this character.",
+    "propose": "+ Re-extract",
+    "proposing": "Analyzing...",
+    "approveAll": "Approve All Rules ({{count}})",
+    "approving": "Approving...",
+    "searchPlaceholder": "Search rule ID or field path...",
+    "filterAll": "All",
+    "ruleId": "Rule ID",
+    "target": "Source fields",
+    "condition": "Visible Regions",
+    "constraint": "Predicate",
+    "severity": "Severity",
+    "status": {
+      "proposed": "Proposed",
+      "approved": "Approved"
+    },
+    "delete": "Delete Rule",
+    "proposedCount": "{{count}} proposed rules awaiting approval",
+    "categoryFilter": "Filter by category",
+    "category": {
+      "identity": "Identity",
+      "proportion": "Proportion",
+      "hair": "Hair",
+      "outfit": "Outfit",
+      "signature_prop": "Signature prop"
+    },
+    "severityLabel": {
+      "critical": "Critical",
+      "major": "Major",
+      "minor": "Minor"
+    },
+    "approveRule": "Approve this rule",
+    "deleteConfirmTitle": "Delete rule {{id}}?",
+    "deleteConfirmBody": "A deleted rule no longer reaches prompts or QC checks. It can be proposed again later.",
+    "expected": {
+      "accept": "Accept: {{words}}",
+      "reject": "Reject: {{words}}",
+      "propAt": "{{prop}} at {{part}} ({{side}})",
+      "propAbsent": "No {{prop}} in {{region}}",
+      "proportion": "Proportion vs {{name}}: ×{{ratio}} (±{{tolerance}})"
+    }
+  },
+  "errors": {
+    "storyBible": "Could not load the Story Bible: {{message}}",
+    "retry": "Retry",
+    "shots": "Could not load the shot list; shot counts per character may be incomplete.",
+    "dna": "Could not load the DNA of {{name}}: {{message}}"
+  },
+  "inspector": {
+    "label": "Character inspector"
+  },
+  "leaveGuard": {
+    "title": "Discard unsaved DNA changes?",
+    "description": "Some characters have unsaved DNA changes. Leaving this page discards them.",
+    "confirm": "Discard and leave"
+  },
+  "image": {
+    "loading": "Loading image…",
+    "loadFailed": "Could not load the image"
+  },
+  "actions": {
+    "generateSheet": "generate the sheet",
+    "importLegacy": "import the Story Bible images",
+    "approveReference": "approve the reference",
+    "rejectReference": "reject the reference",
+    "confirmConflict": "confirm the conflict",
+    "classify": "save the classification",
+    "approveFields": "approve the DNA fields",
+    "saveFields": "save the DNA fields",
+    "upgrade": "upgrade to DNA v2",
+    "proposeRules": "propose QC rules",
+    "approveRules": "approve the QC rules",
+    "deleteRule": "delete the QC rule"
+  },
+  "sheetDialog": {
+    "description": "The sheet is drawn from the approved DNA values of {{name}}; the result joins the Reference library as a candidate for you to approve.",
+    "outfit": "Outfit",
+    "prop": "Approved prop",
+    "model": "Image model",
+    "cost_one": "Generates {{count}} image on the real provider (muse2api) and spends {{count}} image credit. Each image usually takes 1–2 minutes.",
+    "cost": "Generates {{count}} images on the real provider (muse2api) and spends {{count}} image credits. Each image usually takes 1–2 minutes.",
+    "submit_one": "Generate {{count}} image",
+    "submit": "Generate {{count}} images",
+    "blocked": {
+      "noConnection": "An enabled muse2api connection is needed to generate sheets.",
+      "noReferences": "Import the existing Story Bible images before generating sheets.",
+      "noCanonical": "Approve a Canonical image first; this kind of sheet is drawn from it.",
+      "noApprovedProp": "No signature prop is approved yet.",
+      "noPanels": "Select at least one face angle.",
+      "notV2": "Upgrade the character to DNA v2 before generating sheets."
+    }
+  },
+  "sheetJobs": {
+    "title": "Sheet generation progress",
+    "running": "{{label}}: generating… usually 1–2 minutes.",
+    "waiting": "{{label}}: the image model asked a question and waits for your answer.",
+    "succeeded": "{{label}}: done; the image joined the Reference library as a candidate.",
+    "failed": "{{label}}: the image could not be generated. {{message}}",
+    "stale": "{{label}}: the worker stopped reporting progress. Check the worker, then generate again."
+  },
+  "anchor": {
+    "part": {
+      "face": "face",
+      "head": "head",
+      "neck": "neck",
+      "chest": "chest",
+      "wrist": "wrist",
+      "hand": "hand",
+      "waist": "waist",
+      "back": "back",
+      "pocket": "pocket",
+      "none": "not attached"
+    },
+    "side": {
+      "left": "left",
+      "right": "right",
+      "center": "center",
+      "none": "unspecified"
+    }
+  }
+}

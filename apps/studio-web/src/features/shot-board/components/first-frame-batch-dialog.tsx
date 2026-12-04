@@ -120,13 +120,20 @@ export function FirstFrameBatchDialog({
     });
   };
 
-  // Only the shots whose image failed; each retry spends one image generation per shot.
+  // Only the shots whose image failed or stalled, got no newer job since and still have no first
+  // frame; each retry spends one image generation per shot. A shot that got a frame another way
+  // (drawn elsewhere and attached, or kept from before a "regenerate" batch) is never redrawn
+  // from here: replacing a frame is a per-shot decision. The server skips them too.
+  const hasFrame = (shotId: string) =>
+    Boolean(shots.find((shot) => shot.id === shotId)?.first_frame_asset_id);
+  const retryJobs = shown ? shown.retryable.filter((job) => !hasFrame(job.target_id)) : [];
+  const keptFrames = shown ? shown.retryable.length - retryJobs.length : 0;
   const retryFailed = () => {
-    if (!shown) return;
+    if (!shown || retryJobs.length === 0) return;
     start.mutate({
       connection_id: shown.jobs[0]?.connection_id ?? selectedConnection,
       model_id: shown.jobs[0]?.model_id ?? (modelId.trim() || DEFAULT_IMAGE_MODEL),
-      shot_ids: shown.failed.map((job) => job.target_id),
+      shot_ids: retryJobs.map((job) => job.target_id),
       only_missing: true,
     });
   };
@@ -291,9 +298,9 @@ export function FirstFrameBatchDialog({
                 ))}
               </ul>
             )}
-            {shown.failed.length > 0 && (
+            {shown.failed.length + shown.stalled.length > 0 && (
               <ul className="space-y-1 text-xs" data-testid="first-frame-batch-failed">
-                {shown.failed.map((job) => (
+                {[...shown.failed, ...shown.stalled].map((job) => (
                   <li key={job.id} className="space-y-1.5">
                     {job.question &&
                     !answeredJobIds.has(job.id) &&
@@ -317,16 +324,21 @@ export function FirstFrameBatchDialog({
                         <span className="font-medium">{shotTitle(job.target_id)}</span>:{" "}
                         {answeredJobIds.has(job.id)
                           ? t("firstFrameBatch.answered")
-                          : job.error_message}
+                          : job.error_message || (job.stale ? t("firstFrameBatch.staleJob") : "")}
                       </p>
                     )}
                   </li>
                 ))}
               </ul>
             )}
+            {!running && keptFrames > 0 && (
+              <p className="text-xs text-muted-foreground" data-testid="first-frame-batch-kept">
+                {t("firstFrameBatch.retryKeepsFrames", { count: keptFrames })}
+              </p>
+            )}
             {!running && (
               <div className="flex flex-wrap justify-end gap-2">
-                {shown.failed.length > 0 && (
+                {retryJobs.length > 0 && (
                   <Button
                     type="button"
                     disabled={start.isPending || !selectedConnection}
@@ -337,7 +349,7 @@ export function FirstFrameBatchDialog({
                     ) : (
                       <RotateCcw className="size-4" aria-hidden="true" />
                     )}
-                    {t("firstFrameBatch.retryFailed", { count: shown.failed.length })}
+                    {t("firstFrameBatch.retryFailed", { count: retryJobs.length })}
                   </Button>
                 )}
                 <Button

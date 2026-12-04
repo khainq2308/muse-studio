@@ -8,6 +8,7 @@
     "system": "System",
     "modules": {
       "scriptStudio": "Script",
+      "characterDna": "Character DNA",
       "shotBoard": "Shots",
       "queueMonitor": "Queue",
       "timelineEditor": "Edit",
@@ -80,6 +81,7 @@
     "actionTokenRejected": "The configured admin token was rejected while trying to {{action}}. Update the token and reconnect.",
     "actionPermissionDenied": "The current session does not have permission to {{action}}.",
     "actionTimeout": "Could not confirm whether the request to {{action}} finished (timed out). Refresh before retrying.",
+    "actionNetwork": "Could not reach the studio server to {{action}}. Check the server, then refresh before retrying.",
     "actionFailed": "Could not {{action}}: {{message}}"
   },
   "units": {

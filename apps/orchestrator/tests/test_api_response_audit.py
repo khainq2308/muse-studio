@@ -104,6 +104,33 @@ def test_response_audit_reports_generic_objects_and_array_items_but_not_typed_nu
     assert strict.returncode == 1, strict.stdout
 
 
+def test_response_audit_accepts_pattern_keyed_maps_only_when_their_values_are_typed(
+    tmp_path: Path,
+) -> None:
+    def route(schema: dict[str, object]) -> dict[str, object]:
+        return {"get": {"responses": {"200": {"content": {"application/json": {"schema": schema}}}}}}
+
+    typed_map = {"type": "object", "patternProperties": {"^[a-z0-9_]+$": {"anyOf": [{"type": "string"}, {"type": "null"}]}}}
+    untyped_map = {"type": "object", "patternProperties": {"^[a-z0-9_]+$": {"title": "Anything"}}}
+    open_map = {**typed_map, "additionalProperties": True}
+    spec = {
+        "openapi": "3.1.0",
+        "paths": {"/typed-map": route(typed_map), "/untyped-map": route(untyped_map), "/open-map": route(open_map)},
+    }
+    schema_path = tmp_path / "openapi.json"
+    schema_path.write_text(json.dumps(spec), encoding="utf-8")
+
+    report = subprocess.run(
+        [sys.executable, str(AUDITOR), "--schema", str(schema_path)],
+        cwd=ROOT, text=True, capture_output=True, check=False, timeout=10,
+    )
+    assert report.returncode == 0, report.stderr
+    assert "Generic or missing success response schemas: 2" in report.stdout
+    assert "/untyped-map [200 application/json]" in report.stdout
+    assert "/open-map [200 application/json]" in report.stdout
+    assert "/typed-map" not in report.stdout
+
+
 def test_response_audit_flags_missing_content_and_schema_but_exempts_bodyless_statuses(
     tmp_path: Path,
 ) -> None:

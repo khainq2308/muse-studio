@@ -17,6 +17,7 @@ from collections.abc import Iterable, Mapping
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from typing_extensions import TypeAliasType
 
 SCHEMA_VERSION = 2
 MAX_HISTORY = 50
@@ -30,6 +31,12 @@ SIDES = ("left", "right", "center", "none")
 Text = Annotated[str, Field(max_length=600)]
 ShortText = Annotated[str, Field(max_length=200)]
 Ident = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")]
+# Any JSON value (a field's old or new value, an alternative, the sheet check's result). Named and
+# recursive so the API contract stays typed instead of an untyped `{}` in OpenAPI.
+DnaJsonValue = TypeAliasType(
+    "DnaJsonValue",
+    str | int | float | bool | None | list["DnaJsonValue"] | dict[str, "DnaJsonValue"],
+)
 
 
 class _Strict(BaseModel):
@@ -218,7 +225,7 @@ class Source(_Strict):
 
 
 class Alternative(_Strict):
-    value: Any
+    value: DnaJsonValue
     source_id: Annotated[str, Field(min_length=1, max_length=64)]
 
 
@@ -234,8 +241,8 @@ class ProvenanceRecord(_Strict):
 
 class HistoryItem(_Strict):
     path: Annotated[str, Field(max_length=200)]
-    before: Any = None
-    after: Any = None
+    before: DnaJsonValue = None
+    after: DnaJsonValue = None
     status: FieldStatus
     source_id: Annotated[str, Field(max_length=64)] | None = None
     at: Annotated[str, Field(max_length=40)]
@@ -276,7 +283,7 @@ class Reference(_Strict):
     # Blind description of the image by the vision model (sheet check stage A, spec 6.5, 9.5).
     description: dict[Annotated[str, Field(max_length=40)], Annotated[str, Field(max_length=300)]] | None = None
     # The sheet check's advisory result: {checked_at, model_id, disagreements[], error?} (D21: unconfirmed).
-    check: dict[str, Any] | None = None
+    check: dict[str, DnaJsonValue] | None = None
 
     @model_validator(mode="after")
     def _fields_of_kind(self) -> "Reference":

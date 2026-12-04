@@ -4,6 +4,7 @@
  */
 export const PROJECT_MODULES = [
   "script-studio",
+  "character-dna",
   "shot-board",
   "queue-monitor",
   "timeline-editor",
@@ -24,6 +25,7 @@ export function isProjectModule(module: string): module is ProjectModule {
  */
 export const PIPELINE_STAGES = [
   "script-studio",
+  "character-dna",
   "shot-board",
   "timeline-editor",
   "deliver",

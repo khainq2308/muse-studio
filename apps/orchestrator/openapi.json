@@ -230,6 +230,134 @@
         "title": "AccountUpdateIn",
         "type": "object"
       },
+      "ActionCondition": {
+        "additionalProperties": false,
+        "properties": {
+          "keyword": {
+            "maxLength": 200,
+            "title": "Keyword",
+            "type": "string"
+          },
+          "type": {
+            "const": "action",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "keyword"
+        ],
+        "title": "ActionCondition",
+        "type": "object"
+      },
+      "Alternative": {
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/DnaJsonValue"
+          }
+        },
+        "required": [
+          "value",
+          "source_id"
+        ],
+        "title": "Alternative",
+        "type": "object"
+      },
+      "Anchor": {
+        "additionalProperties": false,
+        "properties": {
+          "body_part": {
+            "enum": [
+              "face",
+              "head",
+              "neck",
+              "chest",
+              "wrist",
+              "hand",
+              "waist",
+              "back",
+              "pocket",
+              "none"
+            ],
+            "title": "Body Part",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right",
+              "center",
+              "none"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body_part",
+          "side"
+        ],
+        "title": "Anchor",
+        "type": "object"
+      },
+      "AppliesWhen": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "action": "#/components/schemas/ActionCondition",
+                  "event": "#/components/schemas/EventCondition",
+                  "weather": "#/components/schemas/WeatherCondition"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/WeatherCondition"
+                },
+                {
+                  "$ref": "#/components/schemas/EventCondition"
+                },
+                {
+                  "$ref": "#/components/schemas/ActionCondition"
+                }
+              ]
+            },
+            "maxItems": 6,
+            "title": "Conditions",
+            "type": "array"
+          },
+          "outfit_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9_]+$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Ids"
+          }
+        },
+        "title": "AppliesWhen",
+        "type": "object"
+      },
       "AssetMetricsOut": {
         "properties": {
           "total": {
@@ -300,6 +428,51 @@
           "created_at"
         ],
         "title": "AssetOut",
+        "type": "object"
+      },
+      "AttributeEquals": {
+        "additionalProperties": false,
+        "properties": {
+          "accept": {
+            "items": {
+              "items": {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "maxItems": 6,
+            "title": "Accept",
+            "type": "array"
+          },
+          "path": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "reject": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Reject",
+            "type": "array"
+          },
+          "type": {
+            "const": "attribute_equals",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "path"
+        ],
+        "title": "AttributeEquals",
         "type": "object"
       },
       "AudioTrackItemIn": {
@@ -1046,16 +1219,12 @@
           "profile": {
             "anyOf": [
               {
-                "additionalProperties": {
-                  "$ref": "#/components/schemas/muse_orchestrator__api__pipeline__JsonValue-Output"
-                },
-                "type": "object"
+                "$ref": "#/components/schemas/CharacterDnaV2"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Profile"
+            ]
           },
           "readiness": {
             "anyOf": [
@@ -1102,6 +1271,118 @@
           "readiness"
         ],
         "title": "CharacterDnaOut",
+        "type": "object"
+      },
+      "CharacterDnaV2": {
+        "additionalProperties": false,
+        "properties": {
+          "active_outfit_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Active Outfit Id",
+            "type": "string"
+          },
+          "face": {
+            "$ref": "#/components/schemas/Face"
+          },
+          "fingerprints": {
+            "$ref": "#/components/schemas/Fingerprints"
+          },
+          "hair": {
+            "$ref": "#/components/schemas/Hair"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            },
+            "maxItems": 50,
+            "title": "History",
+            "type": "array"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/Identity"
+          },
+          "outfits": {
+            "items": {
+              "$ref": "#/components/schemas/Outfit"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Outfits",
+            "type": "array"
+          },
+          "performance": {
+            "$ref": "#/components/schemas/Performance"
+          },
+          "personality": {
+            "$ref": "#/components/schemas/Personality"
+          },
+          "physical": {
+            "$ref": "#/components/schemas/Physical"
+          },
+          "provenance": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProvenanceRecord"
+            },
+            "title": "Provenance",
+            "type": "object"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            },
+            "maxItems": 32,
+            "title": "References",
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "maxItems": 40,
+            "title": "Rules",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 2,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "signature_props": {
+            "items": {
+              "$ref": "#/components/schemas/SignatureProp"
+            },
+            "maxItems": 12,
+            "title": "Signature Props",
+            "type": "array"
+          },
+          "sources": {
+            "maxProperties": 40,
+            "patternProperties": {
+              "^[a-z0-9_]{1,64}$": {
+                "$ref": "#/components/schemas/Source"
+              }
+            },
+            "title": "Sources",
+            "type": "object"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/Versions"
+          },
+          "voice": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "outfits",
+          "active_outfit_id"
+        ],
+        "title": "CharacterDnaV2",
         "type": "object"
       },
       "CharacterSheetGenerateIn": {
@@ -2388,6 +2669,37 @@
         "title": "DnaFieldsIn",
         "type": "object"
       },
+      "DnaJsonValue": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "items": {
+              "$ref": "#/components/schemas/DnaJsonValue"
+            },
+            "type": "array"
+          },
+          {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DnaJsonValue"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "DnaReferenceClassifyIn": {
         "additionalProperties": false,
         "properties": {
@@ -2930,6 +3242,33 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "EventCondition": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "maxLength": 200,
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 200,
+            "title": "Subject",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "subject",
+          "state"
+        ],
+        "title": "EventCondition",
+        "type": "object"
+      },
       "ExportJobState": {
         "enum": [
           "queued",
@@ -3179,6 +3518,42 @@
         "title": "ExportMetricsOut",
         "type": "object"
       },
+      "Expression": {
+        "additionalProperties": false,
+        "properties": {
+          "brows": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Brows",
+            "type": "string"
+          },
+          "eyes": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Eyes",
+            "type": "string"
+          },
+          "intensity": {
+            "default": "",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              ""
+            ],
+            "title": "Intensity",
+            "type": "string"
+          },
+          "mouth": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Mouth",
+            "type": "string"
+          }
+        },
+        "title": "Expression",
+        "type": "object"
+      },
       "Eyeline": {
         "additionalProperties": false,
         "properties": {
@@ -3209,6 +3584,148 @@
           }
         },
         "title": "Eyeline",
+        "type": "object"
+      },
+      "Eyes": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Color",
+            "type": "string"
+          },
+          "shape": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Shape",
+            "type": "string"
+          }
+        },
+        "title": "Eyes",
+        "type": "object"
+      },
+      "Face": {
+        "additionalProperties": false,
+        "properties": {
+          "brows": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brows"
+          },
+          "ears": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ears"
+          },
+          "eyes": {
+            "$ref": "#/components/schemas/Eyes"
+          },
+          "jaw_chin": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jaw Chin"
+          },
+          "marks": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Marks",
+            "type": "array"
+          },
+          "mouth": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mouth"
+          },
+          "nose": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nose"
+          },
+          "signature": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "title": "Face",
+        "type": "object"
+      },
+      "Fingerprints": {
+        "additionalProperties": false,
+        "properties": {
+          "outfits": {
+            "patternProperties": {
+              "^[a-z0-9_]+$": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Outfits",
+            "type": "object"
+          },
+          "visual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visual"
+          }
+        },
+        "title": "Fingerprints",
         "type": "object"
       },
       "FirstFrameBatchIn": {
@@ -3529,6 +4046,110 @@
         "title": "FirstFrameQcResultOut",
         "type": "object"
       },
+      "Hair": {
+        "additionalProperties": false,
+        "properties": {
+          "bangs": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Bangs",
+            "type": "string"
+          },
+          "color": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Color",
+            "type": "string"
+          },
+          "length": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Length",
+            "type": "string"
+          },
+          "signature_strands": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Signature Strands",
+            "type": "array"
+          },
+          "style": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Style",
+            "type": "string"
+          },
+          "texture": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Texture",
+            "type": "string"
+          },
+          "views": {
+            "$ref": "#/components/schemas/HairViews"
+          }
+        },
+        "title": "Hair",
+        "type": "object"
+      },
+      "HairViews": {
+        "additionalProperties": false,
+        "properties": {
+          "back": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back"
+          },
+          "front": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Front"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "three_quarter": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Three Quarter"
+          }
+        },
+        "title": "HairViews",
+        "type": "object"
+      },
       "HealthOut": {
         "properties": {
           "admin_token_required": {
@@ -3556,6 +4177,169 @@
           "admin_token_required"
         ],
         "title": "HealthOut",
+        "type": "object"
+      },
+      "HeightRelation": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Anchor",
+            "type": "string"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 5.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          },
+          "relative_to": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Relative To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relative_to"
+        ],
+        "title": "HeightRelation",
+        "type": "object"
+      },
+      "HistoryItem": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/DnaJsonValue"
+          },
+          "at": {
+            "maxLength": 40,
+            "title": "At",
+            "type": "string"
+          },
+          "before": {
+            "$ref": "#/components/schemas/DnaJsonValue"
+          },
+          "path": {
+            "maxLength": 200,
+            "title": "Path",
+            "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "status": {
+            "enum": [
+              "missing",
+              "proposed",
+              "approved",
+              "conflict"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "status",
+          "at"
+        ],
+        "title": "HistoryItem",
+        "type": "object"
+      },
+      "Identity": {
+        "additionalProperties": false,
+        "properties": {
+          "aliases": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Aliases",
+            "type": "array"
+          },
+          "canonical_name": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Canonical Name",
+            "type": "string"
+          },
+          "canonical_version": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Canonical Version",
+            "type": "string"
+          },
+          "gender": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Gender",
+            "type": "string"
+          },
+          "role": {
+            "default": "",
+            "enum": [
+              "main",
+              "supporting",
+              "antagonist",
+              "extra",
+              ""
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "story_age": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story Age"
+          },
+          "summary": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Summary",
+            "type": "string"
+          },
+          "visual_age": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visual Age"
+          }
+        },
+        "title": "Identity",
         "type": "object"
       },
       "IntentValue": {
@@ -3688,6 +4472,34 @@
           "storage"
         ],
         "title": "MetricsSummaryOut",
+        "type": "object"
+      },
+      "Movement": {
+        "additionalProperties": false,
+        "properties": {
+          "gestures": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Gestures",
+            "type": "array"
+          },
+          "posture": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Posture",
+            "type": "string"
+          },
+          "walk": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Walk",
+            "type": "string"
+          }
+        },
+        "title": "Movement",
         "type": "object"
       },
       "NodeExecutionState": {
@@ -3840,6 +4652,102 @@
         "title": "OrphanScanOut",
         "type": "object"
       },
+      "Outfit": {
+        "additionalProperties": false,
+        "properties": {
+          "back_view": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back View"
+          },
+          "details": {
+            "items": {
+              "maxLength": 600,
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Details",
+            "type": "array"
+          },
+          "footwear": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Footwear",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "lower": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Lower",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "outerwear": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Outerwear",
+            "type": "string"
+          },
+          "palette": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Palette",
+            "type": "array"
+          },
+          "signature": {
+            "default": false,
+            "title": "Signature",
+            "type": "boolean"
+          },
+          "upper": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Upper",
+            "type": "string"
+          },
+          "variations": {
+            "items": {
+              "$ref": "#/components/schemas/Variation"
+            },
+            "maxItems": 12,
+            "title": "Variations",
+            "type": "array"
+          },
+          "version": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "Outfit",
+        "type": "object"
+      },
       "PendingInputOut": {
         "description": "Question the provider asked the operator while the task is AWAITING_INPUT.",
         "properties": {
@@ -3882,6 +4790,135 @@
           "asked_at"
         ],
         "title": "PendingInputOut",
+        "type": "object"
+      },
+      "Performance": {
+        "additionalProperties": false,
+        "properties": {
+          "acting": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Acting",
+            "type": "string"
+          },
+          "expression_baseline": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Expression Baseline",
+            "type": "string"
+          },
+          "expressions": {
+            "maxProperties": 20,
+            "patternProperties": {
+              "^[a-z0-9_]+$": {
+                "$ref": "#/components/schemas/Expression"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Expressions",
+            "type": "object"
+          },
+          "movement": {
+            "$ref": "#/components/schemas/Movement"
+          }
+        },
+        "title": "Performance",
+        "type": "object"
+      },
+      "Personality": {
+        "additionalProperties": false,
+        "properties": {
+          "core_traits": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Core Traits",
+            "type": "array"
+          },
+          "temperament": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Temperament",
+            "type": "string"
+          }
+        },
+        "title": "Personality",
+        "type": "object"
+      },
+      "Physical": {
+        "additionalProperties": false,
+        "properties": {
+          "body_type": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Body Type",
+            "type": "string"
+          },
+          "head_to_body": {
+            "anyOf": [
+              {
+                "maximum": 9.0,
+                "minimum": 2.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head To Body"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 30.0,
+                "maximum": 300.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "height_relations": {
+            "items": {
+              "$ref": "#/components/schemas/HeightRelation"
+            },
+            "maxItems": 20,
+            "title": "Height Relations",
+            "type": "array"
+          },
+          "limbs": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Limbs",
+            "type": "string"
+          },
+          "posture": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Posture",
+            "type": "string"
+          },
+          "shoulders": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Shoulders",
+            "type": "string"
+          },
+          "skin_tone": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Skin Tone",
+            "type": "string"
+          }
+        },
+        "title": "Physical",
         "type": "object"
       },
       "PipelineLintIssueOut": {
@@ -4696,6 +5733,101 @@
         "title": "ProjectUpdateIn",
         "type": "object"
       },
+      "PropAbsent": {
+        "additionalProperties": false,
+        "properties": {
+          "prop_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Prop Id",
+            "type": "string"
+          },
+          "region": {
+            "enum": [
+              "face",
+              "face_eyes",
+              "face_mouth",
+              "hair_front",
+              "hair_side",
+              "hair_back",
+              "upper_body",
+              "lower_body",
+              "left_wrist",
+              "right_wrist",
+              "left_hand",
+              "right_hand",
+              "feet",
+              "full_body"
+            ],
+            "title": "Region",
+            "type": "string"
+          },
+          "type": {
+            "const": "prop_absent",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "prop_id",
+          "region"
+        ],
+        "title": "PropAbsent",
+        "type": "object"
+      },
+      "PropAt": {
+        "additionalProperties": false,
+        "properties": {
+          "body_part": {
+            "enum": [
+              "face",
+              "head",
+              "neck",
+              "chest",
+              "wrist",
+              "hand",
+              "waist",
+              "back",
+              "pocket",
+              "none"
+            ],
+            "title": "Body Part",
+            "type": "string"
+          },
+          "prop_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Prop Id",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right",
+              "center",
+              "none"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "type": {
+            "const": "prop_at",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "prop_id",
+          "body_part",
+          "side"
+        ],
+        "title": "PropAt",
+        "type": "object"
+      },
       "PropState": {
         "additionalProperties": false,
         "properties": {
@@ -4806,6 +5938,119 @@
           "state"
         ],
         "title": "PropState",
+        "type": "object"
+      },
+      "ProportionPredicate": {
+        "additionalProperties": false,
+        "properties": {
+          "ratio": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 5.0,
+            "title": "Ratio",
+            "type": "number"
+          },
+          "relative_to": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Relative To",
+            "type": "string"
+          },
+          "tolerance": {
+            "default": 0.1,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Tolerance",
+            "type": "number"
+          },
+          "type": {
+            "const": "proportion",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "relative_to",
+          "ratio"
+        ],
+        "title": "ProportionPredicate",
+        "type": "object"
+      },
+      "ProvenanceRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/Alternative"
+            },
+            "maxItems": 10,
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Note",
+            "type": "string"
+          },
+          "proposed_at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed At"
+          },
+          "quote": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Quote",
+            "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "status": {
+            "enum": [
+              "missing",
+              "proposed",
+              "approved",
+              "conflict"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ProvenanceRecord",
         "type": "object"
       },
       "ProviderQuestionOut": {
@@ -5448,6 +6693,174 @@
         "title": "ReadinessOut",
         "type": "object"
       },
+      "Reference": {
+        "additionalProperties": false,
+        "description": "A typed reference image of the character (spec 6.2). ``legacy`` is a version-1 reference not yet\nclassified; it exists only while the entry migrates (14.3).",
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "asset_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "check": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/DnaJsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check"
+          },
+          "created_at": {
+            "maxLength": 40,
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "maxLength": 40
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "kind": {
+            "enum": [
+              "canonical",
+              "face_sheet",
+              "turnaround",
+              "group",
+              "prop_sheet",
+              "legacy"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "members": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Members"
+          },
+          "outfit_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Id"
+          },
+          "panels": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "front",
+                    "left_three_quarter",
+                    "right_three_quarter",
+                    "left_profile",
+                    "right_profile"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panels"
+          },
+          "prop_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prop Id"
+          },
+          "status": {
+            "enum": [
+              "candidate",
+              "approved",
+              "rejected",
+              "needs_revalidation"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "kind",
+          "status",
+          "created_at"
+        ],
+        "title": "Reference",
+        "type": "object"
+      },
       "ReferenceCoverageOut": {
         "properties": {
           "planned": {
@@ -5856,6 +7269,172 @@
           "created_at"
         ],
         "title": "RevisionOut",
+        "type": "object"
+      },
+      "Rule": {
+        "additionalProperties": false,
+        "properties": {
+          "applies_when": {
+            "$ref": "#/components/schemas/AppliesWhen"
+          },
+          "category": {
+            "enum": [
+              "identity",
+              "hair",
+              "proportion",
+              "outfit",
+              "signature_prop"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "attribute_equals": "#/components/schemas/AttributeEquals",
+                "prop_absent": "#/components/schemas/PropAbsent",
+                "prop_at": "#/components/schemas/PropAt",
+                "proportion": "#/components/schemas/ProportionPredicate"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttributeEquals"
+              },
+              {
+                "$ref": "#/components/schemas/PropAt"
+              },
+              {
+                "$ref": "#/components/schemas/PropAbsent"
+              },
+              {
+                "$ref": "#/components/schemas/ProportionPredicate"
+              }
+            ],
+            "title": "Expected"
+          },
+          "forbidden": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "attribute_equals": "#/components/schemas/AttributeEquals",
+                  "prop_absent": "#/components/schemas/PropAbsent",
+                  "prop_at": "#/components/schemas/PropAt",
+                  "proportion": "#/components/schemas/ProportionPredicate"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AttributeEquals"
+                },
+                {
+                  "$ref": "#/components/schemas/PropAt"
+                },
+                {
+                  "$ref": "#/components/schemas/PropAbsent"
+                },
+                {
+                  "$ref": "#/components/schemas/ProportionPredicate"
+                }
+              ]
+            },
+            "maxItems": 6,
+            "title": "Forbidden",
+            "type": "array"
+          },
+          "prompt_avoid": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Prompt Avoid",
+            "type": "string"
+          },
+          "prompt_keep": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Prompt Keep",
+            "type": "string"
+          },
+          "qc_method": {
+            "default": "vision",
+            "enum": [
+              "vision",
+              "ratio_measure",
+              "none"
+            ],
+            "title": "Qc Method",
+            "type": "string"
+          },
+          "rule_id": {
+            "pattern": "^[A-Z0-9_]{2,64}$",
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "major",
+              "minor"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "source_paths": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Source Paths",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "approved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "visible_when": {
+            "items": {
+              "enum": [
+                "face",
+                "face_eyes",
+                "face_mouth",
+                "hair_front",
+                "hair_side",
+                "hair_back",
+                "upper_body",
+                "lower_body",
+                "left_wrist",
+                "right_wrist",
+                "left_hand",
+                "right_hand",
+                "feet",
+                "full_body"
+              ],
+              "type": "string"
+            },
+            "maxItems": 14,
+            "minItems": 1,
+            "title": "Visible When",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rule_id",
+          "category",
+          "severity",
+          "source_paths",
+          "visible_when",
+          "expected",
+          "status"
+        ],
+        "title": "Rule",
         "type": "object"
       },
       "SceneEntryState": {
@@ -7231,6 +8810,78 @@
         "title": "ShotUpdateIn",
         "type": "object"
       },
+      "SignatureProp": {
+        "additionalProperties": false,
+        "properties": {
+          "default_anchor": {
+            "$ref": "#/components/schemas/Anchor"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "outfit_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9_]+$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Ids"
+          },
+          "ownership": {
+            "enum": [
+              "always_owned",
+              "outfit"
+            ],
+            "title": "Ownership",
+            "type": "string"
+          },
+          "prop_code": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prop Code"
+          },
+          "version": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ownership",
+          "default_anchor"
+        ],
+        "title": "SignatureProp",
+        "type": "object"
+      },
       "SkippedShotOut": {
         "properties": {
           "reason": {
@@ -7254,6 +8905,140 @@
           "reason"
         ],
         "title": "SkippedShotOut",
+        "type": "object"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "captured_at": {
+            "maxLength": 40,
+            "minLength": 10,
+            "title": "Captured At",
+            "type": "string"
+          },
+          "captured_from": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Captured From",
+            "type": "string"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "studio",
+                  "prompt",
+                  "script_edit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Note",
+            "type": "string"
+          },
+          "quote": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Quote",
+            "type": "string"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "stated_at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stated At"
+          },
+          "type": {
+            "enum": [
+              "operator",
+              "canonical",
+              "script",
+              "wiki",
+              "ai"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "type",
+          "captured_at"
+        ],
+        "title": "Source",
         "type": "object"
       },
       "StorageMetricsOut": {
@@ -8143,6 +9928,90 @@
           "message"
         ],
         "title": "TimelineWarningOut",
+        "type": "object"
+      },
+      "Variation": {
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "maxLength": 600,
+            "title": "Change",
+            "type": "string"
+          },
+          "when": {
+            "discriminator": {
+              "mapping": {
+                "action": "#/components/schemas/ActionCondition",
+                "event": "#/components/schemas/EventCondition",
+                "weather": "#/components/schemas/WeatherCondition"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WeatherCondition"
+              },
+              {
+                "$ref": "#/components/schemas/EventCondition"
+              },
+              {
+                "$ref": "#/components/schemas/ActionCondition"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "required": [
+          "when",
+          "change"
+        ],
+        "title": "Variation",
+        "type": "object"
+      },
+      "Versions": {
+        "additionalProperties": false,
+        "properties": {
+          "canonical_revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Canonical Revision",
+            "type": "integer"
+          },
+          "profile": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Profile",
+            "type": "integer"
+          },
+          "visual": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Visual",
+            "type": "integer"
+          }
+        },
+        "title": "Versions",
+        "type": "object"
+      },
+      "WeatherCondition": {
+        "additionalProperties": false,
+        "properties": {
+          "equals": {
+            "maxLength": 200,
+            "title": "Equals",
+            "type": "string"
+          },
+          "type": {
+            "const": "weather",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "equals"
+        ],
+        "title": "WeatherCondition",
         "type": "object"
       },
       "WorkflowApprovalNodeOut": {

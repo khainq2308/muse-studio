@@ -25,6 +25,8 @@ _MIRROR_IGNORED_PARTS = {"__pycache__", ".DS_Store"}
 FRONT = re.compile(r"^---\s*\n(.*?)\n---\s*(?:\n|$)", re.DOTALL)
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 INLINE_CODE = re.compile(r"(?<!\x60)\x60([^\x60\n]+)\x60(?!\x60)")
+# An HTTP route such as `POST /api/v1/projects/{id}/scripts/validate` names an endpoint, not a file.
+HTTP_ROUTE = re.compile(r"^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s|/api/")
 CODE_PATH = re.compile(
     r"(?<![A-Za-z0-9_])(?:\./)?(?:scripts|docs|\.agents|\.claude|\.codex|\.gemini)/[^\s\x60'\"<>]+"
 )
@@ -97,6 +99,8 @@ def check_code_paths(paths: list[Path]) -> list[str]:
     for source in paths:
         text = source.read_text(encoding="utf-8")
         for code in INLINE_CODE.findall(text):
+            if HTTP_ROUTE.search(code):
+                continue
             for raw_path in CODE_PATH.findall(code):
                 path_ref = raw_path.removeprefix("./").rstrip(".,;:!?)")
                 path_ref = path_ref.split("#", 1)[0].split("?", 1)[0]
