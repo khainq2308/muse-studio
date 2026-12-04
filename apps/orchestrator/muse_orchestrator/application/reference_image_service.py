@@ -22,7 +22,7 @@ from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models.domain import Asset, ReferenceImageJob, ShotRecord, StoryBibleEntry
 from muse_orchestrator.providers.base import ErrorCategory, ImageGenerationRequest, ProviderFailure, StoredMedia
 from muse_orchestrator.providers.muse2api_adapter import CANCELLED_ERROR_CODE, Muse2ApiAdapter
-from muse_orchestrator.services.asset_storage import AssetStorageError, media_rel_path
+from muse_orchestrator.services.asset_storage import AssetStorageError, LocalAssetStorage, media_rel_path
 from muse_orchestrator.services.generation_queue import GenerationQueueService, verify_downloaded_artifact
 from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
 from muse_orchestrator.services.screen_direction import for_cast
@@ -159,6 +159,21 @@ def first_frame_blockers(shot: Any) -> list[str]:
         str(issue.get("code")) for issue in shot.lint_report_json or []
         if isinstance(issue, dict) and issue.get("severity") == "blocker" and issue.get("code") in FIRST_FRAME_BLOCKERS
     ]
+
+
+def _with_sniffed_image_mime(stored: StoredMedia) -> StoredMedia:
+    """``stored`` with the image type its bytes really have, when the provider declared another.
+
+    The asset's MIME must match its signature: the first-frame guard refuses any mismatch, so a
+    WebP or PNG saved as ``image/jpeg`` could never be sent to a video model.
+    """
+    with open(stored.local_path, "rb") as stream:
+        actual = LocalAssetStorage.sniff_image_mime(stream.read(16))
+    if actual is None or actual == stored.mime_type:
+        return stored
+    logger.warning("Image declared %s is %s; storing it as %s", stored.mime_type, actual, actual)
+    stored.mime_type = actual
+    return stored
 
 class _JobFailed(Exception):
     def __init__(self, message: str, question: dict[str, Any] | None = None) -> None:
@@ -807,6 +822,7 @@ class ReferenceImageService:
             await verify_downloaded_artifact(stored.local_path, "image", connection.provider_type, stored.mime_type)
             if job.target_kind == TARGET_SHOT_FIRST_FRAME:
                 stored = await self._crop_to_aspect(stored, job.aspect_ratio)
+            stored = await asyncio.to_thread(_with_sniffed_image_mime, stored)
             # muse.ai sometimes attaches an earlier file from its workspace instead of a new render
             # (2026-10-30: the "head turned right" frame came back as the "turned left" one after its
             # own render failed). The same bytes are never a new image.

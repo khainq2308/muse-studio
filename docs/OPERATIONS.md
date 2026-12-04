@@ -63,6 +63,17 @@ Scope rules:
 - Symlinked directories are not descended into; a symlink file is unlinked as a link, never resolved to its target.
 - Deletion is refused when `MEDIA_ROOT` resolves to a filesystem root. Destructive cleanups write an audit event.
 
+## Image assets with the wrong MIME type
+
+A video request refuses a first frame whose bytes do not match its declared MIME type (`First-frame asset signature does not match its declared MIME type`). Generated images now take their MIME from their bytes (`LocalAssetStorage.sniff_image_mime`). Older rows, such as the Flow first frames imported by hand on 2026-10-31 as `image/jpeg` but stored as WebP and PNG, are found and fixed with:
+
+```bash
+cd apps/orchestrator && .venv/bin/python ../../scripts/repair_image_mime.py          # dry run
+cd apps/orchestrator && .venv/bin/python ../../scripts/repair_image_mime.py --apply  # write
+```
+
+The script uses the orchestrator's `DATABASE_URL` and `MEDIA_ROOT`. It changes only the MIME column (never the file, its name, size or SHA-256), and it reports, without touching, files that are no known image type.
+
 ## Worker recovery and readiness
 
 The generation and export recovery crons, the stale RUNNING export sweep and export cancellation are described in [ARCHITECTURE.md](ARCHITECTURE.md#generation-queue-and-arq-worker). Use `/healthz` for liveness and `/readyz` (database and Redis) for readiness probes. Logs go to stdout, secret-redacted, with `X-Request-ID`; configure with `LOG_LEVEL` and `LOG_FORMAT`.
