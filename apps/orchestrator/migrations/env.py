@@ -5,6 +5,7 @@ import os
 
 from alembic import context
 from sqlalchemy import pool
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from muse_orchestrator.core.config import settings
@@ -24,8 +25,20 @@ if not _configured_url:
 config.set_main_option("sqlalchemy.url", _configured_url.replace("%", "%%"))
 
 
+# Alembic creates ``alembic_version.version_num`` as VARCHAR(32), but revision ids such as
+# 0010_reference_image_job_question (33 characters) and 0018_reference_image_job_selection (34)
+# are longer. SQLite ignores the length; PostgreSQL rejects Alembic's ``UPDATE alembic_version``
+# with "value too long", so every PostgreSQL upgrade stopped at 0009. Committed revisions are
+# never edited, and a new revision could not run before 0010, so the version table is made
+# wide here, before any revision runs. This covers a fresh database and one stuck at 0009 alike,
+# online and in rendered (--sql) scripts.
+VERSION_NUM_LENGTH = 64
+WIDEN_VERSION_NUM = f"ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR({VERSION_NUM_LENGTH})"
+
+
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
+    postgres = make_url(url).get_backend_name() == "postgresql"
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -34,7 +47,27 @@ def run_migrations_offline() -> None:
         compare_type=True,
     )
     with context.begin_transaction():
+        # Rendering from base is not possible anyway (0001 inspects a live database), so a
+        # rendered script always starts from an existing revision whose version table exists.
+        if postgres and context.get_starting_revision_argument() not in (None, "base"):
+            context.execute(WIDEN_VERSION_NUM)
         context.run_migrations()
+
+
+def _widen_postgres_version_table(connection) -> None:
+    connection.exec_driver_sql(
+        "CREATE TABLE IF NOT EXISTS alembic_version ("
+        f"version_num VARCHAR({VERSION_NUM_LENGTH}) NOT NULL, "
+        "CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num))"
+    )
+    length = connection.exec_driver_sql(
+        "SELECT character_maximum_length FROM information_schema.columns "
+        "WHERE table_schema = current_schema() AND table_name = 'alembic_version' "
+        "AND column_name = 'version_num'"
+    ).scalar()
+    if length is not None and length < VERSION_NUM_LENGTH:
+        # Widening a VARCHAR does not rewrite the table; the lock is held only for this statement.
+        connection.exec_driver_sql(WIDEN_VERSION_NUM)
 
 
 def do_run_migrations(connection) -> None:
@@ -53,6 +86,8 @@ def do_run_migrations(connection) -> None:
         compare_type=True,
     )
     with context.begin_transaction():
+        if connection.dialect.name == "postgresql":
+            _widen_postgres_version_table(connection)
         context.run_migrations()
     if sqlite:
         violations = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
