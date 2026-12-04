@@ -52,8 +52,62 @@ INTERIOR_NEGATIVE = "rain falling indoors, puddles or wet floor indoors"
 # Shot fields as lint messages name them to the user.
 _FIELD_WORDS = {
     "composition": "phần bố cục", "action": "phần hành động", "camera_motion": "phần chuyển động máy",
-    "continuity_notes": "ghi chú nối cảnh",
+    "continuity_notes": "ghi chú nối cảnh", "emotion": "phần cảm xúc",
 }
+
+# Generation limits learned from Muse video work (docs/research/2026-12-muse-video-skills.md).
+# One Muse video generation is about 10 s; a longer shot is compressed or cut by the model.
+MUSE_MAX_CLIP_SECONDS = 10.0
+# From this many characters in one shot, keeping each identity and costume is the weakest case.
+ENSEMBLE_CHARACTERS = 5
+_WIDE_SIZES = {
+    "extreme_wide", "extreme_wide_shot", "wide", "wide_shot", "long_shot", "establishing",
+    "establishing_shot",
+}
+# Facial detail that a wide frame cannot show: asking for it makes the model ignore it or push the
+# framing into a close-up ("shot size is not visual emphasis", muse-video-prompt review round 2).
+_FACE_DETAIL = re.compile(
+    r"\b(teary|tearful|in tears|tears? (?:rolls?|runs?|streams?|falls?|wells?)|eyes?|eyelash(?:es)?|"
+    r"pupils?|blinks?|winks?|lips?|"
+    r"micro[- ]?expressions?|freckles?|smirks?|frowns?|eyebrows?|nước mắt|ánh mắt|đôi mắt|"
+    r"chớp mắt|nheo mắt|liếc mắt|lông mày|bờ môi|khóe môi)\b",
+    re.IGNORECASE,
+)
+
+
+def _lint_generation_limits(
+    shot: "ShotSpec", characters: dict[str, "CharacterLock"], issues: list["LintIssue"]
+) -> None:
+    """Warnings for what Muse video handles badly: clips over ~10 s, facial detail asked of a
+    wide frame, and crowded shots. None of them blocks generation."""
+    if shot.duration_seconds > MUSE_MAX_CLIP_SECONDS:
+        issues.append(LintIssue(
+            "CLIP_TOO_LONG", "warning",
+            f"Shot dài {shot.duration_seconds:g} giây: mỗi lần Muse chỉ sinh khoảng "
+            f"{MUSE_MAX_CLIP_SECONDS:g} giây, phần dài hơn thường bị nén hoặc cắt. Hãy tách thành nhiều shot.",
+            "duration_seconds",
+        ))
+    if shot.shot_size.strip().lower() in _WIDE_SIZES:
+        for text_field, text in (("action", shot.action), ("emotion", shot.emotion)):
+            match = _FACE_DETAIL.search(text)
+            if match:
+                issues.append(LintIssue(
+                    "SIZE_DETAIL_MISMATCH", "warning",
+                    f"Shot toàn cảnh nhưng {_FIELD_WORDS.get(text_field, text_field)} tả chi tiết khuôn mặt "
+                    f"('{match.group(0)}'): ở khung rộng model khó thể hiện, hoặc tự đẩy thành cận cảnh. "
+                    "Dùng cỡ cảnh gần hơn, hoặc tả bằng dáng người và cử động.",
+                    "shot_size",
+                ))
+                break
+    cast = [cid for cid in dict.fromkeys(shot.subject_ids) if cid in characters]
+    if len(cast) >= ENSEMBLE_CHARACTERS:
+        issues.append(LintIssue(
+            "ENSEMBLE_SHOT", "info",
+            f"Shot có {len(cast)} nhân vật: cảnh đông người là chỗ model video giữ mặt và trang phục kém nhất. "
+            "Nếu take bị đổi mặt hoặc lẫn trang phục, cân nhắc tách shot hoặc bớt nhân vật trong khung.",
+            "subject_ids",
+        ))
+
 
 def location_is_interior(name: str, anchors: str, space: object = None) -> bool:
     """Whether a location is indoors: the Story Bible's ``space`` attribute
@@ -482,6 +536,7 @@ class PromptCompiler:
     ) -> CompiledPromptResult:
         issues: list[LintIssue] = []
         _lint_inter_shot_continuity(shot, previous_shot, issues)
+        _lint_generation_limits(shot, characters, issues)
 
         if shot.requires_reference_lock and not shot.reference_asset_ids:
             issues.append(
