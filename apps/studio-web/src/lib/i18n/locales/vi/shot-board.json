@@ -234,7 +234,20 @@
     "stop": "Dừng, về khung tĩnh",
     "playNamed": "Phát {{label}}",
     "pauseNamed": "Tạm dừng {{label}}",
-    "seek": "Tua {{label}}"
+    "seek": "Tua {{label}}",
+    "seam": {
+      "label": "Mối nối với khung đầu",
+      "match": "Khớp khung đầu",
+      "review": "Mối nối cần xem",
+      "drift": "Không bắt đầu từ khung đầu",
+      "hint": "Frame đầu của take so với khung đầu đã dùng để sinh: độ giống {{score}} (0–1).",
+      "score": "{{verdict}} · độ giống {{score}}",
+      "unmeasured": "Chưa đo.",
+      "scope": "So frame đầu của take với khung đầu đã dùng để sinh. Bắt được take không bắt đầu từ khung đó; không thấy mặt bị đổi trong một khung vẫn khớp. Đo trên máy chủ, không tốn lượt.",
+      "check": "Kiểm tra mối nối",
+      "recheck": "Đo lại",
+      "action": "kiểm tra mối nối"
+    }
   },
   "selection": {
     "selected": "Đã chọn {{take}}.",

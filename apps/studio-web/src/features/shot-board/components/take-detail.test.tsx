@@ -76,3 +76,34 @@ describe("TakeDetail transport", () => {
     expect(onTogglePreview).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("TakeDetail seam", () => {
+  it("names whether the take starts from its first frame, with the score in the tooltip", () => {
+    renderDetail({ take: { ...TAKE, seam_similarity: 0.62, seam_verdict: "match" } });
+    const badge = screen.getByTestId("take-seam-badge");
+    expect(badge).toHaveTextContent("Khớp khung đầu");
+    expect(badge.parentElement).toHaveAttribute("title", expect.stringContaining("0.62"));
+    cleanup();
+
+    renderDetail({ take: { ...TAKE, seam_similarity: 0.12, seam_verdict: "drift" } });
+    expect(screen.getByTestId("take-seam-badge")).toHaveTextContent("Không bắt đầu từ khung đầu");
+    expect(screen.getByTestId("take-seam-badge")).toHaveClass("text-destructive");
+  });
+
+  it("shows no badge for an unmeasured take and offers the free check in the info popover", () => {
+    const onCheckSeam = vi.fn();
+    renderDetail({
+      take: { ...TAKE, seam_similarity: null, seam_verdict: null },
+      onCheckSeam,
+      seamError: "Take này không được sinh từ khung đầu.",
+    });
+    expect(screen.queryByTestId("take-seam-badge")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Thông tin Take 1" }));
+    const info = screen.getByTestId("take-seam-info");
+    expect(info).toHaveTextContent("Chưa đo.");
+    expect(info).toHaveTextContent("không tốn lượt");
+    fireEvent.click(screen.getByRole("button", { name: /Kiểm tra mối nối/ }));
+    expect(onCheckSeam).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("không được sinh từ khung đầu");
+  });
+});

@@ -80,6 +80,9 @@ function makeTake(overrides: Record<string, unknown>) {
     director_notes: "",
     is_selected: true,
     created_at: "2026-10-23T10:15:30Z",
+    seam_similarity: null,
+    seam_verdict: null,
+    seam_reference_asset_id: null,
     ...overrides,
   };
 }

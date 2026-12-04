@@ -13,6 +13,7 @@ from muse_orchestrator.core.security import verify_single_admin
 from muse_orchestrator.models.domain import (
     GenerationTaskRecord,
     QueueTaskState,
+    ShotTakeRecord,
 )
 from muse_orchestrator.providers.base import (
     ANSWER_CHOICE_MAX_CHARS,
@@ -21,6 +22,7 @@ from muse_orchestrator.providers.base import (
 )
 from muse_orchestrator.services.generation_guards import GenerationGuardError
 from muse_orchestrator.services.generation_queue import GenerationQueueService, IdempotencyKeyConflictError
+from muse_orchestrator.services.seam_check import seam_verdict
 
 router = APIRouter(prefix="/api/v1/queue", tags=["M4 Generation Queue & Takes"])
 
@@ -126,6 +128,15 @@ class ShotTakeOut(BaseModel):
     director_notes: str
     is_selected: bool
     created_at: datetime
+    seam_similarity: float | None = Field(
+        description="How closely frame 0 matches the still the video was conditioned on (0..1); null when "
+        "the take had no first frame, is a mock take, or was not measured."
+    )
+    seam_verdict: Literal["match", "review", "drift"] | None = Field(
+        description="match: the take starts from its first frame; drift: it most likely does not; "
+        "review: in between. Null when not measured."
+    )
+    seam_reference_asset_id: str | None = Field(description="The conditioning still the seam was measured against.")
 
 
 class ShotTakeSelectionOut(BaseModel):
@@ -348,25 +359,44 @@ async def list_shot_takes(
     if not await repository.get_shot(shot_id):
         raise HTTPException(status_code=404, detail="Shot không tồn tại.")
     rows = await repository.list_shot_takes(shot_id)
-    return [
-        {
-            "id": t.id,
-            "shot_id": t.shot_id,
-            "take_number": t.take_number,
-            "task_id": t.task_id,
-            "asset_id": t.asset_id,
-            "model_id": t.model_id,
-            "prompt_hash": t.prompt_hash,
-            "account_used": t.account_used,
-            "first_frame_asset_id": t.first_frame_asset_id,
-            "last_frame_asset_id": t.last_frame_asset_id,
-            "continuity_flagged": t.continuity_flagged,
-            "director_notes": t.director_notes,
-            "is_selected": t.is_selected,
-            "created_at": t.created_at,
-        }
-        for t in rows
-    ]
+    return [_serialize_take(t) for t in rows]
+
+
+def _serialize_take(t: ShotTakeRecord) -> dict[str, Any]:
+    return {
+        "id": t.id,
+        "shot_id": t.shot_id,
+        "take_number": t.take_number,
+        "task_id": t.task_id,
+        "asset_id": t.asset_id,
+        "model_id": t.model_id,
+        "prompt_hash": t.prompt_hash,
+        "account_used": t.account_used,
+        "first_frame_asset_id": t.first_frame_asset_id,
+        "last_frame_asset_id": t.last_frame_asset_id,
+        "continuity_flagged": t.continuity_flagged,
+        "director_notes": t.director_notes,
+        "is_selected": t.is_selected,
+        "created_at": t.created_at,
+        "seam_similarity": t.seam_similarity,
+        "seam_verdict": seam_verdict(t.seam_similarity),
+        "seam_reference_asset_id": t.seam_reference_asset_id,
+    }
+
+
+@router.post("/shots/{shot_id}/takes/{take_id}/seam-check", response_model=ShotTakeOut)
+async def check_shot_take_seam(
+    shot_id: str,
+    take_id: str,
+    service: QueueTaskService = Depends(get_queue_task_service),
+    actor: str = Depends(verify_single_admin),
+) -> ShotTakeOut:
+    """Measure (again) whether a take starts from the still it was conditioned on.
+
+    Local FFmpeg comparison, no provider call or quota. 404 when the take is not a take of this
+    shot; 409 when the take was rendered without a first frame.
+    """
+    return _serialize_take(await service.check_take_seam(shot_id, take_id))
 
 
 @router.post("/shots/{shot_id}/takes/{take_id}/select", response_model=ShotTakeSelectionOut)

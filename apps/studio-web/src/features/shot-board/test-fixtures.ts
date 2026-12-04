@@ -161,6 +161,9 @@ export function makeTake(overrides: Partial<ShotTake> = {}): ShotTake {
     director_notes: "",
     is_selected: false,
     created_at: "2026-01-01T00:00:00Z",
+    seam_similarity: null,
+    seam_verdict: null,
+    seam_reference_asset_id: null,
     ...overrides,
   };
 }

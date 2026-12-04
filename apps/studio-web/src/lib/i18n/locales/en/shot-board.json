@@ -237,7 +237,20 @@
     "stop": "Stop, back to the still",
     "playNamed": "Play {{label}}",
     "pauseNamed": "Pause {{label}}",
-    "seek": "Seek {{label}}"
+    "seek": "Seek {{label}}",
+    "seam": {
+      "label": "Seam with the first frame",
+      "match": "Matches first frame",
+      "review": "Seam needs a look",
+      "drift": "Does not start from the first frame",
+      "hint": "The take's opening frame against the first frame it was rendered from: similarity {{score}} (0–1).",
+      "score": "{{verdict}} · similarity {{score}}",
+      "unmeasured": "Not measured.",
+      "scope": "Compares the take's opening frame with the first frame it was rendered from. It catches a take that did not start from that frame; it does not see a face changing in a frame that still matches. Measured on the server, no generation quota.",
+      "check": "Check the seam",
+      "recheck": "Measure again",
+      "action": "check the seam"
+    }
   },
   "selection": {
     "selected": "{{take}} selected.",

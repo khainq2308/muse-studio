@@ -1,6 +1,8 @@
 import {
   CheckCircle2,
   Flag,
+  Link2,
+  Link2Off,
   FlagOff,
   Info,
   LoaderCircle,
@@ -153,6 +155,33 @@ interface TakeDetailProps {
   video?: HTMLVideoElement | null;
   /** The continuity flag form, when open for this take. */
   children?: ReactNode;
+  /** Measures (again) whether the take starts from its first frame; free, local on the server. */
+  onCheckSeam?: () => void;
+  seamChecking?: boolean;
+  /** Why the last seam check failed, e.g. the take was rendered without a first frame. */
+  seamError?: string | null;
+}
+
+const SEAM_TONE = {
+  match: "border border-success/30 bg-success/10 text-success",
+  review: "border border-warning/30 bg-warning/10 text-warning",
+  drift: "border border-destructive/30 bg-destructive/10 text-destructive",
+} as const;
+
+/** Whether the take starts from the still it was conditioned on (none when not measured). */
+function SeamBadge({ take }: { take: ShotTake }) {
+  const { t } = useTranslation("shot-board");
+  const verdict = take.seam_verdict;
+  if (!verdict || take.seam_similarity == null) return null;
+  const Icon = verdict === "drift" ? Link2Off : Link2;
+  return (
+    <span title={t("takes.seam.hint", { score: take.seam_similarity.toFixed(2) })}>
+      <StateBadge tone={SEAM_TONE[verdict]} testId="take-seam-badge">
+        <Icon className="size-3.5" aria-hidden="true" />
+        {t(`takes.seam.${verdict}`)}
+      </StateBadge>
+    </span>
+  );
 }
 
 /**
@@ -172,6 +201,9 @@ export function TakeDetail({
   fps,
   video,
   children,
+  onCheckSeam,
+  seamChecking = false,
+  seamError = null,
 }: TakeDetailProps) {
   const { t } = useTranslation("shot-board");
   const clock = useVideoClock(previewOpen ? video : null);
@@ -255,6 +287,7 @@ export function TakeDetail({
             {t("takes.selected")}
           </StateBadge>
         )}
+        <SeamBadge take={take} />
         {take.continuity_flagged && (
           <StateBadge
             tone="border border-warning/30 bg-warning/10 text-warning"
@@ -353,6 +386,44 @@ export function TakeDetail({
               <div className="min-w-0">
                 <dt className="text-xs text-muted-foreground">{t("takes.account")}</dt>
                 <dd className="break-all">{take.account_used ?? t("takes.notRecorded")}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{t("takes.seam.label")}</dt>
+                <dd className="space-y-1.5" data-testid="take-seam-info">
+                  <p>
+                    {take.seam_similarity == null
+                      ? t("takes.seam.unmeasured")
+                      : t("takes.seam.score", {
+                          verdict: t(`takes.seam.${take.seam_verdict ?? "review"}`),
+                          score: take.seam_similarity.toFixed(2),
+                        })}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t("takes.seam.scope")}</p>
+                  {onCheckSeam && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 rounded-full px-3 text-xs"
+                      onClick={onCheckSeam}
+                      disabled={seamChecking}
+                    >
+                      {seamChecking ? (
+                        <LoaderCircle className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Link2 aria-hidden="true" />
+                      )}
+                      {take.seam_similarity == null
+                        ? t("takes.seam.check")
+                        : t("takes.seam.recheck")}
+                    </Button>
+                  )}
+                  {seamError && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {seamError}
+                    </p>
+                  )}
+                </dd>
               </div>
             </dl>
           </PopoverContent>

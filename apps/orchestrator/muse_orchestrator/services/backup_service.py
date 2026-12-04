@@ -210,6 +210,7 @@ _TABLES: list[_TableSpec] = [
             "asset_id": "assets",
             "first_frame_asset_id": "assets",
             "last_frame_asset_id": "assets",
+            "seam_reference_asset_id": "assets",
         },
     ),
     _TableSpec("timeline_sequences", TimelineSequenceRecord, "seq", {"project_id": "projects"}),

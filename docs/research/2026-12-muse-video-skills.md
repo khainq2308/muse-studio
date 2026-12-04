@@ -39,10 +39,32 @@ Lưu ý khi áp dụng: hai skill đầu sinh video từ chữ (text-to-video) q
 
 ## 4. Đề xuất, cần duyệt hoặc cần lượt sinh để kiểm chứng
 
-1. **Kiểm tra mối nối (seam check), không tốn lượt sinh**: so frame 0 của take với khung đầu đã dùng để sinh. Dùng PSNR sau khi đưa hai ảnh về cùng kích thước, kèm danh sách lệch theo từng mục (muse-video-prompt `continuity-workflow.md`, phần "回验"). Hiện chưa có gì đo độ trôi này. Cần dữ liệu để đặt ngưỡng, vì video ra ở 1216x672 còn khung đầu ở 1920x1080.
+1. **Kiểm tra mối nối (seam check)**: đã làm, xem mục 5.
 2. **Ba frame cuối và câu neo mối nối**: trích các frame N-3..N-1 dưới dạng PNG, chấm từng mục là ổn định, thay đổi chậm, thay đổi nhanh hoặc chưa xác định. Mục ổn định thì khóa. Mục đang thay đổi chỉ ghi xu hướng (ví dụ "camera đang chậm lại"), rồi đưa vào `motion_prompt` của shot nối khung. Việc này phù hợp với quy tắc chỉ tả phần thay đổi, nhưng cần gọi model chat và cần lượt sinh để chứng minh có cải thiện.
 3. **Giữ đà chuyển động khoảng 2 giây đầu sau mối nối**: tiếp tục hướng và tốc độ của shot trước. Hiện `motion_prompt` không có trường cho việc này. Cần sinh thử trên dự án mới.
 4. **Điều cấm có phạm vi** ("không trước giây 3", "chỉ nhân vật này"), tách "chưa vào khung" khỏi "vắng cả phim": cần đổi mô hình dữ liệu.
 5. **Thang sửa khi take hỏng**: sửa chữ trước, rồi ảnh tham chiếu, rồi thông số, rồi mới sửa storyboard; mỗi lần đổi một lớp. Có thể đưa vào gợi ý khi chọn lại take.
 6. **Theo dõi nguồn gốc từng phần của prompt và chấm chất lượng** (GOOD / DEGRADED / INSUFFICIENT, muse-video-skill `model-compiler.md`): biết phần nào lấy từ trường nào, và phần nào phải dùng giá trị mặc định vì thiếu dữ liệu.
 7. **Bỏ frame trùng ở mối nối khi xuất**: take nối khung bắt đầu bằng đúng frame cuối của take trước. Cần đo xem frame 0 của image-to-video có trùng khung điều kiện hay không trước khi cắt.
+
+## 5. Kiểm tra mối nối (đã làm, 2026-12-04)
+
+Mỗi take video sinh từ khung đầu được chấm xem frame 0 có khớp với khung đầu đó không. Điểm và khung đầu được lưu trên take (`shot_takes.seam_similarity`, `seam_reference_asset_id`, migration 0020). Chỉ đo cục bộ bằng FFmpeg: không gọi provider, không tốn lượt. Lần đo thất bại thì ghi NULL, không làm hỏng take. Take mock không được đo. Take cũ đo lại được bằng `POST /api/v1/queue/shots/{shot_id}/takes/{take_id}/seam-check`, hoặc bằng nút trong popover thông tin của take.
+
+**Vì sao không dùng PSNR như skill đề xuất.** Trên take thật duy nhất có khung đầu (Conan "Khe hở dưới cửa", `tke_a0ed05d4b5`):
+- muse-video trả về frame 0 là chính khung đầu nhưng **phóng to khoảng 15%** và vẽ lại nét.
+- So ở độ phân giải gốc, cặp đúng chỉ đạt SSIM 0.47 và PSNR 21 dB, không hơn các khung đầu khác cùng dự án.
+
+**Cách đo (`muse_media.frame_similarity`).** Lấy SSIM xám ở 64x36 sau khi thử vài mức cắt giữa (1–1.2) của khung đầu, rồi giữ điểm cao nhất:
+
+| Cặp | Điểm |
+|---|---|
+| frame 0 với khung đầu của nó | 0.62 |
+| frame 0 với 12 khung đầu khác cùng dự án | 0.05–0.24 |
+| ảnh tổng hợp: khung phóng 12% về 1216x672 | 0.91 |
+| ảnh tổng hợp: ảnh khác hẳn | 0.17 |
+
+**Ngưỡng tạm** (`services/seam_check.py`): từ 0.45 là "khớp", dưới 0.30 là "lệch", ở giữa là "cần xem". Ngưỡng đặt trên một cặp thật và cần chỉnh lại khi có thêm take.
+
+**Phạm vi.** Phép đo bắt được take không bắt đầu từ khung đầu, tức gateway hoặc model bỏ qua khung, hoặc vẽ lại hẳn. Nó không thấy được mặt bị đổi trong một khung vẫn khớp; việc đó vẫn thuộc QC nhận diện.
+

@@ -8519,6 +8519,47 @@
             "title": "Prompt Hash",
             "type": "string"
           },
+          "seam_reference_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conditioning still the seam was measured against.",
+            "title": "Seam Reference Asset Id"
+          },
+          "seam_similarity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How closely frame 0 matches the still the video was conditioned on (0..1); null when the take had no first frame, is a mock take, or was not measured.",
+            "title": "Seam Similarity"
+          },
+          "seam_verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "match",
+                  "review",
+                  "drift"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "match: the take starts from its first frame; drift: it most likely does not; review: in between. Null when not measured.",
+            "title": "Seam Verdict"
+          },
           "shot_id": {
             "title": "Shot Id",
             "type": "string"
@@ -8546,7 +8587,10 @@
           "continuity_flagged",
           "director_notes",
           "is_selected",
-          "created_at"
+          "created_at",
+          "seam_similarity",
+          "seam_verdict",
+          "seam_reference_asset_id"
         ],
         "title": "ShotTakeOut",
         "type": "object"
@@ -27194,6 +27238,184 @@
           }
         },
         "summary": "List Shot Takes",
+        "tags": [
+          "M4 Generation Queue & Takes"
+        ]
+      }
+    },
+    "/api/v1/queue/shots/{shot_id}/takes/{take_id}/seam-check": {
+      "post": {
+        "description": "Measure (again) whether a take starts from the still it was conditioned on.\n\nLocal FFmpeg comparison, no provider call or quota. 404 when the take is not a take of this\nshot; 409 when the take was rendered without a first frame.",
+        "operationId": "check_shot_take_seam_api_v1_queue_shots__shot_id__takes__take_id__seam_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shot_id",
+            "required": true,
+            "schema": {
+              "title": "Shot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "take_id",
+            "required": true,
+            "schema": {
+              "title": "Take Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotTakeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Check Shot Take Seam",
         "tags": [
           "M4 Generation Queue & Takes"
         ]
