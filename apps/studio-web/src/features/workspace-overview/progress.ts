@@ -15,21 +15,10 @@ export type ProgressShot = Pick<
   | "selected_take_id"
   | "lint_report"
   | "last_frame_asset_id"
+  | "first_frame_asset_id"
 >;
 
-/** In-browser limit for a project poster (a full PNG frame), as for Shot stage frames. */
-export const POSTER_MAX_BYTES = 20 * 1024 * 1024;
-
-/**
- * The frame that stands for a project: the last frame of the first shot, in Shot stage order,
- * that has a selected take. There is no poster endpoint; this is an existing frame asset.
- */
-export function posterFrame(shots: readonly ProgressShot[]): string | null {
-  return (
-    navigatorOrder(shots).find((shot) => shot.selected_take_id && shot.last_frame_asset_id)
-      ?.last_frame_asset_id ?? null
-  );
-}
+export { POSTER_MAX_BYTES, posterFrame } from "@/entities/shot/poster";
 
 export interface ProjectProgress {
   total: number;

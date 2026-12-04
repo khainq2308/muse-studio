@@ -96,7 +96,7 @@
     "pollingStopped": "Đã dừng tự động làm mới sau 30 phút. Trạng thái hiển thị có thể đã cũ.",
     "pollingRefresh": "Làm mới",
     "letterboxNotice": "Tỉ lệ {{export}} khác tỉ lệ của timeline ({{timeline}}): khung sẽ được thêm viền đen (letterbox) để vừa tỉ lệ.",
-    "storyPoster": "Shot 1 · chưa có timeline"
+    "storyPoster": "Khung của phim · chưa có timeline"
   },
   "sequence": {
     "assemble": "Ghép timeline",
@@ -149,6 +149,7 @@
     "warnings": "Cảnh báo khi ghép ({{count}})",
     "noClips": "Bản dựng này chưa có clip video. Sinh và chọn take ở stage Shot rồi ghép lại.",
     "allRemoved": "Bạn đã gỡ mọi clip khỏi bản nháp.",
+    "noTimeline": "Sau khi ghép, các clip, nhạc và phụ đề hiện ở đây theo thứ tự thời gian để bạn cắt, đổi thứ tự và chỉnh chuyển cảnh.",
     "subtitles": "Phụ đề {{format}} đã lưu · được nhúng vào MP4",
     "audio": "Âm thanh khi xuất: {{summary}}"
   },

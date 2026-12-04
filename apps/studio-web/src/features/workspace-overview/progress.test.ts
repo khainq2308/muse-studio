@@ -20,6 +20,7 @@ function shot(overrides: Partial<ProgressShot> = {}): ProgressShot {
     selected_take_id: null,
     lint_report: [],
     last_frame_asset_id: null,
+    first_frame_asset_id: null,
     ...overrides,
   };
 }
@@ -276,5 +277,14 @@ describe("posterFrame", () => {
     expect(posterFrame([later, noTake, first])).toBe("f3");
     expect(posterFrame([noTake])).toBeNull();
     expect(posterFrame([])).toBeNull();
+  });
+
+  it("falls back to the first shot's first frame while no shot has a take", () => {
+    const drawnLater = shot({ sequence_index: 900, first_frame_asset_id: "ff-later" });
+    const drawnFirst = shot({ first_frame_asset_id: "ff-first" });
+    expect(posterFrame([drawnLater, shot(), drawnFirst])).toBe("ff-first");
+    // A take's frame still wins over any first frame.
+    const taken = shot({ sequence_index: 950, selected_take_id: "t", last_frame_asset_id: "f" });
+    expect(posterFrame([drawnFirst, taken])).toBe("f");
   });
 });

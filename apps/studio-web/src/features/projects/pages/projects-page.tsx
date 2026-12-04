@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Plus } from "lucide-react";
 import { useState } from "react";
+import { TakeMedia } from "@/components/shared/take-media";
 import { useTranslation } from "react-i18next";
 import { QueryState } from "@/components/shared/query-state";
 import { Button } from "@/components/ui/button";
@@ -12,6 +14,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useCreateProject, useProjects } from "@/entities/project/api";
+import { projectShotsQueryOptions } from "@/entities/shot/api";
+import { POSTER_MAX_BYTES, posterFrame } from "@/entities/shot/poster";
 import {
   PROJECT_ASPECT_RATIO_OPTIONS,
   PROJECT_CREATE_DEFAULTS,
@@ -22,6 +26,7 @@ import {
 import { actionErrorMessage, authErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, formatRelativeTime } from "@/lib/i18n/formatters";
 import { parseMediaAspect } from "@/lib/media/aspect";
+import { useInView } from "@/lib/media/use-in-view";
 import { useSessionStore } from "@/lib/stores/session-store";
 import { compareNewestFirst } from "@/lib/time";
 
@@ -273,9 +278,7 @@ export function ProjectsPage() {
                 key={item.id}
                 className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-[var(--glass-strong)]"
               >
-                <div className="grid h-40 place-items-center bg-[var(--media-well)]">
-                  <AspectFrame ratio={parseMediaAspect(item.aspect_ratio).ratio} />
-                </div>
+                <ProjectPoster projectId={item.id} aspectRatio={item.aspect_ratio} />
                 <div className="flex flex-1 flex-col gap-3 p-4">
                   <div className="min-w-0 space-y-1">
                     <p className="truncate text-base font-semibold">{item.name}</p>
@@ -327,7 +330,35 @@ export function ProjectsPage() {
   );
 }
 
-/** The project's output frame drawn to its aspect ratio; there is no project poster asset. */
+/**
+ * The project's poster frame, as on the overview: its first take's frame, or its first drawn
+ * first frame. Shots are read only once the card nears the viewport, so a long list does not
+ * load every project. Without a frame, the output frame is drawn to the project's aspect ratio.
+ */
+function ProjectPoster({ projectId, aspectRatio }: { projectId: string; aspectRatio: string }) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const inView = useInView(element);
+  const shots = useQuery({
+    ...projectShotsQueryOptions(sessionVersion, projectId),
+    enabled: inView,
+  });
+  const poster = shots.data ? posterFrame(shots.data) : null;
+  return (
+    <div
+      ref={setElement}
+      className="relative grid h-40 place-items-center overflow-hidden bg-[var(--media-well)]"
+    >
+      {poster ? (
+        <TakeMedia assetId={poster} label="" maxBytes={POSTER_MAX_BYTES} variant="cover" />
+      ) : (
+        <AspectFrame ratio={parseMediaAspect(aspectRatio).ratio} />
+      )}
+    </div>
+  );
+}
+
+/** The project's output frame drawn to its aspect ratio, when it has no frame yet. */
 function AspectFrame({ ratio }: { ratio: string }) {
   return (
     <span

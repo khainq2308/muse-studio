@@ -193,6 +193,43 @@ describe("ProjectsPage", () => {
     );
   });
 
+  it("shows each project's first frame as its poster, and the aspect frame without one", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/projects")) {
+        return json([project(), project({ id: "proj_blank", name: "Blank" })]);
+      }
+      if (url.endsWith("/api/v1/projects/proj_a/shots")) {
+        return json([
+          {
+            id: "s1",
+            scene_id: "sc1",
+            sequence_index: 1,
+            selected_take_id: null,
+            last_frame_asset_id: null,
+            first_frame_asset_id: "ast_first",
+          },
+        ]);
+      }
+      if (url.endsWith("/api/v1/projects/proj_blank/shots")) return json([]);
+      return new Response(new Blob(["png"], { type: "image/png" }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([input]) =>
+          String(input).includes("/api/v1/assets/ast_first/download"),
+        ),
+      ).toBe(true),
+    );
+    // Nothing else is downloaded for the project without a frame.
+    expect(
+      fetchMock.mock.calls.filter(([input]) => String(input).includes("/assets/")),
+    ).toHaveLength(1);
+  });
+
   it("shows a create mutation error inside the form", async () => {
     stubApi({ createStatus: 422 });
     renderPage();
