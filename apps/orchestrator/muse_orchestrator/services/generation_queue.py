@@ -98,9 +98,13 @@ AFTER_REPLY_POLL_SECONDS = 2.0
 _GATEWAY_INPUT_TIMEOUT_CODE = "input_timeout"
 # Error code of a task the provider reports as cancelled (see the muse2api adapter).
 _GATEWAY_CANCELLED_CODE = "cancelled"
+# muse.ai handed back a file it had delivered for an earlier request, also after the gateway asked for
+# a new one (muse2api core/delivered.py, 2026-12-05): the same outcome as a duplicate download here.
+_GATEWAY_REUSED_MEDIA_CODE = "upstream_reused_media"
 _UPSTREAM_FAILURE_CATEGORIES = {
     _GATEWAY_INPUT_TIMEOUT_CODE: ErrorCategory.INPUT_TIMEOUT.value,
     _GATEWAY_CANCELLED_CODE: ErrorCategory.UPSTREAM_CANCELLED.value,
+    _GATEWAY_REUSED_MEDIA_CODE: ErrorCategory.DUPLICATE_RESULT.value,
 }
 # The gateway accepted the task but no pool account became free before it gave up
 # (progress 0, nothing generated): re-dispatching is safe and costs no extra generation.
