@@ -47,6 +47,11 @@ _AXIS_CROSS_RE = re.compile(r"\b(?:cross(?:es|ing)? the (?:line|axis)|new axis|r
 _PARTIAL_RE = re.compile(r"\b(?:hands? only|only (?:his|her|their|the) hands?|hands? enter)|chỉ thấy tay", re.I)
 
 
+def is_partial_view(text: str) -> bool:
+    """Whether a composition shows only part of a character (an insert of the hands)."""
+    return bool(_PARTIAL_RE.search(text or ""))
+
+
 def _match_kind(match: re.Match[str] | None) -> str | None:
     if match is None:
         return None

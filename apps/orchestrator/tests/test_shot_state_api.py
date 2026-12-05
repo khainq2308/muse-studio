@@ -172,7 +172,8 @@ def test_the_action_beats_end_before_the_next_rule() -> None:
                     camera_angle="eye_level", camera_motion="static", composition="",
                     action="0–3s Akira walks to the bench; 3–5s he closes his umbrella",
                     action_start="", action_end="", continuity_notes="", duration_seconds=5)
-    assert f"closes his umbrella. {INTERIOR_WEATHER_RULE}" in motion_prompt(spec, "", [], True)
+    prompt = motion_prompt(spec, "", [], True)
+    assert "closes his umbrella. Objects stay as in the first frame" in prompt and INTERIOR_WEATHER_RULE in prompt
     # A beat that already ends a sentence gets no second full stop.
     done = motion_prompt(replace(spec, action="Akira sits down."), "", [], False)
     assert "Akira sits down. " in done and "down.." not in done
