@@ -219,6 +219,28 @@ _DYNAMIC_CAMERA_KEYWORDS = re.compile(
     r"|zoom(?:s|ed|ing)?[\s_-]+in)\b",
     re.IGNORECASE,
 )
+# Words that name a camera move but are also nouns: "the track" (rails), "a truck", "a crane",
+# "a frying pan". After one of these words they are the noun, not the move (2026-12-05: "both turn
+# toward the track" blocked a static shot of a train platform).
+_CAMERA_NOUN_SENSES = frozenset({"track", "tracks", "truck", "trucks", "crane", "cranes", "pan", "pans",
+                                 "dolly", "orbit"})
+_NOUN_LEADS = frozenset({
+    "the", "a", "an", "this", "that", "these", "those", "its", "his", "her", "their", "our", "my", "your",
+    "rail", "railway", "railroad", "train", "tram", "race", "running", "dirt", "single", "double",
+    "old", "empty", "muddy", "wet", "frying", "cooking", "construction", "delivery", "pickup", "fire",
+})
+
+
+def _mentions_camera_move(text: str) -> bool:
+    """Whether ``text`` describes the camera moving, ignoring the noun senses of move words."""
+    for match in _DYNAMIC_CAMERA_KEYWORDS.finditer(text):
+        first = re.split(r"[\s_-]+", match.group(0).lower())[0]
+        if first in _CAMERA_NOUN_SENSES:
+            before = re.findall(r"[a-z]+", text[: match.start()].lower())
+            if before and before[-1] in _NOUN_LEADS:
+                continue
+        return True
+    return False
 _STATIC_CAMERA_TOKENS = ("static", "locked", "fixed")
 
 
@@ -598,7 +620,7 @@ class PromptCompiler:
 
         if is_static_camera_motion(shot.camera_motion):
             for text_field, val in [("composition", shot.composition), ("action", shot.action)]:
-                if _DYNAMIC_CAMERA_KEYWORDS.search(val):
+                if _mentions_camera_move(val):
                     issues.append(
                         LintIssue(
                             "CAMERA_MOTION_CONFLICT",

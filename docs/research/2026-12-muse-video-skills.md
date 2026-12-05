@@ -64,7 +64,12 @@ Mỗi take video sinh từ khung đầu được chấm xem frame 0 có khớp v
 | ảnh tổng hợp: khung phóng 12% về 1216x672 | 0.91 |
 | ảnh tổng hợp: ảnh khác hẳn | 0.17 |
 
-**Ngưỡng tạm** (`services/seam_check.py`): từ 0.45 là "khớp", dưới 0.30 là "lệch", ở giữa là "cần xem". Ngưỡng đặt trên một cặp thật và cần chỉnh lại khi có thêm take.
+**Ngưỡng** (`services/seam_check.py`): từ 0.45 là "khớp", dưới 0.30 là "lệch", ở giữa là "cần xem". Ban đầu ngưỡng đặt trên một cặp thật. Lần chạy phim "Vé tàu lúc 21:47" ngày 2026-12-05 (`docs/evidence/muse2api/2026-12-05-ve-tau-real-flow.md`) thêm 6 take thật, xem tay từng cặp:
+- 2 take nối khung đạt 0.996 và 0.997;
+- 2 take bắt đầu từ khung đầu vẽ đạt 0.585 và 0.541;
+- 2 take muse.ai vẽ lại hẳn, không bắt đầu từ khung đầu, chỉ đạt 0.189 và 0.149.
+
+Phép đo phân loại đúng cả 6. Như vậy có 7 cặp thật: 5 match (0.541–0.997), 2 drift (0.149–0.189). Giữ nguyên ngưỡng.
 
 **Phạm vi.** Phép đo bắt được take không bắt đầu từ khung đầu, tức gateway hoặc model bỏ qua khung, hoặc vẽ lại hẳn. Nó không thấy được mặt bị đổi trong một khung vẫn khớp; việc đó vẫn thuộc QC nhận diện.
 
