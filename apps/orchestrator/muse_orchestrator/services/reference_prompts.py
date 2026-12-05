@@ -4,6 +4,7 @@ Pure functions over Story Bible entries and shots, so the rules are testable wit
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -146,6 +147,22 @@ def _entry_for(code: str, entries: Mapping[str, Any]) -> Any | None:
     return entries.get(code)
 
 
+# Quoted text in a prop definition is writing on it (a ticket's "21:47"). Drawn into the opening frame,
+# it gave away the shot's reveal before it happened (2026-12-05 A/B run): kept only when the opening says so.
+_QUOTED = re.compile(r'"[^"]+"|“[^”]+”|「[^」]+」')
+NOT_READABLE_YET = "(not readable in this frame)"
+# The composition describes the whole shot: in 2026-12-05 runs a first frame drew Hana already out of a
+# door the shot opens on, because the composition said she steps out of it.
+OPENING_ONLY_RULE = (
+    "Draw only the opening moment above: the composition places people and things for the whole shot, "
+    "and any action it names (stepping out, turning, revealing) happens later and is not drawn yet."
+)
+
+
+def _without_unshown_writing(text: str, opening: str) -> str:
+    return _QUOTED.sub(lambda m: m.group(0) if m.group(0).strip('"“”「」') in opening else NOT_READABLE_YET, text)
+
+
 def shot_first_frame_prompt(
     shot: Any, entries: Mapping[str, Any], style: Any | None, continuity_state: str = "",
     screen_direction: str = "", previous_end: str = "", *, views: Mapping[str, str] | None = None,
@@ -185,6 +202,7 @@ def shot_first_frame_prompt(
         )
     if _clean(shot.composition):
         lines.append(f"Composition: {_clean(shot.composition)}.")
+        lines.append(OPENING_ONLY_RULE)
     # Side and facing carried from earlier shots of the scene: flipped sides between cuts were the
     # most frequent pipeline failure.
     if screen_direction_sentence(screen_direction):
@@ -224,18 +242,20 @@ def shot_first_frame_prompt(
             lines.append(INTERIOR_WEATHER_RULE)
     elif _clean(getattr(shot, "lighting", "")):
         lines.append(f"Lighting: {_clean(shot.lighting)}.")
+    opening = explicit or _clean(shot.action_start) or _clean(shot.action)
     for code in shot.prop_codes or []:
         prop = _entry_for(code, entries)
         if prop is not None:
             state = f"; {prop_states[code]}" if prop_states.get(code) else ""
-            lines.append(f"Prop, {_clean(prop.display_name)}: {_clean(prop.immutable_traits)}{state}.")
+            traits = _without_unshown_writing(_clean(prop.immutable_traits), opening)
+            lines.append(f"Prop, {_clean(prop.display_name)}: {traits}{state}.")
     # Props a cast member holds at the start although the shot does not list them (spec 8.3).
     for code, state in prop_states.items():
         if code in (shot.prop_codes or []):
             continue
         prop = _entry_for(code, entries)
         label = _clean(prop.display_name) if prop is not None else code.split(".")[-1].replace("_", " ")
-        details = f"{_clean(prop.immutable_traits)}; " if prop is not None else ""
+        details = f"{_without_unshown_writing(_clean(prop.immutable_traits), opening)}; " if prop is not None else ""
         lines.append(f"Prop, {label}: {details}{state}.")
     # Facts carried from earlier shots of the scene (a broken door, a prop in a pocket).
     if _clean(continuity_state):
