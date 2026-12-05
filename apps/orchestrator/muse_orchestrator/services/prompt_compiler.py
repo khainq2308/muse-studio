@@ -32,7 +32,8 @@ class LocationLock:
 
 _EXTERIOR_WORDS = re.compile(
     r"\b(exterior|outside|outdoors?|garden|street|road|forest|woods|yard|courtyard|gate|"
-    r"park|beach|field|rooftop|bridge|harbou?r|ngoài trời|bên ngoài|sân|vườn|đường|rừng|cổng)\b",
+    r"park|beach|field|rooftop|bridge|harbou?r|platform|railway|railroad|terrace|balcony|porch|alley|"
+    r"ngoài trời|bên ngoài|sân|vườn|đường|rừng|cổng)\b",
     re.IGNORECASE,
 )
 _INTERIOR_WORDS = re.compile(
@@ -482,9 +483,10 @@ def motion_prompt(shot: ShotSpec, audio: str, negatives: list[str], interior: bo
     if shot.video_locks:
         # Identity, appearance and state per visible character (spec 8.5), behind a setting (D7).
         parts.append(f"Characters: {'; '.join(shot.video_locks)}.")
-    action = _action_section(shot.action, "", "")
-    if action.strip() != "Action:":
-        parts.append(action)
+    action = _action_section(shot.action, "", "").strip()
+    if action != "Action:":
+        # End the beats with a full stop, so the next rule does not run on into the last beat.
+        parts.append(action if action.endswith(_SENTENCE_END) else f"{action}.")
     # The performance changes over the clip, so it is described; the lighting is in the frame.
     if shot.emotion.strip():
         parts.append(_sentence("Emotion", shot.emotion))

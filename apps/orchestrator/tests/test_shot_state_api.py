@@ -163,6 +163,21 @@ def test_video_locks_and_the_continuity_line_enter_the_motion_prompt() -> None:
     assert "Characters: Conan — identity: black hair." in locked and "do not mirror the frame" in locked
 
 
+def test_the_action_beats_end_before_the_next_rule() -> None:
+    from dataclasses import replace
+
+    from muse_orchestrator.services.prompt_compiler import INTERIOR_WEATHER_RULE, ShotSpec, motion_prompt
+
+    spec = ShotSpec(shot_id="s", scene_id="c", sequence_index=1, subject_ids=[], location_id="l", shot_size="medium",
+                    camera_angle="eye_level", camera_motion="static", composition="",
+                    action="0–3s Akira walks to the bench; 3–5s he closes his umbrella",
+                    action_start="", action_end="", continuity_notes="", duration_seconds=5)
+    assert f"closes his umbrella. {INTERIOR_WEATHER_RULE}" in motion_prompt(spec, "", [], True)
+    # A beat that already ends a sentence gets no second full stop.
+    done = motion_prompt(replace(spec, action="Akira sits down."), "", [], False)
+    assert "Akira sits down. " in done and "down.." not in done
+
+
 async def test_clearing_a_destroyed_state_that_a_replacement_needs_is_refused(client: AsyncClient) -> None:  # noqa: F811
     pid, shots = await _project(client)
     destroyed = {"props": {"prop_teacup#1": {"state": "destroyed"}}}
