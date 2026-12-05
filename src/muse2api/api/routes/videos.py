@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 
 from ...core.media import load_image_ref
 from ...core.models import resolve_model
-from ...drivers.base import InputImage, VideoRequest
+from ...drivers.base import InputImage, ProgressCallback, VideoRequest
 from ...errors import InvalidRequest, NotFound
 from ...services.container import Services
 from ...services.tasks import Task
@@ -19,7 +20,7 @@ router = APIRouter(tags=["videos"], dependencies=[Depends(require_api_key)])
 MAX_VIDEO_REFERENCES = 3
 
 
-def _task_view(task: Task) -> dict:
+def _task_view(task: Task) -> dict[str, Any]:
     return {
         "id": task.id,
         "object": "video",
@@ -36,7 +37,7 @@ def _task_view(task: Task) -> dict:
 
 @router.post("/v1/videos")
 async def create_video(body: VideoCreateRequest, request: Request,
-                       svc: Services = Depends(get_services)) -> dict:
+                       svc: Annotated[Services, Depends(get_services)]) -> dict[str, Any]:
     request.state.model = body.model  # logged even if it does not resolve
     spec = resolve_model(body.model, "video")
     request.state.model = body.model or spec.id
@@ -51,7 +52,7 @@ async def create_video(body: VideoCreateRequest, request: Request,
     base = public_base(request)
     cancel = asyncio.Event()
 
-    async def runner(progress, ask) -> dict:
+    async def runner(progress: ProgressCallback, ask: Any) -> dict[str, Any]:
         req = VideoRequest(prompt=body.prompt, model=spec.id, size=body.size,
                            duration=body.duration or body.seconds, first_frame=first_frame,
                            reference_images=references,
@@ -62,9 +63,10 @@ async def create_video(body: VideoCreateRequest, request: Request,
         return {"url": f"{base}/v1/media/{name}", "mime": result.mime,
                 "width": result.width, "height": result.height}
 
-    request_meta = {"model": spec.id, "prompt": body.prompt, "size": body.size,
-                    "duration": body.duration or body.seconds, "has_first_frame": bool(first_frame),
-                    "reference_count": len(references)}
+    request_meta: dict[str, Any] = {"model": spec.id, "prompt": body.prompt, "size": body.size,
+                                    "duration": body.duration or body.seconds,
+                                    "has_first_frame": bool(first_frame),
+                                    "reference_count": len(references)}
     task = svc.tasks.submit("video", request_meta, runner, interactive=True, cancel=cancel)
     request.state.task_id = task.id
     return _task_view(task)
@@ -72,10 +74,11 @@ async def create_video(body: VideoCreateRequest, request: Request,
 
 @router.get("/v1/videos/{task_id}")
 async def get_video(task_id: str, request: Request,
-                    svc: Services = Depends(get_services)) -> dict:
+                    svc: Annotated[Services, Depends(get_services)]) -> dict[str, Any]:
     task = svc.tasks.get(task_id)
     if task is None or task.kind != "video":
-        raise NotFound(f"video task '{task_id}' not found")
+        message = f"video task '{task_id}' not found"
+        raise NotFound(message)
     request.state.model = task.request.get("model")
     return _task_view(task)
 

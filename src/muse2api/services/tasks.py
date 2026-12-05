@@ -70,7 +70,7 @@ class TaskManager:
         # Runs in the task's own context, so it still sees the submitting request's state.
         self.on_finish = on_finish
         self._tasks: dict[str, Task] = {}
-        self._running: dict[str, asyncio.Task] = {}
+        self._running: dict[str, asyncio.Task[None]] = {}
 
     async def load(self) -> None:
         if not self.path.is_file():
@@ -198,7 +198,7 @@ class TaskManager:
 
     async def _run(self, task: Task, runner: Runner, interactive: bool = False) -> None:
         def progress(p: int) -> None:
-            task.progress = max(task.progress, min(99, int(p)))
+            task.progress = max(task.progress, min(99, p))
             task.updated_at = time.time()
 
         def cancelled() -> bool:
@@ -233,7 +233,7 @@ class TaskManager:
             if self.on_finish:
                 try:
                     await self.on_finish(task)
-                except Exception:  # noqa: BLE001
+                except Exception:
                     log.exception("on_finish hook failed for task %s", task.id)
 
     async def cancel(self, task_id: str) -> bool:
