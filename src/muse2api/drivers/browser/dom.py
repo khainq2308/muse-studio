@@ -18,7 +18,11 @@ STOP_BUTTON = 'button[aria-label*="Stop" i]'
 APPROVAL_CARD = '[data-testid="hatch-inline-approval-card"]'
 FILE_INPUT = 'input[type="file"]'
 
-LOGIN_HINTS = ("log in", "sign in", "create an account", "use another account")
+# Lower-case. The logged-out landing page is localised: in Vietnamese it says "Đăng nhập hoặc tạo
+# tài khoản" (2026-12-04), which no English hint matched, so a dead session was reported as
+# "page did not become ready" instead of an auth error.
+LOGIN_HINTS = ("log in", "sign in", "create an account", "use another account",
+               "đăng nhập", "tạo tài khoản")
 QUOTA_HINTS = ("out of credits", "usage limit", "limit reached", "token limit")
 STALL_HINTS = ("Still sending", "Connecting...")
 # Shown under the user's message when muse.ai never acknowledged it (seen 2026-10-27 with a

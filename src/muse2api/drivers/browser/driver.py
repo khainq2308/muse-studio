@@ -92,6 +92,25 @@ def looks_final(text: str) -> bool:
     """muse.ai's reply reads as finished or refused, not as a note between two steps."""
     return bool(_FINAL_RE.search(text or "")) and not _PROGRESS_RE.search(text or "")
 
+
+# muse.ai saying its own generator failed and nothing was made (2026-12-04, image-to-video:
+# "The video generator failed with an internal error, so no clip was produced."). Asking it to
+# attach the file then only got "there's no final video file", and the task waited for the
+# media timeout. These replies end the request at once.
+_GENERATION_FAILED_RE = re.compile(
+    r"\b(?:generat\w* failed|failed with an (?:internal )?error|internal error|no (?:clip|video|image|file) "
+    r"was (?:produced|generated|created)|(?:couldn't|could not|wasn't able to|was unable to) "
+    r"(?:generate|create|render|produce))\b"
+    r"|(?:tạo|sinh|dựng) (?:video|ảnh|clip)? ?(?:không thành công|thất bại|bị lỗi)|lỗi nội bộ"
+    r"|không tạo được (?:video|ảnh|clip)",
+    re.IGNORECASE,
+)
+
+
+def looks_failed(text: str) -> bool:
+    """muse.ai's reply says the generation failed and nothing was produced."""
+    return bool(_GENERATION_FAILED_RE.search(text or ""))
+
 POLL_INTERVAL = 0.15
 STABLE_POLLS_DONE = 4
 STABLE_POLLS_FORCE = 12
@@ -755,6 +774,9 @@ class BrowserDriver(MuseDriver):
                         await self._send(tab, answer.get("text") or answer.get("choice") or "")
                         base_count, text_done_at = st.get("agentCount", 0), None
                         continue
+                    if looks_failed(text):
+                        raise UpstreamRefused(f"muse.ai reported that the {kind} generation failed: "
+                                              f"{text[:200]}")
                     quiet = time.monotonic() - text_done_at
                     if (not asked_to_attach and not denied and not looks_final(text)
                             and quiet < self._ATTACH_AFTER_SILENCE.get(kind, 120.0)):

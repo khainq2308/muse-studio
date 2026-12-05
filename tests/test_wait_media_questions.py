@@ -215,3 +215,29 @@ def test_final_and_progress_replies_are_told_apart() -> None:
     assert not drv.looks_final("This brief matches a frame already in the workspace, so I'll verify that file before generating a duplicate.")
     assert not drv.looks_final("Bạn muốn một khung hình anime kiểu Conan — mình sẽ dựng đúng phong cách và bố cục đó.")
     assert not drv.looks_final("User wants image generation. Need to load media namespace.")
+
+
+FAILED_REPLY = ("Khải, I tried to generate that 5-second video from the first frame. The video generator "
+                "failed with an internal error, so no clip was produced.")
+
+
+async def test_a_reported_generation_failure_ends_the_request_without_the_attach_nudge(tmp_path, monkeypatch):
+    # 2026-12-04: muse.ai said its generator failed; the nudge only got "there's no final video
+    # file", and the task waited for the media timeout.
+    d, tab, sent, _ = _driver(tmp_path, monkeypatch, Page([_text(1, FAILED_REPLY)]), FakeSession())
+    with pytest.raises(UpstreamRefused, match="generation failed"):
+        await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 1200, None, None, None)
+    assert sent == []
+
+
+def test_failure_replies_are_told_apart_from_progress_and_success() -> None:
+    assert drv.looks_failed(FAILED_REPLY)
+    assert drv.looks_failed("Sorry, I couldn't generate the video this time.")
+    assert drv.looks_failed("Tạo video không thành công do lỗi nội bộ.")
+    assert not drv.looks_failed("Generating the 5-second clip from your first frame now.")
+    assert not drv.looks_failed("Here's your video: the three walk toward the door in the rain.")
+
+
+def test_the_vietnamese_login_page_reads_as_logged_out() -> None:
+    head = "Tải ứng dụng xuống Muse, AI hỗ trợ bạn hoàn thành công việc Đăng nhập hoặc tạo tài khoản".lower()
+    assert any(hint in head for hint in drv.dom.LOGIN_HINTS)
