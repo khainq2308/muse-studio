@@ -84,3 +84,11 @@ It runs MuseStudio's own parser (`analyze_v2`, the same check as the Studio's va
   - the assumptions you made;
   - the validator summary line, or "not machine-validated".
 - **Next step in MuseStudio:** paste or import the file in the Studio's script page, then validate and apply it.
+
+## Gemini on the web (a Gem)
+
+A Gem cannot read this folder or run the validator. [gem/](gem/) holds the web version:
+- `gem/INSTRUCTIONS.md`: paste it into the Gem's instructions. It is this workflow, condensed, plus a self-check list that replaces the validator.
+- `gem/museflow-format.md` and `gem/museflow-example.txt`: upload them as the Gem's knowledge files. They are copies of `references/format.md` (with a Gem-specific introduction) and `references/example.museflow` (renamed to `.txt` for upload).
+
+When `references/` changes, copy it into `gem/` again. The Gem answers with the script in one code block and asks the user to press Validate in MuseStudio. Validation errors pasted back into the chat are fixed in the next answer.
