@@ -1,0 +1,54 @@
+{
+  "takes": {
+    "1.1": {
+      "K": {
+        "akira_identity": 3, "hana_identity": "N/A", "action": 4, "framing": 4, "screen_direction": 5, "cast": 5, "objects": 4, "artifacts": 4, "usable": true,
+        "notes": "Beats in order: walks in from screen-left (0-50%), stops beside bench with umbrella open at 50%, umbrella closed and lowered by 75-100%. Last frame matches. Off-model hair: a round curly scarlet-red mop, no crown tuft, and noticeably redder than the auburn on the ref; it shifts from pinkish under the umbrella (0-50%) to deep red (75-100%). Glasses, mustard scarf, navy blazer, gray trousers and clear umbrella are correct. Brown bag visible at 0-75%, not visible at 100% (he faces camera, probably hidden, unconfirmed). At 0% Akira is already well inside the roofed area, not stepping onto the platform at the edge. Lamp post/lamp shifts about 4% of frame width between 0% and 25% while the clock and posts stay put (slight drift or background morph); static otherwise. Clock is too blurry to read, but the hand positions are compatible with about 21:40. Marginal pass: the wide hides the face, but the hair does not match the ref."
+      }
+    },
+    "1.2": {
+      "W": {
+        "akira_identity": 3, "hana_identity": "N/A", "action": 2, "framing": 1, "screen_direction": 4, "cast": 5, "objects": 3, "artifacts": 4, "usable": false,
+        "notes": "Framing fail: scripted medium with Akira at frame center and the lamp post soft in the background; delivered the same wide as 1.1 (whole platform, Akira small at about 45% x). Action: he never leans the umbrella against the bench; he holds it the whole shot. He sits at about 2.5s (OK), then bends forward and reaches toward the floor in front of his feet, not under the bench. No ticket is visible in any frame, so the last frame ('reaching toward a small cream ticket') is not reached. The bag moves from his shoulder (25%) onto the bench (50%), which is unscripted but physically plausible. Same off-model curly red hair as 1.1, no tuft. No morphing or flicker seen."
+      }
+    },
+    "1.3": {
+      "R": {
+        "akira_identity": 3, "hana_identity": "N/A", "action": 1, "framing": 1, "screen_direction": 4, "cast": 5, "objects": 2, "artifacts": 1, "usable": false,
+        "notes": "Framing fail: scripted 'hands only'; Akira's full face (hair, glasses, eyes) fills the top of frame at 0-50%, and his nose and glasses stay in frame to 100%. The push-in is not slow: it goes from a medium close-up of head+hands to an extreme close-up of the ticket, roughly a 3x scale change in 5s. Action fail: the ticket is never turned to the lamp, and no thumb slides aside to reveal anything. Handwriting is already visible at 0% and '18:45' is plainly legible at 25%. The ticket never reads 21:47; it shows '18:45' 3-5 times plus garbled pseudo-kanji and '2/ 18 18 45 5'. The ticket changes design during the shot: plain cream, then a green-edged stub with a torn right edge, then perforated edges and an extra left section. The mustard scarf shows as a coil at the bottom at 0-25%, then disappears. Hands are gloveless (correct); the thumbs are oversized at 100%. Hair here is straight, spiky auburn: a third hair design, not matching 1.1/1.2."
+      }
+    },
+    "2.1": {
+      "T": {
+        "akira_identity": 4, "hana_identity": 3, "action": 3, "framing": 5, "screen_direction": 5, "cast": 5, "objects": 4, "artifacts": 3, "usable": false,
+        "notes": "Opening beat missing: at 0% the door is already open and Hana is already outside on the platform beside it, lantern in hand. The door never opens on screen; instead she closes it behind her (25-50%). The 2-5s beats work: she walks screen-left toward the bench and raises the lantern; the last frame (Hana a few steps from the bench, lantern raised, looking at Akira) is reached. Akira is the best match to the ref in the whole set: auburn messy hair with a visible crown tuft at 0%, thin round glasses, mustard scarf, navy blazer, gray trousers, bag on the bench, umbrella leaning on the bench, ticket in hand, looking screen-right. Hana: navy cap, black hair with a low bun visible at 50-100%, brass whistle on a red cord, brass buttons, white gloves, navy skirt. Her face drifts from a tired, rounder, older face at 0% to a younger, longer face at 25%. Her build reads tall and slim rather than petite. Mole not discernible at this resolution. A sign next to the clock reads '24:40' (impossible time) for the whole shot. The analog clock reads about 10:10, not 21:44. The camera is static and the composition matches the script."
+      }
+    },
+    "2.2": {
+      "K": {
+        "akira_identity": 3, "hana_identity": 2, "action": 3, "framing": 2, "screen_direction": 5, "cast": 3, "objects": 3, "artifacts": 2, "usable": false,
+        "notes": "Framing: scripted medium; delivered the identical medium-wide set-up as 2.1 (full bench, door, lamp post, both full-figure). Static OK. Action: Akira raises the ticket into the lantern light (25%), and Hana leans in (50-100%). At 100% her glove is near the ticket pinching a small brass object (possibly the whistle pulled out on its cord), not 'free hand at her whistle' at her chest. Her expression goes surprised (50%), then a stern frown (75-100%) rather than startled worry. Major costume/identity morph on Hana mid-shot: at 0% she wears the stand-collar uniform with the red-cord whistle (correct); by 50% the cap has a gold emblem, and the jacket has open lapels over a white shirt and tie; by 75-100% the bun is gone and her face reads as a different, masculine conductor. Akira's glasses change from thin round rims (0%) to thick dark round frames (25-100%); hair is curly red-auburn with no tuft. Lantern: raised in her hand at 0-25%, dangling from a thread-thin bail at 50%, then resting on the bench seat at 75-100% with her hands elsewhere. The handoff is never clearly shown. The '24:40' sign remains. Ticket too small to read."
+      }
+    },
+    "2.3": {
+      "K": {
+        "akira_identity": 4, "hana_identity": 4, "action": 2, "framing": 4, "screen_direction": 3, "cast": 5, "objects": 3, "artifacts": 3, "usable": false,
+        "notes": "Action fail on the payoff: instead of a single headlight far down the track slowly growing, a light flare appears behind Akira at 50%, and by 100% a full lit train cab sits right behind the bench in the station. That is an arrival, not a distant headlight. Screen direction: the train appears behind/left of them (center-left background) while both look screen-right, away from it. At 0% both already face screen-right rather than turning toward the rails; the turn to look away happens by 50% (OK timing). The clock (frame left above the window, correct placement) does not read 21:47: hands roughly at 10/2/7, and they appear to change between 0% and 100%. Akira at 0% is close to the ref: orange-auburn tuft, thin glasses, scarf, bag, umbrella. But his hair morphs: spiky orange (0-25%), then curly (50%), then dark brown curly with an orange rim (100%). Hana is good: cap, low bun clearly visible at 50-100%, whistle on red cord held at chest, gloves, brass buttons, skirt. Cross-cut objects: the lantern from 2.2 is gone and the ticket is not visible in Akira's hands; the umbrella and bag are consistent within the shot. Set geometry differs from 2.1/2.2: no blue door, and the bench is angled along the track. Static camera, medium-wide eye-level."
+      }
+    }
+  },
+  "seams": {
+    "1.2": {
+      "W": {
+        "seam_continuity": 5,
+        "notes": "Right frame is near-identical to the left: same wide set-up, same pose with the closed umbrella tip on the ground, same scarf and lighting. No jump. The continuity is only this clean because 1.2 wrongly repeats the 1.1 wide instead of cutting in to the scripted medium."
+      }
+    },
+    "2.2": {
+      "K": {
+        "seam_continuity": 5,
+        "notes": "Right frame is near-identical to the left: Hana's pose and raised lantern, Akira holding the ticket, umbrella and bag all match; no jump. As with 1.2, 2.2 keeps 2.1's medium-wide instead of the scripted medium. The '24:40' sign is legible on both halves."
+      }
+    }
+  }
+}
