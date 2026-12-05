@@ -1,6 +1,6 @@
 # MuseFlow v2: format reference for script writers
 
-This is the knowledge file of the Gemini Gem version of the `museflow-script-writer` skill. It is a copy of `references/format.md` with only this introduction changed; edit `references/format.md` and copy it again. The Gem cannot run MuseStudio's validator, so check every rule below by hand. The user validates the script in MuseStudio afterwards.
+This is the reference file of the Gemini-app version of the `museflow-script-writer` skill. In the repository it is a copy of `.agents/skills/museflow-script-writer/references/format.md` with only this introduction changed. The Gemini app cannot run MuseStudio's validator, so check every rule below by hand. The user validates the script in MuseStudio afterwards.
 
 ## Skeleton
 

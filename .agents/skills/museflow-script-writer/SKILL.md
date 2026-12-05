@@ -85,10 +85,10 @@ It runs MuseStudio's own parser (`analyze_v2`, the same check as the Studio's va
   - the validator summary line, or "not machine-validated".
 - **Next step in MuseStudio:** paste or import the file in the Studio's script page, then validate and apply it.
 
-## Gemini on the web (a Gem)
+## Gemini app on the web (skills)
 
-A Gem cannot read this folder or run the validator. [gem/](gem/) holds the web version:
-- `gem/INSTRUCTIONS.md`: paste it into the Gem's instructions. It is this workflow, condensed, plus a self-check list that replaces the validator.
-- `gem/museflow-format.md` and `gem/museflow-example.txt`: upload them as the Gem's knowledge files. They are copies of `references/format.md` (with a Gem-specific introduction) and `references/example.museflow` (renamed to `.txt` for upload).
+The Gemini app replaced Gems with skills (November 2026). A Gemini-app skill cannot read this repository or run the validator, so [gemini-app/museflow-script-writer/](gemini-app/museflow-script-writer/) is a self-contained version to upload:
+- `SKILL.md`: this workflow condensed, plus a self-check list that replaces the validator. It answers in Vietnamese, with the script in one code block.
+- `references/format.md` and `references/example.txt`: copies of `references/format.md` (with a Gemini-app introduction) and `references/example.museflow`. The example is renamed `.txt`, because the Gemini app does not accept `.museflow`.
 
-When `references/` changes, copy it into `gem/` again. The Gem answers with the script in one code block and asks the user to press Validate in MuseStudio. Validation errors pasted back into the chat are fixed in the next answer.
+To install it, zip the `museflow-script-writer` folder (the folder name must match the skill name, and it must contain no hidden files such as `.DS_Store`). In the Gemini app, open Customize → Skills → Create → Upload and choose the zip. When `references/` changes, copy it there again.
