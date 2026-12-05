@@ -109,6 +109,22 @@ class LocalAssetStorage:
         return cleaned[:120] if cleaned and cleaned not in (".", "..") else "unnamed_asset.bin"
 
     @staticmethod
+    def sniff_image_mime(content: bytes) -> str | None:
+        """The image type the bytes really are (PNG, JPEG or WebP), or None.
+
+        Providers and hand-made imports do not always tell the truth: Flow first frames saved on
+        2026-10-31 were declared ``image/jpeg`` with a ``.jpg`` name but were WebP and PNG, so every
+        video request on them was refused by the first-frame guard.
+        """
+        if content.startswith(b"\x89PNG\r\n\x1a\n"):
+            return "image/png"
+        if content.startswith(b"\xff\xd8\xff"):
+            return "image/jpeg"
+        if len(content) >= 12 and content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+            return "image/webp"
+        return None
+
+    @staticmethod
     def verify_mime_signature(content: bytes, declared_mime: str) -> str:
         if len(content) < 12:
             raise AssetStorageError("Chữ ký binary hoặc MIME không hợp lệ.")
