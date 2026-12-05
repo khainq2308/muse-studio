@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import hashlib
 import logging
 import os
 import re
@@ -30,6 +31,7 @@ from urllib.parse import urlsplit
 
 from ...accounts.model import Account
 from ...config import Settings
+from ...core.delivered import DeliveredMedia
 from ...core.prompt import followup_text
 from ...errors import (
     Muse2APIError,
@@ -271,6 +273,7 @@ class BrowserDriver(MuseDriver):
         self._tabs: dict[str, list[Tab]] = {}
         self._opening: dict[str, int] = {}
         self._tab_cond = asyncio.Condition()
+        self._delivered = DeliveredMedia(Path(settings.data_dir) / "delivered_media.json")
         self._ctx_lock = asyncio.Lock()
         # Last quota snapshot per account (see ``quota``) and the lock serialising reads.
         self._quota_cache: dict[str, dict[str, Any]] = {}
@@ -1360,6 +1363,11 @@ class BrowserDriver(MuseDriver):
         return MediaResult(data=base64.b64decode(res["b64"]), mime=mime, kind=media_kind,
                            width=att.get("w") or None, height=att.get("h") or None)
 
+    # Sent in the same thread when muse.ai hands back a file from an earlier request.
+    _REUSED_NUDGE = ("That is the same {kind} file you delivered for an earlier request. Please "
+                     "generate a new {kind} for this request now, from the instructions above; do "
+                     "not reuse or re-attach an earlier file.")
+
     async def _download_full_image(self, tab: Tab, att: dict[str, Any]) -> MediaResult:
         """The original image from muse.ai's viewer; the chat preview (498 px wide) if that fails."""
         try:
@@ -1387,11 +1395,26 @@ class BrowserDriver(MuseDriver):
         tab = await self._checkout(account, prefer=lambda t: not t.has_state and not t.warm)
         try:
             base = await self._prepare(tab, prompt, images)
-            att = await self._wait_media(tab, base, kind, timeout, on_progress, cancel,
-                                         on_question)
-            if kind == "image":
-                return await self._download_full_image(tab, att)
-            return await self._download(tab, att, kind)
+            for attempt in (1, 2):
+                att = await self._wait_media(tab, base, kind, timeout, on_progress, cancel,
+                                             on_question)
+                if kind == "image":
+                    result = await self._download_full_image(tab, att)
+                else:
+                    result = await self._download(tab, att, kind)
+                digest = hashlib.sha256(result.data).hexdigest()
+                if not self._delivered.seen(digest):
+                    self._delivered.add(digest)
+                    return result
+                log.warning("%s: muse.ai returned a file it had already delivered (sha256 %s), "
+                            "attempt %d", kind, digest[:12], attempt)
+                if attempt == 2:
+                    break
+                base = await self._state(tab)
+                await self._send(tab, self._REUSED_NUDGE.format(kind=kind))
+            raise UpstreamError(f"muse.ai returned a {kind} it had already delivered for an earlier "
+                                "request, also after being asked for a new one",
+                                code="upstream_reused_media")
         except CDPError as exc:
             await self._close_tab(tab)
             message = f"browser error: {exc}"

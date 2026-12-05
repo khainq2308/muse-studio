@@ -259,6 +259,19 @@ async def test_gateway_input_timeout_fails_task_non_retryably(client: AsyncClien
     assert await _shot_state(shot_id) == ShotGenerationState.FAILED
 
 
+async def test_gateway_reused_media_is_a_duplicate_result(client: AsyncClient) -> None:
+    task_id, _cid, shot_id = await _awaiting_task(client)
+    STATE["gateway"].status = ProviderTaskStatus(
+        external_task_id="ext_1", status="failed",
+        error_message="muse.ai returned a video it had already delivered for an earlier request",
+        error_code="upstream_reused_media",
+    )
+    task = await _step(task_id)
+    assert task.state == QueueTaskState.FAILED
+    assert task.error_category == ErrorCategory.DUPLICATE_RESULT.value
+    assert await _shot_state(shot_id) == ShotGenerationState.FAILED
+
+
 async def test_other_upstream_failures_keep_generic_category(client: AsyncClient) -> None:
     task_id, _cid, _shot = await _running_task(client)
     STATE["gateway"].status = ProviderTaskStatus(
