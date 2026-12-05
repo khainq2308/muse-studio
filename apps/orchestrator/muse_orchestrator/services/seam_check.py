@@ -2,9 +2,10 @@
 
 An image-to-video take should open on its conditioning still (the shot's first frame, or the previous
 shot's last frame in a frame chain). ``muse_media.frame_similarity`` scores the take's frame 0 against
-that still. The bands were set on the only real conditioned take of 2026-12-04 (score 0.62) against the
-twelve other first frames of its project (0.05-0.24); see docs/research/2026-12-muse-video-skills.md.
-They are provisional until more takes are measured. The score catches a take that did not start from
+that still. The bands were set on a real conditioned take of 2026-12-04 (0.62) against twelve other first
+frames of its project (0.05-0.24), and held on six more real takes on 2026-12-05, each checked by eye:
+chained 0.996/0.997, started from a drawn first frame 0.585/0.541, redrawn by muse.ai 0.189/0.149
+(docs/evidence/muse2api/2026-12-05-ve-tau-real-flow.md). The score catches a take that did not start from
 the frame (the gateway or model ignored it, or the picture was re-imagined); it does not see a face
 drifting within an otherwise matching frame.
 """
