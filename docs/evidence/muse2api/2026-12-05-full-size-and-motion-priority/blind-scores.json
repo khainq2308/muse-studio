@@ -1,0 +1,44 @@
+{
+  "1.3": {
+    "T": {"identity": 4, "objects": 5, "text": 3, "action": 3, "framing": 4, "cast": 5, "artifacts": 4, "usable": true, "rank": 1,
+      "notes": "Stays on hands at high angle; one ticket throughout; 21:47 constant and clean, single time on the ticket. Turn at 25% and a light sweep at 50-75% read as 'to the lamp'; left thumb covers the '2' at 75% and moves off at 100%. But the time is fully visible from frame 0, so the reveal does not land. Push-in is fast (ticket grows ~4x), not slow. Stamp is pseudo-kanji (garbled). Marginal keep."},
+    "P": {"identity": 4, "objects": 5, "text": 3, "action": 3, "framing": 4, "cast": 5, "artifacts": 4, "usable": true, "rank": 2,
+      "notes": "Same behaviour as T: hands only, one ticket, 21:47 constant. Thumb covers '2' at 75% and slides off at 100%. Time visible from frame 0. Fast push-in to an extreme close-up that crops the ticket. Stamp pseudo-kanji plus an extra garbled printed line '21:47 + fake glyphs' (a second, consistent 21:47). Marginal keep."},
+    "M": {"identity": 4, "objects": 4, "text": 3, "action": 3, "framing": 4, "cast": 5, "artifacts": 3, "usable": false, "rank": 3,
+      "notes": "Hands-only framing holds. At 25% the ticket flashes dark blue-grey and the stamp almost disappears (colour flicker), then it is cream again. Stamp reads real Japanese 配達済 ('delivered'), wrong for a train ticket; the printed line doubles a character (配達達済). Extra small 21:47 at top-left (consistent). No thumb reveal: the thumbs never cover the time. Fast push-in."},
+    "K": {"identity": 3, "objects": 3, "text": 3, "action": 2, "framing": 1, "cast": 5, "artifacts": 2, "usable": false, "rank": 4,
+      "notes": "Camera leaves the hands at 25% and ends on Akira's face in profile: framing fault. Glasses deform (a lens hangs below the eye, the temple runs through the hair). The ticket crumples and morphs; at 25% it shows two 21:47s, and by the end the time is a smudged partial and the stamp has faded. No turn-to-light or thumb-reveal beat."},
+    "R": {"identity": 4, "objects": 2, "text": 2, "action": 2, "framing": 1, "cast": 5, "artifacts": 2, "usable": false, "rank": 5,
+      "notes": "Pulls out and tilts up to a frontal medium close-up of his face: framing fault. Face is on-model (auburn hair, round glasses, mustard scarf). The ticket stretches into a long strip. The red stamp vanishes after 25%. The ticket ends up with three 21:47s plus cursive gibberish. No reveal beat."},
+    "W": {"identity": 2, "objects": 3, "text": 3, "action": 2, "framing": 1, "cast": 5, "artifacts": 2, "usable": false, "rank": 6,
+      "notes": "Tilts up to his face in profile: framing fault. Hair turns dark brown with orange tips (not auburn). The glasses collapse into a clip-like shape hanging off the nose. The ticket crumples, the stamp is lost, and stray glyphs appear next to 21:47 at the end. Worst identity break of the shot."}
+  },
+  "2.1": {
+    "W": {"identity": 4, "objects": 5, "text": 4, "action": 4, "framing": 5, "cast": 5, "artifacts": 4, "usable": true, "rank": 1,
+      "notes": "Static medium-wide at eye level. Akira screen-left holds a ticket reading 21:47 throughout. Hana screen-right walks in and raises the single lantern, ending looking at him; cap, black bun, whistle and gloves all hold. Akira's hair reads plain brown rather than auburn. As in every take, Hana is already out of the door at frame 0, so the door-opening beat is not seen. The analog clock is too small to read (roughly 10:10)."},
+    "P": {"identity": 4, "objects": 5, "text": 4, "action": 4, "framing": 5, "cast": 5, "artifacts": 4, "usable": true, "rank": 2,
+      "notes": "Static, correct sides, ticket 21:47, one lantern raised, cap on. At 100% Hana's eyes are closed in a smile, not looking at Akira as scripted. Door beat not seen (shared first frame)."},
+    "R": {"identity": 4, "objects": 4, "text": 4, "action": 4, "framing": 5, "cast": 5, "artifacts": 4, "usable": true, "rank": 3,
+      "notes": "Static, correct sides, ticket 21:47. A second background street lamp pops in at 25% (absent at 0%). Akira's hair is brown rather than auburn. The lantern is lifted only to shoulder height. Door beat not seen."},
+    "K": {"identity": 4, "objects": 4, "text": 4, "action": 4, "framing": 5, "cast": 5, "artifacts": 3, "usable": false, "rank": 4,
+      "notes": "Static, best match to Akira's auburn hair, and Hana's walk and lantern raise are fine. But at 100% Akira's raised ticket hand drops unscripted into his lap and the hand and ticket go mushy. The ticket is not readable at the end."},
+    "T": {"identity": 3, "objects": 5, "text": 4, "action": 4, "framing": 1, "cast": 5, "artifacts": 4, "usable": false, "rank": 5,
+      "notes": "Strong push-in from ~50% to a two-shot medium: framing fault for a static shot. Ticket 21:47 is clearly legible. Hana's hair reads brown at the end, and Akira's hair is brown rather than auburn."},
+    "M": {"identity": 3, "objects": 5, "text": 1, "action": 4, "framing": 2, "cast": 5, "artifacts": 4, "usable": false, "rank": 6,
+      "notes": "Push-in over the last 40%: framing fault. The ticket changes to read 21:40 (plus a stray glyph) by the end: wrong time, and it changes during the clip. A wall notice reads 21:40/23:40. Hana's hair turns brown in the close final frame."}
+  },
+  "2.3": {
+    "M": {"identity": 3, "objects": 4, "text": 4, "action": 5, "framing": 5, "cast": 5, "artifacts": 4, "usable": true, "rank": 1,
+      "notes": "Only take with a single white headlight that appears far down the line and grows brighter while staying far. Both turn to the rails on time; static; correct sides; bag, umbrella and cap hold. Clock face prints 21:47 and a red LED in the window reads 21:47 from frame 0, both constant; the analog hands sit near 8:50-9:50, not exactly 21:47. When she turns, Hana's hair reads brown with no visible bun. A red signal appears behind her late."},
+    "T": {"identity": 3, "objects": 4, "text": 2, "action": 4, "framing": 3, "cast": 5, "artifacts": 3, "usable": false, "rank": 2,
+      "notes": "The train stays far, but shows twin yellowish headlights rather than a single light. The clock gains a third hand pointing at 12 from 25% on, so the reading changes (~9:50 to ~10:00). The camera drifts sideways ~3% in the second half. Akira's scarf re-wraps around his neck from 50%."},
+    "R": {"identity": 3, "objects": 4, "text": 3, "action": 3, "framing": 5, "cast": 5, "artifacts": 3, "usable": false, "rank": 3,
+      "notes": "Static, correct sides, both turn. The approaching light is red (red train lamps plus red signals), not a headlight, though it stays far. The clock-face digits are malformed and read as 21:43 or 21:47. Akira's hair is brown not auburn, and his scarf re-wraps around his neck at the end."},
+    "K": {"identity": 3, "objects": 5, "text": 4, "action": 2, "framing": 5, "cast": 5, "artifacts": 4, "usable": false, "rank": 4,
+      "notes": "Static, props hold, clock 21:47 constant. But a fully drawn red-lit train car approaches and grows large near the far end of the platform: red lights instead of one headlight, and the train comes too close. When she turns, Hana's hair goes brown in a short bob and the bun is lost."},
+    "P": {"identity": 4, "objects": 4, "text": 3, "action": 2, "framing": 5, "cast": 5, "artifacts": 3, "usable": false, "rank": 5,
+      "notes": "Byte-identical file to W. Red glow, then a red-lit train approaches to mid-distance: wrong colour and it comes too close. A red LED '21:47' sign pops into the ticket window at 25% (absent at 0%). Frame 0 is soft, and Hana has greenish eyes there."},
+    "W": {"identity": 4, "objects": 4, "text": 3, "action": 2, "framing": 5, "cast": 5, "artifacts": 3, "usable": false, "rank": 6,
+      "notes": "Byte-identical file to P; same faults: red train approaching to mid-distance, LED sign popping in at 25%, soft frame 0. Ranked below P only because tied ranks are not allowed."}
+  }
+}
