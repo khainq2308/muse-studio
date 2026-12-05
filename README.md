@@ -7,6 +7,7 @@ Nền tảng điều phối sản xuất phim AI từ kịch bản (Script) -> S
 - apps/studio-web: Giao diện React + TypeScript + Vite.
 - apps/orchestrator: FastAPI, application services/repositories, SQLAlchemy async, provider adapters và typed workflow DAG.
 - apps/media-engine: FFprobe validation và FFmpeg boundary-frame utilities.
+- apps/muse2api: gateway muse2api (OpenAI-compatible, driver trình duyệt cho muse.ai và Google Flow), nhập từ `khainq2308/muse2api` bằng `git subtree` (giữ nguyên lịch sử). Có `pyproject.toml` và virtualenv riêng (`apps/muse2api/.venv`). Tài khoản, cookie, browser profile và media của gateway nằm trong `apps/muse2api/data/` và `apps/muse2api/.env`; cả hai được git bỏ qua, không bao giờ commit.
 - apps/studio-web/src/lib/api/schema.d.ts: generated TypeScript contracts from the orchestrator OpenAPI snapshot; do not create a second handwritten API contract.
 - docs: Architecture, operations (backup/restore, media cleanup), decisions, implementation plan, capability matrix và test strategy.
 - ops: Công cụ vận hành và script probe muse2api.
@@ -28,7 +29,23 @@ Không dựa vào `Base.metadata.create_all` để cập nhật schema đã tồ
 
 ## Quick start
 
-Từ repo root, khởi chạy Docker Compose:
+Chạy cả studio ở máy, gồm cả gateway, bằng một lệnh. Lệnh này bật Redis, gateway muse2api (cổng 18610), API orchestrator (cổng 8008, chạy `alembic upgrade head` trước), ARQ worker và Studio Web (cổng 5173):
+
+    bash scripts/studio.sh up       # bật tất cả; phần nào đang chạy thì giữ nguyên
+    bash scripts/studio.sh status   # trạng thái và health từng phần
+    bash scripts/studio.sh logs api # log: gateway | api | worker | web
+    bash scripts/studio.sh down     # tắt tất cả
+
+Cần chuẩn bị một lần:
+- `uv sync --locked --project apps/orchestrator --extra dev`
+- `cd apps/muse2api && python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'`
+- `cd apps/studio-web && npm ci`
+- Docker (cho Redis)
+- `apps/muse2api/.env`: copy từ `.env.example`, đặt `MUSE2API_DRIVER=browser` để dùng tài khoản muse.ai thật. Không có file này thì gateway chạy driver mock.
+
+Script không ghi đè `DATABASE_URL` hay `MEDIA_ROOT`: `apps/orchestrator/.env` hoặc giá trị mặc định vẫn được dùng. Bật stack không sinh gì; chỉ sinh khi bạn yêu cầu trong studio.
+
+Hoặc khởi chạy Docker Compose từ repo root:
 
     docker compose up -d --build
 

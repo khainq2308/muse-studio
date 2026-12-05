@@ -81,7 +81,9 @@ Legacy code may not fully meet the target layering. Do not add new violations; w
 | Roadmap gap hints (heuristic, not behavioral proof) | `python3 scripts/audit_roadmap.py` |
 | Documentation status metadata validation | `python3 scripts/check_docs_sync.py` (not feature-completion proof) |
 | Cross-platform agent assets | `python3 scripts/check_agent_assets.py` |
-| Development API (SQLite) | `scripts/dev.sh` |
+| Whole local studio (Redis, muse2api gateway, API, ARQ worker, Studio Web) | `bash scripts/studio.sh up` / `status` / `logs <part>` / `down` |
+| Development API only (SQLite) | `scripts/dev.sh` |
+| muse2api gateway tests | `cd apps/muse2api && .venv/bin/ruff check . && .venv/bin/pytest -q` |
 
 Read the script before relying on its semantics. A checker can only validate the conditions implemented in its rules; passing one checker does not prove all product behavior is complete. Run checks relevant to the change, not just whichever is quickest.
 
