@@ -476,6 +476,18 @@ async def test_compat_profile_sends_image_references_in_the_field_the_gateway_re
     assert body["image"] == [PNG_DATA_URI] and "reference_images" not in body
 
 
+async def test_compat_profile_sends_the_image_ratio_as_size_too(monkeypatch) -> None:
+    # The gateway reads the ratio from `size` only; without it muse.ai chose 3:2 for a 16:9 frame.
+    monkeypatch.setattr(settings, "video_payload_profile", "compat")
+    seen: list[httpx.Request] = []
+    adapter = _adapter(lambda _r: httpx.Response(200, json=IMAGE_TASK_QUEUED), seen)
+    await adapter.generate_image(ImageGenerationRequest(
+        shot_id="sht", prompt="frame", model_id="muse-image", aspect_ratio="16:9",
+    ))
+    body = json.loads(seen[0].content)
+    assert body["size"] == "16:9" and body["aspect_ratio"] == "16:9"
+
+
 async def test_references_the_gateway_did_not_take_cancel_the_task(monkeypatch) -> None:
     monkeypatch.setattr(settings, "video_payload_profile", "compat")
     seen: list[httpx.Request] = []

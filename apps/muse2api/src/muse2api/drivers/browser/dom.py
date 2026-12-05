@@ -216,6 +216,43 @@ def fetch_as_base64(url: str) -> str:
 }})()"""
 
 
+def open_full_image(src: str, timeout_ms: int = 15000) -> str:
+    """Open muse.ai's viewer for the generated image shown at ``src``; return the full-size image.
+
+    The chat bubble only holds a preview 498 px wide (498x280 for 16:9, 498x996 for 1:2); the
+    viewer behind the bubble's "open generated image" button loads the original (1920x1280 seen
+    on 2026-12-05). Returns ``{ok, src, w, h}`` of the largest image larger than the preview, or
+    ``{ok: false, err}``. Download it before CLOSE_VIEWER: closing may revoke its blob URL.
+    """
+    return f"""(async () => {{
+  const preview = [...document.querySelectorAll({q(ATTACHMENT)} + ' img')]
+    .find(m => (m.currentSrc || m.src) === {q(src)});
+  if (!preview) return {{ ok: false, err: 'preview not found' }};
+  const button = preview.closest('button');
+  if (!button) return {{ ok: false, err: 'no viewer button' }};
+  const before = preview.naturalWidth || 0;
+  button.click();
+  const deadline = Date.now() + {timeout_ms};
+  while (Date.now() < deadline) {{
+    const pick = sel => [...document.querySelectorAll(sel)]
+      .filter(m => m.complete && (m.naturalWidth || 0) > before && (m.currentSrc || m.src) !== {q(src)})
+      .sort((a, b) => b.naturalWidth - a.naturalWidth)[0];
+    const big = pick('[role=dialog] img, dialog img') || pick('img');
+    if (big) return {{ ok: true, src: big.currentSrc || big.src, w: big.naturalWidth, h: big.naturalHeight }};
+    await new Promise(r => setTimeout(r, 250));
+  }}
+  return {{ ok: false, err: 'no larger image in the viewer' }};
+}})()"""
+
+
+# Closes the image viewer (Escape); returns how many dialogs are still open.
+CLOSE_VIEWER = """(() => {
+  document.dispatchEvent(new KeyboardEvent('keydown',
+    { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+  return document.querySelectorAll('[role=dialog], dialog').length;
+})()"""
+
+
 # ---------------------------------------------------------------- quota
 # The quota lives in the dock's Settings menu -> Settings -> General -> Usage:
 #   Usage / Free plan / Weekly limit resets on Sep 30 / 1% used /
