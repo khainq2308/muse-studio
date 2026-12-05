@@ -73,7 +73,7 @@ CẢNH 1 (0:00–0:15): Chiếc vé dưới ghế
     Hướng: AKIRA_SENO: center, looks down
     Khung đầu: Akira stands beside the bench, lowering and closing his umbrella
     Khung cuối: Akira sits on the bench, leaning forward, reaching under it toward a small cream ticket
-    Hành động: 0–2s Akira leans the closed umbrella against the bench and sits down; 2–5s he notices something under the bench and leans forward to reach for it
+    Hành động: 0–2s Akira sits down on the bench, the closed umbrella leaning beside him; 2–5s he notices something under the bench and leans forward to reach for it
     Cảm xúc: AKIRA_SENO: mild curiosity turning into focus
     Âm thanh: rain on the roof, the bench creaks
     Nối khung: nối tiếp
@@ -105,7 +105,7 @@ CẢNH 2 (0:15–0:30): Người gác ga
     Hướng: AKIRA_SENO: screen-left, looks screen-right at HANA_KIRISHIMA; HANA_KIRISHIMA: screen-right, walks screen-left
     Khung đầu: Akira sits on the bench holding the ticket; the ticket office door at screen-right is still closed and Hana is not visible yet
     Khung cuối: Hana stands a few steps from the bench, lantern raised, looking at Akira
-    Hành động: 0–2s the office door opens and Hana steps out with the lantern; 2–5s she walks toward the bench and raises the lantern
+    Hành động: 0–2s Hana steps out of the opening office door with the lantern; 2–5s she walks toward the bench, raising the lantern
     Thoại: 3s HANA_KIRISHIMA (nhẹ nhàng): "Chuyến cuối đi rồi, em ạ."
     Âm thanh: door creak, footsteps on wet concrete, rain
     Nối khung: cắt

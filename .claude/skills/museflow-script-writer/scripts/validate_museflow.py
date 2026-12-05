@@ -17,6 +17,8 @@ Exit code 0 when there is no error (warnings are listed but do not fail), 1 othe
 from __future__ import annotations
 
 import argparse
+import math
+import re
 import sys
 from pathlib import Path
 
@@ -97,6 +99,72 @@ def _lints(result) -> list[tuple[str, str, str, str]]:
     return out
 
 
+# Words that describe a prop rather than name it: "silver" in SILVER_FLASHLIGHT must not match a silver collar.
+_DESCRIPTORS = frozenset({
+    "small", "big", "large", "tiny", "little", "old", "new", "silver", "golden", "gold", "brass", "wooden",
+    "metal", "paper", "cream", "black", "white", "red", "blue", "green", "yellow", "brown", "pink", "grey",
+    "gray", "dark", "light", "hand", "pocket", "folded", "cloth", "item", "object", "prop",
+})
+_SIDES = frozenset({"screen-left", "screen-right", "center", "centre", "screen-center", "screen-centre"})
+_CLAUSE_SPLIT = re.compile(r"\band then\b|\bthen\b|\band\b|;", re.IGNORECASE)
+
+
+# A prop word followed by one of these is part of another noun: "ticket office", "lantern post".
+_COMPOUND_HEADS = frozenset({
+    "office", "window", "booth", "counter", "machine", "gate", "stand", "shop", "desk", "line", "station",
+    "post", "holder", "case", "box", "rack", "track", "tracks", "light", "headlight", "stop",
+})
+
+
+def _prop_words(code: str) -> set[str]:
+    """The head noun of a prop code: TRAIN_TICKET -> ticket, TOWEL_CLOTH -> towel."""
+    words = [w for w in code.lower().removeprefix("prop_").split("_") if len(w) >= 3]
+    nouns = [w for w in words if w not in _DESCRIPTORS]
+    return {(nouns or words)[-1]} if words else set()
+
+
+def _mentions(word: str, text: str) -> bool:
+    for match in re.finditer(rf"\b{re.escape(word)}s?\b", text):
+        following = re.match(r"\s+([a-z]+)", text[match.end():])
+        if following is None or following.group(1) not in _COMPOUND_HEADS:
+            return True
+    return False
+
+
+def _skill_checks(result) -> list[tuple[str, str, str, str]]:
+    """Checks the Studio does not make but that broke real takes (see references/format.md)."""
+    out: list[tuple[str, str, str, str]] = []
+    props = {p["code_name"]: _prop_words(p["code_name"]) for p in result.props}
+    for shot in result.shots:
+        label = shot["label"]
+        text = " ".join(shot.get(k) or "" for k in ("composition", "action", "action_start", "action_end")).lower()
+        listed = set(shot.get("prop_codes") or [])
+        for code, words in props.items():
+            if code in listed:
+                continue
+            hit = next((w for w in words if _mentions(w, text)), None)
+            if hit:
+                out.append((label, "warning", "PROP_NOT_LISTED",
+                            (f"'{hit}' is in this shot's framing, frames or action, but {code.removeprefix('prop_').upper()} "
+                             "is not in its 'Đạo cụ'. List every prop that is visible or mentioned.")))
+        for part in (shot.get("screen_direction") or "").split(";"):
+            if ":" not in part:
+                continue
+            who, value = part.split(":", 1)
+            side = value.split(",", 1)[0].strip().lower()
+            if side and side not in _SIDES:
+                out.append((label, "warning", "DIRECTION_VOCAB",
+                            f"Hướng gives {who.strip()} the side '{side}'; use screen-left, center or screen-right."))
+        action = shot.get("action") or ""
+        clauses = [c for c in _CLAUSE_SPLIT.split(re.sub(r"\d+(?:\.\d+)?\s*[–-]\s*\d+(?:\.\d+)?\s*s", "", action)) if c.strip()]
+        limit = max(2, math.ceil(float(shot.get("duration_seconds") or 0) / 2))
+        if len(clauses) > limit:
+            out.append((label, "info", "BUSY_SHOT",
+                        (f"The beats hold {len(clauses)} clauses in {float(shot.get('duration_seconds') or 0):g} s "
+                         f"(about {limit} fit); keep one main action and move the rest to the shots around it.")))
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("script", type=Path)
@@ -117,7 +185,9 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001 - report and keep the parser's findings
         print(f"NOTE    lints skipped until the format errors are fixed ({type(exc).__name__}: {exc})")
         lints = []
+    lints += _skill_checks(result) if result.shots else []
     blocking = [lint for lint in lints if lint[1] == "blocker"]
+    infos = [lint for lint in lints if lint[1] == "info"]
     for label, severity, code, message in lints:
         print(f"{severity.upper():7} {code:28} shot {label:5} {message}")
     print(
@@ -125,7 +195,7 @@ def main() -> int:
         f"{len(result.scenes)} scenes, {len(result.shots)} shots, "
         f"{sum(float(s.get('duration_seconds') or 0) for s in result.shots):g} s; "
         f"{len(errors)} format errors, {len(blocking)} blocking lints, "
-        f"{len(result.issues) - len(errors) + len(lints) - len(blocking)} warnings"
+        f"{len(result.issues) - len(errors) + len(lints) - len(blocking) - len(infos)} warnings, {len(infos)} hints"
     )
     return 1 if errors or blocking else 0
 

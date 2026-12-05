@@ -30,36 +30,52 @@ Ask at most one question, and only when the answer would change the whole script
 
 ## 2. Design before writing (keep it out of the file)
 
-1. **Logline and payoff.** One sentence for the story, and the one visual moment the film builds to.
+1. **Story shape.** Even 30 seconds needs a shape:
+   - **Setup:** who wants what, shown in the first shot.
+   - **Turn:** one obstacle, surprise or discovery.
+   - **Payoff:** the one visual moment the film builds to.
+
+   Write the logline in one sentence. Each scene must change something: a want, a place, a relationship or a piece of knowledge. Give the reason behind the situation in one visible detail (why the cat is lost, why the ticket matters); do not leave it unexplained.
 2. **Beats per scene.** Each scene has a set, a time and weather state, and 2–4 beats.
 3. **Shot list.** For each shot, decide:
-   - **One cut, one main action**, 4–8 s, never over 10 s.
+   - **One cut and ONE main action**, 4–8 s, never over 10 s.
+     - One subject does one thing. Small reactions such as a blink, a glance or a breath may come with it.
+     - "Pulls out a towel, wraps the cat, lifts it" is three shots, or one action with the rest moved to the neighbouring shots.
+     - As a rule of thumb, a 5 s shot holds at most 2–3 short clauses across all its beats.
    - **Shot size, angle and camera move** from the vocabularies.
-   - **Who is visible** and on which screen side.
+   - **Who is visible**, and on which screen side: `screen-left`, `center` or `screen-right` only.
    - **What the first frame and the last frame show.**
    - **Cut or `nối tiếp`.** Chain only a true continuation, and keep the previous shot's size when the camera is static.
 
    Two more rules for the list:
-   - Open each scene with a `wide` or `medium_wide` shot of the set and everyone in it.
+   - Open **every** scene with a `wide` or `medium_wide` shot of the set and everyone in it.
    - Give each reveal its own short `close_up` or `extreme_close_up`.
 4. **Identity locks.**
    - Write the 7 DNA fields for every character, concrete and visual ("large round thin-rimmed glasses", not "glasses").
-   - Make `Phụ kiện nhận diện` one unmistakable detail.
+   - Make `Phụ kiện nhận diện` one unmistakable detail, not the whole outfit again.
    - Give every speaking character a `Giọng`.
+   - **Animals and creatures** use the same fields, read for an animal. See the animal template in `references/format.md`.
 5. **Set layout.** Give fixed positions by screen side or wall, so every shot of the set agrees.
-6. **Props.** Write each prop as one line. Readable writing on a prop goes in double quotes.
+6. **Props and their state.**
+   - Make a `[PROP]` for every object that is handled, passed, put down or matters to the story, including carried items like a flashlight, a towel or a ticket. Write each prop as one line. Readable writing on a prop goes in double quotes.
+   - **Introduce a prop before it is used.** A towel that comes out of a pocket is first seen, or at least mentioned, in an earlier shot.
+   - Plan where each prop is in every shot: who holds it, or where it lies.
 
 ## 3. Write the file
 
 Follow the skeleton in `references/format.md`, field by field. Check each shot against the lessons table there:
+- **`Đạo cụ` lists every prop that is visible or mentioned in the shot.** A flashlight put down on the ground in 2.1 is still listed in 2.1, and in every later shot where it can be seen.
+- **Every change of state that must hold afterwards gets a `Liên tục` line in the shot where it happens**, for example `LINH_AN: raincoat hood down; SILVER_FLASHLIGHT: lying on the stone beside the crates`. Hood down, coat wet, door broken, prop put down, prop handed over: later shots inherit the fact until `subject: -` ends it.
 - `Khung đầu` is only the first instant, and it says what has not happened yet ("the door is still closed; Hana is not visible yet").
 - No facial detail in `wide` shots.
 - A hands-only insert says `hands only` in `Bố cục`.
-- `Hướng` appears in each scene's first shot and on every change of side or facing.
+- **`Hướng` uses only the allowed words.** For each visible character, give a side (`screen-left`, `center` or `screen-right`) and a facing (`looks`/`walks` `screen-left`/`screen-right`, `at camera`, `away`, or `at CODE`). Write it in each scene's first shot and on every change of side or facing. Never write `center-right`, `left side` and the like.
 - Dialogue and reaction shots use a `static` camera.
-- `Hành động` beats are timed and run to the end of the shot.
+- `Hành động` beats are timed, hold one main action, and run to the end of the shot.
 - Lines fit the shot, at about 2.5 words per second.
 - The scene header's time range equals the sum of its shots.
+
+The Studio also asks, per shot, from which side the camera sees each character (front, profile, back: `CHARACTER_VIEW_UNSPECIFIED`). MuseFlow has no field for it, so it is set in the Studio after import. Say so in the reply instead of trying to write it into the script.
 
 ## 4. Validate and fix
 
@@ -72,6 +88,7 @@ apps/orchestrator/.venv/bin/python .agents/skills/museflow-script-writer/scripts
 It runs MuseStudio's own parser (`analyze_v2`, the same check as the Studio's validate endpoint) and the prompt compiler's lints on every shot. Then:
 1. **Fix every error**, and re-run until the exit code is 0.
 2. **Fix every warning.** Keep one only if you can say why it is intended, and tell the user.
+   Treat `BUSY_SHOT` hints as warnings too: split the shot or move steps to the shots around it, unless the clauses are tiny reactions.
 3. **If the validator cannot run** (for example in a chat-only environment), check the file by hand against the "Rules the validator checks" section and the lessons table in `references/format.md`. Say in the reply that it was not machine-validated.
 
 ## 5. Deliver

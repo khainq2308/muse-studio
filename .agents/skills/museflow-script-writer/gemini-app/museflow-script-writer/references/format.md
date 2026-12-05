@@ -81,6 +81,28 @@ CẢNH 1 (0:00–0:15): Scene title
 | Shot `Nhân vật`, `Cỡ cảnh`, `Góc máy`, `Chuyển động máy`, `Bố cục`, `Khung đầu`, `Khung cuối`, `Hành động` | yes |
 | Everything else | optional |
 
+## Animal and creature characters
+
+An animal is a `[CHAR]` with the same seven DNA fields, read for an animal. Never write `Trang phục: none`, an age in human years, or a human face.
+
+```text
+MUN_CAT: Mun
+  Khuôn mặt: small round kitten head, short muzzle, pink nose, white whiskers
+  Mắt: large round amber eyes
+  Tóc: fluffy jet-black short fur, one white patch on the chest
+  Vóc dáng: domestic short-hair kitten, about the size of an adult's two hands, four short legs, one tail
+  Độ tuổi cảm nhận: kitten, about 3 months old
+  Biểu cảm: ears flatten when scared, tail tucked
+  Phụ kiện nhận diện: faded sky-blue ribbon collar with a tiny brass bell
+  Trang phục: no clothing; only the sky-blue ribbon collar
+  Diễn xuất: moves like a real cat (crouches, sniffs, rubs its head); never stands on two legs or makes human gestures
+```
+
+- `Vóc dáng` names the species (and breed, if any) and the **size relative to a person or an object** in the film.
+- `Phụ kiện nhận diện` is the one detail that tells this animal apart from any other of its kind: a collar, a marking, a torn ear.
+- An animal gets a `Giọng` only if it speaks. Its sounds go in `Âm thanh`.
+- Add `extra tails or legs, animal standing like a human` to `[NEGATIVE]` when the film has an animal.
+
 ## Rules the validator checks
 
 Errors (the script cannot be imported until they are fixed):
@@ -102,6 +124,11 @@ Warnings (the script imports, but fix them):
 - A `nối tiếp` shot is on a different set from the previous shot (`V2_LINK_ACROSS_SET`).
 - The character DNA is only partly filled in (`V2_DNA_INCOMPLETE`).
 
+Skill checks (`validate_museflow.py` adds them; the Studio does not):
+- `PROP_NOT_LISTED` (warning): a prop is named in a shot's framing, frames or action, but is missing from that shot's `Đạo cụ`.
+- `DIRECTION_VOCAB` (warning): a `Hướng` side is not `screen-left`, `center` or `screen-right`.
+- `BUSY_SHOT` (info): the beats of a shot hold more clauses than about one per 2 seconds, which usually means more than one main action.
+
 ## Vocabularies
 
 - **Cỡ cảnh:** `extreme_wide`, `wide`, `medium_wide`, `medium`, `medium_close_up`, `close_up`,
@@ -110,6 +137,7 @@ Warnings (the script imports, but fix them):
 - **Chuyển động máy:** `static` | `pan left/right` | `tilt up/down` | `dolly in/out` | `push_in` |
   `tracking left/right/forward/backward` | `crane up/down` | `orbit left/right` | `zoom in/out` |
   `handheld`, then optional speed `slow` / `medium` / `fast` (default slow). One move per shot.
+- **Hướng:** `CODE: <side>, <facing>; …`, where side is `screen-left` | `center` | `screen-right`, and facing is `looks screen-left` | `looks screen-right` | `walks screen-left` | `walks screen-right` | `looks at camera` | `looks away` | `looks at CODE`.
 - **Nối khung:** `cắt` (default, a cut) or `nối tiếp` (the shot starts from the real last frame of
   the previous shot).
 
@@ -130,9 +158,14 @@ Warnings (the script imports, but fix them):
 | `Khung đầu` describes only the first instant, and says what has not happened yet ("the door is still closed; Hana is not visible yet") | the first frame drew Hana already outside the door because the composition said she steps out | — |
 | A hands-only insert says `hands only` in `Bố cục` | the first frame then shows only the hands and the camera never tilts up to a face | — |
 | Readable writing (a time, a name on a sign) goes in double quotes in the `[PROP]` definition | the first frame hides it until the action reveals it, and the video prompt states what it reads; otherwise the model invents text ("18:45" instead of "21:47") | — |
-| One main action per shot; reveals get their own short close-up | each shot is one generated clip | — |
+| One main action per shot; reveals get their own short close-up | each shot is one generated clip; three actions in 5 s come back rushed or with steps skipped | `BUSY_SHOT` (skill) |
+| `Đạo cụ` lists every prop visible or mentioned in the shot, in every shot where it appears | an unlisted prop is drawn sometimes and missing other times; props vanished or doubled in most real takes | `PROP_NOT_LISTED` (skill) |
+| A prop is introduced before it is used (seen or mentioned earlier) | a towel suddenly pulled from a pocket has no setup, and the model invents its look | — |
+| Every change of state that must hold later gets a `Liên tục` line (hood down, coat wet, prop put down or handed over) | later shots are drawn independently and reset the state | — |
+| An animal is described as an animal (species, size relative to a person, markings), never with a human face or clothing | human DNA wording drifted animals toward people | — |
+| Each scene shows a change; the setup explains why the situation exists | a flat 30 s reads as a slideshow | — |
 | Start each scene with a `wide` or `medium_wide` shot of the set and everyone present | anchors the layout for the later shots | — |
-| Write `Hướng` in each scene's first shot for everyone present, and again whenever a side or facing changes; a side change needs a shot where the character walks there | flipped sides between cuts were the most frequent failure | `SCREEN_DIRECTION_FLIP` |
+| Write `Hướng` in each scene's first shot for everyone present, and again whenever a side or facing changes, using only the vocabulary above; a side change needs a shot where the character walks there | flipped sides between cuts were the most frequent failure; words like `center-right` are not understood | `SCREEN_DIRECTION_FLIP`, `DIRECTION_VOCAB` (skill) |
 | Dialogue and reaction shots are static; otherwise prefer a slow `push_in`, a slow `pan`, or `tracking` that follows a walker | muse.ai adds unrequested camera moves; complex moves drift | — |
 | Avoid "locked-off, no zoom" style wording in free text | muse.ai once declined such a request | — |
 | Indoor scenes say where the weather is seen ("rain visible only through the window") | storms were drawn falling inside rooms | — |
