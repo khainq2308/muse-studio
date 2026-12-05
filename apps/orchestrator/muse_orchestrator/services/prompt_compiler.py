@@ -6,7 +6,12 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from muse_orchestrator.services.screen_direction import direction_flips
+from muse_orchestrator.services.screen_direction import (
+    direction_flips,
+    is_partial_view,
+    parse_direction,
+    subject_key_for,
+)
 
 
 @dataclass
@@ -474,7 +479,8 @@ def _action_section(action: str, action_start: str, action_end: str) -> str:
 
 
 # Version of ``motion_prompt``; part of the request identity of image-to-video tasks.
-MOTION_PROMPT_VERSION = 2
+# 3 = a top-priority block (framing, camera, cast) and an object block (2026-12-05 A/B).
+MOTION_PROMPT_VERSION = 3
 MOTION_PROMPT_OPENING = (
     "This is a new, independent request; do not rely on earlier clips. Animate the attached first frame. "
     "Keep every character, face, hair, outfit, the setting, the lighting and the drawing style exactly as "
@@ -510,7 +516,84 @@ def _motion_camera(shot: ShotSpec) -> str:
     return f"Camera: {move}."
 
 
-def motion_prompt(shot: ShotSpec, audio: str, negatives: list[str], interior: bool) -> str:
+_SIZE_PHRASES = {
+    "extreme_wide": "an extreme wide shot", "establishing": "a wide establishing shot", "wide": "a wide shot",
+    "full": "a full shot", "medium_wide": "a medium-wide shot", "medium": "a medium shot",
+    "medium_close_up": "a medium close-up", "close_up": "a close-up", "extreme_close_up": "an extreme close-up",
+    "insert": "an insert close-up",
+}
+_ANGLE_PHRASES = {
+    "eye_level": "at eye level", "high": "from a high angle", "low": "from a low angle",
+    "overhead": "from directly overhead", "pov": "from the character's point of view", "dutch": "at a tilted angle",
+}
+_SIDE_PHRASES = {"left": "at screen-left", "right": "at screen-right", "center": "in the centre"}
+_COUNT_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+
+
+def _motion_priority(shot: ShotSpec, characters: dict[str, CharacterLock]) -> str:
+    """What must hold over the whole clip, stated first: framing, camera, cast and sides.
+
+    On the 2026-12-05 A/B run (docs/evidence/muse2api/2026-12-05-full-size-and-motion-priority.md) the
+    prompt without it tilted up to a face in a hands-only close-up (3 of 3 takes) and pushed in on
+    static shots; with it, framing scored 4.67 against 2.67 and 5 of 9 takes were usable against 1.
+    """
+    size_key = re.sub(r"[\s-]+", "_", shot.shot_size.strip().lower())
+    size = _SIZE_PHRASES.get(size_key) or (f"a {size_key.replace('_', ' ')} shot" if size_key else "")
+    angle_key = re.sub(r"[\s-]+", "_", shot.camera_angle.strip().lower())
+    angle = _ANGLE_PHRASES.get(angle_key) or (f"at a {angle_key.replace('_', ' ')} angle" if angle_key else "")
+    move = shot.camera_motion.strip().replace("_", " ")
+    if not move or move.lower().startswith("static"):
+        camera = "the camera does not move, zoom or push in"
+    else:
+        camera = f"the camera only does this: {move}; it does not tilt or pan to anything else"
+    framing = " ".join(part for part in (size, angle) if part)
+    parts = [f"Top priority for this shot: {framing}; {camera}." if framing else f"Top priority for this shot: {camera}."]
+    direction = parse_direction(shot.screen_direction)
+    cast: list[str] = []
+    for code in shot.subject_ids:
+        lock = characters.get(code)
+        name = lock.name if lock else code.removeprefix("char_").replace("_", " ").title()
+        key = subject_key_for(code, name, direction)
+        side = _SIDE_PHRASES.get(direction[key][1] or "") if key else None
+        cast.append(f"{name} {side}" if side else name)
+    if cast:
+        count = _COUNT_WORDS.get(len(cast), str(len(cast)))
+        parts.append(f"Exactly {count} {'person' if len(cast) == 1 else 'people'} in this shot: {', '.join(cast)}.")
+    if is_partial_view(shot.composition):
+        parts.append("Only the hands are seen: the camera stays on them and never tilts up to a face.")
+    return " ".join(parts)
+
+
+def _motion_objects(shot: ShotSpec) -> str:
+    """Objects keep their count, holder and place; writing on them does not change.
+
+    Props vanishing or doubling (a bag, a lantern), a floating lantern and a ticket whose time changed
+    were the most common faults of both arms on the 2026-12-05 runs.
+    """
+    counts: dict[str, int] = {}
+    for pid in shot.prop_ids:
+        name = pid.removeprefix("prop_").split("#", 1)[0].replace("_", " ").strip()
+        if name:
+            counts[name] = counts.get(name, 0) + 1
+    listed = ", ".join(
+        f"{_COUNT_WORDS.get(n, str(n))} {name if n == 1 or name.endswith('s') else name + 's'}"
+        for name, n in counts.items()
+    )
+    text = (
+        "Objects stay as in the first frame: each keeps its count, its holder and its place unless the action "
+        "moves it, including what each character wears and carries; nothing appears, disappears, doubles or "
+        "floats, and any writing or numbers on an object stay exactly the same."
+    )
+    return f"{text} In this shot: {listed}." if listed else text
+
+
+def motion_prompt(
+    shot: ShotSpec,
+    audio: str,
+    negatives: list[str],
+    interior: bool,
+    characters: dict[str, CharacterLock] | None = None,
+) -> str:
     """The image-to-video prompt: only what changes after the first frame.
 
     The first frame already shows the characters, setting, lighting and style; describing them again
@@ -520,7 +603,7 @@ def motion_prompt(shot: ShotSpec, audio: str, negatives: list[str], interior: bo
     it, so only the action beats are kept. The gateway drops ``negative_prompt``, so the negatives
     are written into the prompt as an Avoid line.
     """
-    parts = [MOTION_PROMPT_OPENING, _motion_camera(shot)]
+    parts = [MOTION_PROMPT_OPENING, _motion_priority(shot, characters or {}), _motion_camera(shot)]
     if shot.video_locks:
         # Identity, appearance and state per visible character (spec 8.5), behind a setting (D7).
         parts.append(f"Characters: {'; '.join(shot.video_locks)}.")
@@ -531,6 +614,7 @@ def motion_prompt(shot: ShotSpec, audio: str, negatives: list[str], interior: bo
     # The performance changes over the clip, so it is described; the lighting is in the frame.
     if shot.emotion.strip():
         parts.append(_sentence("Emotion", shot.emotion))
+    parts.append(_motion_objects(shot))
     if interior:
         parts.append(INTERIOR_WEATHER_RULE)
     parts.append(MOTION_PROMPT_RULES)
@@ -769,5 +853,5 @@ class PromptCompiler:
             sections=sections,
             lint_issues=issues,
             legacy_prompt_hash=legacy_prompt_hash,
-            motion_prompt=motion_prompt(shot, audio, negatives, bool(loc is not None and loc.interior)),
+            motion_prompt=motion_prompt(shot, audio, negatives, bool(loc is not None and loc.interior), characters),
         )
