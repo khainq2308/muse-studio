@@ -108,7 +108,9 @@ class Settings(BaseSettings):
 
     @property
     def profile_dir(self) -> Path:
-        return self.browser_profile_dir or (self.data_dir / "browser-profile")
+        if self.browser_profile_dir and str(self.browser_profile_dir).strip() not in ("", "."):
+            return self.browser_profile_dir.resolve()
+        return (self.data_dir / "browser-profile").resolve()
 
     def ensure_dirs(self) -> None:
         for d in (self.data_dir, self.media_dir):
