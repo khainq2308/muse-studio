@@ -79,3 +79,29 @@ Mối nối 1.2 và 2.2 đạt 5/5, nhưng chỉ vì hai shot này giữ nguyên
 4. **Câu "Draw only the opening moment" không giữ được Hana ở trong cửa** (2.1). Cần mô tả khung đầu rõ hơn trong kịch bản (ví dụ "the door is still closed; Hana is not visible"), hoặc một cơ chế khác. Chưa có bằng chứng cho cách nào.
 5. **Nhận diện nhân vật vẫn trôi:** tóc Akira đổi kiểu và đổi màu giữa các shot, Hana thành nam ở 2.2. Một take mỗi shot là quá ít để biết prompt phiên bản 3 có giúp gì cho nhận diện hay không; ở phép thử A/B với 9 take, điểm nhận diện tăng từ 3.11 lên 3.89.
 6. **2.3 (tàu vào sân ga):** trong 10 take 2.3 được chấm hôm nay, chỉ có 1 take giữ được một đèn tàu ở xa: take A thứ nhất ở phép thử A/A+. Kết quả không phụ thuộc vào cách viết prompt. Có thể muse.ai không hiểu "một đèn tàu ở xa".
+
+## 6. Kiểm tra lại shot 1.3 sau PR #128 và #129 (2026-12-06)
+
+- **Đã chạy:**
+  - Mã nguồn `main` tại `bfb5ca9`.
+  - Dự án mới `proj_af7d802675`, bản sao có nội dung của `proj_0a82330f0b`, giữ ảnh tham chiếu 2048×1152.
+  - Chỉ sinh shot 1.3: 1 khung đầu và 1 video, tổng **2 lượt**.
+- **Prompt khung đầu:**
+  - Framing ghi "close-up: only the hands and what they hold fill the frame; no face, head or shoulders are in the frame".
+  - Dòng nhân vật ghi "Only the hands of Akira Seno are in the frame".
+  - Giờ trên vé được thay bằng "(not readable in this frame)".
+- **Prompt video:** có thêm câu `Whenever it can be read, the train ticket reads "21:47", and nothing else is written on it.`
+
+| | Lần chạy sau sửa (#119–#126) | Kiểm tra lại (#128, #129) |
+|---|---|---|
+| Khung đầu | có mặt Akira; vé chỉ còn con dấu | **chỉ có hai bàn tay**; chữ trên vé nhòe, không đọc được; con dấu đỏ; mép khăn vàng ở dưới ([ảnh](2026-12-05-post-fix-real-flow/recheck-1.3-first-frame.jpg)) |
+| Mặt trong video | có từ 0% | **không có lần nào** |
+| Giờ khi lật vé | "18:45", lộ ngay từ đầu | **"21:47"**, lộ từ khoảng 50% khi vé xoay ra ánh đèn ([5 frame](2026-12-05-post-fix-real-flow/recheck-1.3-take.jpg)) |
+| Mối nối (frame 0 so với khung đầu) | 0.631 | 0.630 |
+
+**Lỗi còn lại:**
+- "21:47" xuất hiện 2–3 lần trên vé, kèm chữ giả kanji.
+- Vé có thêm một sọc xanh từ giữa clip.
+- Máy đẩy vào nhanh hơn mức "slow" (vé to lên khoảng 2,5 lần), nên khăn ra khỏi khung sau 50%.
+
+Đây chỉ là một take, nên kết quả cho thấy hai bản sửa có tác dụng ở shot này, chưa phải bằng chứng thống kê.
