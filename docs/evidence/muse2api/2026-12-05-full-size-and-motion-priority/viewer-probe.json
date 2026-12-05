@@ -1,0 +1,66 @@
+{
+ "chat_images": [
+  {
+   "nw": 498,
+   "nh": 996,
+   "cw": 170
+  },
+  {
+   "nw": 498,
+   "nh": 996,
+   "cw": 170
+  },
+  {
+   "nw": 498,
+   "nh": 332,
+   "cw": 220
+  }
+ ],
+ "viewer_images": [
+  {
+   "nw": 498,
+   "nh": 996,
+   "cw": 170
+  },
+  {
+   "nw": 498,
+   "nh": 996,
+   "cw": 170
+  },
+  {
+   "nw": 498,
+   "nh": 332,
+   "cw": 220
+  },
+  {
+   "nw": 498,
+   "nh": 332,
+   "cw": 1440
+  },
+  {
+   "nw": 1920,
+   "nh": 1280,
+   "cw": 1296
+  }
+ ],
+ "viewer_buttons": [
+  {
+   "aria": "Đóng",
+   "text": "",
+   "href": "",
+   "download": null
+  },
+  {
+   "aria": "Lựa chọn khác",
+   "text": "",
+   "href": "",
+   "download": null
+  },
+  {
+   "aria": "",
+   "text": "Chia sẻ",
+   "href": "",
+   "download": null
+  }
+ ]
+}
