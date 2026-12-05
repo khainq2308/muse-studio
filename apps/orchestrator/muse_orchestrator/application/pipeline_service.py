@@ -433,6 +433,8 @@ class PipelineService:
                 emotion=values["emotion"] or "",
                 lighting=values["lighting"] or "",
                 continuity_state=effective_state,
+                continuity_mode=s.continuity_mode or "standard",
+                previous_shot_id=s.previous_shot_id,
                 screen_direction=context.direction,
                 previous_screen_direction=effective_directions[-2] if len(effective_directions) > 1 else "",
                 own_screen_direction=values["screen_direction"] or "",

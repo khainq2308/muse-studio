@@ -165,6 +165,9 @@ class ShotSpec:
     lighting: str = ""
     # Effective continuity state (inherited within the scene, services/continuity_state.py).
     continuity_state: str = ""
+    # "frame_chain" when the shot starts from the real last frame of ``previous_shot_id``; lint only.
+    continuity_mode: str = "standard"
+    previous_shot_id: str | None = None
     # Effective screen direction (inherited within the scene, services/screen_direction.py) and
     # that of the scene's previous shot, to lint side flips between cuts.
     screen_direction: str = ""
@@ -392,6 +395,44 @@ def _lint_inter_shot_continuity(
         )
 
 
+def _size_key(size: str) -> str:
+    return re.sub(r"[\s-]+", "_", size.strip().lower())
+
+
+def _lint_frame_chain_framing(
+    shot: ShotSpec,
+    previous_shot: ShotSpec | None,
+    issues: list[LintIssue],
+) -> None:
+    """A chained shot opens on the previous shot's real last frame, so it opens at that shot's size.
+
+    With a static camera it cannot reach another size: on the 2026-12-05 A/B run every take that kept
+    the seam stayed at the previous size, and the only takes at the scripted size jumped at the seam
+    (docs/evidence/muse2api/2026-12-05-skill-ab-test.md).
+    """
+    if shot.continuity_mode != "frame_chain" or previous_shot is None:
+        return
+    if shot.previous_shot_id and shot.previous_shot_id != previous_shot.shot_id:
+        return
+    size, before = _size_key(shot.shot_size), _size_key(previous_shot.shot_size)
+    move = shot.camera_motion.strip().lower()
+    if not size or not before or size == before or (move and not move.startswith("static")):
+        return
+    issues.append(
+        LintIssue(
+            "FRAME_CHAIN_SIZE_CHANGE",
+            "warning",
+            (
+                f"Shot nối khung bắt đầu từ khung cuối của shot trước (cỡ '{previous_shot.shot_size}') "
+                f"nhưng ghi cỡ '{shot.shot_size}' với máy đứng yên, nên không thể tới cỡ đó mà không "
+                f"nhảy ở mối nối. Chọn một: đổi cỡ cảnh thành '{previous_shot.shot_size}', thêm chuyển "
+                "động máy (ví dụ push_in), hoặc đổi Nối khung thành 'cắt' với khung đầu riêng."
+            ),
+            "shot_size",
+        )
+    )
+
+
 # Version of the compiled prompt format. 2 = informative action_start/action_end are part
 # of the ACTION section and the hash. Recorded in each new task's request snapshot so batch
 # ``only_changed`` can tell pre-upgrade takes (no marker) from current ones.
@@ -558,6 +599,7 @@ class PromptCompiler:
     ) -> CompiledPromptResult:
         issues: list[LintIssue] = []
         _lint_inter_shot_continuity(shot, previous_shot, issues)
+        _lint_frame_chain_framing(shot, previous_shot, issues)
         _lint_generation_limits(shot, characters, issues)
 
         if shot.requires_reference_lock and not shot.reference_asset_ids:
