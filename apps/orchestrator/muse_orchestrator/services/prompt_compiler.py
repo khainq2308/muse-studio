@@ -564,15 +564,25 @@ def _motion_priority(shot: ShotSpec, characters: dict[str, CharacterLock]) -> st
     return " ".join(parts)
 
 
-def _motion_objects(shot: ShotSpec) -> str:
+# Quoted text in a prop definition is writing on the prop (a ticket's "21:47").
+QUOTED_WRITING = re.compile(r'"[^"]+"|“[^”]+”|「[^」]+」')
+
+
+def _prop_name(pid: str) -> str:
+    return pid.removeprefix("prop_").split("#", 1)[0].split(".")[-1].replace("_", " ").strip()
+
+
+def _motion_objects(shot: ShotSpec, props: dict[str, str] | None = None) -> str:
     """Objects keep their count, holder and place; writing on them does not change.
 
     Props vanishing or doubling (a bag, a lantern), a floating lantern and a ticket whose time changed
-    were the most common faults of both arms on the 2026-12-05 runs.
+    were the most common faults of both arms on the 2026-12-05 runs. The first frame hides writing the
+    shot reveals later (``reference_prompts``), so the video prompt says what it reads: without it the
+    revealed ticket read "18:45" instead of "21:47" (docs/evidence/muse2api/2026-12-05-post-fix-real-flow.md).
     """
     counts: dict[str, int] = {}
     for pid in shot.prop_ids:
-        name = pid.removeprefix("prop_").split("#", 1)[0].replace("_", " ").strip()
+        name = _prop_name(pid)
         if name:
             counts[name] = counts.get(name, 0) + 1
     listed = ", ".join(
@@ -584,7 +594,16 @@ def _motion_objects(shot: ShotSpec) -> str:
         "moves it, including what each character wears and carries; nothing appears, disappears, doubles or "
         "floats, and any writing or numbers on an object stay exactly the same."
     )
-    return f"{text} In this shot: {listed}." if listed else text
+    if listed:
+        text = f"{text} In this shot: {listed}."
+    writing: list[str] = []
+    for pid in dict.fromkeys([*shot.prop_ids, *shot.prop_states]):
+        quoted = [m.group(0) for m in QUOTED_WRITING.finditer((props or {}).get(pid, ""))]
+        if quoted and _prop_name(pid):
+            writing.append(f"the {_prop_name(pid)} reads {' and '.join(quoted)}")
+    if writing:
+        text = f"{text} Whenever it can be read, {'; '.join(dict.fromkeys(writing))}, and nothing else is written on it."
+    return text
 
 
 def motion_prompt(
@@ -593,6 +612,7 @@ def motion_prompt(
     negatives: list[str],
     interior: bool,
     characters: dict[str, CharacterLock] | None = None,
+    props: dict[str, str] | None = None,
 ) -> str:
     """The image-to-video prompt: only what changes after the first frame.
 
@@ -614,7 +634,7 @@ def motion_prompt(
     # The performance changes over the clip, so it is described; the lighting is in the frame.
     if shot.emotion.strip():
         parts.append(_sentence("Emotion", shot.emotion))
-    parts.append(_motion_objects(shot))
+    parts.append(_motion_objects(shot, props))
     if interior:
         parts.append(INTERIOR_WEATHER_RULE)
     parts.append(MOTION_PROMPT_RULES)
@@ -853,5 +873,5 @@ class PromptCompiler:
             sections=sections,
             lint_issues=issues,
             legacy_prompt_hash=legacy_prompt_hash,
-            motion_prompt=motion_prompt(shot, audio, negatives, bool(loc is not None and loc.interior), characters),
+            motion_prompt=motion_prompt(shot, audio, negatives, bool(loc is not None and loc.interior), characters, props),
         )

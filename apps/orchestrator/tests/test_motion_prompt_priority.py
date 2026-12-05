@@ -61,3 +61,15 @@ def test_unknown_or_missing_data_degrades_quietly() -> None:
 
 def test_the_new_prompt_is_a_new_request_version() -> None:
     assert MOTION_PROMPT_VERSION == 3
+
+
+def test_the_object_block_says_what_writing_on_a_prop_reads() -> None:
+    props = {"prop_train_ticket": 'small cream ticket with a red stamp and a smudged ink time "21:47"',
+             "prop_hand_lantern": "old brass railway hand lantern"}
+    prompt = motion_prompt(TWO, "", [], False, CHARS, props)
+    assert 'Whenever it can be read, the train ticket reads "21:47", and nothing else is written on it.' in prompt
+    assert "hand lantern reads" not in prompt
+    # A prop someone holds without being listed for the shot counts too.
+    held = replace(TWO, prop_ids=[], prop_states={"prop_train_ticket": "in Akira's right hand"})
+    assert 'the train ticket reads "21:47"' in motion_prompt(held, "", [], False, CHARS, props)
+    assert "reads" not in motion_prompt(TWO, "", [], False, CHARS).split("Objects stay")[1].split("Characters keep")[0]

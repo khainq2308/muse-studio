@@ -4,12 +4,12 @@ Pure functions over Story Bible entries and shots, so the rules are testable wit
 """
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from muse_orchestrator.services.prompt_compiler import (
     INTERIOR_WEATHER_RULE,
+    QUOTED_WRITING,
     location_is_interior,
     screen_direction_sentence,
 )
@@ -149,7 +149,7 @@ def _entry_for(code: str, entries: Mapping[str, Any]) -> Any | None:
 
 # Quoted text in a prop definition is writing on it (a ticket's "21:47"). Drawn into the opening frame,
 # it gave away the shot's reveal before it happened (2026-12-05 A/B run): kept only when the opening says so.
-_QUOTED = re.compile(r'"[^"]+"|“[^”]+”|「[^」]+」')
+_QUOTED = QUOTED_WRITING
 NOT_READABLE_YET = "(not readable in this frame)"
 # The composition describes the whole shot: in 2026-12-05 runs a first frame drew Hana already out of a
 # door the shot opens on, because the composition said she steps out of it.
