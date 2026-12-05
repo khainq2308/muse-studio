@@ -73,3 +73,21 @@ Phép đo phân loại đúng cả 6. Như vậy có 7 cặp thật: 5 match (0.
 
 **Phạm vi.** Phép đo bắt được take không bắt đầu từ khung đầu, tức gateway hoặc model bỏ qua khung, hoặc vẽ lại hẳn. Nó không thấy được mặt bị đổi trong một khung vẫn khớp; việc đó vẫn thuộc QC nhận diện.
 
+
+## 6. Thử A/B trên luồng thật (2026-12-05)
+
+Ba cách làm được chạy trên cùng phim "Vé tàu lúc 21:47", tốn 23 lượt:
+- **A:** MuseStudio hiện tại.
+- **B:** sinh video từ chữ với prompt 6 phần.
+- **C:** prompt dài có cấu trúc của `muse-video-prompt`, kèm khung đầu.
+
+Chi tiết ở [`docs/evidence/muse2api/2026-12-05-skill-ab-test.md`](../evidence/muse2api/2026-12-05-skill-ab-test.md).
+
+**B:**
+- Khi xem riêng từng shot, B đẹp nhất.
+- B mất liền mạch ở cả hai chỗ nối khung (0.09 và 0.17 so với 0.99) và vẽ mỗi shot một nhà ga khác, nên không dùng được.
+
+**C so với A:**
+- C nhỉnh hơn A: 2/6 take dùng được so với 0/6, và giữ được khung ở cận cảnh 1.3 (0.53 so với 0.12).
+- So từng shot thì hòa 3–3, với 1 take mỗi shot. Chưa đủ để đổi `motion_prompt`.
+- C tả lại nhân vật và bối cảnh rất nhiều mà vẫn giữ khung không kém A. Kết quả này chưa ủng hộ quy tắc "describe nothing new" ở mục 3; cần thử lại với nhiều take hơn.

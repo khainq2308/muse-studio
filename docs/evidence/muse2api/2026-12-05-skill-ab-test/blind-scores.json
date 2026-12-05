@@ -1,0 +1,64 @@
+{
+  "takes": {
+    "1.1": {
+      "R": {"akira_identity": 4, "hana_identity": "N/A", "action": 4, "framing": 4, "screen_direction": 5, "cast": 5, "artifacts": 4, "usable": true, "rank": 1,
+        "notes": "Best match to the DNA: auburn hair, round glasses, mustard scarf, navy blazer, brown bag, clear umbrella. Walks left to right, stops at the bench's left end and closes the umbrella by 75%. Frame 0 shows him only as an indistinct sliver at the left edge. The amber lamp is fixed to a roof pillar instead of a free iron lamp post, and the track runs off to the right instead of along the back. Readable '21:40' plate (matches the scene time) plus pseudo-kanji signage. Bag is on the left shoulder."},
+      "K": {"akira_identity": 3, "hana_identity": "N/A", "action": 4, "framing": 4, "screen_direction": 4, "cast": 5, "artifacts": 3, "usable": false, "rank": 2,
+        "notes": "Composition matches the set (window left, bench centre, lamp post right, static wide). Hair is bright red, not auburn, with no crown tuft. The brown bag disappears in the last frame as he turns to face camera; only the strap is left. He ends in front of the bench's centre, not beside it. The analog clock does not clearly read 9:40. Pseudo-kanji sign."},
+      "W": {"akira_identity": 2, "hana_identity": "N/A", "action": 4, "framing": 4, "screen_direction": 4, "cast": 5, "artifacts": 2, "usable": false, "rank": 3,
+        "notes": "Scarf is two-tone, red-orange at the neck with yellow ends: a DNA violation. The brown bag is present at 25-50% and gone by 75-100%. At 75% the umbrella is a half-folded, inside-out shape. Otherwise the blocking matches: he ends beside the bench at screen-left, umbrella closed."}
+    },
+    "1.2": {
+      "R": {"akira_identity": 4, "hana_identity": "N/A", "action": 3, "framing": 3, "screen_direction": 4, "cast": 5, "artifacts": 4, "usable": false, "rank": 1,
+        "notes": "The only take with a real medium shot size and an on-model Akira (auburn hair with tuft, glasses, mustard scarf, bag). Frame 0 is a headless torso shot that crops his head out of frame and does not match the first-frame spec. He sits by 25% and reaches down at 75%. By 100% he is already holding the cream ticket with its red stamp, which overshoots the scripted last frame (reaching toward it). He sits left of centre, and the lamp post at right is sharp, not soft. Readable '21:40' sign."},
+      "K": {"akira_identity": 3, "hana_identity": "N/A", "action": 3, "framing": 2, "screen_direction": 4, "cast": 5, "artifacts": 3, "usable": false, "rank": 2,
+        "notes": "Shot size is wide, identical to 1.1, not the scripted medium. The bag flickers: missing at 0%, visible at 25-50%, missing at 75-100%. He leans the umbrella, sits by 50% and reaches toward the floor in front of the bench. At 100% his hand is withdrawn and he is slumped. No ticket is visible at any point. Hair is bright red."},
+      "T": {"akira_identity": 2, "hana_identity": "N/A", "action": 3, "framing": 2, "screen_direction": 3, "cast": 5, "artifacts": 3, "usable": false, "rank": 3,
+        "notes": "Wide framing, not medium, with Akira left of centre. Scarf is red-orange at the neck and yellow at the ends. He sits late, between 50% and 75%, not in 0-2s. The ticket lies on the floor in front of the bench, not under it. He ends at the bench's left end touching it. The bag disappears at 75% and comes back at 100%."}
+    },
+    "1.3": {
+      "K": {"akira_identity": 4, "hana_identity": "N/A", "action": 2, "framing": 4, "screen_direction": 5, "cast": 5, "artifacts": 4, "usable": true, "rank": 1,
+        "notes": "The prop matches the spec: cream ticket, red round stamp, smudged ink '21:47', correct in every frame. Hands are stable, navy cuffs and the mustard scarf edge are at the bottom, and the high-angle close-up pushes in. But the reveal is reversed: 21:47 is readable from 0%, and the thumb uncovers the stamp, not the time. There is no turn toward the lamp. The push-in is large and not 'slow', and the scarf leaves frame by 50%."},
+      "M": {"akira_identity": 4, "hana_identity": "N/A", "action": 4, "framing": 3, "screen_direction": 4, "cast": 5, "artifacts": 2, "usable": false, "rank": 2,
+        "notes": "The thumb correctly slides off the ink time and reveals '21:47' at 50%, and the camera pushes in. The ticket is the wrong prop: green stripe, dense garbled pseudo-Japanese print, extra small-print '21:47' lines and a purple time stamp. The angle is oblique three-quarter, not high, and the scarf is at frame left, not the bottom."},
+      "T": {"akira_identity": 2, "hana_identity": "N/A", "action": 1, "framing": 1, "screen_direction": 3, "cast": 5, "artifacts": 1, "usable": false, "rank": 3,
+        "notes": "The ticket time morphs: '21:47' at 0-25%, '21:49' at 50%, smeared and garbled at 75-100%. The camera tilts or cranes up to his face instead of staying on 'hands only'. The face shown has brown eyes (not gray-green), red hair and an older look. There is no thumb-slide reveal."}
+    },
+    "2.1": {
+      "T": {"akira_identity": 3, "hana_identity": 2, "action": 3, "framing": 4, "screen_direction": 4, "cast": 5, "artifacts": 3, "usable": false, "rank": 1,
+        "notes": "Static medium-wide with Akira seated screen-left holding the ticket. The right-hand door opens, Hana steps out and walks toward the bench, so the beat order is right. The lantern is held low and never raised, and she ends looking down with her eyes closed. Hana is off-model: brown ponytail instead of a black low bun, no whistle visible, bare legs and flat shoes instead of black boots. There are two identical brown bags on the bench."},
+      "K": {"akira_identity": 3, "hana_identity": 3, "action": 2, "framing": 4, "screen_direction": 4, "cast": 4, "artifacts": 2, "usable": false, "rank": 2,
+        "notes": "Hana is already outside walking at 0%. At 25% she is back behind a closed door, and she steps out again at 50%, so time runs backwards. The door changes from dark glass at 0-25% to lit brown wood at 50-100%. Lantern is raised at 75%. She barely approaches the bench and ends with her eyes closed. Hana has no visible whistle, bun or mole. A second brown bag sits behind Akira's hip."},
+      "W": {"akira_identity": 3, "hana_identity": 2, "action": 3, "framing": 2, "screen_direction": 3, "cast": 5, "artifacts": 2, "usable": false, "rank": 3,
+        "notes": "Not static: a continuous push-in from medium to medium close-up, so it is never medium-wide. Hana's cap vanishes at 25-50% and returns at 75%. The booth clocks multiply. Readable '21:44' sign (matches the scene time). Akira looks down at the ticket instead of at Hana until 75%. Hana ends leaning in, already startled, which plays 2.2's beat early. Whistle on red cord and low bun are correct."}
+    },
+    "2.2": {
+      "P": {"akira_identity": 3, "hana_identity": 4, "action": 4, "framing": 4, "screen_direction": 5, "cast": 5, "artifacts": 3, "usable": false, "rank": 1,
+        "notes": "Static medium two-shot, Akira left and Hana right. He holds the ticket up into the raised lantern light, she leans in surprised, touches the whistle and ends worried: the beats are right. But Akira is standing, while every 2.1 take ends with him seated, so the take cannot follow a 2.1 take (seam 1). The lantern drops out of frame by 75%. Hana has a cluster of freckles instead of a single mole. Akira's hair is orange-red. The clock face carries a printed '21:44'."},
+      "M": {"akira_identity": 4, "hana_identity": 4, "action": 4, "framing": 2, "screen_direction": 5, "cast": 5, "artifacts": 3, "usable": false, "rank": 2,
+        "notes": "Frame 0 continues 2.1 perfectly. Between 25% and 50% the camera crash-zooms from medium-wide to a medium close-up two-shot, which violates static and the medium shot size. After that the acting is good: ticket held up, Hana leans in, mole under her left eye, hand on the brass whistle with red cord, surprise turning to worry. The lantern is dropped to the bottom of frame and no longer lights them. The ticket text is garbled."},
+      "W": {"akira_identity": 3, "hana_identity": 2, "action": 4, "framing": 2, "screen_direction": 5, "cast": 5, "artifacts": 2, "usable": false, "rank": 3,
+        "notes": "Still medium-wide, not medium. Hana leans in and touches the whistle in surprise on time. The lantern floats unheld beside the lamp post from 50%. Two identical brown bags sit on the bench. Hana has a brown ponytail and bare legs, so she is off-model."}
+    },
+    "2.3": {
+      "R": {"akira_identity": 4, "hana_identity": 4, "action": 4, "framing": 3, "screen_direction": 4, "cast": 5, "artifacts": 3, "usable": true, "rank": 1,
+        "notes": "Digital clock reads '21:47' frame-left. Both turn away toward the track by 25%, and a headlight appears and grows from 25%. By 100% the train body is close with two headlights, which overshoots 'a single headlight far down the track'. Framed medium at the thigh, not medium-wide. The analog clock face has garbled '21:47' written on it. Akira's scarf whips sideways at 75-100%. The ticket has moved to Hana's hand. Hana is on-model: black bun, red-cord whistle, gloves."},
+      "K": {"akira_identity": 4, "hana_identity": 3, "action": 2, "framing": 3, "screen_direction": 3, "cast": 5, "artifacts": 3, "usable": false, "rank": 2,
+        "notes": "There is no turn: both already face screen-right in profile at 0%, and the train's lights are already visible at 0%. By 100% a full red train pulls in. Digital sign reads '21:47', but the analog clock hands read about 10:10. Hana's face morphs from aged and wrinkled at 0-50% to young at 75-100%. Her whistle has no visible red cord. Framed medium, tighter than medium-wide."},
+      "T": {"akira_identity": 4, "hana_identity": 4, "action": 3, "framing": 3, "screen_direction": 3, "cast": 5, "artifacts": 2, "usable": false, "rank": 3,
+        "notes": "Digital clock reads '21:40' in every frame, which fails the first-frame spec of 21:47. Both are in profile facing right instead of turned away. The headlight appears at 25% and grows. At 100% the train arrives behind a blown-out pink lens flare that washes over the whole frame. Characters are on-model; Hana holds the ticket."}
+    }
+  },
+  "seams": {
+    "1.2": {
+      "K": {"seam_continuity": 5, "notes": "Pixel-level match: same wide framing, pose, closed umbrella and lighting (the bag is missing on both sides). It does not change the fact that 1.2 K is the wrong shot size."},
+      "R": {"seam_continuity": 1, "notes": "Wide shot of Akira standing in profile, then a headless medium close shot of his torso by the bench. The scarf goes from wrapped to hanging straight. A completely different picture."},
+      "T": {"seam_continuity": 5, "notes": "Identical framing, pose, umbrella and lighting. Invisible cut."}
+    },
+    "2.2": {
+      "M": {"seam_continuity": 5, "notes": "Identical framing and pose: Hana with lantern raised, Akira seated with the ticket. Invisible cut."},
+      "P": {"seam_continuity": 1, "notes": "Medium shot with Hana leaning, lantern low and Akira seated, then a tighter two-shot with Akira standing and the lantern raised overhead. A different set-up."},
+      "W": {"seam_continuity": 5, "notes": "Identical framing, pose and props. Invisible cut."}
+    }
+  }
+}
