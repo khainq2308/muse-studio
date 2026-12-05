@@ -1,0 +1,94 @@
+---
+name: museflow-script-writer
+description: Write an original short-film script in MuseFlow v2, the format MuseStudio imports and muse.ai renders, from any topic, idea, logline or rough story. Use whenever the user asks to write, draft or create a script, screenplay, storyboard or "kịch bản" (kịch bản phim, kịch bản video, viết kịch bản về …, tạo kịch bản từ ý tưởng …), or to turn an idea into MuseFlow, even if they do not name the format.
+---
+
+# Writing a MuseFlow v2 script
+
+The deliverable is one plain-text `.museflow` file that MuseStudio validates without errors, and that muse.ai can render shot by shot without drifting. Read these two files before writing:
+- [references/format.md](references/format.md): the skeleton, the fields, the vocabularies, the rules the validator checks, and the lessons from real runs.
+- [references/example.museflow](references/example.museflow): a complete 30-second script that validates with no warnings. Match its level of detail.
+
+Reply to the user in their language. The script follows the format's language rule: prompt-facing fields in English; titles, dialogue and narration in the project language (Vietnamese unless the user says otherwise).
+
+## 1. Settle the brief
+
+Take what the user gave you (topic, idea, characters, tone) and fill in the gaps with these defaults:
+
+| Item | Default |
+|---|---|
+| Length | 30 s: 2 scenes of 15 s, 6 shots of 5 s. Up to 60 s if the idea needs it; beyond that, ask. |
+| Frame | `16:9, 24fps` |
+| Style | 2D Japanese anime, cel-shading, unless the topic clearly calls for another look |
+| Cast | 1–3 characters, at most 4 in any shot |
+| Sets | 1–2 locations |
+| Dialogue | Vietnamese, short, only where it moves the story |
+
+Ask at most one question, and only when the answer would change the whole script, such as a 9:16 social clip versus a 16:9 film. Otherwise proceed and list your assumptions in the reply.
+
+**Originality:** create original characters, names, places and designs. If the user names an existing film, series or franchise, write an original story in that genre with new characters, and say so. Do not reproduce its characters, look, plot or dialogue.
+
+## 2. Design before writing (keep it out of the file)
+
+1. **Logline and payoff.** One sentence for the story, and the one visual moment the film builds to.
+2. **Beats per scene.** Each scene has a set, a time and weather state, and 2–4 beats.
+3. **Shot list.** For each shot, decide:
+   - **One cut, one main action**, 4–8 s, never over 10 s.
+   - **Shot size, angle and camera move** from the vocabularies.
+   - **Who is visible** and on which screen side.
+   - **What the first frame and the last frame show.**
+   - **Cut or `nối tiếp`.** Chain only a true continuation, and keep the previous shot's size when the camera is static.
+
+   Two more rules for the list:
+   - Open each scene with a `wide` or `medium_wide` shot of the set and everyone in it.
+   - Give each reveal its own short `close_up` or `extreme_close_up`.
+4. **Identity locks.**
+   - Write the 7 DNA fields for every character, concrete and visual ("large round thin-rimmed glasses", not "glasses").
+   - Make `Phụ kiện nhận diện` one unmistakable detail.
+   - Give every speaking character a `Giọng`.
+5. **Set layout.** Give fixed positions by screen side or wall, so every shot of the set agrees.
+6. **Props.** Write each prop as one line. Readable writing on a prop goes in double quotes.
+
+## 3. Write the file
+
+Follow the skeleton in `references/format.md`, field by field. Check each shot against the lessons table there:
+- `Khung đầu` is only the first instant, and it says what has not happened yet ("the door is still closed; Hana is not visible yet").
+- No facial detail in `wide` shots.
+- A hands-only insert says `hands only` in `Bố cục`.
+- `Hướng` appears in each scene's first shot and on every change of side or facing.
+- Dialogue and reaction shots use a `static` camera.
+- `Hành động` beats are timed and run to the end of the shot.
+- Lines fit the shot, at about 2.5 words per second.
+- The scene header's time range equals the sum of its shots.
+
+## 4. Validate and fix
+
+When the repository and its orchestrator environment are available, save the file and run:
+
+```bash
+apps/orchestrator/.venv/bin/python .agents/skills/museflow-script-writer/scripts/validate_museflow.py <file>.museflow
+```
+
+It runs MuseStudio's own parser (`analyze_v2`, the same check as the Studio's validate endpoint) and the prompt compiler's lints on every shot. Then:
+1. **Fix every error**, and re-run until the exit code is 0.
+2. **Fix every warning.** Keep one only if you can say why it is intended, and tell the user.
+3. **If the validator cannot run** (for example in a chat-only environment), check the file by hand against the "Rules the validator checks" section and the lessons table in `references/format.md`. Say in the reply that it was not machine-validated.
+
+## 5. Deliver
+
+- **The file.** Save it where the user asked; otherwise use `<slug>.museflow` in the current working directory. Write plain text only: no Markdown, no code fences inside the file. In a chat-only environment, give the whole file in one fenced code block instead.
+- **The reply**, in the user's language:
+  - the file path;
+  - the logline;
+  - a short shot table (shot, duration, size, what happens);
+  - the assumptions you made;
+  - the validator summary line, or "not machine-validated".
+- **Next step in MuseStudio:** paste or import the file in the Studio's script page, then validate and apply it.
+
+## Gemini app on the web (skills)
+
+The Gemini app replaced Gems with skills (November 2026). A Gemini-app skill cannot read this repository or run the validator, so [gemini-app/museflow-script-writer/](gemini-app/museflow-script-writer/) is a self-contained version to upload:
+- `SKILL.md`: this workflow condensed, plus a self-check list that replaces the validator. It answers in Vietnamese, with the script in one code block.
+- `references/format.md` and `references/example.txt`: copies of `references/format.md` (with a Gemini-app introduction) and `references/example.museflow`. The example is renamed `.txt`, because the Gemini app does not accept `.museflow`.
+
+To install it, zip the `museflow-script-writer` folder (the folder name must match the skill name, and it must contain no hidden files such as `.DS_Store`). In the Gemini app, open Customize → Skills → Create → Upload and choose the zip. When `references/` changes, copy it there again.

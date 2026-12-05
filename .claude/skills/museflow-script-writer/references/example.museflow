@@ -1,0 +1,141 @@
+MUSEFLOW 2
+
+[STYLE]
+Chất liệu: 2D Japanese mystery anime, cel-shading
+Chỉ đạo hình ảnh: clean linework, clear expressions, stable character proportions; cold rain-blue night against warm sodium platform lamps; calm, precise camera rhythm; no text, subtitles or watermark
+Bảng màu: deep navy, rain gray, wet asphalt black; warm amber lamp light; one red accent on the ticket stamp
+Khung hình: 16:9, 24fps
+Âm thanh trong video: có
+
+[CHAR]
+AKIRA_SENO: Akira Seno
+  Khuôn mặt: oval face with soft cheeks and a small straight nose
+  Mắt: large calm gray-green eyes behind round thin-rimmed glasses
+  Tóc: messy auburn hair with one tuft sticking up at the crown
+  Vóc dáng: slim 16-year-old boy of average height
+  Độ tuổi cảm nhận: 16
+  Biểu cảm: quiet, focused half-frown when thinking
+  Phụ kiện nhận diện: long knitted mustard-yellow scarf
+  Trang phục: dark navy school blazer, white shirt, gray trousers, brown leather school bag on the right shoulder, clear plastic umbrella
+  Diễn xuất: observant, restrained, small precise gestures
+  Giọng: teenage boy, calm and clear, Vietnamese
+HANA_KIRISHIMA: Hana Kirishima
+  Khuôn mặt: round face with a warm smile line and a small mole under the left eye
+  Mắt: dark brown almond eyes
+  Tóc: black hair in a low bun under a navy station cap
+  Vóc dáng: petite 30-year-old woman
+  Độ tuổi cảm nhận: 30
+  Biểu cảm: friendly but tired, eyebrows slightly raised
+  Phụ kiện nhận diện: brass station whistle on a red cord around her neck
+  Trang phục: navy railway uniform jacket with brass buttons, white gloves, navy skirt, black low boots
+  Diễn xuất: kind, a little nervous when surprised
+  Giọng: young woman, gentle and slightly hoarse, Vietnamese
+
+[SET]
+STATION_PLATFORM: Small-town rail platform at night
+  Bố cục: open platform under a short sloped roof; ticket office window with a warm lit counter on the LEFT; long wooden bench in the CENTER under the roof; iron lamp post with an amber lamp on the RIGHT; single rail track along the BACK edge; old station clock above the ticket window reading 21:40
+  Ánh sáng: warm amber lamp light under the roof, cold blue rain light beyond the roof edge, wet reflections on the platform
+
+[PROP]
+TRAIN_TICKET: small cream paper train ticket with a red round stamp and a smudged ink time "21:47"
+HAND_LANTERN: old brass railway hand lantern with a warm flame
+
+[NEGATIVE]
+bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters appearing or disappearing, extra people, 3D CGI, live-action, photorealistic, garbled text, subtitles, watermark
+
+[VIDEO SUFFIX]
+Natural motion with inertia; the camera performs only the described movement.
+
+CẢNH 1 (0:00–0:15): Chiếc vé dưới ghế
+  Bối cảnh: STATION_PLATFORM | night, steady rain, 21:40
+  Tóm tắt: Akira đến sân ga vắng, ngồi xuống ghế và nhặt được một chiếc vé lạ.
+
+  SHOT 1.1 (5s): Sân ga trong mưa
+    Nhân vật: AKIRA_SENO
+    Cỡ cảnh: wide
+    Góc máy: eye-level
+    Chuyển động máy: static
+    Bố cục: the whole platform under the roof; ticket window frame left, bench center, lamp post frame right; Akira small in the frame, entering from screen-left under his clear umbrella
+    Hướng: AKIRA_SENO: screen-left, walks screen-right
+    Khung đầu: Akira steps onto the platform at screen-left, umbrella over his head, rain falling beyond the roof
+    Khung cuối: Akira stands beside the bench, lowering and closing his umbrella
+    Hành động: 0–3s Akira walks from screen-left toward the bench under the roof; 3–5s he stops beside the bench and closes his umbrella
+    Âm thanh: steady rain on the roof, distant hum of the lamp
+    Nối khung: cắt
+
+  SHOT 1.2 (5s): Ngồi xuống ghế
+    Nhân vật: AKIRA_SENO
+    Đạo cụ: TRAIN_TICKET
+    Cỡ cảnh: wide
+    Góc máy: eye-level
+    Chuyển động máy: static
+    Bố cục: same wide framing as the previous shot; Akira beside the bench in the center, lamp post frame right
+    Hướng: AKIRA_SENO: center, looks down
+    Khung đầu: Akira stands beside the bench, lowering and closing his umbrella
+    Khung cuối: Akira sits on the bench, leaning forward, reaching under it toward a small cream ticket
+    Hành động: 0–2s Akira leans the closed umbrella against the bench and sits down; 2–5s he notices something under the bench and leans forward to reach for it
+    Cảm xúc: AKIRA_SENO: mild curiosity turning into focus
+    Âm thanh: rain on the roof, the bench creaks
+    Nối khung: nối tiếp
+
+  SHOT 1.3 (5s): Giờ ghi trên vé
+    Nhân vật: AKIRA_SENO
+    Đạo cụ: TRAIN_TICKET
+    Cỡ cảnh: close-up
+    Góc máy: high
+    Chuyển động máy: push_in slow
+    Bố cục: Akira's gloveless hands hold the cream ticket in the center of the frame, his mustard scarf edge at frame bottom, hands only
+    Khung đầu: Akira's hands hold the ticket, the red stamp visible
+    Khung cuối: his thumb slides aside to reveal the smudged ink time "21:47"
+    Hành động: 0–2s Akira turns the ticket to the lamp light; 2–5s his thumb slides aside and reveals the smudged handwritten time
+    Âm thanh: rain, paper rustle
+    Nối khung: cắt
+
+CẢNH 2 (0:15–0:30): Người gác ga
+  Bối cảnh: STATION_PLATFORM | night, steady rain, 21:44
+  Tóm tắt: Chị gác ga Hana bước ra; chiếc vé khiến chị giật mình. Đèn tàu xuất hiện.
+
+  SHOT 2.1 (5s): Hana bước ra
+    Nhân vật: AKIRA_SENO, HANA_KIRISHIMA
+    Đạo cụ: HAND_LANTERN, TRAIN_TICKET
+    Cỡ cảnh: medium_wide
+    Góc máy: eye-level
+    Chuyển động máy: static
+    Bố cục: Akira seated on the bench screen-left holding the ticket; Hana steps out of the ticket office door screen-right holding the lantern
+    Hướng: AKIRA_SENO: screen-left, looks screen-right at HANA_KIRISHIMA; HANA_KIRISHIMA: screen-right, walks screen-left
+    Khung đầu: Akira sits on the bench holding the ticket; the ticket office door at screen-right is still closed and Hana is not visible yet
+    Khung cuối: Hana stands a few steps from the bench, lantern raised, looking at Akira
+    Hành động: 0–2s the office door opens and Hana steps out with the lantern; 2–5s she walks toward the bench and raises the lantern
+    Thoại: 3s HANA_KIRISHIMA (nhẹ nhàng): "Chuyến cuối đi rồi, em ạ."
+    Âm thanh: door creak, footsteps on wet concrete, rain
+    Nối khung: cắt
+
+  SHOT 2.2 (5s): Chiếc vé trong tay
+    Nhân vật: AKIRA_SENO, HANA_KIRISHIMA
+    Đạo cụ: HAND_LANTERN, TRAIN_TICKET
+    Cỡ cảnh: medium_wide
+    Góc máy: eye-level
+    Chuyển động máy: static
+    Bố cục: same medium-wide framing as the previous shot; Akira screen-left holding up the ticket toward Hana; Hana screen-right with the lantern lighting both of them
+    Hướng: AKIRA_SENO: screen-left, looks screen-right at HANA_KIRISHIMA; HANA_KIRISHIMA: screen-right, looks screen-left at AKIRA_SENO
+    Khung đầu: Hana stands a few steps from the bench, lantern raised, looking at Akira
+    Khung cuối: Hana leans closer to the ticket, startled, her free hand at her whistle
+    Hành động: 0–2s Akira holds the ticket up into the lantern light; 2–5s Hana leans closer, recognises it and touches her whistle in surprise
+    Cảm xúc: HANA_KIRISHIMA: surprise turning into worry; AKIRA_SENO: calm, watchful
+    Thoại: 0.5s AKIRA_SENO (bình tĩnh): "Vé này ghi chín giờ bốn bảy."
+    Âm thanh: rain, lantern flame flickering
+    Nối khung: nối tiếp
+
+  SHOT 2.3 (5s): Đèn tàu trong mưa
+    Nhân vật: AKIRA_SENO, HANA_KIRISHIMA
+    Cỡ cảnh: medium_wide
+    Góc máy: eye-level
+    Chuyển động máy: static
+    Bố cục: Akira and Hana side by side by the bench, both turned toward the track at the back; the station clock above the ticket window frame left
+    Hướng: AKIRA_SENO: screen-left, looks away; HANA_KIRISHIMA: screen-right, looks away
+    Khung đầu: Akira and Hana turn toward the track; the clock reads 21:47
+    Khung cuối: a single headlight grows in the rain far down the track; both stand still
+    Hành động: 0–2s both turn toward the track; 2–5s a train headlight appears far down the line and slowly grows brighter
+    Âm thanh: rain, a distant train horn, rails humming
+    Nhạc: low suspenseful piano note
+    Nối khung: cắt
