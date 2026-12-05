@@ -191,6 +191,9 @@ def test_indoor_locations_keep_the_storm_outside_the_windows() -> None:
         ("Main living room", "", "exterior", False),
         ("Garden", "", "interior", True),
         ("Snow forest", "", None, False),
+        # A ticket office on an open platform does not make the platform a room (2026-12-05 real run).
+        ("Small-town rail platform at night", "ticket office window with a warm lit counter on the LEFT", None, False),
+        ("Rooftop terrace", "a small kitchen hatch in the back wall", None, False),
     ],
 )
 def test_interior_is_set_explicitly_or_inferred(name, anchors, space, expected) -> None:
