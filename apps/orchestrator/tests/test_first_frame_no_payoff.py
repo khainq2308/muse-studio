@@ -4,6 +4,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from muse_orchestrator.services.reference_prompts import (
+    HANDS_ONLY_FRAMING,
     NOT_READABLE_YET,
     OPENING_ONLY_RULE,
     shot_first_frame_prompt,
@@ -45,3 +46,23 @@ def test_a_composition_is_followed_by_the_opening_only_rule() -> None:
     at = next(i for i, line in enumerate(lines) if line.startswith("Composition:"))
     assert lines[at + 1] == OPENING_ONLY_RULE
     assert OPENING_ONLY_RULE not in shot_first_frame_prompt(_shot(), ENTRIES, None)
+
+
+AKIRA = SimpleNamespace(display_name="Akira Seno", immutable_traits="auburn hair, round glasses", mutable_attributes={})
+
+
+def test_a_hands_only_shot_frames_the_hands_and_shows_no_face() -> None:
+    shot = _shot(composition="Akira's hands hold the cream ticket in the center, hands only",
+                 subject_codes=["char_akira_seno"])
+    prompt = shot_first_frame_prompt(shot, {**ENTRIES, "char_akira_seno": AKIRA}, None)
+    assert f"Framing: close-up: {HANDS_ONLY_FRAMING}" in prompt
+    assert "the face (or the object) fills" not in prompt
+    assert "Only the hands of Akira Seno are in the frame; no face or head appears." in prompt
+    assert "Keep each character's skin tone, sleeves and outfit" in prompt and "face, hair and outfit" not in prompt
+
+
+def test_an_ordinary_close_up_keeps_its_framing_words() -> None:
+    shot = _shot(composition="Akira looks down at the ticket", subject_codes=["char_akira_seno"])
+    prompt = shot_first_frame_prompt(shot, {**ENTRIES, "char_akira_seno": AKIRA}, None)
+    assert "close-up: the face (or the object) fills most of the frame" in prompt
+    assert "Only these characters are in the frame: Akira Seno." in prompt

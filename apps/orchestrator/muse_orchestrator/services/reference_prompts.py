@@ -13,6 +13,7 @@ from muse_orchestrator.services.prompt_compiler import (
     location_is_interior,
     screen_direction_sentence,
 )
+from muse_orchestrator.services.screen_direction import is_partial_view
 
 # muse2api accepts at most four reference images per image request.
 MAX_REFERENCE_IMAGES = 4
@@ -44,6 +45,7 @@ _ANGLE_WORDS = {
     "dutch": "dutch angle: the frame is tilted",
     "pov": "point of view of a character",
 }
+HANDS_ONLY_FRAMING = "only the hands and what they hold fill the frame; no face, head or shoulders are in the frame"
 MASTER_FRAME_NOTE = (
     "Image {n} is the master frame of this place: the same room. Keep its furniture, the colours of its "
     "objects, its windows, doors and their positions exactly; the camera position, framing, time of day, "
@@ -180,9 +182,15 @@ def shot_first_frame_prompt(
     dna_blocks = dna_blocks or {}
     explicit = _clean(getattr(shot, "first_frame_prompt", ""))
     lines: list[str] = []
+    # A hands-only insert: "close-up: the face (or the object) fills most of the frame" drew Akira's
+    # face into a hands-only shot on the post-fix real run (2026-12-05), and the video kept it.
+    hands_only = is_partial_view(_clean(shot.composition)) or is_partial_view(explicit)
+    size_words = _SHOT_SIZE_WORDS.get(shot.shot_size or "", _clean(shot.shot_size).replace("_", " "))
+    if hands_only and size_words:
+        size_words = f"{size_words.split(':', 1)[0]}: {HANDS_ONLY_FRAMING}"
     framing = ", ".join(
         p for p in (
-            _SHOT_SIZE_WORDS.get(shot.shot_size or "", _clean(shot.shot_size).replace("_", " ")),
+            size_words,
             _ANGLE_WORDS.get(shot.camera_angle or "", _clean(shot.camera_angle).replace("_", " ")),
         ) if p
     )
@@ -266,11 +274,17 @@ def shot_first_frame_prompt(
     # The master frame and the previous shot's end name other people; a close-up of one character
     # came back with three (2026-10-30), so the cast is closed explicitly.
     names = [_clean(entries[c].display_name) for c in shot.subject_codes or [] if _entry_for(c, entries) is not None]
+    if names and hands_only:
+        lines.append(f"Only the hands of {', '.join(names)} are in the frame; no face or head appears. Nobody else appears.")
+    else:
+        lines.append(
+            f"Only these characters are in the frame: {', '.join(names)}. Nobody else appears." if names
+            else "No people are in the frame."
+        )
     lines.append(
-        f"Only these characters are in the frame: {', '.join(names)}. Nobody else appears." if names
-        else "No people are in the frame."
+        "Keep each character's skin tone, sleeves and outfit exactly as in the attached reference images."
+        if hands_only else "Keep every character's face, hair and outfit exactly as in the attached reference images."
     )
-    lines.append("Keep every character's face, hair and outfit exactly as in the attached reference images.")
     # The image request has no negative field, so the style's negatives are written into the prompt.
     negative = _negative_line(style)
     lines.append(f"Avoid: {negative}, text, captions, watermark." if negative else "No text, captions or watermark.")
