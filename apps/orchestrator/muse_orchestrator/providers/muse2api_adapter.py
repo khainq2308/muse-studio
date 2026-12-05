@@ -596,10 +596,11 @@ class Muse2ApiAdapter(VideoProvider):
             "async": True,
         }
         profile = settings.video_payload_profile
-        if profile == "www222fff":
-            # www222fff names the ratio `size`.
+        if profile in ("www222fff", "compat"):
+            # www222fff names the ratio `size`; it ignores `aspect_ratio`, so under "compat" the
+            # ratio never reached muse.ai and it picked its own (a 3:2 first frame, 2026-12-05).
             body["size"] = request.aspect_ratio
-        else:
+        if profile != "www222fff":
             body["aspect_ratio"] = request.aspect_ratio
         references = list(request.reference_image_urls or [])
         if references:

@@ -1360,6 +1360,25 @@ class BrowserDriver(MuseDriver):
         return MediaResult(data=base64.b64decode(res["b64"]), mime=mime, kind=media_kind,
                            width=att.get("w") or None, height=att.get("h") or None)
 
+    async def _download_full_image(self, tab: Tab, att: dict[str, Any]) -> MediaResult:
+        """The original image from muse.ai's viewer; the chat preview (498 px wide) if that fails."""
+        try:
+            full = await tab.session.evaluate(dom.open_full_image(att["src"]), await_promise=True,
+                                              timeout=30) or {}
+            if full.get("ok") and full.get("src"):
+                try:
+                    return await self._download(
+                        tab, {**att, "src": full["src"], "w": full.get("w"), "h": full.get("h")}, "image")
+                except UpstreamError as exc:
+                    log.warning("full-size image download failed, using the chat preview: %s", exc)
+            else:
+                log.warning("full-size image not found (%s), using the chat preview",
+                            full.get("err", "no answer"))
+            return await self._download(tab, att, "image")
+        finally:
+            with contextlib.suppress(Exception):
+                await tab.session.evaluate(dom.CLOSE_VIEWER)
+
     async def _generate(self, account: Account, prompt: str, images: list[InputImage],
                         kind: str, timeout: float, on_progress: ProgressCallback | None,
                         cancel: asyncio.Event | None, on_question: Any = None) -> MediaResult:
@@ -1370,6 +1389,8 @@ class BrowserDriver(MuseDriver):
             base = await self._prepare(tab, prompt, images)
             att = await self._wait_media(tab, base, kind, timeout, on_progress, cancel,
                                          on_question)
+            if kind == "image":
+                return await self._download_full_image(tab, att)
             return await self._download(tab, att, kind)
         except CDPError as exc:
             await self._close_tab(tab)
