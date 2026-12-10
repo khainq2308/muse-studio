@@ -1,0 +1,49 @@
+{
+  "method": "ffmpeg scene detection (threshold 0.2) for cuts; 0.5 s contact sheets, 0.25 s mouth crops, full-res stills in extra/",
+  "takes": {
+    "P1a": {
+      "cut_s": 2.71,
+      "A": {"span_s": [0, 2.71], "akira_identity": 4, "hana_identity": null, "action": 2, "framing": 5, "screen_direction": 5, "cast": 5, "objects": 5, "artifacts": 5,
+            "usable": "yes (marginal)", "reason": "clean wide walk screen-right but ends mid-walk; umbrella not closed"},
+      "B": {"span_s": [2.71, 10], "akira_identity": 3, "hana_identity": null, "action": 4, "framing": 3, "screen_direction": 4, "cast": 5, "objects": 3, "artifacts": 4,
+            "usable": "yes (marginal)", "reason": "close/lean/sit/notice present; camera tilts/pushes down 6-8.5 s; ticket on bench seat not under bench, enters frame ~7.5 s; reach goes to lap; eyes closed 9.9 s"},
+      "identity_across_cut": 3,
+      "identity_note": "props/clothes match; background tracks+trees -> railing+town lights; hair becomes large curly mop",
+      "text": ["ticket '21:47' plus tiny invented line below"],
+      "mouths": "no talking mouth seen"
+    },
+    "P1b": {
+      "cut_s": 2.21,
+      "A": {"span_s": [0, 2.21], "akira_identity": 4, "hana_identity": null, "action": 2, "framing": 5, "screen_direction": 5, "cast": 5, "objects": 5, "artifacts": 5,
+            "usable": "yes (marginal)", "reason": "2.2 s walk only, no umbrella close"},
+      "B": {"span_s": [2.21, 10], "akira_identity": 3, "hana_identity": null, "action": 3, "framing": 3, "screen_direction": 4, "cast": 5, "objects": 2, "artifacts": 3,
+            "usable": "yes (marginal)", "reason": "only if trimmed before ~9.8 s: sits under open umbrella before closing (order off), camera reframes ~6.5-8 s, ticket on seat at left, reach not toward ticket, second paper appears in hand ~9.9 s"},
+      "identity_across_cut": 3,
+      "identity_note": "props/clothes match; background changes; hair bigger/curlier",
+      "text": ["ticket '21 47' with barcode and garbled small lines", "second paper with marks at ~9.9 s"],
+      "mouths": "no talking mouth seen"
+    },
+    "P2a": {
+      "cut_s": 2.83,
+      "A": {"span_s": [0, 2.83], "akira_identity": 4, "hana_identity": 4, "action": 3, "framing": 5, "screen_direction": 5, "cast": 5, "objects": 4, "artifacts": 4,
+            "usable": "yes (marginal)", "reason": "door already open at frame 0, Hana walks a few steps, lantern barely raised; her line starts ~2.0 s and is cut mid-line"},
+      "B": {"span_s": [2.83, 10], "akira_identity": 2, "hana_identity": 3, "action": 4, "framing": 4, "screen_direction": 5, "cast": 5, "objects": 3, "artifacts": 3,
+            "usable": "no", "reason": "Akira hair becomes straight brown bob (mismatch with A and reference); Hana's line spills to ~3.75 s; lantern unsupported 9-10 s; no visible Akira lip-sync"},
+      "identity_across_cut": 2,
+      "identity_note": "Akira spiky auburn -> straight bob; Hana gains cap badge; set/props consistent",
+      "text": ["ticket '21:47' + pseudo-kanji lines + stamp text + small second '21:47'", "pseudo-kanji notices on office wall/door in A"],
+      "mouths": "Hana speaks ~2.0-3.75 s (across cut), again ~7-8 s; Akira rear-profile, no visible lip motion near 5.5 s"
+    },
+    "P2b": {
+      "cut_s": 1.83,
+      "A": {"span_s": [0, 1.83], "akira_identity": 3, "hana_identity": 4, "action": 2, "framing": 5, "screen_direction": 5, "cast": 5, "objects": 5, "artifacts": 4,
+            "usable": "yes (marginal)", "reason": "1.8 s, one step, no speech; Akira hair morphs spiky->curly ~1.7 s"},
+      "B": {"span_s": [1.83, 10], "akira_identity": 3, "hana_identity": 4, "action": 5, "framing": 4, "screen_direction": 5, "cast": 5, "objects": 4, "artifacts": 4,
+            "usable": "yes (marginal)", "reason": "full beat in order, lantern held throughout, whistle touched ~8.5 s; but Hana's mouth moves at Akira's line time (~5.3-6.3 s), invented ticket/background text"},
+      "identity_across_cut": 4,
+      "identity_note": "curly Akira both sides (drift happened pre-cut); Hana, lantern, ticket, uniform match; B adds poster wall",
+      "text": ["ticket '21:47' twice + garbled lines", "background posters with '大' and timetable grid (invented)", "notices in A"],
+      "mouths": "Hana closed in A; Hana talks ~5.25-6.3 s (wrong speaker) and ~7-8 s; Akira mostly rear-profile, slight opening ~7.5 s"
+    }
+  }
+}

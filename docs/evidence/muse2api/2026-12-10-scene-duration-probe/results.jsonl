@@ -1,0 +1,4 @@
+{"job": "S1", "requested_s": 15, "task_id": "task_6305e0f9a4ac4f89", "status": "succeeded", "error": null, "question": null, "elapsed_s": 105, "duration_s": "10.000000", "size": [1248, 704]}
+{"job": "S2", "requested_s": 15, "task_id": "task_1cb01faef812477d", "status": "succeeded", "error": null, "question": null, "elapsed_s": 90, "duration_s": "10.000000", "size": [1248, 704]}
+{"job": "S12", "requested_s": 30, "task_id": "task_5a8f5dc99a494b1f", "status": "succeeded", "error": null, "question": null, "elapsed_s": 180, "duration_s": "30.000000", "size": [1280, 720]}
+{"job": "S12b", "requested_s": 30, "task_id": "task_1c99263872d146bc", "status": "succeeded", "error": null, "question": null, "elapsed_s": 120, "duration_s": "10.000000", "size": [1248, 704]}

@@ -1,0 +1,114 @@
+{
+ "state": "done",
+ "current": true,
+ "issues": [
+  {
+   "shot_id": "sht_682e4d0e4e",
+   "shot_number": 2,
+   "category": "continuity",
+   "severity": "blocker",
+   "problem": "Shot ghi là tiếp nối shot 1 không cắt cảnh nhưng camera đổi từ wide sang medium, điều một cú máy liên tục không thể thực hiện.",
+   "fix": "Sửa phần trong ngoặc của tiêu đề thành '(scene 1, 5 s, cut)'."
+  },
+  {
+   "shot_id": "sht_682e4d0e4e",
+   "shot_number": 2,
+   "category": "prop",
+   "severity": "warning",
+   "problem": "Chiếc vé không xuất hiện trong khung cuối của shot 1 hay khung mở đầu của shot 2, nhưng lại xuất hiện dưới ghế để Akira phát hiện và với tới.",
+   "fix": "Sửa Closing frame của shot 1 thành 'Akira stands beside the bench, lowering and closing his umbrella; a small cream ticket is partly visible under the bench'."
+  },
+  {
+   "shot_id": "sht_c85b6947ae",
+   "shot_number": 3,
+   "category": "causality",
+   "severity": "warning",
+   "problem": "Khung mở đầu chỉ nói tay cầm vé và thấy dấu đỏ, không nói ngón cái đang che giờ viết tay, nên giờ 21:47 có thể đã lộ ra trước hành động vén ngón cái.",
+   "fix": "Sửa Opening frame thành 'The hands hold the ticket with the red stamp visible and the thumb covering the handwritten time'."
+  },
+  {
+   "shot_id": "sht_ec637e3f7a",
+   "shot_number": 4,
+   "category": "set",
+   "severity": "blocker",
+   "problem": "Set chỉ có cửa sổ phòng vé ở bên trái và không có cửa ra vào, nhưng shot lại dùng cửa phòng vé ở bên phải để Hana bước ra.",
+   "fix": "Thêm vào SET loc_station_platform cụm 'a staff door on the RIGHT beside the iron lamp post', đồng thời thay 'ticket office door' trong Composition, Opening frame và Action bằng 'staff door'."
+  },
+  {
+   "shot_id": "sht_ec637e3f7a",
+   "shot_number": 4,
+   "category": "entrance",
+   "severity": "warning",
+   "problem": "Composition đã tả Hana bước ra và Opening frame đã tả cửa đang mở, trong khi Action 0–2s mới là lúc cửa mở và Hana bước ra, nên Hana có thể đã ở ngoài ngay từ khung đầu.",
+   "fix": "Sửa Composition thành 'Akira seated on the bench screen-left holding the ticket; Hana will step out of the staff door screen-right holding the lantern' và Opening frame thành 'Akira sits on the bench holding the ticket; the staff door at screen-right is closed and Hana is not yet visible'."
+  },
+  {
+   "shot_id": "sht_ec637e3f7a",
+   "shot_number": 4,
+   "category": "prop",
+   "severity": "info",
+   "problem": "Chiếc ô đã được dựng vào ghế ở shot 2 nhưng shot 4 không ghi vị trí của ô, nên ô có thể biến mất hoặc trở lại tay Akira trong lúc cậu đang cầm vé.",
+   "fix": "Bổ sung vào Composition cụm 'the closed clear umbrella leans against the bench beside Akira'."
+  },
+  {
+   "shot_id": "sht_d292860d16",
+   "shot_number": 5,
+   "category": "continuity",
+   "severity": "blocker",
+   "problem": "Shot ghi là tiếp nối shot 4 không cắt cảnh nhưng camera đổi từ medium_wide sang medium, điều một cú máy liên tục không thể thực hiện.",
+   "fix": "Sửa phần trong ngoặc của tiêu đề thành '(scene 2, 5 s, cut)'."
+  },
+  {
+   "shot_id": "sht_d292860d16",
+   "shot_number": 5,
+   "category": "entrance",
+   "severity": "warning",
+   "problem": "Opening frame chỉ tả Hana, không có Akira và chiếc vé, nhưng ngay sau đó Akira phải giơ vé lên và nói thoại ở giây 0,5.",
+   "fix": "Sửa Opening frame thành 'Akira sits screen-left holding the ticket low; Hana stands screen-right a few steps from the bench, lantern raised, looking at Akira'."
+  },
+  {
+   "shot_id": "sht_d292860d16",
+   "shot_number": 5,
+   "category": "causality",
+   "severity": "info",
+   "problem": "Composition đã tả Akira giơ vé về phía Hana, trong khi Action 0–2s mới là lúc cậu giơ vé vào ánh đèn, nên hành động có thể đã hoàn thành ngay từ khung đầu.",
+   "fix": "Sửa Composition thành 'Akira screen-left holding the ticket low; Hana screen-right with the lantern lighting both of them'."
+  },
+  {
+   "shot_id": "sht_c58975ad6c",
+   "shot_number": 6,
+   "category": "time",
+   "severity": "blocker",
+   "problem": "Opening frame nói đồng hồ chỉ 21:47 nhưng Continuity facts vẫn ghi 21:44, còn định nghĩa set lại cố định đồng hồ ở 21:40.",
+   "fix": "Sửa Continuity facts thành 'Setting: night, steady rain, 21:47', bỏ cụm 'reading 21:40' khỏi SET loc_station_platform và bắt đầu Opening frame bằng 'Three minutes later,'."
+  },
+  {
+   "shot_id": "sht_c58975ad6c",
+   "shot_number": 6,
+   "category": "prop",
+   "severity": "warning",
+   "problem": "Props ghi là none nên chiếc vé trong tay Akira và đèn lồng trong tay Hana biến mất mà không có hành động đặt xuống hay trao tay nào.",
+   "fix": "Sửa Props thành 'prop_hand_lantern, prop_train_ticket' và Composition thành 'Akira and Hana side by side by the bench, Akira holding the ticket and Hana holding the lantern, the closed umbrella leaning against the bench; the station clock above the ticket window frame left'."
+  },
+  {
+   "shot_id": "sht_c58975ad6c",
+   "shot_number": 6,
+   "category": "character_state",
+   "severity": "warning",
+   "problem": "Akira đang ngồi trên ghế ở shot 4 và 5 nhưng shot 6 lại tả hai người đứng cạnh nhau và khung cuối nói cả hai đứng yên, mà không có hành động Akira đứng dậy.",
+   "fix": "Sửa Opening frame thành 'Three minutes later, Akira is seated on the bench holding the ticket and Hana stands beside the bench holding the lantern, both still facing each other; the clock reads 21:47' và Action thành '0–2s Akira stands up and both turn toward the rails; 2–5s a train headlight appears far down the line and slowly grows brighter'."
+  },
+  {
+   "shot_id": "sht_c58975ad6c",
+   "shot_number": 6,
+   "category": "causality",
+   "severity": "warning",
+   "problem": "Composition và Opening frame đã tả hai người quay về phía đường ray, trong khi Action 0–2s mới là lúc họ quay, và đèn tàu chỉ xuất hiện ở 2–5s nên cú quay có thể xảy ra trước nguyên nhân.",
+   "fix": "Sửa Composition thành 'Akira and Hana by the bench, turning toward the rails at the back during the shot; the station clock above the ticket window frame left', ghi trong Opening frame 'both still facing each other' và sửa Sound thành 'a distant train horn at 0s, rain, rails humming; music: low suspenseful piano note'."
+  }
+ ],
+ "shots": 6,
+ "model_id": "muse-chat",
+ "checked_at": "2026-12-10T17:16:48.247255+00:00",
+ "error": null
+}
