@@ -38,6 +38,7 @@ from muse_orchestrator.api.assets import router as assets_router
 from muse_orchestrator.api.pipeline import router as pipeline_router
 from muse_orchestrator.api.character_dna import router as character_dna_router
 from muse_orchestrator.api.reference_images import router as reference_images_router
+from muse_orchestrator.api.logic_review import router as logic_review_router
 from muse_orchestrator.api.workflows import router as workflows_router
 from muse_orchestrator.api.workflows import catalog_router as workflow_catalog_router
 from muse_orchestrator.api.queue import router as queue_router
@@ -503,6 +504,7 @@ app.include_router(assets_router, dependencies=_protected_dependencies, response
 app.include_router(pipeline_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
 app.include_router(character_dna_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
 app.include_router(reference_images_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
+app.include_router(logic_review_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
 app.include_router(workflows_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
 app.include_router(workflow_catalog_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)
 app.include_router(queue_router, dependencies=_protected_dependencies, responses=_COMMON_ERROR_RESPONSES)

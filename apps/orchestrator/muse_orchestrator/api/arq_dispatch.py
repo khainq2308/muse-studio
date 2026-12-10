@@ -10,6 +10,8 @@ from muse_orchestrator.models.domain import (
     QueueTaskState,
 )
 from muse_orchestrator.services.arq_dispatch import (
+    enqueue_clip_check,
+    enqueue_logic_review,
     enqueue_export_job,
     enqueue_generation_step,
     enqueue_normalization_job,
@@ -183,6 +185,30 @@ async def schedule_reference_image_batch(request: Request, job_ids: list[str]) -
                 "message": "The image jobs are saved but could not be scheduled; they will show as stale. Start them again once the queue is reachable.",
             },
         ) from exc
+
+
+async def schedule_logic_review(request: Request, project_id: str) -> bool:
+    """Publish a queued script logic review; False when the queue is unreachable."""
+    redis = getattr(request.app.state, "arq_pool", None)
+    try:
+        if redis is None:
+            raise RuntimeError("ARQ pool not initialized")
+        return await enqueue_logic_review(redis, project_id)
+    except Exception as exc:  # noqa: BLE001 - reported to the operator through the review's state
+        logger.error("Could not schedule a logic review (error type %s)", type(exc).__name__)
+        return False
+
+
+async def schedule_clip_check(request: Request, take_id: str) -> bool:
+    """Publish a queued clip check; False when the queue is unreachable (the caller marks it failed)."""
+    redis = getattr(request.app.state, "arq_pool", None)
+    try:
+        if redis is None:
+            raise RuntimeError("ARQ pool not initialized")
+        return await enqueue_clip_check(redis, take_id)
+    except Exception as exc:  # noqa: BLE001 - reported to the operator through the take's state
+        logger.error("Could not schedule a clip check (error type %s)", type(exc).__name__)
+        return False
 
 
 async def schedule_frame_qc_batch(request: Request, project_id: str, shot_ids: list[str]) -> None:

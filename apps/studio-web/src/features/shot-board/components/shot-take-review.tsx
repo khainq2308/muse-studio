@@ -17,6 +17,7 @@ import {
   useCompareTakes,
   useFlagTakeContinuity,
   useSelectTake,
+  useCheckTakeClip,
   useCheckTakeSeam,
   useShotTakes,
 } from "@/features/shot-board/api";
@@ -90,6 +91,7 @@ export function ShotTakeReview({
   const takesQuery = useShotTakes(projectId, shot.id);
   const selectMutation = useSelectTake(projectId);
   const seamMutation = useCheckTakeSeam(projectId);
+  const clipMutation = useCheckTakeClip(projectId);
   const flagMutation = useFlagTakeContinuity(projectId);
 
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -425,6 +427,23 @@ export function ShotTakeReview({
           seamError={
             seamMutation.error && seamMutation.variables?.takeId === focusedTake.id
               ? actionErrorMessage(seamMutation.error, activeAdminToken, t("takes.seam.action"))
+              : null
+          }
+          onCheckClip={() =>
+            connection &&
+            clipMutation.mutate({
+              shotId: shot.id,
+              takeId: focusedTake.id,
+              connectionId: connection.id,
+            })
+          }
+          clipChecking={clipMutation.isPending}
+          clipDisabledReason={
+            connection?.provider_type === "muse2api" ? null : t("takes.clip.noConnection")
+          }
+          clipError={
+            clipMutation.error && clipMutation.variables?.takeId === focusedTake.id
+              ? actionErrorMessage(clipMutation.error, activeAdminToken, t("takes.clip.action"))
               : null
           }
         >

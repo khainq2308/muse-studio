@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import hashlib
 import inspect
 import json
@@ -15,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from muse_orchestrator.core.config import settings
+from muse_orchestrator.services.post_camera_move import from_snapshot, scale_filter
 
 ASPECT_RESOLUTION_MAP: dict[str, str] = {
     "16:9": "1920x1080",
@@ -218,6 +220,9 @@ class ExportClip:
     volume: float = 1.0
     fade_in: float = 0.0
     fade_out: float = 0.0
+    # Push-in ("in") or pull-out ("out") made at export (services/post_camera_move.py); "" for none.
+    post_move_direction: str = ""
+    post_move_scale: float = 1.0
 
 
 @dataclass
@@ -386,6 +391,8 @@ class TimelineValidationService:
                 volume=_finite(clip.volume, "volume", position),
                 fade_in=_finite(clip.fade_in, "fade_in", position),
                 fade_out=_finite(clip.fade_out, "fade_out", position),
+                post_move_direction=clip.post_move_direction,
+                post_move_scale=_finite(clip.post_move_scale, "post_move_scale", position),
             )
             for position, clip in enumerate(clips, start=1)
         ]
@@ -448,10 +455,12 @@ class TimelineValidationService:
             label = next_label("v")
             start = max(0.0, clip.trim_start)
             end = start + clip.effective_duration
+            move = from_snapshot({"direction": clip.post_move_direction, "scale": clip.post_move_scale})
+            post_move = f"{scale_filter(move, clip.effective_duration, width, height)}," if move else ""
             filters.append(
                 f"[{idx}:v]trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS,"
                 f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
-                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={safe_fps},format=yuv420p[{label}]"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,{post_move}fps={safe_fps},format=yuv420p[{label}]"
             )
             return label, idx
 
@@ -629,6 +638,8 @@ class TimelineValidationService:
                 path=clip.path,
                 effective_duration=duration,
                 trim_start=clip.trim_start,
+                post_move_direction=clip.post_move_direction,
+                post_move_scale=clip.post_move_scale,
             ))
             audio_label = (
                 add_clip_audio(clip_input, clip, duration) if source_has_audio else add_silence(duration)

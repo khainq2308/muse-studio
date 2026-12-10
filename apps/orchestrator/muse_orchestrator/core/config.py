@@ -95,6 +95,12 @@ class Settings(BaseSettings):
     )
     # Identity, appearance and state locks in image-to-video prompts (D7): off until an extended A/B run.
     video_identity_locks: bool = False
+    # Push-ins and pull-outs made at export with a still camera in the video (services/post_camera_move.py):
+    # muse.ai does not hold a pushed camera's speed or distance.
+    post_camera_moves: bool = True
+    # Check every first frame an image batch draws with the vision chat model (one chat turn, no image or
+    # video generation); batch launch can then require a passing check (BatchLaunchIn.require_first_frame_qc).
+    auto_first_frame_qc: bool = True
 
     # Process logging (stdout). Format "keyvalue" or "json"; messages are redacted.
     log_level: str = "INFO"

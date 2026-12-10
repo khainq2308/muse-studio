@@ -15,7 +15,9 @@ from muse_orchestrator.application.reference_image_service import (
     POLL_TIMEOUT_SECONDS as REFERENCE_IMAGE_POLL_TIMEOUT_SECONDS,
     ReferenceImageService,
 )
+from muse_orchestrator.application.clip_check_service import ClipCheckService
 from muse_orchestrator.application.frame_qc_service import FrameQcService
+from muse_orchestrator.application.script_logic_service import ScriptLogicService
 from muse_orchestrator.application.script_normalization_service import ScriptNormalizationService
 from muse_orchestrator.application.workflow_runner import WorkflowRunner
 from muse_orchestrator.core.config import SecretRedactor, settings
@@ -28,7 +30,7 @@ from muse_orchestrator.models.domain import (
     QueueTaskState,
 )
 from muse_orchestrator.services.asset_storage import media_rel_path
-from muse_orchestrator.services.arq_dispatch import enqueue_export_job, enqueue_generation_step
+from muse_orchestrator.services.arq_dispatch import enqueue_export_job, enqueue_frame_qc_batch, enqueue_generation_step
 from muse_orchestrator.services.generation_queue import (
     GENERATION_STEP_JOB_TIMEOUT_SECONDS,
     GenerationQueueService,
@@ -198,7 +200,25 @@ async def reference_image_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any
     """ARQ Worker Job: render one QUEUED reference image (Story Bible entry or shot first frame)."""
     async with AsyncSessionLocal() as db:
         state = await ReferenceImageService(StudioRepository(db)).run_job(job_id)
+        await _check_new_first_frames(ctx, db, {job_id: state})
     return {"job_id": job_id, "state": state}
+
+
+async def _check_new_first_frames(ctx: dict[str, Any], db: Any, states: dict[str, str]) -> None:
+    """Schedule the vision check of the first frames just drawn; never fails the image job."""
+    service = FrameQcService(StudioRepository(db))
+    try:
+        queued = await service.stage_after_first_frames(states)
+    except Exception as exc:  # noqa: BLE001 - the frames are stored; the check can be started by hand
+        logger.warning("Could not stage the automatic first-frame check (error type %s)", type(exc).__name__)
+        return
+    for project_id, shot_ids in queued.items():
+        try:
+            if not await enqueue_frame_qc_batch(ctx["redis"], project_id, shot_ids):
+                raise RuntimeError("the queue refused the job")
+        except Exception as exc:  # noqa: BLE001 - never fail the image job; do not leave the shots "queued"
+            logger.warning("Could not schedule the automatic first-frame check (error type %s)", type(exc).__name__)
+            await service.release_unscheduled(shot_ids)
 
 
 # A batch renders up to MAX_BATCH_JOBS images in sequence (about 1 minute each when the account is free).
@@ -209,11 +229,35 @@ async def reference_image_batch_job(ctx: dict[str, Any], job_ids: list[str]) -> 
     """ARQ Worker Job: render a batch of QUEUED reference images one after another."""
     async with AsyncSessionLocal() as db:
         states = await ReferenceImageService(StudioRepository(db)).run_batch(job_ids)
+        await _check_new_first_frames(ctx, db, states)
     return {"states": states}
 
 
 # Up to MAX_QC_BATCH chat turns of about 30 s, plus waits while the gateway account is busy.
 FRAME_QC_BATCH_TIMEOUT_SECONDS = 4 * 3600
+
+
+# Three samples of one or two chat turns each, plus waits while the gateway account is busy; the rules
+# pilot samples up to its cap.
+CLIP_CHECK_TIMEOUT_SECONDS = 3600
+
+
+# One chat turn per 12 shots, plus waits while the gateway account is busy.
+LOGIC_REVIEW_TIMEOUT_SECONDS = 3600
+
+
+async def logic_review_job(ctx: dict[str, Any], project_id: str) -> dict[str, Any]:
+    """ARQ Worker Job: review a project's script for story-logic faults with the chat model."""
+    async with AsyncSessionLocal() as db:
+        state = await ScriptLogicService(StudioRepository(db)).run_staged(project_id)
+    return {"project_id": project_id, "state": state}
+
+
+async def clip_check_job(ctx: dict[str, Any], take_id: str) -> dict[str, Any]:
+    """ARQ Worker Job: check frames sampled inside one take against the cast's references."""
+    async with AsyncSessionLocal() as db:
+        state = await ClipCheckService(StudioRepository(db)).run_staged(take_id)
+    return {"take_id": take_id, "state": state}
 
 
 async def frame_qc_batch_job(ctx: dict[str, Any], project_id: str, shot_ids: list[str]) -> dict[str, Any]:
@@ -559,6 +603,8 @@ class WorkerSettings:
         func(reference_image_job, timeout=REFERENCE_IMAGE_JOB_TIMEOUT_SECONDS, max_tries=1),
         func(reference_image_batch_job, timeout=REFERENCE_IMAGE_BATCH_TIMEOUT_SECONDS, max_tries=1),
         func(frame_qc_batch_job, timeout=FRAME_QC_BATCH_TIMEOUT_SECONDS, max_tries=1),
+        func(clip_check_job, timeout=CLIP_CHECK_TIMEOUT_SECONDS, max_tries=1),
+        func(logic_review_job, timeout=LOGIC_REVIEW_TIMEOUT_SECONDS, max_tries=1),
         # keep_result=0 releases the job id so recovery can re-enqueue the same poll count.
         func(advance_workflow_run, timeout=GENERATION_STEP_JOB_TIMEOUT_SECONDS, keep_result=0),
         recover_pending_generation_tasks_job,

@@ -487,11 +487,14 @@ export function buildBatchLaunchRequest(input: {
   modelId: string;
   scope: BatchScope;
   onlyChanged: boolean;
+  /** Hold back shots whose own first frame has not passed the vision check. */
+  requireFirstFrameQc?: boolean;
 }): BatchLaunchRequest {
   return {
     connection_id: input.connectionId,
     model_id: input.modelId.trim(),
     only_changed: input.onlyChanged,
+    require_first_frame_qc: input.requireFirstFrameQc ?? false,
     ...(input.scope.kind === "scene" ? { scene_id: input.scope.sceneId } : {}),
   };
 }

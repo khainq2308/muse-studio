@@ -396,5 +396,40 @@
       "useHint": "Bản v2 thay nội dung trình soạn. Bấm Nhập sau đó để lưu hoặc áp dụng như mọi kịch bản.",
       "restart": "Chuẩn hóa lại"
     }
+  },
+  "logicReview": {
+    "title": "Rà logic kịch bản",
+    "description": "Model chat đọc toàn bộ kịch bản và chỉ ra lỗi logic trước khi sinh: mưa dưới mái, cửa không có trong bối cảnh, đạo cụ tự xuất hiện, nhân vật ra vào không rõ, giờ giấc mâu thuẫn… Chỉ tốn lượt chat, không tự sửa kịch bản.",
+    "noConnection": "Cần một connection muse2api đang bật để rà logic.",
+    "connection": "Connection",
+    "run": "Rà logic",
+    "rerun": "Rà lại",
+    "queued": "Đang chờ rà…",
+    "running": "Đang rà kịch bản…",
+    "failed": "Rà lỗi: {{error}}",
+    "clean_one": "Không thấy lỗi logic trong {{count}} shot.",
+    "clean_other": "Không thấy lỗi logic trong {{count}} shot.",
+    "found_one": "{{count}} lỗi cần xem.",
+    "found_other": "{{count}} lỗi cần xem.",
+    "stale": "Kịch bản đã đổi sau lần rà này; rà lại để có kết quả mới.",
+    "shot": "Shot #{{number}} {{title}}",
+    "fix": "Gợi ý sửa",
+    "severity": {
+      "blocker": "Chắc chắn lỗi",
+      "warning": "Có thể lỗi",
+      "info": "Rủi ro"
+    },
+    "category": {
+      "weather": "Thời tiết",
+      "set": "Bối cảnh",
+      "entrance": "Ra vào",
+      "prop": "Đạo cụ",
+      "character_state": "Trạng thái nhân vật",
+      "time": "Thời gian",
+      "causality": "Nhân quả",
+      "continuity": "Liên tục",
+      "dialogue": "Thoại",
+      "other": "Khác"
+    }
   }
 }

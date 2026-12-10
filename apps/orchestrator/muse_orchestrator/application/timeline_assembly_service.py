@@ -8,6 +8,7 @@ QUEUED export job. Scheduling the export on Redis is left to the caller, after c
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 import uuid
 from collections.abc import Awaitable, Callable
@@ -25,12 +26,19 @@ from muse_orchestrator.models.domain import (
     TimelineTrackRecord,
 )
 from muse_orchestrator.services import timeline_service
-from muse_orchestrator.services.asset_storage import AssetStorageError, LocalAssetStorage
+from muse_orchestrator.services.asset_storage import (
+    AssetStorageError,
+    LocalAssetStorage,
+)
+from muse_orchestrator.services.generation_guards import request_snapshot_of
+from muse_orchestrator.services.post_camera_move import from_snapshot
 from muse_orchestrator.services.timeline_service import (
     ExportAudioTrack,
     ExportClip,
     TimelineValidationService,
 )
+
+logger = logging.getLogger(__name__)
 
 # Enforced by the use case (not as schema maxItems) so the OpenAPI contract is unchanged.
 MAX_TIMELINE_CLIPS = 500
@@ -251,12 +259,13 @@ async def resolve_export_clips(
     storage = LocalAssetStorage(settings.media_root)
     clips: list[ExportClip] = []
     unresolved: list[str] = []
-    for row in rows:
+    for position, row in enumerate(rows):
         asset_id = row.asset_id
-        if not asset_id and row.take_id:
-            take = await repository.get_timeline_shot_take(row.take_id)
-            if take is not None and take.project_id == project_id:
-                asset_id = take.asset_id
+        take = await repository.get_timeline_shot_take(row.take_id) if row.take_id else None
+        if take is not None and take.project_id != project_id:
+            take = None
+        if not asset_id and take is not None:
+            asset_id = take.asset_id
         asset = await repository.get_asset(asset_id) if asset_id else None
         if asset is None or asset.project_id != project_id or not asset.mime_type.startswith("video/"):
             unresolved.append(f"clip #{row.order_index}: không có asset video thuộc project này")
@@ -277,9 +286,39 @@ async def resolve_export_clips(
                 volume=row.volume,
                 fade_in=row.fade_in_seconds,
                 fade_out=row.fade_out_seconds,
+                **await _post_move_fields(repository, take, row, rows[position + 1] if position + 1 < len(rows) else None),
             )
         )
     return clips, unresolved
+
+
+async def _post_move_fields(
+    repository: StudioRepository, take: Any, row: Any, next_row: Any
+) -> dict[str, Any]:
+    """The push-in or pull-out the take's task left to the export (services/post_camera_move.py).
+
+    A take rendered for it has a still camera. When the next clip is a shot frame-chained from this
+    one, it opens on this take's raw last frame, so scaling this clip would break the seam: skipped.
+    """
+    if take is None or not take.task_id or _asset_differs(take, row):
+        return {}
+    task = await repository.get_generation_task(take.task_id)
+    move = from_snapshot((request_snapshot_of(task) or {}).get("post_camera_move")) if task else None
+    if move is None:
+        return {}
+    if next_row is not None and next_row.shot_id and row.shot_id:
+        following = await repository.get_shot(next_row.shot_id)
+        if following is not None and following.continuity_mode == "frame_chain" and following.previous_shot_id == row.shot_id:
+            # The take was rendered with a still camera; the move is lost to keep the seam. Recompiling
+            # the shot now keeps the model's move, so a new take moves again.
+            logger.info("Export-time camera move of shot %s skipped: the next shot is frame-chained from it", row.shot_id)
+            return {}
+    return {"post_move_direction": move.direction, "post_move_scale": move.scale}
+
+
+def _asset_differs(take: Any, row: Any) -> bool:
+    """The clip shows another file than the take (an operator-picked asset): no move applies."""
+    return bool(row.asset_id) and row.asset_id != take.asset_id
 
 
 def _finite_track_number(item: dict[str, Any], key: str, default: float) -> float | None:

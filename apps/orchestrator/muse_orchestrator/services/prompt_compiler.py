@@ -12,6 +12,14 @@ from muse_orchestrator.services.screen_direction import (
     parse_direction,
     subject_key_for,
 )
+from muse_orchestrator.services.shot_logic import (
+    SHELTER_WEATHER_RULE,
+    entering_characters,
+    hidden_props,
+    props_coming_in,
+    set_logic_issues,
+    sheltered_and_wet,
+)
 
 
 @dataclass
@@ -115,6 +123,15 @@ def _lint_generation_limits(
         ))
 
 
+def location_sheltered_and_wet(loc: LocationLock | None, shot: ShotSpec) -> bool:
+    """A covered place in rain or snow: the motion prompt keeps the weather off the covered part."""
+    if loc is None or loc.interior:
+        return False
+    weather = " ".join([loc.time_of_day, loc.lighting_rule, loc.spatial_anchors, shot.lighting, shot.action,
+                        shot.action_start, shot.composition, shot.continuity_notes])
+    return sheltered_and_wet(f"{loc.name} {loc.spatial_anchors}", weather)
+
+
 def location_is_interior(name: str, anchors: str, space: object = None) -> bool:
     """Whether a location is indoors: the Story Bible's ``space`` attribute
     (``interior``/``exterior``) when set, else inferred from the name, then the anchors.
@@ -174,6 +191,9 @@ class ShotSpec:
     # "frame_chain" when the shot starts from the real last frame of ``previous_shot_id``; lint only.
     continuity_mode: str = "standard"
     previous_shot_id: str | None = None
+    # "in"/"out" when the export makes the shot's push-in or pull-out (services/post_camera_move.py):
+    # the video model then keeps the camera still.
+    post_camera_move: str = ""
     # Effective screen direction (inherited within the scene, services/screen_direction.py) and
     # that of the scene's previous shot, to lint side flips between cuts.
     screen_direction: str = ""
@@ -439,6 +459,31 @@ def _lint_frame_chain_framing(
     )
 
 
+def _lint_frame_chain_new_props(shot: ShotSpec, previous_shot: ShotSpec | None, issues: list[LintIssue]) -> None:
+    """A prop that first appears in a frame-chained shot has no place in its first frame (the previous
+    shot's last frame): the ticket "under the bench" of shot 1.2 came out of the air and fell in front of
+    the bench (docs/evidence/muse2api/2026-12-11-shot-logic-real-flow.md)."""
+    if shot.continuity_mode != "frame_chain" or previous_shot is None:
+        return
+    if shot.previous_shot_id and shot.previous_shot_id != previous_shot.shot_id:
+        return
+    new = [pid for pid in shot.prop_ids if pid not in previous_shot.prop_ids]
+    for pid in new:
+        name = _prop_name(pid)
+        issues.append(
+            LintIssue(
+                "FRAME_CHAIN_NEW_PROP",
+                "warning",
+                (
+                    f"'{name}' xuất hiện lần đầu trong shot nối khung: khung đầu là frame cuối của shot trước, nơi "
+                    f"chưa có '{name}', nên model sẽ tự đặt nó vào. Cho '{name}' có mặt sẵn ở shot trước (ví dụ nằm "
+                    "khuất dưới ghế), hoặc đổi Nối khung thành 'cắt' để vẽ khung đầu có nó."
+                ),
+                "prop_codes",
+            )
+        )
+
+
 # Version of the compiled prompt format. 2 = informative action_start/action_end are part
 # of the ACTION section and the hash. Recorded in each new task's request snapshot so batch
 # ``only_changed`` can tell pre-upgrade takes (no marker) from current ones.
@@ -480,7 +525,12 @@ def _action_section(action: str, action_start: str, action_end: str) -> str:
 
 # Version of ``motion_prompt``; part of the request identity of image-to-video tasks.
 # 3 = a top-priority block (framing, camera, cast) and an object block (2026-12-05 A/B).
-MOTION_PROMPT_VERSION = 3
+# 4 = a depth move is short, even and names its end size; no invented writing; silent shots say so.
+# 5 = a push-in or pull-out made at export (services/post_camera_move.py) asks for a still camera;
+#     a prop's writing appears only on that prop, once.
+# 6 = story logic (services/shot_logic.py): who comes in during the shot, props hidden at the start,
+#     no rain under a roof.
+MOTION_PROMPT_VERSION = 6
 MOTION_PROMPT_OPENING = (
     "This is a new, independent request; do not rely on earlier clips. Animate the attached first frame. "
     "Keep every character, face, hair, outfit, the setting, the lighting and the drawing style exactly as "
@@ -508,8 +558,13 @@ def _sentence(label: str, text: str) -> str:
     return f"{label}: {body}" if body.endswith(_SENTENCE_END) else f"{label}: {body}."
 
 
+def _model_camera_motion(shot: ShotSpec) -> str:
+    """The camera move the video model is asked for: none when the export makes it."""
+    return "static" if shot.post_camera_move else shot.camera_motion
+
+
 def _motion_camera(shot: ShotSpec) -> str:
-    move = shot.camera_motion.strip().replace("_", " ")
+    move = _model_camera_motion(shot).strip().replace("_", " ")
     if not move or move.lower().startswith("static"):
         # A strict "locked-off, no zoom" made muse.ai decline the clip (2026-10-29 pilot).
         return "Camera: the camera stays still and keeps the framing of the first frame."
@@ -530,6 +585,65 @@ _SIDE_PHRASES = {"left": "at screen-left", "right": "at screen-right", "center":
 _COUNT_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 
 
+_DEPTH_MOVE = re.compile(r"\b(push|pull (?:in|out|back)|dolly (?:in|out|forward|back)|zoom|tracking (?:forward|backward))")
+
+
+def _move_extent(move: str, size: str) -> str:
+    """How far and how evenly the camera moves: "push in slow" alone came out as a fast push that more
+    than doubled a close-up's subject (shot 1.3, 2026-12-05/06 runs), so a move toward or away from the
+    subject is short and names the size the clip ends at.
+    """
+    if _DEPTH_MOVE.search(move.lower()):
+        end = f", and the last frame is still {size}" if size else ""
+        return f"moving only a short distance at one even speed over the whole clip{end}"
+    return "at one even speed over the whole clip"
+
+
+# Lips moved in silent shots; muse.ai's own long-form guidance says characters may talk unless told
+# not to (obra/muse-skills media-generation/longform-video.md, 2026-12-10).
+SILENT_SHOT_LINE = "Nobody speaks on screen; every mouth stays closed."
+# The video invented a "18:45" ticket and fake kanji on signs (2026-12-05 post-fix run).
+NO_INVENTED_TEXT_LINE = (
+    "Add no captions, subtitles, logos or watermark, and invent no writing: signs, papers and screens "
+    "show only the writing this prompt names."
+)
+
+
+def _speaks_on_screen(shot: ShotSpec) -> bool:
+    return any(
+        str(line.get("speaker", "")) != "NARRATOR" and not line.get("off_screen") for line in shot.dialogue_lines
+    )
+
+
+def _beat_texts(action: str) -> list[str]:
+    beats = [b.strip() for b in re.split(r"\s*;\s*", action or "") if b.strip()]
+    return beats or [action or ""]
+
+
+def _cast_names(shot: ShotSpec, characters: dict[str, CharacterLock]) -> list[tuple[str, str]]:
+    return [
+        (code, characters[code].name if code in characters else code.removeprefix("char_").replace("_", " ").title())
+        for code in shot.subject_ids
+    ]
+
+
+def entering_cast(shot: ShotSpec, characters: dict[str, CharacterLock]) -> dict[str, str]:
+    """Cast members the action brings in during the shot (services/shot_logic.py).
+
+    Only with a stated opening (``action_start``): without it nothing says who the first frame shows.
+    """
+    if not shot.action_start.strip():
+        return {}
+    return entering_characters(_cast_names(shot, characters), _beat_texts(shot.action), shot.action_start)
+
+
+def hidden_shot_props(shot: ShotSpec) -> dict[str, str]:
+    """Props the action finds hidden somewhere the opening does not show (services/shot_logic.py)."""
+    if not shot.action_start.strip():
+        return {}
+    return hidden_props([(pid, _prop_name(pid)) for pid in shot.prop_ids], shot.action, shot.action_start)
+
+
 def _motion_priority(shot: ShotSpec, characters: dict[str, CharacterLock]) -> str:
     """What must hold over the whole clip, stated first: framing, camera, cast and sides.
 
@@ -541,24 +655,34 @@ def _motion_priority(shot: ShotSpec, characters: dict[str, CharacterLock]) -> st
     size = _SIZE_PHRASES.get(size_key) or (f"a {size_key.replace('_', ' ')} shot" if size_key else "")
     angle_key = re.sub(r"[\s-]+", "_", shot.camera_angle.strip().lower())
     angle = _ANGLE_PHRASES.get(angle_key) or (f"at a {angle_key.replace('_', ' ')} angle" if angle_key else "")
-    move = shot.camera_motion.strip().replace("_", " ")
+    move = _model_camera_motion(shot).strip().replace("_", " ")
     if not move or move.lower().startswith("static"):
         camera = "the camera does not move, zoom or push in"
     else:
-        camera = f"the camera only does this: {move}; it does not tilt or pan to anything else"
+        camera = f"the camera only does this: {move}, {_move_extent(move, size)}; it does not tilt or pan to anything else"
     framing = " ".join(part for part in (size, angle) if part)
     parts = [f"Top priority for this shot: {framing}; {camera}." if framing else f"Top priority for this shot: {camera}."]
     direction = parse_direction(shot.screen_direction)
+    entering = entering_cast(shot, characters)
     cast: list[str] = []
-    for code in shot.subject_ids:
-        lock = characters.get(code)
-        name = lock.name if lock else code.removeprefix("char_").replace("_", " ").title()
+    later: list[str] = []
+    for code, name in _cast_names(shot, characters):
         key = subject_key_for(code, name, direction)
         side = _SIDE_PHRASES.get(direction[key][1] or "") if key else None
-        cast.append(f"{name} {side}" if side else name)
-    if cast:
-        count = _COUNT_WORDS.get(len(cast), str(len(cast)))
-        parts.append(f"Exactly {count} {'person' if len(cast) == 1 else 'people'} in this shot: {', '.join(cast)}.")
+        if code in entering:
+            # Listed as present, she was drawn already outside the door she was to come out of.
+            later.append(f"{name} is not in the first frame and only comes in as the action says ({entering[code]})")
+        else:
+            cast.append(f"{name} {side}" if side else name)
+    total = len(cast) + len(later)
+    if total:
+        count = _COUNT_WORDS.get(total, str(total))
+        noun = "person" if total == 1 else "people"
+        if later:
+            start = ", ".join(cast) if cast else "nobody"
+            parts.append(f"Exactly {count} {noun} in this shot by its end. At the start: {start}. {'; '.join(later)}.")
+        else:
+            parts.append(f"Exactly {count} {noun} in this shot: {', '.join(cast)}.")
     if is_partial_view(shot.composition):
         parts.append("Only the hands are seen: the camera stays on them and never tilts up to a face.")
     return " ".join(parts)
@@ -572,7 +696,9 @@ def _prop_name(pid: str) -> str:
     return pid.removeprefix("prop_").split("#", 1)[0].split(".")[-1].replace("_", " ").strip()
 
 
-def _motion_objects(shot: ShotSpec, props: dict[str, str] | None = None) -> str:
+def _motion_objects(
+    shot: ShotSpec, props: dict[str, str] | None = None, characters: dict[str, CharacterLock] | None = None,
+) -> str:
     """Objects keep their count, holder and place; writing on them does not change.
 
     Props vanishing or doubling (a bag, a lantern), a floating lantern and a ticket whose time changed
@@ -596,13 +722,31 @@ def _motion_objects(shot: ShotSpec, props: dict[str, str] | None = None) -> str:
     )
     if listed:
         text = f"{text} In this shot: {listed}."
+    entering = entering_cast(shot, characters or {})
+    names = dict(_cast_names(shot, characters or {}))
+    for pid, who in props_coming_in([(p, _prop_name(p)) for p in shot.prop_ids], entering, names).items():
+        text = f"{text} The {_prop_name(pid)} is not in the first frame: it comes in with {who}."
+    for pid, place in hidden_shot_props(shot).items():
+        # The ticket "noticed under the bench" lay on the seat on the 2026-12-10 run.
+        text = (
+            f"{text} The {_prop_name(pid)} starts hidden {place}: it is not on any seat, table or hand and not "
+            f"in view until the action reaches {place}."
+        )
     writing: list[str] = []
+    holders: list[str] = []
     for pid in dict.fromkeys([*shot.prop_ids, *shot.prop_states]):
         quoted = [m.group(0) for m in QUOTED_WRITING.finditer((props or {}).get(pid, ""))]
         if quoted and _prop_name(pid):
             writing.append(f"the {_prop_name(pid)} reads {' and '.join(quoted)}")
+            holders.append(f"the {_prop_name(pid)}")
     if writing:
         text = f"{text} Whenever it can be read, {'; '.join(dict.fromkeys(writing))}, and nothing else is written on it."
+        # Spelled out, "21:47" spread to a digital board, a card and four places on the ticket (2026-12-10 run).
+        owners = " and ".join(dict.fromkeys(holders))
+        text = (
+            f"{text} This writing appears only on {owners}, once: no other object, sign, screen or card "
+            "shows it or any other number."
+        )
     return text
 
 
@@ -613,6 +757,7 @@ def motion_prompt(
     interior: bool,
     characters: dict[str, CharacterLock] | None = None,
     props: dict[str, str] | None = None,
+    sheltered: bool = False,
 ) -> str:
     """The image-to-video prompt: only what changes after the first frame.
 
@@ -634,9 +779,12 @@ def motion_prompt(
     # The performance changes over the clip, so it is described; the lighting is in the frame.
     if shot.emotion.strip():
         parts.append(_sentence("Emotion", shot.emotion))
-    parts.append(_motion_objects(shot, props))
+    parts.append(_motion_objects(shot, props, characters))
+    parts.append(NO_INVENTED_TEXT_LINE)
     if interior:
         parts.append(INTERIOR_WEATHER_RULE)
+    elif sheltered:
+        parts.append(SHELTER_WEATHER_RULE)
     parts.append(MOTION_PROMPT_RULES)
     if shot.video_locks:
         parts.append(VIDEO_CONTINUITY_LINE)
@@ -644,6 +792,8 @@ def motion_prompt(
         parts.append(screen_direction_sentence(shot.screen_direction))
     if audio:
         parts.append(audio)
+    if shot.subject_ids and not _speaks_on_screen(shot):
+        parts.append(SILENT_SHOT_LINE)
     if negatives:
         parts.append(f"Avoid: {', '.join(negatives)}.")
     return " ".join(parts)
@@ -706,7 +856,20 @@ class PromptCompiler:
         issues: list[LintIssue] = []
         _lint_inter_shot_continuity(shot, previous_shot, issues)
         _lint_frame_chain_framing(shot, previous_shot, issues)
+        _lint_frame_chain_new_props(shot, previous_shot, issues)
         _lint_generation_limits(shot, characters, issues)
+        if shot.post_camera_move:
+            issues.append(
+                LintIssue(
+                    "POST_CAMERA_MOVE",
+                    "info",
+                    (
+                        f"Chuyển động máy '{shot.camera_motion}' sẽ được làm ở bước xuất video (phóng đều 15% "
+                        "trong cả clip); video được sinh với máy đứng yên, vì muse.ai không giữ đúng tốc độ đẩy máy."
+                    ),
+                    "camera_motion",
+                )
+            )
 
         if shot.requires_reference_lock and not shot.reference_asset_ids:
             issues.append(
@@ -765,6 +928,11 @@ class PromptCompiler:
 
         loc = locations.get(shot.location_id)
         loc_text = _location_text(loc) if loc else shot.location_id
+        if loc is not None:
+            for code, message in set_logic_issues(
+                loc.spatial_anchors, [shot.composition, shot.action, shot.action_start, shot.action_end]
+            ):
+                issues.append(LintIssue(code, "warning", message, "composition"))
 
         if is_static_camera_motion(shot.camera_motion):
             for text_field, val in [("composition", shot.composition), ("action", shot.action)]:
@@ -873,5 +1041,8 @@ class PromptCompiler:
             sections=sections,
             lint_issues=issues,
             legacy_prompt_hash=legacy_prompt_hash,
-            motion_prompt=motion_prompt(shot, audio, negatives, bool(loc is not None and loc.interior), characters, props),
+            motion_prompt=motion_prompt(
+                shot, audio, negatives, bool(loc is not None and loc.interior), characters, props,
+                sheltered=location_sheltered_and_wet(loc, shot),
+            ),
         )

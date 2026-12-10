@@ -6,11 +6,13 @@ from muse_orchestrator.services.asset_storage import LocalAssetStorage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from muse_orchestrator.application.character_dna_service import CharacterDnaService
+from muse_orchestrator.application.clip_check_service import ClipCheckService
 from muse_orchestrator.application.frame_qc_service import FrameQcService
 from muse_orchestrator.application.account_service import ConnectionAccountService
 from muse_orchestrator.application.batch_service import BatchLaunchService
 from muse_orchestrator.application.export_service import ExportJobService
 from muse_orchestrator.application.reference_image_service import ReferenceImageService
+from muse_orchestrator.application.script_logic_service import ScriptLogicService
 from muse_orchestrator.application.script_normalization_service import ScriptNormalizationService
 from muse_orchestrator.application.pipeline_service import PipelineService
 from muse_orchestrator.application.queue_service import QueueTaskService
@@ -48,6 +50,18 @@ def get_frame_qc_service(
     repository: StudioRepository = Depends(get_studio_repository),
 ) -> FrameQcService:
     return FrameQcService(repository)
+
+
+def get_script_logic_service(
+    repository: StudioRepository = Depends(get_studio_repository),
+) -> ScriptLogicService:
+    return ScriptLogicService(repository)
+
+
+def get_clip_check_service(
+    repository: StudioRepository = Depends(get_studio_repository),
+) -> ClipCheckService:
+    return ClipCheckService(repository)
 
 
 def get_reference_image_service(

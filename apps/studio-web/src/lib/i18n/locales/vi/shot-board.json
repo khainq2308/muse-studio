@@ -247,6 +247,21 @@
       "check": "Kiểm tra mối nối",
       "recheck": "Đo lại",
       "action": "kiểm tra mối nối"
+    },
+    "clip": {
+      "label": "Nhân vật trong clip",
+      "pass": "Nhân vật giữ đúng",
+      "review": "Cần xem nhân vật",
+      "queued": "Đang chờ kiểm tra…",
+      "running": "Đang kiểm tra…",
+      "failed": "Kiểm tra lỗi: {{error}}",
+      "unchecked": "Chưa kiểm tra.",
+      "scope": "So 3 frame trong clip (10%, 50%, 90%) với ảnh tham chiếu nhân vật: mặt, tóc, trang phục, người lạ, chữ bịa. Tốn lượt chat, không tốn lượt sinh ảnh hay video.",
+      "check": "Kiểm tra nhân vật",
+      "recheck": "Kiểm tra lại",
+      "noConnection": "Chọn connection muse2api để kiểm tra.",
+      "action": "kiểm tra nhân vật trong clip",
+      "worst": "Tệ nhất ở {{time}}s"
     }
   },
   "selection": {
@@ -398,7 +413,9 @@
     "skipNote": "Các shot không thay đổi kể từ take đã chọn sẽ được bỏ qua.",
     "acknowledge": "Tôi hiểu rằng toàn bộ {{count}} shot sẽ được chạy lại và các take mới có thể tốn quota nhà cung cấp.",
     "confirm": "Xác nhận khởi chạy",
-    "keepEditing": "Tiếp tục chỉnh sửa"
+    "keepEditing": "Tiếp tục chỉnh sửa",
+    "requireQc": "Chỉ tạo video khi khung đầu đã đạt kiểm tra",
+    "requireQcHint": "Shot có khung đầu riêng chưa qua kiểm tra nhân vật và bố cục sẽ được giữ lại; shot nối khung không bị chặn."
   },
   "batchResult": {
     "region": "Kết quả sinh hàng loạt",
@@ -410,7 +427,9 @@
     "follow": "Theo dõi tiến độ trong Hàng đợi sinh media",
     "shotNotFound": "Không tìm thấy shot trong danh sách hiện tại.",
     "lintBlocker": "Bị chặn: {{message}}",
-    "noReason": "Phản hồi của đợt sinh không kèm lý do. Trạng thái hiện tại: {{state}}."
+    "noReason": "Phản hồi của đợt sinh không kèm lý do. Trạng thái hiện tại: {{state}}.",
+    "firstFrameQcWarning": "Khung đầu chưa đạt kiểm tra",
+    "qcNotPassed": "Khung đầu chưa đạt kiểm tra (đang chờ, cần xem lại hoặc chưa kiểm tra)."
   },
   "edit": {
     "title": "Chỉnh sửa {{label}}",

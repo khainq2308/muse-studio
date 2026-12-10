@@ -116,6 +116,7 @@ describe("BatchLaunchPanel", () => {
       connection_id: "conn-mock",
       model_id: "muse-video-v1",
       only_changed: true,
+      require_first_frame_qc: false,
       scene_id: "scene-1",
     });
   });
@@ -181,5 +182,38 @@ describe("BatchLaunchPanel", () => {
     expect(
       within(result).getByText("Theo dõi tiến độ trong Hàng đợi sinh media"),
     ).toBeInTheDocument();
+  });
+  it("can hold back shots whose first frame has not passed the check", async () => {
+    const user = userEvent.setup();
+    const { onLaunch } = renderPanel();
+
+    await user.click(screen.getByLabelText(/Chỉ tạo video khi khung đầu đã đạt kiểm tra/));
+    await user.click(screen.getByRole("button", { name: "Khởi chạy hàng loạt" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận khởi chạy" }));
+    expect(onLaunch).toHaveBeenCalledWith(
+      expect.objectContaining({ require_first_frame_qc: true, only_changed: true }),
+    );
+  });
+
+  it("names the shots the first-frame check held back", () => {
+    renderPanel({
+      result: makeBatchResult({
+        blocked_shot_ids: ["shot-1"],
+        warnings: [
+          {
+            code: "first_frame_qc_not_passed",
+            message: "1 shot chưa được tạo video vì khung đầu chưa qua kiểm tra.",
+            shot_ids: ["shot-1"],
+          },
+        ],
+      }),
+    });
+    const result = screen.getByTestId("batch-launch-result");
+    expect(within(result).getByTestId("batch-warning")).toHaveTextContent(
+      "Khung đầu chưa đạt kiểm tra",
+    );
+    expect(within(result).getByTestId("batch-blocked-shots")).toHaveTextContent(
+      "Shot 1 · Hero enters: Khung đầu chưa đạt kiểm tra (đang chờ, cần xem lại hoặc chưa kiểm tra).",
+    );
   });
 });

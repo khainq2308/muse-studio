@@ -116,6 +116,18 @@ async def enqueue_reference_image_batch(redis: Any, job_ids: list[str]) -> bool:
     return job is not None
 
 
+async def enqueue_logic_review(redis: Any, project_id: str) -> bool:
+    """Schedule the chat-model review of a project's script (a fresh job id per request)."""
+    job = await redis.enqueue_job("logic_review_job", project_id, _job_id=f"logic-review:{project_id}:{uuid.uuid4().hex}")
+    return job is not None
+
+
+async def enqueue_clip_check(redis: Any, take_id: str) -> bool:
+    """Schedule the check of frames sampled inside one take (a fresh job id per request)."""
+    job = await redis.enqueue_job("clip_check_job", take_id, _job_id=f"clip-check:{take_id}:{uuid.uuid4().hex}")
+    return job is not None
+
+
 async def enqueue_frame_qc_batch(redis: Any, project_id: str, shot_ids: list[str]) -> bool:
     """Schedule one worker job that checks the shots' first frames one after another.
 

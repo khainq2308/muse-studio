@@ -1233,3 +1233,97 @@ def test_check_images_are_labelled_in_the_order_they_are_sent() -> None:
     labelled = qc_selected_images(one, entries, location)
     assert [ref for _label, ref in labelled] == ["ra", "master"] and "master frame" in labelled[1][0]
     assert "(or the master frame)" in qc_prompt(shot, [], images=labelled)
+
+
+# --- automatic first-frame QC and the batch gate (docs/research/2026-12-10-muse-open-source-upgrade.md A1) ---
+
+
+async def test_a_drawn_first_frame_is_queued_for_the_vision_check(env, monkeypatch) -> None:
+    from muse_orchestrator.application.frame_qc_service import FrameQcService
+    from muse_orchestrator.core.config import settings
+
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    await _bible_reference(client, maker, pid, cid, "char_conan_edogawa")
+    shot = next(s for s in await _shots(client, pid) if "char_conan_edogawa" in s["subject_codes"])
+    job = (await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image",
+                             json={"connection_id": cid})).json()
+    assert await _run(maker, job["id"], FakeImageProvider([DONE])) == "succeeded"
+
+    async with maker() as session:
+        service = FrameQcService(StudioRepository(session))
+        # Failed jobs and unknown ids queue nothing.
+        assert await service.stage_after_first_frames({job["id"]: "failed", "rij_missing": "succeeded"}) == {}
+        monkeypatch.setattr(settings, "auto_first_frame_qc", False)
+        assert await service.stage_after_first_frames({job["id"]: "succeeded"}) == {}
+        monkeypatch.setattr(settings, "auto_first_frame_qc", True)
+        assert await service.stage_after_first_frames({job["id"]: "succeeded"}) == {pid: [shot["id"]]}
+    qc = next(s for s in await _shots(client, pid) if s["id"] == shot["id"])["first_frame_qc"]
+    assert (qc["state"], qc["current"]) == ("queued", True)
+
+
+async def test_the_batch_gate_holds_shots_whose_first_frame_has_not_passed(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    shot = await _shot_with_frame(client, maker, pid, cid)
+    body = {"connection_id": cid, "model_id": "muse-video", "shot_ids": [shot["id"]], "require_first_frame_qc": True}
+
+    held = (await client.post(f"/api/v1/projects/{pid}/batch/launch", json=body)).json()
+    assert held["blocked_shot_ids"] == [shot["id"]] and held["enqueued_count"] == 0
+    assert [w["code"] for w in held["warnings"]] == ["first_frame_qc_not_passed"]
+
+    async with maker() as session:
+        record = await session.get(ShotRecord, shot["id"])
+        record.first_frame_qc = {"state": "done", "verdict": "review", "asset_id": record.first_frame_asset_id}
+        await session.commit()
+    assert (await client.post(f"/api/v1/projects/{pid}/batch/launch", json=body)).json()["blocked_shot_ids"] == [shot["id"]]
+
+    async with maker() as session:
+        record = await session.get(ShotRecord, shot["id"])
+        record.first_frame_qc = {"state": "done", "verdict": "pass", "asset_id": record.first_frame_asset_id,
+                                 "qc_version": 1}
+        await session.commit()
+    # A pass from an earlier QC version does not count.
+    assert (await client.post(f"/api/v1/projects/{pid}/batch/launch", json=body)).json()["blocked_shot_ids"] == [shot["id"]]
+    from muse_orchestrator.application.frame_qc_service import QC_VERSION
+
+    async with maker() as session:
+        record = await session.get(ShotRecord, shot["id"])
+        record.first_frame_qc = {"state": "done", "verdict": "pass", "asset_id": record.first_frame_asset_id,
+                                 "qc_version": QC_VERSION}
+        await session.commit()
+    passed = (await client.post(f"/api/v1/projects/{pid}/batch/launch", json=body)).json()
+    assert passed["blocked_shot_ids"] == [] and passed["enqueued_count"] == 1
+    assert passed["warnings"] == [] or all(w["code"] != "first_frame_qc_not_passed" for w in passed["warnings"])
+
+
+async def test_a_still_camera_take_is_a_new_request(env, monkeypatch) -> None:
+    """Making a push-in at export changes the motion prompt, so the queue must not hand back the old take."""
+    from muse_orchestrator.core.config import settings
+
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    shot = await _shot_with_frame(client, maker, pid, cid)
+    patched = await client.patch(f"/api/v1/projects/{pid}/shots/{shot['id']}", json={"camera_motion": "push_in slow"})
+    assert patched.status_code == 200, patched.text
+    body = {"shot_id": shot["id"], "connection_id": cid, "model_id": "muse-video", "task_type": "video"}
+
+    first = (await client.post("/api/v1/queue/tasks", json=body)).json()
+    async with maker() as session:
+        record = await session.get(ShotRecord, shot["id"])
+        assert any(i.get("code") == "POST_CAMERA_MOVE" for i in record.lint_report_json)
+        hash_before = record.prompt_hash
+    assert (await client.post(f"/api/v1/queue/tasks/{first['id']}/cancel")).status_code == 200
+
+    monkeypatch.setattr(settings, "post_camera_moves", False)
+    # Recompile with the setting off: same prompt hash, different motion prompt.
+    from muse_orchestrator.application.pipeline_service import PipelineService
+
+    async with maker() as session:
+        await PipelineService(StudioRepository(session)).recompile_project_shots(pid)
+    async with maker() as session:
+        record = await session.get(ShotRecord, shot["id"])
+        assert not any(i.get("code") == "POST_CAMERA_MOVE" for i in record.lint_report_json)
+        assert record.prompt_hash == hash_before
+    second = (await client.post("/api/v1/queue/tasks", json=body)).json()
+    assert second["id"] != first["id"]

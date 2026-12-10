@@ -4,6 +4,7 @@ Pure functions over Story Bible entries and shots, so the rules are testable wit
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -13,7 +14,14 @@ from muse_orchestrator.services.prompt_compiler import (
     location_is_interior,
     screen_direction_sentence,
 )
-from muse_orchestrator.services.screen_direction import is_partial_view
+from muse_orchestrator.services.screen_direction import for_cast, is_partial_view
+from muse_orchestrator.services.shot_logic import (
+    SHELTER_WEATHER_RULE,
+    entering_characters,
+    hidden_props,
+    props_coming_in,
+    sheltered_and_wet,
+)
 
 # muse2api accepts at most four reference images per image request.
 MAX_REFERENCE_IMAGES = 4
@@ -213,15 +221,28 @@ def shot_first_frame_prompt(
         lines.append(OPENING_ONLY_RULE)
     # Side and facing carried from earlier shots of the scene: flipped sides between cuts were the
     # most frequent pipeline failure.
+    opening_text = explicit or _clean(shot.action_start)
+    beats = [b.strip() for b in re.split(r"\s*;\s*", _clean(shot.action)) if b.strip()]
+    cast_names = [(c, _clean(entries[c].display_name)) for c in shot.subject_codes or [] if _entry_for(c, entries) is not None]
+    # Someone the action brings in later is not in the opening frame: listed among the people in it,
+    # Hana was drawn already outside the door she was to come out of (2026-12-10).
+    entering = entering_characters(cast_names, beats, opening_text) if opening_text else {}
+    if entering:
+        screen_direction = for_cast(screen_direction, [c for c in cast_names if c[0] not in entering], cast_names)
     if screen_direction_sentence(screen_direction):
         lines.append(screen_direction_sentence(screen_direction))
     emotion = _clean(getattr(shot, "emotion", ""))
     if emotion:
         lines.append(f"Emotion and expression: {emotion}.")
     outfits = shot.outfit_overrides or {}
+    for code, beat in entering.items():
+        lines.append(
+            f"{_clean(entries[code].display_name)} is not in this frame yet: they come in later ({beat}). "
+            "Draw the place they come from as it is before that: a door stays closed, nobody stands in it."
+        )
     for code in shot.subject_codes or []:
         entry = _entry_for(code, entries)
-        if entry is None:
+        if entry is None or code in entering:
             continue
         if dna_blocks.get(code):
             lines.append(f"{dna_blocks[code]}.")
@@ -248,11 +269,26 @@ def shot_first_frame_prompt(
             (location.mutable_attributes or {}).get("space"),
         ):
             lines.append(INTERIOR_WEATHER_RULE)
+        elif sheltered_and_wet(
+            f"{_clean(location.display_name)} {_clean(location.immutable_traits)}",
+            " ".join([lighting, _clean(location.immutable_traits), _clean(shot.action), opening_text,
+                      _clean(continuity_state), _clean((location.mutable_attributes or {}).get("time_of_day"))]),
+        ):
+            lines.append(SHELTER_WEATHER_RULE)
     elif _clean(getattr(shot, "lighting", "")):
         lines.append(f"Lighting: {_clean(shot.lighting)}.")
     opening = explicit or _clean(shot.action_start) or _clean(shot.action)
+    shot_props = [(c, _clean(entries[c].display_name)) for c in shot.prop_codes or [] if _entry_for(c, entries) is not None]
+    hidden = hidden_props(shot_props, _clean(shot.action), opening_text) if opening_text else {}
+    coming = props_coming_in(shot_props, entering, dict(cast_names))
     for code in shot.prop_codes or []:
         prop = _entry_for(code, entries)
+        if prop is not None and code in coming:
+            lines.append(f"Prop, {_clean(prop.display_name)}: not in this frame; it comes in later with {coming[code]}.")
+            continue
+        if prop is not None and code in hidden:
+            lines.append(f"Prop, {_clean(prop.display_name)}: not visible in this frame; it is hidden {hidden[code]}.")
+            continue
         if prop is not None:
             state = f"; {prop_states[code]}" if prop_states.get(code) else ""
             traits = _without_unshown_writing(_clean(prop.immutable_traits), opening)
@@ -273,7 +309,8 @@ def shot_first_frame_prompt(
         lines.append(f"Style: {style_line}.")
     # The master frame and the previous shot's end name other people; a close-up of one character
     # came back with three (2026-10-30), so the cast is closed explicitly.
-    names = [_clean(entries[c].display_name) for c in shot.subject_codes or [] if _entry_for(c, entries) is not None]
+    names = [_clean(entries[c].display_name) for c in shot.subject_codes or []
+             if _entry_for(c, entries) is not None and c not in entering]
     if names and hands_only:
         lines.append(f"Only the hands of {', '.join(names)} are in the frame; no face or head appears. Nobody else appears.")
     else:

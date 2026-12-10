@@ -62,6 +62,7 @@ export function BatchLaunchPanel({
   const idPrefix = useId();
   const [sceneId, setSceneId] = useState("");
   const [runAll, setRunAll] = useState(false);
+  const [requireQc, setRequireQc] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [runAllAcknowledged, setRunAllAcknowledged] = useState(false);
   const keepButton = useRef<HTMLButtonElement | null>(null);
@@ -119,6 +120,7 @@ export function BatchLaunchPanel({
         modelId: trimmedModel,
         scope,
         onlyChanged: !runAll,
+        requireFirstFrameQc: requireQc,
       }),
     );
     focusHeadingNext.current = true;
@@ -181,6 +183,20 @@ export function BatchLaunchPanel({
           <label htmlFor={`${idPrefix}-run-all`} className="text-sm">
             <span className="font-medium">{t("batch.runAll")}</span>
             <span className="block text-xs text-muted-foreground">{t("batch.runAllHint")}</span>
+          </label>
+        </div>
+        <div className="flex items-start gap-2 md:col-start-2">
+          <input
+            id={`${idPrefix}-require-qc`}
+            type="checkbox"
+            checked={requireQc}
+            disabled={isLaunching || confirming}
+            onChange={(event) => setRequireQc(event.target.checked)}
+            className="mt-0.5 size-4 accent-primary"
+          />
+          <label htmlFor={`${idPrefix}-require-qc`} className="text-sm">
+            <span className="font-medium">{t("batch.requireQc")}</span>
+            <span className="block text-xs text-muted-foreground">{t("batch.requireQcHint")}</span>
           </label>
         </div>
       </div>
@@ -302,8 +318,9 @@ export function BatchLaunchPanel({
   );
 }
 
-function blockedShotReason(shot: ProjectShot | undefined): string {
+function blockedShotReason(shot: ProjectShot | undefined, qcHeld: ReadonlySet<string>): string {
   if (!shot) return i18n.t("shot-board:batchResult.shotNotFound");
+  if (qcHeld.has(shot.id)) return i18n.t("shot-board:batchResult.qcNotPassed");
   const blockers = shotLintBlockers(shot.lint_report);
   if (blockers.length > 0) {
     return blockers
@@ -335,6 +352,11 @@ export function BatchLaunchResultView({ result, shots, projectId }: BatchLaunchR
     return shot ? shotLabel(shot) : shotId;
   };
   const warnings = result.warnings ?? [];
+  const qcHeld = new Set(
+    warnings
+      .filter((warning) => warning.code === "first_frame_qc_not_passed")
+      .flatMap((warning) => warning.shot_ids),
+  );
 
   return (
     <section
@@ -363,7 +385,9 @@ export function BatchLaunchResultView({ result, shots, projectId }: BatchLaunchR
             <AlertTriangle className="size-4" aria-hidden="true" />
             {warning.code === "frame_chain_continuity_not_guaranteed"
               ? t("batchResult.frameChainWarning")
-              : warning.code}
+              : warning.code === "first_frame_qc_not_passed"
+                ? t("batchResult.firstFrameQcWarning")
+                : warning.code}
           </p>
           <p className="break-words">{warning.message}</p>
           {warning.shot_ids.length > 0 && (
@@ -394,7 +418,7 @@ export function BatchLaunchResultView({ result, shots, projectId }: BatchLaunchR
             {result.blocked_shot_ids.map((shotId) => (
               <li key={shotId} className="break-words">
                 <span className="font-medium">{describeShot(shotId)}</span>:{" "}
-                {blockedShotReason(shotsById.get(shotId))}
+                {blockedShotReason(shotsById.get(shotId), qcHeld)}
               </li>
             ))}
           </ul>

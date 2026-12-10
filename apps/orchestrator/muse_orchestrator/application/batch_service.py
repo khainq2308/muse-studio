@@ -13,7 +13,11 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from muse_orchestrator.application.pipeline_service import PipelineService, ShotPromptHashes
+from muse_orchestrator.application.frame_qc_service import qc_passed
+from muse_orchestrator.application.pipeline_service import (
+    PipelineService,
+    ShotPromptHashes,
+)
 from muse_orchestrator.application.services import ApplicationError
 from muse_orchestrator.core.config import (
     MOCK_PROVIDER_DISABLED_CATEGORY,
@@ -69,6 +73,20 @@ def frame_chain_warnings(conn: Any, shots: list[Any], skipped: list[str]) -> lis
             "Run a connection test against a gateway that advertises video_first_frame support."
         ),
         "shot_ids": chained,
+    }]
+
+
+def first_frame_qc_warnings(held: list[str]) -> list[dict[str, Any]]:
+    """Name the shots the first-frame check gate held back."""
+    if not held:
+        return []
+    return [{
+        "code": "first_frame_qc_not_passed",
+        "message": (
+            f"{len(held)} shot chưa được tạo video vì khung đầu chưa qua kiểm tra (đang chờ, cần xem lại hoặc "
+            "chưa kiểm tra). Duyệt hoặc vẽ lại khung đầu, rồi chạy lại."
+        ),
+        "shot_ids": held,
     }]
 
 
@@ -181,6 +199,7 @@ class BatchLaunchService:
         only_changed: bool = True,
         priority_shot_ids: list[str] | None = None,
         max_enqueue: int | None = None,
+        require_first_frame_qc: bool = False,
     ) -> BatchLaunchResult:
         """
         Fan-out N shots thành các task bất đồng bộ (Mục 3.7, M5 & Tiêu chí nghiệm thu #6, #10 PRD):
@@ -221,6 +240,17 @@ class BatchLaunchService:
                 continue
             candidates.append(s)
 
+        # Optional gate: a shot animated from its own first frame waits until that frame passed the
+        # vision check; frame-chained shots open on a real upstream frame and are not gated.
+        qc_held: list[str] = []
+        if require_first_frame_qc:
+            qc_held = [
+                s.id for s in candidates
+                if not (s.continuity_mode == "frame_chain" and s.previous_shot_id)
+                and s.first_frame_asset_id and not qc_passed(s)
+            ]
+            candidates = [s for s in candidates if s.id not in qc_held]
+
         if max_enqueue is not None and len(candidates) > max_enqueue:
             raise ApplicationError(
                 422,
@@ -232,7 +262,7 @@ class BatchLaunchService:
 
         enqueued_task_ids: list[str] = []
         tasks_to_schedule: list[GenerationTaskRecord] = []
-        blocked_shot_ids: list[str] = []
+        blocked_shot_ids: list[str] = list(qc_held)
         for s in candidates:
             # Shared guard (lint blockers, BLOCKED_REFERENCE, upstream frame) + one active
             # task per shot are enforced inside enqueue_shot_generation.
@@ -284,6 +314,6 @@ class BatchLaunchService:
             enqueued_task_ids=enqueued_task_ids,
             skipped_shot_ids=skipped_shot_ids,
             blocked_shot_ids=blocked_shot_ids,
-            warnings=frame_chain_warnings(conn, target_shots, skipped_shot_ids),
+            warnings=[*frame_chain_warnings(conn, target_shots, skipped_shot_ids), *first_frame_qc_warnings(qc_held)],
             tasks_to_schedule=tasks_to_schedule,
         )

@@ -12,6 +12,7 @@ import {
   type UploadedAsset,
 } from "@/features/script-studio/state";
 import { apiGet, apiPost, apiRequest, downloadFile } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { useAssetMedia } from "@/lib/media/use-asset-media";
 import { useSessionStore } from "@/lib/stores/session-store";
@@ -363,4 +364,58 @@ export function useScriptNormalization(projectId: string, jobId: string | null) 
       return Date.now() - startedAt > NORMALIZATION_POLL_WINDOW_MS ? false : NORMALIZATION_POLL_MS;
     },
   });
+}
+
+export type LogicReview = components["schemas"]["LogicReviewOut"];
+export type LogicIssue = components["schemas"]["LogicIssueOut"];
+
+/** Whether a logic review is still waiting or running on the worker. */
+export function isLogicReviewRunning(review: { state: string } | undefined): boolean {
+  return review?.state === "queued" || review?.state === "running";
+}
+
+/** The latest story-logic review of the script, polled while it runs. */
+export function useLogicReview(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  return useQuery({
+    queryKey: queryKeys.logicReview(sessionVersion, projectId),
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/projects/{project_id}/logic-review", {
+        signal,
+        pathParams: { project_id: projectId },
+      }),
+    enabled: Boolean(projectId),
+    refetchInterval: (query) => (isLogicReviewRunning(query.state.data) ? 5000 : false),
+  });
+}
+
+/**
+ * Ask the chat model to review the whole script for story-logic faults
+ * (`POST /api/v1/projects/{project_id}/logic-review`, 202). Chat turns only; nothing changes.
+ */
+export function useStartLogicReview(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationKey: queryKeys.scriptStudioActions(sessionVersion, projectId),
+    mutationFn: ({
+      connectionId,
+      projectId: scopeProjectId,
+    }: { connectionId: string } & MutationScope) =>
+      apiPost(
+        "/api/v1/projects/{project_id}/logic-review",
+        { connection_id: connectionId },
+        { pathParams: { project_id: scopeProjectId } },
+      ),
+    onSettled: (_data, _error, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.logicReview(variables.sessionVersion, variables.projectId),
+      }),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (connectionId: string) => rawMutate({ connectionId, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
 }

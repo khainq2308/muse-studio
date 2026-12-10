@@ -250,6 +250,21 @@
       "check": "Check the seam",
       "recheck": "Measure again",
       "action": "check the seam"
+    },
+    "clip": {
+      "label": "Characters in the clip",
+      "pass": "Characters hold",
+      "review": "Characters need a look",
+      "queued": "Waiting to check…",
+      "running": "Checking…",
+      "failed": "Check failed: {{error}}",
+      "unchecked": "Not checked.",
+      "scope": "Compares 3 frames of the clip (10%, 50%, 90%) with the characters' reference images: face, hair, outfit, strangers, invented writing. Costs chat turns, no image or video generation.",
+      "check": "Check characters",
+      "recheck": "Check again",
+      "noConnection": "Pick a muse2api connection to check.",
+      "action": "check the characters in the clip",
+      "worst": "Worst at {{time}}s"
     }
   },
   "selection": {
@@ -405,7 +420,9 @@
     "skipNote": "Shots that are unchanged since their selected take will be skipped.",
     "acknowledge": "I understand that all {{count}} shots will be rerun and new takes may consume provider quota.",
     "confirm": "Confirm launch",
-    "keepEditing": "Keep editing"
+    "keepEditing": "Keep editing",
+    "requireQc": "Only make videos from first frames that passed the check",
+    "requireQcHint": "Shots whose own first frame has not passed the character and framing check are held back; frame-chained shots are not."
   },
   "batchResult": {
     "region": "Batch launch result",
@@ -418,7 +435,9 @@
     "follow": "Follow progress in Generation Queue",
     "shotNotFound": "Shot not found in the current shot list.",
     "lintBlocker": "Blocked: {{message}}",
-    "noReason": "The batch response does not include a reason. Current state: {{state}}."
+    "noReason": "The batch response does not include a reason. Current state: {{state}}.",
+    "firstFrameQcWarning": "First frame has not passed the check",
+    "qcNotPassed": "First frame has not passed the check (queued, needs review or not checked)."
   },
   "edit": {
     "title": "Edit {{label}}",

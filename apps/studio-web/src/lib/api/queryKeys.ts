@@ -63,6 +63,9 @@ export const queryKeys = {
   /** MuseFlow v2 template (`GET /api/v1/projects/{project_id}/scripts/v2-template`). */
   scriptV2Template: (sessionVersion: number, projectId: string) =>
     ["script-v2-template", sessionVersion, projectId] as const,
+  /** Latest story-logic review of the script (`GET /api/v1/projects/{project_id}/logic-review`). */
+  logicReview: (sessionVersion: number, projectId: string) =>
+    ["logic-review", sessionVersion, projectId] as const,
   /** One script normalization job (`GET /api/v1/projects/{project_id}/scripts/normalize/{job_id}`). */
   scriptNormalization: (sessionVersion: number, projectId: string, jobId: string) =>
     ["script-normalization", sessionVersion, projectId, jobId] as const,
