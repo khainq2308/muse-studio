@@ -53,7 +53,7 @@ SET_ELEMENTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("gate", ("gate",)),
     ("window", ("window",)),
     ("stairs", ("stairs", "staircase", "stairway")),
-    ("elevator", ("elevator", "lift")),
+    ("elevator", ("elevator",)),
     ("fence", ("fence",)),
     ("counter", ("counter",)),
     ("bench", ("bench",)),

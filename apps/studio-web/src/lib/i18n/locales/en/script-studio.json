@@ -428,7 +428,7 @@
     "found_one": "{{count}} issue to look at.",
     "found_other": "{{count}} issues to look at.",
     "stale": "The script changed after this review; review again for current results.",
-    "shot": "Shot #{{number}} {{title}}",
+    "shot": "Shot {{code}} · {{title}}",
     "fix": "Suggested fix",
     "severity": {
       "blocker": "Certain fault",
@@ -446,6 +446,10 @@
       "continuity": "Continuity",
       "dialogue": "Dialogue",
       "other": "Other"
-    }
+    },
+    "copy": "Copy for Gemini",
+    "copied": "Copied",
+    "copyFix": "Suggested fix",
+    "copyIntro": "MuseStudio reviewed the script's logic and found the issues below. Fix exactly these (use the suggested fix where it fits), change nothing else, and return the complete corrected MuseFlow script in one code block, with one line per issue saying what you changed:"
   }
 }

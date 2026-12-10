@@ -174,3 +174,8 @@ def test_a_prop_that_first_appears_in_a_chained_shot_is_flagged() -> None:
     again = PromptCompiler.compile_and_lint(shot=chained, style=style, characters=CHARS, locations={},
                                             available_assets=set(), previous_shot=planted).lint_issues
     assert "FRAME_CHAIN_NEW_PROP" not in {i.code for i in again}
+
+
+def test_verbs_are_not_set_elements() -> None:
+    # "lifts the key" once read as an elevator the set lacks (Gemini script test, 2026-12-11).
+    assert set_logic_issues(PLATFORM, ["2–5s his hand reaches into the light and lifts the key"]) == []

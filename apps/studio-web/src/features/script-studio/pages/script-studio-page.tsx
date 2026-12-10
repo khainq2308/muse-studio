@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useConnections } from "@/entities/connection/api";
 import { useProjects } from "@/entities/project/api";
+import { groupShotsByScene } from "@/entities/shot/order";
 import { isShotBlocked } from "@/entities/shot/status";
 import {
   useApplyScriptRevision,
@@ -107,6 +108,19 @@ export function ScriptStudioPage({
   const entries = useMemo(() => bibleQuery.data ?? [], [bibleQuery.data]);
   const revisions = useMemo(() => revisionsQuery.data ?? [], [revisionsQuery.data]);
   const shots = useMemo(() => shotsQuery.data ?? [], [shotsQuery.data]);
+  // Shot codes as the script writes them ("2.1"): scene in order, then shot within the scene.
+  const shotLabels = useMemo(
+    () =>
+      new Map(
+        groupShotsByScene(shots).flatMap((group, sceneIndex) =>
+          group.shots.map((shot, shotIndex) => [
+            shot.id,
+            { code: `${sceneIndex + 1}.${shotIndex + 1}`, title: shot.title },
+          ]),
+        ),
+      ),
+    [shots],
+  );
   const attentionItems = useMemo(() => entriesNeedingReference(entries, shots), [entries, shots]);
   // Distinct shots blocked by a missing character reference (a shot can use several), and all
   // blocked shots: other blockers are only explained on the Shot Board.
@@ -522,7 +536,7 @@ export function ScriptStudioPage({
           <LogicReviewPanel
             review={logicReviewQuery.data}
             connections={chatConnections}
-            shotTitles={new Map(shots.map((shot) => [shot.id, shot.title]))}
+            shotLabels={shotLabels}
             isStarting={startLogicReview.isPending}
             errorMessage={
               startLogicReview.error

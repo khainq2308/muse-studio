@@ -412,7 +412,7 @@
     "found_one": "{{count}} lỗi cần xem.",
     "found_other": "{{count}} lỗi cần xem.",
     "stale": "Kịch bản đã đổi sau lần rà này; rà lại để có kết quả mới.",
-    "shot": "Shot #{{number}} {{title}}",
+    "shot": "Shot {{code}} · {{title}}",
     "fix": "Gợi ý sửa",
     "severity": {
       "blocker": "Chắc chắn lỗi",
@@ -430,6 +430,10 @@
       "continuity": "Liên tục",
       "dialogue": "Thoại",
       "other": "Khác"
-    }
+    },
+    "copy": "Sao chép để gửi Gemini",
+    "copied": "Đã sao chép",
+    "copyFix": "Gợi ý sửa",
+    "copyIntro": "MuseStudio rà logic kịch bản và thấy các lỗi dưới đây. Hãy sửa đúng các lỗi này (dùng gợi ý sửa nếu hợp), không đổi gì khác, rồi trả lại toàn bộ kịch bản MuseFlow đã sửa trong một code block, kèm một dòng cho mỗi lỗi nói đã sửa gì:"
   }
 }
