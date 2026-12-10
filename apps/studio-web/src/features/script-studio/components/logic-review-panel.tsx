@@ -1,16 +1,25 @@
-import { CircleAlert, Info, LoaderCircle, ScanSearch, TriangleAlert } from "lucide-react";
+import {
+  Check,
+  CircleAlert,
+  ClipboardCopy,
+  Info,
+  LoaderCircle,
+  ScanSearch,
+  TriangleAlert,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import type { LogicIssue, LogicReview } from "@/features/script-studio/api";
+import { issuesForScriptWriter, type ShotLabel } from "@/features/script-studio/logic-review";
 import { cn } from "@/lib/utils";
 
 interface LogicReviewPanelProps {
   review: LogicReview | undefined;
   /** Enabled muse2api connections the review can run on. */
   connections: readonly { id: string; name: string }[];
-  /** Shot titles by id, to name each issue's shot. */
-  shotTitles: ReadonlyMap<string, string>;
+  /** Each shot's script code ("2.1") and title by id, to name each issue's shot. */
+  shotLabels: ReadonlyMap<string, ShotLabel>;
   isStarting: boolean;
   errorMessage: string | null;
   onStart: (connectionId: string) => void;
@@ -30,13 +39,14 @@ const SEVERITY_TONE = {
 export function LogicReviewPanel({
   review,
   connections,
-  shotTitles,
+  shotLabels,
   isStarting,
   errorMessage,
   onStart,
 }: LogicReviewPanelProps) {
   const { t } = useTranslation("script-studio");
   const [connectionId, setConnectionId] = useState("");
+  const [copied, setCopied] = useState(false);
   const selected = connectionId || connections[0]?.id || "";
   const running = review?.state === "queued" || review?.state === "running";
   const issues: LogicIssue[] = review?.state === "done" ? (review.issues ?? []) : [];
@@ -109,6 +119,22 @@ export function LogicReviewPanel({
         </p>
       )}
       {issues.length > 0 && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-7 rounded-full px-2 text-xs"
+          onClick={() => {
+            void navigator.clipboard
+              ?.writeText(issuesForScriptWriter(issues, shotLabels, t as never))
+              .then(() => setCopied(true));
+          }}
+        >
+          {copied ? <Check aria-hidden="true" /> : <ClipboardCopy aria-hidden="true" />}
+          {copied ? t("logicReview.copied") : t("logicReview.copy")}
+        </Button>
+      )}
+      {issues.length > 0 && (
         <ul className="max-h-[28rem] space-y-2 overflow-y-auto" data-testid="logic-review-issues">
           {issues.map((issue, index) => {
             const Icon = SEVERITY_ICON[issue.severity];
@@ -125,8 +151,8 @@ export function LogicReviewPanel({
                   <span className="min-w-0">
                     <span className="font-medium">
                       {t("logicReview.shot", {
-                        number: issue.shot_number,
-                        title: shotTitles.get(issue.shot_id) ?? "",
+                        code: shotLabels.get(issue.shot_id)?.code ?? `#${issue.shot_number}`,
+                        title: shotLabels.get(issue.shot_id)?.title ?? "",
                       })}
                     </span>
                     <span className="text-muted-foreground">
