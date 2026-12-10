@@ -412,5 +412,40 @@
       "useHint": "The draft replaces the editor content. Import it afterwards to save or apply it like any script.",
       "restart": "Convert again"
     }
+  },
+  "logicReview": {
+    "title": "Script logic review",
+    "description": "The chat model reads the whole script and points out logic faults before generation: rain under a roof, a door the set lacks, props that appear from nowhere, unclear entrances, clashing times… Chat turns only; the script is never changed.",
+    "noConnection": "An enabled muse2api connection is needed for the review.",
+    "connection": "Connection",
+    "run": "Review logic",
+    "rerun": "Review again",
+    "queued": "Waiting to review…",
+    "running": "Reviewing the script…",
+    "failed": "Review failed: {{error}}",
+    "clean_one": "No logic faults found in {{count}} shot.",
+    "clean_other": "No logic faults found in {{count}} shots.",
+    "found_one": "{{count}} issue to look at.",
+    "found_other": "{{count}} issues to look at.",
+    "stale": "The script changed after this review; review again for current results.",
+    "shot": "Shot #{{number}} {{title}}",
+    "fix": "Suggested fix",
+    "severity": {
+      "blocker": "Certain fault",
+      "warning": "Likely fault",
+      "info": "Risk"
+    },
+    "category": {
+      "weather": "Weather",
+      "set": "Set",
+      "entrance": "Entrance",
+      "prop": "Prop",
+      "character_state": "Character state",
+      "time": "Time",
+      "causality": "Cause and effect",
+      "continuity": "Continuity",
+      "dialogue": "Dialogue",
+      "other": "Other"
+    }
   }
 }

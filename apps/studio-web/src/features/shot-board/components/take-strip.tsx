@@ -10,6 +10,8 @@ import {
   Play,
   Square,
   Star,
+  UserCheck,
+  UserX,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -160,6 +162,12 @@ interface TakeDetailProps {
   seamChecking?: boolean;
   /** Why the last seam check failed, e.g. the take was rendered without a first frame. */
   seamError?: string | null;
+  /** Checks frames inside the take against the characters' references (chat turns, no generation). */
+  onCheckClip?: () => void;
+  clipChecking?: boolean;
+  clipError?: string | null;
+  /** Why the clip check cannot start, e.g. no muse2api connection. */
+  clipDisabledReason?: string | null;
 }
 
 const SEAM_TONE = {
@@ -184,6 +192,33 @@ function SeamBadge({ take }: { take: ShotTake }) {
   );
 }
 
+function ClipBadge({ take }: { take: ShotTake }) {
+  const { t } = useTranslation("shot-board");
+  const check = take.clip_check;
+  if (!check || check.state !== "done" || !check.verdict) return null;
+  const Icon = check.verdict === "pass" ? UserCheck : UserX;
+  return (
+    <StateBadge
+      tone={check.verdict === "pass" ? SEAM_TONE.match : SEAM_TONE.review}
+      testId="take-clip-badge"
+    >
+      <Icon className="size-3.5" aria-hidden="true" />
+      {t(`takes.clip.${check.verdict}`)}
+    </StateBadge>
+  );
+}
+
+function ClipStatus({ take }: { take: ShotTake }) {
+  const { t } = useTranslation("shot-board");
+  const check = take.clip_check;
+  if (!check) return <p>{t("takes.clip.unchecked")}</p>;
+  if (check.state === "failed")
+    return <p>{t("takes.clip.failed", { error: check.error ?? "" })}</p>;
+  if (check.state === "queued") return <p>{t("takes.clip.queued")}</p>;
+  if (check.state === "running") return <p>{t("takes.clip.running")}</p>;
+  return <p>{check.verdict ? t(`takes.clip.${check.verdict}`) : t("takes.clip.unchecked")}</p>;
+}
+
 /**
  * Actions of the focused take under the viewer (play, select, continuity), with its provenance
  * (created, model, task, account, notes) in an info popover.
@@ -204,6 +239,10 @@ export function TakeDetail({
   onCheckSeam,
   seamChecking = false,
   seamError = null,
+  onCheckClip,
+  clipChecking = false,
+  clipError = null,
+  clipDisabledReason = null,
 }: TakeDetailProps) {
   const { t } = useTranslation("shot-board");
   const clock = useVideoClock(previewOpen ? video : null);
@@ -288,6 +327,7 @@ export function TakeDetail({
           </StateBadge>
         )}
         <SeamBadge take={take} />
+        <ClipBadge take={take} />
         {take.continuity_flagged && (
           <StateBadge
             tone="border border-warning/30 bg-warning/10 text-warning"
@@ -421,6 +461,60 @@ export function TakeDetail({
                   {seamError && (
                     <p role="alert" className="text-xs text-destructive">
                       {seamError}
+                    </p>
+                  )}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{t("takes.clip.label")}</dt>
+                <dd className="space-y-1.5" data-testid="take-clip-info">
+                  <ClipStatus take={take} />
+                  {take.clip_check?.state === "done" && take.clip_check.worst_time != null && (
+                    <p className="text-xs text-muted-foreground">
+                      {t("takes.clip.worst", { time: take.clip_check.worst_time.toFixed(1) })}
+                    </p>
+                  )}
+                  {take.clip_check?.state === "done" &&
+                    (take.clip_check.issues ?? []).length > 0 && (
+                      <ul className="list-inside list-disc text-xs" data-testid="take-clip-issues">
+                        {(take.clip_check.issues ?? []).map((issue) => (
+                          <li key={issue} className="break-words">
+                            {issue}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  <p className="text-xs text-muted-foreground">{t("takes.clip.scope")}</p>
+                  {onCheckClip && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 rounded-full px-3 text-xs"
+                      onClick={onCheckClip}
+                      disabled={
+                        clipChecking ||
+                        Boolean(clipDisabledReason) ||
+                        take.clip_check?.state === "queued" ||
+                        take.clip_check?.state === "running"
+                      }
+                    >
+                      {clipChecking ||
+                      take.clip_check?.state === "queued" ||
+                      take.clip_check?.state === "running" ? (
+                        <LoaderCircle className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <UserCheck aria-hidden="true" />
+                      )}
+                      {take.clip_check ? t("takes.clip.recheck") : t("takes.clip.check")}
+                    </Button>
+                  )}
+                  {clipDisabledReason && (
+                    <p className="text-xs text-muted-foreground">{clipDisabledReason}</p>
+                  )}
+                  {clipError && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {clipError}
                     </p>
                   )}
                 </dd>

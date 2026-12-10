@@ -549,6 +549,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/logic-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Logic Review
+         * @description The latest logic review of the script, with ``current`` false once the script changed.
+         */
+        get: operations["get_logic_review_api_v1_projects__project_id__logic_review_get"];
+        put?: never;
+        /**
+         * Start Logic Review
+         * @description Review the whole script for story-logic faults with the chat model (advisory).
+         *
+         *     The chat model reads the set, character and prop definitions and every shot in film order, about
+         *     12 shots per chat turn, and reports faults the fixed lints do not cover: weather under cover, set
+         *     elements and sides, entrances, props that appear or move without a cause, character state across
+         *     cuts, clocks and times, payoffs shown too early, continuous shots that cannot continue, lines that do
+         *     not fit. Each issue names its shot and a suggested fix. Chat turns only, no generation; the script is
+         *     never changed. 409 while a review runs, 422 without shots or without an enabled muse2api connection.
+         */
+        post: operations["start_logic_review_api_v1_projects__project_id__logic_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/reference-image-jobs": {
         parameters: {
             query?: never;
@@ -1553,6 +1584,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/queue/shots/{shot_id}/takes/{take_id}/clip-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Shot Take Clip
+         * @description Check frames sampled inside a take against the cast's reference images (advisory).
+         *
+         *     Three frames (10%, 50%, 90% of the clip) each go to the vision chat model with the cast's
+         *     reference images; with approved DNA rules the rules check (spec 9.6) runs instead. The result is
+         *     stored on the take as ``clip_check``; its verdict is the worst sample. Chat turns only, no image or
+         *     video generation. 404 for a take of another shot, 409 while a check of the take runs, 422 for a
+         *     connection that is not an enabled muse2api one.
+         */
+        post: operations["check_shot_take_clip_api_v1_queue_shots__shot_id__takes__take_id__clip_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/queue/shots/{shot_id}/takes/{take_id}/seam-check": {
         parameters: {
             query?: never;
@@ -2113,6 +2170,12 @@ export interface components {
             only_changed: boolean;
             /** Priority Shot Ids */
             priority_shot_ids?: string[];
+            /**
+             * Require First Frame Qc
+             * @description Hold back every shot animated from its own first frame until that frame passed the vision check (first_frame_qc verdict 'pass' on the current frame); held shots are listed as blocked with a first_frame_qc_not_passed warning. Frame-chained shots are not gated.
+             * @default false
+             */
+            require_first_frame_qc: boolean;
             /** Scene Id */
             scene_id?: string | null;
             /** Shot Ids */
@@ -2172,9 +2235,9 @@ export interface components {
         BatchWarningOut: {
             /**
              * Code
-             * @constant
+             * @enum {string}
              */
-            code: "frame_chain_continuity_not_guaranteed";
+            code: "frame_chain_continuity_not_guaranteed" | "first_frame_qc_not_passed";
             /** Message */
             message: string;
             /** Shot Ids */
@@ -2402,6 +2465,63 @@ export interface components {
             unlinked_outfit: string;
             /** View Sentence */
             view_sentence: string;
+        };
+        /** ClipCheckIn */
+        ClipCheckIn: {
+            /** Connection Id */
+            connection_id: string;
+            /** Model Id */
+            model_id?: string | null;
+        };
+        /**
+         * ClipCheckOut
+         * @description Check of frames sampled inside the take against the cast's references (advisory).
+         */
+        ClipCheckOut: {
+            /** Checked At */
+            checked_at?: string | null;
+            /** Coverage */
+            coverage?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Issues */
+            issues?: string[];
+            /**
+             * Method
+             * @description rules: the approved DNA rules (docs/CHARACTER_DNA_SPEC.md 9.6); reference: three sampled frames compared with the cast's reference images.
+             */
+            method?: ("reference" | "rules") | null;
+            /** Model Id */
+            model_id?: string | null;
+            /** Samples */
+            samples?: components["schemas"]["ClipCheckSampleOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "done" | "failed";
+            /**
+             * Verdict
+             * @description The worst sample's verdict.
+             */
+            verdict?: ("pass" | "review") | null;
+            /** Worst Time */
+            worst_time?: number | null;
+        };
+        /** ClipCheckSampleOut */
+        ClipCheckSampleOut: {
+            /** Issues */
+            issues?: string[];
+            /**
+             * Time
+             * @description Seconds into the take.
+             */
+            time: number;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "pass" | "review";
         };
         /** ClipEditItemIn */
         ClipEditItemIn: {
@@ -3302,6 +3422,64 @@ export interface components {
             project_id?: string | null;
             /** Task Id */
             task_id?: string | null;
+        };
+        /** LogicIssueOut */
+        LogicIssueOut: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "weather" | "set" | "entrance" | "prop" | "character_state" | "time" | "causality" | "continuity" | "dialogue" | "other";
+            /**
+             * Fix
+             * @description Suggested script text; the review never edits the script.
+             */
+            fix: string;
+            /** Problem */
+            problem: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "blocker" | "warning" | "info";
+            /** Shot Id */
+            shot_id: string;
+            /**
+             * Shot Number
+             * @description The shot's place in the film, 1-based, as the review numbered it.
+             */
+            shot_number: number;
+        };
+        /** LogicReviewIn */
+        LogicReviewIn: {
+            /** Connection Id */
+            connection_id: string;
+            /** Model Id */
+            model_id?: string | null;
+        };
+        /** LogicReviewOut */
+        LogicReviewOut: {
+            /** Checked At */
+            checked_at?: string | null;
+            /**
+             * Current
+             * @description The script is still the one the review read; false after any script edit.
+             * @default false
+             */
+            current: boolean;
+            /** Error */
+            error?: string | null;
+            /** Issues */
+            issues?: components["schemas"]["LogicIssueOut"][];
+            /** Model Id */
+            model_id?: string | null;
+            /** Shots */
+            shots?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "queued" | "running" | "done" | "failed";
         };
         /** MetricsSummaryOut */
         MetricsSummaryOut: {
@@ -4771,6 +4949,8 @@ export interface components {
             account_used: string | null;
             /** Asset Id */
             asset_id: string;
+            /** @description Check of frames inside the take (POST …/clip-check); null when never run. */
+            clip_check?: components["schemas"]["ClipCheckOut"] | null;
             /** Continuity Flagged */
             continuity_flagged: boolean;
             /**
@@ -9844,6 +10024,274 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FirstFrameQcOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_logic_review_api_v1_projects__project_id__logic_review_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogicReviewOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_logic_review_api_v1_projects__project_id__logic_review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogicReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogicReviewOut"];
                 };
             };
             /** @description Invalid request */
@@ -17403,6 +17851,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShotTakeOut"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    check_shot_take_clip_api_v1_queue_shots__shot_id__takes__take_id__clip_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                shot_id: string;
+                take_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClipCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotTakeOut"];
                 };
             };
             /** @description Invalid request */

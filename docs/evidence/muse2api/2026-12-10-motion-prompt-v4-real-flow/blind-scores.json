@@ -1,0 +1,51 @@
+{
+  "takes": {
+    "1.1": {
+      "akira_identity": 4, "hana_identity": "N/A", "action": 4, "framing": 5, "screen_direction": 5, "cast": 5, "objects": 4, "artifacts": 3,
+      "text": "Booth wall clock reads ~10:10 (hands at 10 and 2), not 21:40; lower numerals malformed at 0 s, clean by 2.5 s. A faint plaque on the side wall becomes a second small clock by 2.5 s. Window notices at the end are tiny pseudo-text.",
+      "mouths": "not visible (Akira small, profile/looking down)",
+      "usable": "yes",
+      "notes": "Walk 0-2.5 s, umbrella closed 2.5-3.5 s (about 0.5 s early), ends standing beside the bench with the umbrella tip down. Static camera. Background hills and village lights change between 0 s and 4.96 s."
+    },
+    "1.2": {
+      "akira_identity": 3, "hana_identity": "N/A", "action": 3, "framing": 2, "screen_direction": 4, "cast": 5, "objects": 1, "artifacts": 3,
+      "text": "Ticket(s) show a crisp printed '21:47' (not smudged handwriting) plus garbled small print.",
+      "mouths": "no",
+      "usable": "no: hard cut inside the take at 3.17 s, and the ticket doubles",
+      "notes": "Wide static 0-3.13 s (sits 1.5-2.5 s, leans forward); hard cut to medium at 3.17 s (frame 75->76). The ticket lies on the bench seat, not under it. He picks up a ticket at 3.6-4.4 s while the seat ticket stays, so two tickets from 4.4 s. The umbrella stands upright unsupported. In the medium part his hair is darker red, has no tuft, and his face looks older. The end overshoots the scripted reach (already holding the ticket)."
+    },
+    "1.3": {
+      "akira_identity": 4, "hana_identity": "N/A", "action": 2, "framing": 2, "screen_direction": "N/A", "cast": 5, "objects": 3, "artifacts": 2,
+      "text": "'21:47' readable at 0 s. The final frame shows four '21:47' plus '49', '2', 'tuu'-like scribbles, pseudo-Japanese lines, and a pseudo-kanji red seal; the stamp grows from a small round stamp into a large multi-character seal. Garbled and invented.",
+      "mouths": "not visible (no face)",
+      "push_in": {"ticket_width_ratio_end_vs_start": 5.2, "start_px": 215, "end_px": 1120, "profile": "nearly flat 0-1.5 s, accelerates 2-4 s, ends as an extreme insert; uneven, speeds up", "face_appears": false},
+      "usable": "no (0-2.5 s alone is marginal)",
+      "notes": "No thumb-slide reveal (the time is visible from the start); no clear turn to the lamp. The scarf leaves the frame after ~1 s. Thumbs oversized and deformed from 3.5 s."
+    },
+    "2.1": {
+      "akira_identity": 3, "hana_identity": 4, "action": 3, "framing": 4, "screen_direction": 4, "cast": 5, "objects": 2, "artifacts": 3,
+      "text": "Clock ~10:10-10:15, tiny pseudo-brand on the dial; wall notices pseudo-text; the ticket is too small to read (red stamp visible).",
+      "mouths": "Hana's mouth opens ~2.75-4.75 s, matching the line scripted at 3 s",
+      "usable": "yes (marginal): door vanishes in the background",
+      "notes": "Hana is already outside at 0 s (no door-opening/step-out beat) and moves little toward the bench; lantern raised to head height by 4.5 s. Akira looks at Hana at start and end, down at the ticket ~1-4 s. The door at frame-right disappears at 3.0-3.5 s. Hana's skirt and jacket turn into a long coat. Akira's hair is curly (the reference has spiky hair with a tuft)."
+    },
+    "2.2": {
+      "akira_identity": 3, "hana_identity": 4, "action": 3, "framing": 2, "screen_direction": 3, "cast": 5, "objects": 1, "artifacts": 3,
+      "text": "Same pseudo-text notices and clock (~10:15); the ticket is too small to read.",
+      "mouths": "Akira's mouth is closed 0-1.75 s; he speaks ~3.25-4.6 s, not at the scripted 0.5 s",
+      "usable": "no: lantern vanishes, line is late, shot size is wrong",
+      "notes": "Ticket raised into the lantern light 0.5-1.5 s; Hana leans in. Akira faces the camera 0.25-1.75 s instead of Hana. The lantern vanishes between 3.08 and 3.25 s, and Hana then clasps the whistle with both hands. A railway signal appears in the background ~3 s; an unscripted lightning flash comes ~4.0 s. Stays medium-wide throughout."
+    },
+    "2.3": {
+      "akira_identity": 3, "hana_identity": 4, "action": 3, "framing": 2, "screen_direction": 4, "cast": 5, "objects": 2, "artifacts": 3,
+      "text": "Digital display '21:47' above the clock (invented) and a '21:47' card in the ticket window (invented); the analog clock reads ~9:55-10:00, contradicting them. The plaque and notices are pseudo-kanji.",
+      "mouths": "no",
+      "usable": "yes (marginal): only 0-3.7 s",
+      "notes": "Both turn to the track 0-2 s; a single white headlight at 3.0-3.5 s, as scripted, then a whole orange multi-light train reaches the platform by 4.5 s under a red wash. The lamp post vanishes ~3.8 s. The camera trucks/pans right from ~4.0 s and the booth and clock leave the frame. Akira's hair turns from spiky with a tuft (0 s) to smooth and bowl-like from 1.5 s."
+    }
+  },
+  "seams": {
+    "1.1->1.2": {"continuity": 5, "psnr_db": 34.3, "reaches_scripted_size": "only via a hard cut at 3.17 s; wide held until then"},
+    "2.1->2.2": {"continuity": 5, "psnr_db": 31.7, "reaches_scripted_size": "no, stays medium-wide"}
+  }
+}

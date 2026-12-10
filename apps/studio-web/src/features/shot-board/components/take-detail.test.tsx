@@ -107,3 +107,49 @@ describe("TakeDetail seam", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("không được sinh từ khung đầu");
   });
 });
+
+describe("TakeDetail clip check", () => {
+  it("shows the worst sample and its issues, and starts a new check", () => {
+    const onCheckClip = vi.fn();
+    renderDetail({
+      take: {
+        ...TAKE,
+        clip_check: {
+          state: "done",
+          method: "reference",
+          verdict: "review",
+          issues: ["4.5s: Hana khác ảnh tham chiếu (looks like a man)"],
+          worst_time: 4.5,
+          samples: [],
+        },
+      },
+      onCheckClip,
+    });
+    expect(screen.getByTestId("take-clip-badge")).toHaveTextContent("Cần xem nhân vật");
+    fireEvent.click(screen.getByRole("button", { name: "Thông tin Take 1" }));
+    const info = screen.getByTestId("take-clip-info");
+    expect(info).toHaveTextContent("Tệ nhất ở 4.5s");
+    expect(screen.getByTestId("take-clip-issues")).toHaveTextContent("Hana khác ảnh tham chiếu");
+    fireEvent.click(screen.getByRole("button", { name: /Kiểm tra lại/ }));
+    expect(onCheckClip).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits while a check runs and explains why it cannot start", () => {
+    renderDetail({
+      take: { ...TAKE, clip_check: { state: "running", issues: [], samples: [] } },
+      onCheckClip: vi.fn(),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Thông tin Take 1" }));
+    expect(screen.getByTestId("take-clip-info")).toHaveTextContent("Đang kiểm tra…");
+    expect(screen.getByRole("button", { name: /Kiểm tra lại/ })).toBeDisabled();
+    cleanup();
+
+    renderDetail({
+      onCheckClip: vi.fn(),
+      clipDisabledReason: "Chọn connection muse2api để kiểm tra.",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Thông tin Take 1" }));
+    expect(screen.getByTestId("take-clip-info")).toHaveTextContent("Chưa kiểm tra.");
+    expect(screen.getByRole("button", { name: /Kiểm tra nhân vật/ })).toBeDisabled();
+  });
+});

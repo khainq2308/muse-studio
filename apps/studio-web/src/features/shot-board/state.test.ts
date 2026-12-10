@@ -226,7 +226,12 @@ describe("generation requests", () => {
         scope: { kind: "project" },
         onlyChanged: true,
       }),
-    ).toEqual({ connection_id: "conn-1", model_id: "m", only_changed: true });
+    ).toEqual({
+      connection_id: "conn-1",
+      model_id: "m",
+      only_changed: true,
+      require_first_frame_qc: false,
+    });
 
     expect(
       buildBatchLaunchRequest({
@@ -235,7 +240,28 @@ describe("generation requests", () => {
         scope: { kind: "scene", sceneId: "scene-2" },
         onlyChanged: false,
       }),
-    ).toEqual({ connection_id: "conn-1", model_id: "m", only_changed: false, scene_id: "scene-2" });
+    ).toEqual({
+      connection_id: "conn-1",
+      model_id: "m",
+      only_changed: false,
+      require_first_frame_qc: false,
+      scene_id: "scene-2",
+    });
+
+    expect(
+      buildBatchLaunchRequest({
+        connectionId: "conn-1",
+        modelId: "m",
+        scope: { kind: "project" },
+        onlyChanged: true,
+        requireFirstFrameQc: true,
+      }),
+    ).toEqual({
+      connection_id: "conn-1",
+      model_id: "m",
+      only_changed: true,
+      require_first_frame_qc: true,
+    });
   });
 
   it("explains a persisted batch whose tasks could not be scheduled", () => {

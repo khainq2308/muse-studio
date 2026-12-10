@@ -109,7 +109,51 @@ export function useShotTakes(projectId: string, shotId: string, options?: { enab
     queryFn: ({ signal }) =>
       apiGet("/api/v1/queue/shots/{shot_id}/takes", { signal, pathParams: { shot_id: shotId } }),
     enabled: (options?.enabled ?? true) && Boolean(shotId),
+    // A clip check runs on the worker: poll until it settles.
+    refetchInterval: (query) => {
+      const takes = query.state.data;
+      return Array.isArray(takes) && takes.some((take) => isClipCheckRunning(take.clip_check))
+        ? 5000
+        : false;
+    },
   });
+}
+
+/** Whether a take's clip check is still queued or running on the worker. */
+export function isClipCheckRunning(check: { state: string } | null | undefined): boolean {
+  return check?.state === "queued" || check?.state === "running";
+}
+
+export interface CheckClipVariables extends SelectTakeVariables {
+  connectionId: string;
+}
+
+/**
+ * Check frames sampled inside a take against the cast's reference images: chat turns on the
+ * gateway, no image or video generation. The result arrives on the take (`clip_check`).
+ */
+export function useCheckTakeClip(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationKey: queryKeys.shotTakeActions(sessionVersion, projectId),
+    mutationFn: ({ shotId, takeId, connectionId }: CheckClipVariables & MutationScope) =>
+      apiPost(
+        "/api/v1/queue/shots/{shot_id}/takes/{take_id}/clip-check",
+        { connection_id: connectionId },
+        { pathParams: { shot_id: shotId, take_id: takeId } },
+      ),
+    onSettled: (_data, _error, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.shotTakesPrefix(variables.sessionVersion, variables.projectId),
+      }),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (variables: CheckClipVariables) => rawMutate({ ...variables, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
 }
 
 /** Server-side A/B comparison of two takes; disabled until two distinct takes are chosen. */

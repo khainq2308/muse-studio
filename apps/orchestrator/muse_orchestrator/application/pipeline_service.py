@@ -44,6 +44,7 @@ from muse_orchestrator.services.prompt_compiler import (
     location_is_interior,
 )
 from muse_orchestrator.services.generation_guards import prompt_version_of
+from muse_orchestrator.services.post_camera_move import post_camera_move
 from muse_orchestrator.services.continuity_state import carry_forward
 from muse_orchestrator.services.character_dna import is_v2 as is_dna_v2
 from muse_orchestrator.services.character_references import typed_reference_mode
@@ -179,6 +180,14 @@ def _guard_dna_v2(existing: StoryBibleEntry | None, values: dict[str, Any]) -> N
             retryable=False,
         )
 
+
+
+def _post_move_direction(camera_motion: str | None, feeds_frame_chain: bool, frame_chained: bool = False) -> str:
+    """'in'/'out' when the export makes this shot's camera move, '' when the model does."""
+    if not settings.post_camera_moves:
+        return ""
+    move = post_camera_move(camera_motion or "", feeds_frame_chain=feeds_frame_chain, frame_chained=frame_chained)
+    return move.direction if move else ""
 
 class PipelineService:
     def __init__(self, repository: StudioRepository) -> None:
@@ -356,6 +365,10 @@ class PipelineService:
             else await self.active_task_shot_ids(project_id)
         )
 
+        # Shots another shot frame-chains from keep the model's camera move (services/post_camera_move.py).
+        feeds_frame_chain = {
+            row.previous_shot_id for row in shots if row.continuity_mode == "frame_chain" and row.previous_shot_id
+        }
         previous_spec: ShotSpec | None = None
         # Each scene's own continuity states so far, to carry the facts forward shot by shot.
         scene_states: dict[str, list[str]] = {}
@@ -435,6 +448,10 @@ class PipelineService:
                 continuity_state=effective_state,
                 continuity_mode=s.continuity_mode or "standard",
                 previous_shot_id=s.previous_shot_id,
+                post_camera_move=_post_move_direction(
+                    values["camera_motion"], s.id in feeds_frame_chain,
+                    s.continuity_mode == "frame_chain" and bool(s.previous_shot_id),
+                ),
                 screen_direction=context.direction,
                 previous_screen_direction=effective_directions[-2] if len(effective_directions) > 1 else "",
                 own_screen_direction=values["screen_direction"] or "",

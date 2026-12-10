@@ -21,10 +21,10 @@ from muse_orchestrator.application.script_normalization_service import (
     _chat_provider,
 )
 from muse_orchestrator.application.services import ApplicationError
-from muse_orchestrator.core.config import SecretRedactor
+from muse_orchestrator.core.config import SecretRedactor, settings
 from muse_orchestrator.core.security import vault
 from muse_orchestrator.infrastructure.repositories import StudioRepository
-from muse_orchestrator.models.domain import ShotRecord
+from muse_orchestrator.models.domain import ReferenceImageJob, ShotRecord
 from muse_orchestrator.providers.base import ProviderFailure
 from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
 from muse_orchestrator.services.screen_direction import for_cast
@@ -74,6 +74,13 @@ def qc_is_current(shot: Any) -> bool:
     """Whether the stored check describes the shot's current first frame."""
     qc = shot.first_frame_qc or {}
     return bool(shot.first_frame_asset_id) and qc.get("asset_id") == shot.first_frame_asset_id
+
+
+def qc_passed(shot: Any) -> bool:
+    """The shot's current first frame was checked and passed (batch gate ``require_first_frame_qc``)."""
+    qc = shot.first_frame_qc or {}
+    return (qc_is_current(shot) and qc.get("state") == "done" and qc.get("verdict") == "pass"
+            and qc.get("qc_version") == QC_VERSION)
 
 
 class FrameQcService:
@@ -145,6 +152,41 @@ class FrameQcService:
             }
         await self.repository.commit_pipeline_changes()
         return queued, skipped
+
+    async def stage_after_first_frames(self, states: dict[str, str]) -> dict[str, list[str]]:
+        """Queue a check of every first frame a finished image batch drew (``settings.auto_first_frame_qc``).
+
+        ``states`` maps reference image job ids to their final state. Returns, per project, the shots
+        queued for checking; the caller schedules them. A project whose connection cannot run the
+        check (not muse2api, disabled) is skipped with a log line: drawing the frames still succeeded.
+        """
+        if not settings.auto_first_frame_qc:
+            return {}
+        targets: dict[tuple[str, str], list[str]] = {}
+        for job_id, state in states.items():
+            if state != "succeeded":
+                continue
+            job = await self.repository.session.get(ReferenceImageJob, job_id)
+            if job is None or job.target_kind != "shot_first_frame":
+                continue
+            targets.setdefault((job.project_id, job.connection_id), []).append(job.target_id)
+        queued: dict[str, list[str]] = {}
+        for (project_id, connection_id), shot_ids in targets.items():
+            try:
+                staged, _skipped = await self.stage(
+                    project_id, connection_id=connection_id, model_id=None, shot_ids=shot_ids, only_unchecked=True,
+                )
+            except ApplicationError as exc:
+                logger.warning("Automatic first-frame QC skipped for project %s: %s", project_id, exc.category)
+                continue
+            if staged:
+                queued.setdefault(project_id, []).extend(staged)
+        return queued
+
+    async def release_unscheduled(self, shot_ids: list[str]) -> None:
+        """Checks staged but never scheduled (queue unreachable) fail now instead of blocking the shot."""
+        for shot_id in shot_ids:
+            await self._fail(shot_id, "The automatic check could not be scheduled; start it again from the Studio.")
 
     async def run_batch(self, project_id: str, shot_ids: list[str]) -> dict[str, str]:
         """Worker entry point: check the queued shots one after another; return their final states."""

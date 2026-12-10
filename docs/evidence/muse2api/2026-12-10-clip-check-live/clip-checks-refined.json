@@ -1,0 +1,264 @@
+{
+ "tke_9181b46d37": {
+  "state": "done",
+  "method": "reference",
+  "verdict": "review",
+  "issues": [
+   "0.5s: Akira Seno khác ảnh tham chiếu (hair is smooth, neat and shorter, reference is messy and spiky; no tuft sticking up at the crown; hair is darker reddish-brown, reference is lighter auburn)",
+   "0.5s: chữ không có trong kịch bản: illegible pseudo-writing on the poster in the ticket office window",
+   "2.5s: Akira Seno khác ảnh tham chiếu (hair is smooth, neat and shorter, reference is messy and spiky; no tuft sticking up at the crown; hair is darker reddish-brown, reference is lighter auburn)",
+   "2.5s: chữ không có trong kịch bản: illegible pseudo-writing on the poster in the ticket office window",
+   "4.5s: Akira Seno khác ảnh tham chiếu (hair is smooth, neat and shorter, reference is messy and spiky; no tuft sticking up at the crown; hair is darker reddish-brown, reference is lighter auburn)",
+   "4.5s: chữ không có trong kịch bản: illegible pseudo-writing on a poster inside the ticket-office window"
+  ],
+  "worst_time": 0.5,
+  "coverage": "full",
+  "samples": [
+   {
+    "time": 0.5,
+    "verdict": "review",
+    "issues": [
+     "0.5s: Akira Seno khác ảnh tham chiếu (hair is smooth, neat and shorter, reference is messy and spiky; no tuft sticking up at the crown; hair is darker reddish-brown, reference is lighter auburn)",
+     "0.5s: chữ không có trong kịch bản: illegible pseudo-writing on the poster in the ticket office window"
+    ]
+   },
+   {
+    "time": 2.5,
+    "verdict": "review",
+    "issues": [
+     "2.5s: Akira Seno khác ảnh tham chiếu (hair is smooth, neat and shorter, reference is messy and spiky; no tuft sticking up at the crown; hair is darker reddish-brown, reference is lighter auburn)",
+     "2.5s: chữ không có trong kịch bản: illegible pseudo-writing on the poster in the ticket office window"
+    ]
+   },
+   {
+    "time": 4.5,
+    "verdict": "review",
+    "issues": [
+     "4.5s: Akira Seno khác ảnh tham chiếu (hair is smooth, neat and shorter, reference is messy and spiky; no tuft sticking up at the crown; hair is darker reddish-brown, reference is lighter auburn)",
+     "4.5s: chữ không có trong kịch bản: illegible pseudo-writing on a poster inside the ticket-office window"
+    ]
+   }
+  ],
+  "model_id": "muse-chat",
+  "checked_at": "2026-12-10T16:20:13.230313+00:00",
+  "error": null
+ },
+ "tke_7f23c12a19": {
+  "state": "done",
+  "method": "reference",
+  "verdict": "review",
+  "issues": [
+   "0.5s: Akira Seno khác ảnh tham chiếu (hair is smooth, neat and shorter, reference is messy and spiky; no tuft sticking up at the crown; hair is darker reddish-brown, reference is lighter auburn)",
+   "0.5s: chữ không có trong kịch bản: illegible pseudo-writing on the poster inside the ticket-office window, illegible pseudo-writing on the small sign on the side wall",
+   "2.5s: Akira Seno khác ảnh tham chiếu (hair is smooth, neat and darker reddish-brown, reference is messy spiky auburn hair; no tuft sticking up at the crown)",
+   "2.5s: chữ không có trong kịch bản: illegible pseudo-writing on the poster in the ticket office window, illegible pseudo-writing on notices in the ticket office window",
+   "4.5s: Akira Seno khác ảnh tham chiếu (hair is darker reddish-brown, reference is lighter auburn; hair is smoother and neater, reference is messy and spiky; no tuft sticking up at the crown)",
+   "4.5s: chữ không có trong kịch bản: illegible pseudo-writing beside 21:47 on the ticket on the bench, illegible marking on the small object in his hand"
+  ],
+  "worst_time": 0.5,
+  "coverage": "full",
+  "samples": [
+   {
+    "time": 0.5,
+    "verdict": "review",
+    "issues": [
+     "0.5s: Akira Seno khác ảnh tham chiếu (hair is smooth, neat and shorter, reference is messy and spiky; no tuft sticking up at the crown; hair is darker reddish-brown, reference is lighter auburn)",
+     "0.5s: chữ không có trong kịch bản: illegible pseudo-writing on the poster inside the ticket-office window, illegible pseudo-writing on the small sign on the side wall"
+    ]
+   },
+   {
+    "time": 2.5,
+    "verdict": "review",
+    "issues": [
+     "2.5s: Akira Seno khác ảnh tham chiếu (hair is smooth, neat and darker reddish-brown, reference is messy spiky auburn hair; no tuft sticking up at the crown)",
+     "2.5s: chữ không có trong kịch bản: illegible pseudo-writing on the poster in the ticket office window, illegible pseudo-writing on notices in the ticket office window"
+    ]
+   },
+   {
+    "time": 4.5,
+    "verdict": "review",
+    "issues": [
+     "4.5s: Akira Seno khác ảnh tham chiếu (hair is darker reddish-brown, reference is lighter auburn; hair is smoother and neater, reference is messy and spiky; no tuft sticking up at the crown)",
+     "4.5s: chữ không có trong kịch bản: illegible pseudo-writing beside 21:47 on the ticket on the bench, illegible marking on the small object in his hand"
+    ]
+   }
+  ],
+  "model_id": "muse-chat",
+  "checked_at": "2026-12-10T16:19:55.006750+00:00",
+  "error": null
+ },
+ "tke_e19bb48670": {
+  "state": "done",
+  "method": "reference",
+  "verdict": "review",
+  "issues": [
+   "0.5s: chữ không có trong kịch bản: illegible pseudo-writing across the upper part of the ticket, illegible pseudo-writing across the middle of the ticket, illegible pseudo-writing on the lower left of the ticket, illegible characters in the red circular stamp on the ticket, illegible pseudo-writing on the poster in the background",
+   "2.5s: chữ không có trong kịch bản: illegible pseudo-writing across the upper left of the ticket, illegible pseudo-writing across the middle left of the ticket, illegible pseudo-writing across the lower left of the ticket, illegible characters in the red circular stamp on the ticket, illegible pseudo-writing across the middle right of the ticket, 1:47",
+   "4.5s: chữ không có trong kịch bản: illegible pseudo-writing across the top of the ticket, illegible pseudo-writing in small print below the top line of the ticket, illegible pseudo-writing across the upper middle of the ticket, illegible pseudo-writing across the middle of the ticket, illegible characters in the large red circular stamp at the upper right of the ticket, illegible pseudo-writing across the lower left of the ticket"
+  ],
+  "worst_time": 0.5,
+  "coverage": "full",
+  "samples": [
+   {
+    "time": 0.5,
+    "verdict": "review",
+    "issues": [
+     "0.5s: chữ không có trong kịch bản: illegible pseudo-writing across the upper part of the ticket, illegible pseudo-writing across the middle of the ticket, illegible pseudo-writing on the lower left of the ticket, illegible characters in the red circular stamp on the ticket, illegible pseudo-writing on the poster in the background"
+    ]
+   },
+   {
+    "time": 2.5,
+    "verdict": "review",
+    "issues": [
+     "2.5s: chữ không có trong kịch bản: illegible pseudo-writing across the upper left of the ticket, illegible pseudo-writing across the middle left of the ticket, illegible pseudo-writing across the lower left of the ticket, illegible characters in the red circular stamp on the ticket, illegible pseudo-writing across the middle right of the ticket, 1:47"
+    ]
+   },
+   {
+    "time": 4.5,
+    "verdict": "review",
+    "issues": [
+     "4.5s: chữ không có trong kịch bản: illegible pseudo-writing across the top of the ticket, illegible pseudo-writing in small print below the top line of the ticket, illegible pseudo-writing across the upper middle of the ticket, illegible pseudo-writing across the middle of the ticket, illegible characters in the large red circular stamp at the upper right of the ticket, illegible pseudo-writing across the lower left of the ticket"
+    ]
+   }
+  ],
+  "model_id": "muse-chat",
+  "checked_at": "2026-12-10T16:19:57.194512+00:00",
+  "error": null
+ },
+ "tke_2274b6f6f3": {
+  "state": "done",
+  "method": "reference",
+  "verdict": "review",
+  "issues": [
+   "0.5s: Akira Seno khác ảnh tham chiếu (hair is tight curly and voluminous, reference is messy spiky auburn hair)",
+   "0.5s: chữ không có trong kịch bản: illegible pseudo-writing on posters on the station wall, illegible pseudo-writing on notices inside the ticket window, illegible pseudo-writing on the ticket, illegible pseudo-writing on the notice on the door",
+   "2.5s: Akira Seno khác ảnh tham chiếu (hair is tight, curly and voluminous, reference is messy spiky auburn hair)",
+   "2.5s: chữ không có trong kịch bản: illegible pseudo-writing on the notices on the station wall, illegible pseudo-writing on the notices in the ticket-office window, illegible pseudo-writing on the small signs on the ticket counter, illegible pseudo-writing on the notice on the door, illegible pseudo-writing on the ticket in Akira's hands",
+   "4.5s: Akira Seno khác ảnh tham chiếu (hair is tight, curly and voluminous, reference is messy spiky auburn hair; no tuft sticking up at the crown)",
+   "4.5s: chữ không có trong kịch bản: illegible pseudo-writing on the sign at the upper left, illegible pseudo-writing on the poster beside the clock, illegible pseudo-writing on the large poster on the station wall, illegible pseudo-writing on notices inside the ticket-office window, illegible pseudo-writing on posters below the ticket-office window, illegible pseudo-writing on the small signs on the counter ledge"
+  ],
+  "worst_time": 0.5,
+  "coverage": "full",
+  "samples": [
+   {
+    "time": 0.5,
+    "verdict": "review",
+    "issues": [
+     "0.5s: Akira Seno khác ảnh tham chiếu (hair is tight curly and voluminous, reference is messy spiky auburn hair)",
+     "0.5s: chữ không có trong kịch bản: illegible pseudo-writing on posters on the station wall, illegible pseudo-writing on notices inside the ticket window, illegible pseudo-writing on the ticket, illegible pseudo-writing on the notice on the door"
+    ]
+   },
+   {
+    "time": 2.5,
+    "verdict": "review",
+    "issues": [
+     "2.5s: Akira Seno khác ảnh tham chiếu (hair is tight, curly and voluminous, reference is messy spiky auburn hair)",
+     "2.5s: chữ không có trong kịch bản: illegible pseudo-writing on the notices on the station wall, illegible pseudo-writing on the notices in the ticket-office window, illegible pseudo-writing on the small signs on the ticket counter, illegible pseudo-writing on the notice on the door, illegible pseudo-writing on the ticket in Akira's hands"
+    ]
+   },
+   {
+    "time": 4.5,
+    "verdict": "review",
+    "issues": [
+     "4.5s: Akira Seno khác ảnh tham chiếu (hair is tight, curly and voluminous, reference is messy spiky auburn hair; no tuft sticking up at the crown)",
+     "4.5s: chữ không có trong kịch bản: illegible pseudo-writing on the sign at the upper left, illegible pseudo-writing on the poster beside the clock, illegible pseudo-writing on the large poster on the station wall, illegible pseudo-writing on notices inside the ticket-office window, illegible pseudo-writing on posters below the ticket-office window, illegible pseudo-writing on the small signs on the counter ledge"
+    ]
+   }
+  ],
+  "model_id": "muse-chat",
+  "checked_at": "2026-12-10T16:20:04.462195+00:00",
+  "error": null
+ },
+ "tke_7f00f7b079": {
+  "state": "done",
+  "method": "reference",
+  "verdict": "review",
+  "issues": [
+   "0.5s: Akira Seno khác ảnh tham chiếu (hair is tight curly, voluminous and reddish-brown, reference is messy spiky auburn hair; no tuft sticking up at the crown)",
+   "0.5s: Hana Kirishima khác ảnh tham chiếu (hair bun appears on top of the cap, reference has a low bun under the cap)",
+   "0.5s: chữ không có trong kịch bản: illegible pseudo-writing on the station wall signs and posters, illegible pseudo-writing on papers inside the ticket-office window, illegible pseudo-writing and markings on the ticket",
+   "2.5s: Akira Seno khác ảnh tham chiếu (hair is tight curly, voluminous and reddish-brown, reference is messy spiky auburn hair; no tuft sticking up at the crown)",
+   "2.5s: Hana Kirishima khác ảnh tham chiếu (black bun sits on top of the cap, reference hair is in a low bun under the cap)",
+   "2.5s: chữ không có trong kịch bản: illegible pseudo-writing on the sign at the top left, illegible pseudo-writing on notices in the ticket-office window, illegible pseudo-writing on posters and signs on the station wall, illegible pseudo-writing on the ticket",
+   "4.5s: Akira Seno khác ảnh tham chiếu (hair is tight, curly, voluminous and reddish-brown, reference is messy spiky auburn hair; no single tuft sticking up at the crown)",
+   "4.5s: chữ không có trong kịch bản: illegible pseudo-writing on signs and posters on the station wall, illegible pseudo-writing on papers in the ticket-office window, illegible pseudo-writing on notices beside the ticket-office window, illegible markings on the ticket"
+  ],
+  "worst_time": 0.5,
+  "coverage": "full",
+  "samples": [
+   {
+    "time": 0.5,
+    "verdict": "review",
+    "issues": [
+     "0.5s: Akira Seno khác ảnh tham chiếu (hair is tight curly, voluminous and reddish-brown, reference is messy spiky auburn hair; no tuft sticking up at the crown)",
+     "0.5s: Hana Kirishima khác ảnh tham chiếu (hair bun appears on top of the cap, reference has a low bun under the cap)",
+     "0.5s: chữ không có trong kịch bản: illegible pseudo-writing on the station wall signs and posters, illegible pseudo-writing on papers inside the ticket-office window, illegible pseudo-writing and markings on the ticket"
+    ]
+   },
+   {
+    "time": 2.5,
+    "verdict": "review",
+    "issues": [
+     "2.5s: Akira Seno khác ảnh tham chiếu (hair is tight curly, voluminous and reddish-brown, reference is messy spiky auburn hair; no tuft sticking up at the crown)",
+     "2.5s: Hana Kirishima khác ảnh tham chiếu (black bun sits on top of the cap, reference hair is in a low bun under the cap)",
+     "2.5s: chữ không có trong kịch bản: illegible pseudo-writing on the sign at the top left, illegible pseudo-writing on notices in the ticket-office window, illegible pseudo-writing on posters and signs on the station wall, illegible pseudo-writing on the ticket"
+    ]
+   },
+   {
+    "time": 4.5,
+    "verdict": "review",
+    "issues": [
+     "4.5s: Akira Seno khác ảnh tham chiếu (hair is tight, curly, voluminous and reddish-brown, reference is messy spiky auburn hair; no single tuft sticking up at the crown)",
+     "4.5s: chữ không có trong kịch bản: illegible pseudo-writing on signs and posters on the station wall, illegible pseudo-writing on papers in the ticket-office window, illegible pseudo-writing on notices beside the ticket-office window, illegible markings on the ticket"
+    ]
+   }
+  ],
+  "model_id": "muse-chat",
+  "checked_at": "2026-12-10T16:20:01.536620+00:00",
+  "error": null
+ },
+ "tke_95622f6c4d": {
+  "state": "done",
+  "method": "reference",
+  "verdict": "review",
+  "issues": [
+   "0.5s: Akira Seno khác ảnh tham chiếu (hair is bright red-orange, reference is auburn brown; hair is taller, spikier and more voluminous, reference is messier with one crown tuft)",
+   "0.5s: chữ không có trong kịch bản: illegible pseudo-writing on the sign below the digital clock, illegible pseudo-writing on posters and notices inside the ticket-office window, illegible pseudo-writing on the notice on the wall beside the ticket-office window, illegible pseudo-writing on papers and signs on the ticket-office counter",
+   "2.5s: Akira Seno khác ảnh tham chiếu (hair is brighter red-orange, taller, spikier and more voluminous than the reference messy auburn hair; no single tuft sticking up at the crown)",
+   "2.5s: chữ không có trong kịch bản: illegible pseudo-writing on the sign below the digital clock, illegible pseudo-writing on the small sign beside the analog clock, illegible pseudo-writing on posters and notices inside the ticket-office window, illegible pseudo-writing on the notice on the wall beside the ticket-office window, illegible pseudo-writing on signs and papers on the ticket-office counter",
+   "4.5s: Akira Seno khác ảnh tham chiếu (hair is darker reddish-brown and bushier, reference is messy auburn hair; no single tuft sticking up at the crown)",
+   "4.5s: chữ không có trong kịch bản: illegible pseudo-writing on the sign above the ticket window, illegible pseudo-writing on posters in the ticket window, illegible pseudo-writing on the notice on the station wall"
+  ],
+  "worst_time": 0.5,
+  "coverage": "full",
+  "samples": [
+   {
+    "time": 0.5,
+    "verdict": "review",
+    "issues": [
+     "0.5s: Akira Seno khác ảnh tham chiếu (hair is bright red-orange, reference is auburn brown; hair is taller, spikier and more voluminous, reference is messier with one crown tuft)",
+     "0.5s: chữ không có trong kịch bản: illegible pseudo-writing on the sign below the digital clock, illegible pseudo-writing on posters and notices inside the ticket-office window, illegible pseudo-writing on the notice on the wall beside the ticket-office window, illegible pseudo-writing on papers and signs on the ticket-office counter"
+    ]
+   },
+   {
+    "time": 2.5,
+    "verdict": "review",
+    "issues": [
+     "2.5s: Akira Seno khác ảnh tham chiếu (hair is brighter red-orange, taller, spikier and more voluminous than the reference messy auburn hair; no single tuft sticking up at the crown)",
+     "2.5s: chữ không có trong kịch bản: illegible pseudo-writing on the sign below the digital clock, illegible pseudo-writing on the small sign beside the analog clock, illegible pseudo-writing on posters and notices inside the ticket-office window, illegible pseudo-writing on the notice on the wall beside the ticket-office window, illegible pseudo-writing on signs and papers on the ticket-office counter"
+    ]
+   },
+   {
+    "time": 4.5,
+    "verdict": "review",
+    "issues": [
+     "4.5s: Akira Seno khác ảnh tham chiếu (hair is darker reddish-brown and bushier, reference is messy auburn hair; no single tuft sticking up at the crown)",
+     "4.5s: chữ không có trong kịch bản: illegible pseudo-writing on the sign above the ticket window, illegible pseudo-writing on posters in the ticket window, illegible pseudo-writing on the notice on the station wall"
+    ]
+   }
+  ],
+  "model_id": "muse-chat",
+  "checked_at": "2026-12-10T16:20:08.324472+00:00",
+  "error": null
+ }
+}

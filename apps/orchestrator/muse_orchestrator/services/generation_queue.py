@@ -38,6 +38,8 @@ from muse_orchestrator.providers.base import (
 )
 from muse_orchestrator.services.seam_check import measure_seam, seam_verdict, stored_path
 from muse_orchestrator.services.arq_dispatch import generation_step_token
+from muse_orchestrator.services.post_camera_move import LINT_CODE as POST_MOVE_LINT_CODE
+from muse_orchestrator.services.post_camera_move import post_camera_move
 from muse_orchestrator.services.prompt_compiler import MOTION_PROMPT_VERSION
 from muse_orchestrator.services.continuity_state import scene_carried
 from muse_orchestrator.services.reference_selection import Selection
@@ -506,6 +508,15 @@ def _unlink_quietly(*paths: str | None) -> None:
         except OSError:
             pass
 
+
+
+def _post_move_snapshot(shot: Any) -> dict[str, Any] | None:
+    """The export-time camera move the compiled motion prompt was written for (lint POST_CAMERA_MOVE)."""
+    lint = shot.lint_report_json if isinstance(shot.lint_report_json, list) else []
+    if not any(isinstance(i, dict) and i.get("code") == POST_MOVE_LINT_CODE for i in lint):
+        return None
+    move = post_camera_move(shot.camera_motion or "", feeds_frame_chain=False)
+    return move.snapshot() if move else None
 
 class GenerationQueueService:
     """
@@ -1092,9 +1103,13 @@ class GenerationQueueService:
         # A first frame gets the motion-only prompt; its version is part of the request identity so a
         # take rendered with the full prompt is not handed back for the new one.
         use_motion_prompt = bool(conditioning.asset_id and shot.motion_prompt)
+        post_move = _post_move_snapshot(shot) if use_motion_prompt else None
         frame_chain_seed = conditioning.asset_id or "no_first_frame"
         if use_motion_prompt:
             frame_chain_seed = f"{frame_chain_seed}:motion{MOTION_PROMPT_VERSION}"
+        if post_move:
+            # A still-camera take is a different request from one where the model moves the camera.
+            frame_chain_seed = f"{frame_chain_seed}:post-{post_move['direction']}"
         # The connection is part of the request identity: the same prompt on another
         # provider is a different generation, not a cached result.
         computed_idem = idempotency_key or hashlib.sha256(
@@ -1157,7 +1172,10 @@ class GenerationQueueService:
             prompt_hash=shot.prompt_hash,
             history_log=[
                 f"Task enqueued for shot {shot.id} ({task_type}, first_frame={conditioning.asset_id}).",
-                request_snapshot_entry(shot, conditioning, prompt_mode="motion" if use_motion_prompt else "full"),
+                request_snapshot_entry(
+                    shot, conditioning, prompt_mode="motion" if use_motion_prompt else "full",
+                    post_camera_move=post_move,
+                ),
             ],
         )
         try:

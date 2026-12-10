@@ -356,7 +356,12 @@ test("launches a batch after confirmation and lists frame-chain warnings and blo
 
   const launches = requests.filter((request) => request.pathname.endsWith("/batch/launch"));
   expect(launches.map((request) => request.body)).toEqual([
-    { connection_id: "conn-live", model_id: "muse-video-v1", only_changed: true },
+    {
+      connection_id: "conn-live",
+      model_id: "muse-video-v1",
+      only_changed: true,
+      require_first_frame_qc: false,
+    },
   ]);
 
   await page.screenshot({ path: "test-results/shot-board-batch.png", fullPage: true });

@@ -54,7 +54,7 @@ Format rules:
 - Hành động: timed beats covering the whole shot, e.g. "0–2s ...; 2–5s ...".
 - Khung đầu / Khung cuối: the exact first and last frame state; "—" only for pure atmosphere shots.
 - Thoại: one line per field: [time] SPEAKER [(ngoài khung)] [(delivery)]: "line". SPEAKER is a CHAR code or NARRATOR. An on-screen speaker must be in Nhân vật; narration is NARRATOR (ngoài khung). About 2.5 spoken words per second must fit in the shot.
-- Nối khung: "cắt" (default) or "nối tiếp" when the shot continues the previous one without a cut.
+- Nối khung: "cắt" (default) or "nối tiếp" when the shot continues the previous one without a cut. A "nối tiếp" shot opens on the previous shot's real last frame, so it keeps that shot's Cỡ cảnh and Góc máy unless its Chuyển động máy (push_in, dolly, zoom) gets there; any other change of size or angle is a cut: write "cắt".
 
 Directing rules (TV-anime cutting; each shot becomes one short generated clip):
 - One shot is one cut with ONE main action. Small motion (lip movement, blinks, a glance, a nod) may accompany it; a second main action means a second shot.
@@ -62,7 +62,10 @@ Directing rules (TV-anime cutting; each shot becomes one short generated clip):
 - Start each scene with a wide or medium_wide establishing shot of the set and everyone present; after 4–6 closer shots, re-establish with a wide shot.
 - Camera: dialogue and reaction shots are static. Otherwise use only a slow push_in, a slow pan, or tracking that follows a walking character. Avoid orbit, crane and handheld.
 - Mark surprise, realisation and reveals with a short close_up or extreme_close_up reaction shot instead of extra motion.
-- Keep weather where it belongs: for an indoor scene, say in Khung đầu where the rain or snow is seen (e.g. "rain visible only through the window").
+- Keep weather where it belongs: for an indoor scene, say in Khung đầu where the rain or snow is seen (e.g. "rain visible only through the window"); under a roof or awning, say that it stays dry (e.g. "rain falls only beyond the roof edge").
+- Every door, gate, window or stair a character uses must be in the set's Bố cục with its side, and the shot must use the same side unless the camera is reversed.
+- A character who comes in during a shot is not in its Khung đầu: write where they come from and that it is closed or empty at the start (e.g. "the office door is still closed; Hana is not visible").
+- A prop that is found during a shot: write in Khung đầu where it is hidden (e.g. "the ticket lies out of sight under the bench").
 
 Language: write everything a video model reads (appearance, outfit, layout, framing, start/end frames, action, negatives, voice descriptions) in English. Keep titles, spoken lines and narration in {language}.
 Keep every story beat of the source; do not invent plot, characters or places. Split long scenes into several shots.

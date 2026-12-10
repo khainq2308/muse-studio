@@ -35,6 +35,14 @@ class BatchLaunchIn(BaseModel):
     model_id: str | None = Field(default=None, min_length=1, max_length=128)
     only_changed: bool = Field(default=True)
     priority_shot_ids: list[str] = Field(default_factory=list)
+    require_first_frame_qc: bool = Field(
+        default=False,
+        description=(
+            "Hold back every shot animated from its own first frame until that frame passed the vision check "
+            "(first_frame_qc verdict 'pass' on the current frame); held shots are listed as blocked with a "
+            "first_frame_qc_not_passed warning. Frame-chained shots are not gated."
+        ),
+    )
 
 
 class ContinuityFlagIn(BaseModel):
@@ -47,7 +55,7 @@ class ContinuityFlagIn(BaseModel):
 
 
 class BatchWarningOut(BaseModel):
-    code: Literal["frame_chain_continuity_not_guaranteed"]
+    code: Literal["frame_chain_continuity_not_guaranteed", "first_frame_qc_not_passed"]
     message: str
     shot_ids: list[str]
 
@@ -139,6 +147,7 @@ async def launch_batch_render(
         model_id=payload.model_id,
         only_changed=payload.only_changed,
         priority_shot_ids=payload.priority_shot_ids,
+        require_first_frame_qc=payload.require_first_frame_qc,
     )
 
     # Publish only after the database records are committed. The periodic worker

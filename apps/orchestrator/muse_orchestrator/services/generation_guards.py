@@ -306,8 +306,11 @@ async def evaluate_generation_guard(
 # history_log entry (the same mechanism as the dispatch conditioning marker).
 
 
-def request_snapshot_entry(shot: Any, conditioning: ConditioningFrame, *, prompt_mode: str = "full") -> str:
-    payload = {
+def request_snapshot_entry(
+    shot: Any, conditioning: ConditioningFrame, *, prompt_mode: str = "full",
+    post_camera_move: dict[str, Any] | None = None,
+) -> str:
+    payload: dict[str, Any] = {
         # "motion": the image-to-video prompt was sent (``ShotRecord.motion_prompt``).
         "prompt_mode": prompt_mode,
         "duration_seconds": float(shot.duration_seconds),
@@ -318,6 +321,9 @@ def request_snapshot_entry(shot: Any, conditioning: ConditioningFrame, *, prompt
         # only_changed accepts the legacy prompt hash only for such tasks.
         "prompt_version": PROMPT_COMPILER_VERSION,
     }
+    if post_camera_move:
+        # The take is rendered with a still camera; the export makes this move (services/post_camera_move.py).
+        payload["post_camera_move"] = post_camera_move
     return _REQUEST_SNAPSHOT_MARKER + json.dumps(payload, sort_keys=True)
 
 

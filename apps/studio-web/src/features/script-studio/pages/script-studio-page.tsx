@@ -16,8 +16,10 @@ import {
   useApplyScriptRevision,
   useExportProjectShots,
   useImportScript,
+  useLogicReview,
   useProjectShots,
   useScriptRevisions,
+  useStartLogicReview,
   useStoryBible,
   useUploadReferenceAsset,
   useUpsertStoryBibleEntry,
@@ -28,6 +30,7 @@ import {
   isBlockedOnCharacterReference,
 } from "@/features/script-studio/attention";
 import { ScriptDocument } from "@/features/script-studio/components/script-document";
+import { LogicReviewPanel } from "@/features/script-studio/components/logic-review-panel";
 import { ScriptImportPanel } from "@/features/script-studio/components/script-import-panel";
 import { StoryBibleEditor } from "@/features/script-studio/components/story-bible-editor";
 import { StoryBiblePanel } from "@/features/script-studio/components/story-bible-panel";
@@ -76,6 +79,12 @@ export function ScriptStudioPage({
   const connectionsQuery = useConnections();
   const referencesNotSentBy = useMemo(
     () => connectionsNotSendingVideoReferences(connectionsQuery.data),
+    [connectionsQuery.data],
+  );
+  const logicReviewQuery = useLogicReview(projectId);
+  const startLogicReview = useStartLogicReview(projectId);
+  const chatConnections = useMemo(
+    () => (connectionsQuery.data ?? []).filter((c) => c.provider_type === "muse2api" && c.enabled),
     [connectionsQuery.data],
   );
   const upsertMutation = useUpsertStoryBibleEntry(projectId);
@@ -509,26 +518,40 @@ export function ScriptStudioPage({
           actions={documentActions}
           footer={nextStep}
         />
-        <StoryBiblePanel
-          entries={entries}
-          shots={shots}
-          shotCountsKnown={shotsQuery.isSuccess}
-          isPending={bibleQuery.isPending}
-          errorMessage={
-            bibleQuery.isError
-              ? authErrorMessage(bibleQuery.error, activeAdminToken, t("resources.storyBible"))
-              : null
-          }
-          onRetry={refresh}
-          attentionItems={attentionItems}
-          editor={editor}
-          isEditorBusy={isEditorBusy}
-          onNew={openNewEditor}
-          onEdit={openEditEntry}
-          onAddReference={openReferenceEditor}
-          referencesNotSentBy={referencesNotSentBy}
-          projectId={projectId}
-        />
+        <div className="space-y-4">
+          <LogicReviewPanel
+            review={logicReviewQuery.data}
+            connections={chatConnections}
+            shotTitles={new Map(shots.map((shot) => [shot.id, shot.title]))}
+            isStarting={startLogicReview.isPending}
+            errorMessage={
+              startLogicReview.error
+                ? authErrorMessage(startLogicReview.error, activeAdminToken, t("logicReview.title"))
+                : null
+            }
+            onStart={(connectionId) => startLogicReview.mutate(connectionId)}
+          />
+          <StoryBiblePanel
+            entries={entries}
+            shots={shots}
+            shotCountsKnown={shotsQuery.isSuccess}
+            isPending={bibleQuery.isPending}
+            errorMessage={
+              bibleQuery.isError
+                ? authErrorMessage(bibleQuery.error, activeAdminToken, t("resources.storyBible"))
+                : null
+            }
+            onRetry={refresh}
+            attentionItems={attentionItems}
+            editor={editor}
+            isEditorBusy={isEditorBusy}
+            onNew={openNewEditor}
+            onEdit={openEditEntry}
+            onAddReference={openReferenceEditor}
+            referencesNotSentBy={referencesNotSentBy}
+            projectId={projectId}
+          />
+        </div>
       </div>
     </section>
   );

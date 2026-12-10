@@ -132,6 +132,8 @@ class Project(Base):
     language: Mapped[str] = mapped_column(String(16), default="vi")
     output_profile: Mapped[str] = mapped_column(String(64), default="1080p_h264")
     current_revision_num: Mapped[int] = mapped_column(Integer, default=1)
+    # Latest chat-model review of the script's story logic (migration 0022).
+    logic_review: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
@@ -547,6 +549,8 @@ class ShotTakeRecord(Base):
     # conditioned on (0..1), and that still. NULL when there was none, or it could not be measured.
     seam_similarity: Mapped[float | None] = mapped_column(Float, nullable=True)
     seam_reference_asset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Check of frames sampled inside the clip against the cast's references (migration 0021).
+    clip_check: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 

@@ -3,10 +3,11 @@ from datetime import datetime
 from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, model_validator
-from muse_orchestrator.api.dependencies import get_queue_task_service, get_studio_repository
+from muse_orchestrator.api.dependencies import get_clip_check_service, get_queue_task_service, get_studio_repository
 from muse_orchestrator.application.queue_service import InputNotPendingError, QueueTaskService
 from muse_orchestrator.infrastructure.repositories import StudioRepository
-from muse_orchestrator.api.arq_dispatch import schedule_generation_task
+from muse_orchestrator.api.arq_dispatch import schedule_clip_check, schedule_generation_task
+from muse_orchestrator.application.clip_check_service import ClipCheckService
 from muse_orchestrator.application.services import ApplicationError
 from muse_orchestrator.core.config import MOCK_PROVIDER_DISABLED_CATEGORY
 from muse_orchestrator.core.security import verify_single_admin
@@ -113,6 +114,36 @@ class QueueTaskPageOut(BaseModel):
     summary: QueueTaskSummaryOut
 
 
+class ClipCheckSampleOut(BaseModel):
+    time: float = Field(description="Seconds into the take.")
+    verdict: Literal["pass", "review"]
+    issues: list[str] = Field(default_factory=list)
+
+
+class ClipCheckOut(BaseModel):
+    """Check of frames sampled inside the take against the cast's references (advisory)."""
+
+    state: Literal["queued", "running", "done", "failed"]
+    method: Literal["reference", "rules"] | None = Field(
+        default=None,
+        description="rules: the approved DNA rules (docs/CHARACTER_DNA_SPEC.md 9.6); reference: three sampled "
+        "frames compared with the cast's reference images.",
+    )
+    verdict: Literal["pass", "review"] | None = Field(default=None, description="The worst sample's verdict.")
+    issues: list[str] = Field(default_factory=list)
+    worst_time: float | None = None
+    coverage: str | None = None
+    samples: list[ClipCheckSampleOut] = Field(default_factory=list)
+    model_id: str | None = None
+    checked_at: str | None = None
+    error: str | None = None
+
+
+class ClipCheckIn(BaseModel):
+    connection_id: str = Field(min_length=1, max_length=64)
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
+
+
 class ShotTakeOut(BaseModel):
     id: str
     shot_id: str
@@ -137,6 +168,9 @@ class ShotTakeOut(BaseModel):
         "review: in between. Null when not measured."
     )
     seam_reference_asset_id: str | None = Field(description="The conditioning still the seam was measured against.")
+    clip_check: ClipCheckOut | None = Field(
+        default=None, description="Check of frames inside the take (POST …/clip-check); null when never run."
+    )
 
 
 class ShotTakeSelectionOut(BaseModel):
@@ -381,6 +415,30 @@ def _serialize_take(t: ShotTakeRecord) -> dict[str, Any]:
         "seam_similarity": t.seam_similarity,
         "seam_verdict": seam_verdict(t.seam_similarity),
         "seam_reference_asset_id": t.seam_reference_asset_id,
+        "clip_check": _clip_check_out(t.clip_check),
+    }
+
+
+def _clip_check_out(check: Any) -> dict[str, Any] | None:
+    """The stored check in the response shape; unknown or malformed rows read as absent."""
+    if not isinstance(check, dict) or check.get("state") not in ("queued", "running", "done", "failed"):
+        return None
+    samples = [
+        {"time": float(s.get("time") or 0.0), "verdict": s.get("verdict") if s.get("verdict") in ("pass", "review") else "review",
+         "issues": [str(i) for i in s.get("issues") or []]}
+        for s in check.get("samples") or [] if isinstance(s, dict)
+    ]
+    return {
+        "state": check["state"],
+        "method": check.get("method") if check.get("method") in ("reference", "rules") else None,
+        "verdict": check.get("verdict") if check.get("verdict") in ("pass", "review") else None,
+        "issues": [str(i) for i in check.get("issues") or []],
+        "worst_time": check.get("worst_time"),
+        "coverage": check.get("coverage"),
+        "samples": samples,
+        "model_id": check.get("model_id"),
+        "checked_at": check.get("checked_at"),
+        "error": check.get("error"),
     }
 
 
@@ -397,6 +455,33 @@ async def check_shot_take_seam(
     shot; 409 when the take was rendered without a first frame.
     """
     return _serialize_take(await service.check_take_seam(shot_id, take_id))
+
+
+@router.post(
+    "/shots/{shot_id}/takes/{take_id}/clip-check",
+    response_model=ShotTakeOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def check_shot_take_clip(
+    shot_id: str,
+    take_id: str,
+    payload: ClipCheckIn,
+    request: Request,
+    service: ClipCheckService = Depends(get_clip_check_service),
+    actor: str = Depends(verify_single_admin),
+) -> ShotTakeOut:
+    """Check frames sampled inside a take against the cast's reference images (advisory).
+
+    Three frames (10%, 50%, 90% of the clip) each go to the vision chat model with the cast's
+    reference images; with approved DNA rules the rules check (spec 9.6) runs instead. The result is
+    stored on the take as ``clip_check``; its verdict is the worst sample. Chat turns only, no image or
+    video generation. 404 for a take of another shot, 409 while a check of the take runs, 422 for a
+    connection that is not an enabled muse2api one.
+    """
+    take = await service.stage(shot_id, take_id, connection_id=payload.connection_id, model_id=payload.model_id)
+    if not await schedule_clip_check(request, take_id):
+        take = await service.release_unscheduled(take_id) or take
+    return _serialize_take(take)
 
 
 @router.post("/shots/{shot_id}/takes/{take_id}/select", response_model=ShotTakeSelectionOut)
