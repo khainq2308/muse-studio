@@ -160,7 +160,7 @@ Mỗi mục được xếp theo hai tiêu chí: tốn lượt sinh hay không, v
 
 ### Đợt C: skill cho agent
 
-- Viết `.agents/skills/muse-film-production/` (bản sao ở `.claude/skills/`): quy trình sản xuất một phim trong MuseStudio từ đầu đến cuối. Gồm kịch bản v2, duyệt DNA, sheet, khung đầu, QC, batch, chấm, dựng và xuất, và các quy tắc đã có bằng chứng ở `docs/evidence/muse2api/`. Mục đích là agent nào cũng làm phim theo cùng một quy trình, không phải đọc lại lịch sử.
+- Viết một skill mới tên muse-film-production trong thư mục skill dùng chung (có bản sao cho Claude): quy trình sản xuất một phim trong MuseStudio từ đầu đến cuối. Gồm kịch bản v2, duyệt DNA, sheet, khung đầu, QC, batch, chấm, dựng và xuất, và các quy tắc đã có bằng chứng ở `docs/evidence/muse2api/`. Mục đích là agent nào cũng làm phim theo cùng một quy trình, không phải đọc lại lịch sử.
 
 ## 6. Thứ tự đề xuất
 
