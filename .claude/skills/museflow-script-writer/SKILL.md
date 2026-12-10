@@ -90,6 +90,17 @@ It runs MuseStudio's own parser (`analyze_v2`, the same check as the Studio's va
 2. **Fix every warning.** Keep one only if you can say why it is intended, and tell the user.
    Treat `BUSY_SHOT` hints as warnings too: split the shot or move steps to the shots around it, unless the clauses are tiny reactions.
 3. **If the validator cannot run** (for example in a chat-only environment), check the file by hand against the "Rules the validator checks" section and the lessons table in `references/format.md`. Say in the reply that it was not machine-validated.
+4. **Review the story logic** before delivering, as a continuity supervisor who sees only what is written. Check each shot for:
+   - weather that reaches a covered place;
+   - doors, windows or stairs the set lacks, or puts on another side;
+   - anyone in `Khung đầu` who only arrives later, or anyone who appears without a way in;
+   - props that appear without setup, vanish, double, change hands unseen, or are found where no earlier frame put them (in a `nối tiếp` shot, the previous `Khung cuối`);
+   - posture and held items across cuts;
+   - clocks and times;
+   - a payoff already visible in `Khung đầu`;
+   - lines that do not fit.
+
+   Fix what you find. MuseStudio runs the same review with its chat model ("Rà logic kịch bản" on the Script stage, `POST /api/v1/projects/{project_id}/logic-review`). When its issues are pasted back, fix exactly those.
 
 ## 5. Deliver
 
@@ -100,7 +111,7 @@ It runs MuseStudio's own parser (`analyze_v2`, the same check as the Studio's va
   - a short shot table (shot, duration, size, what happens);
   - the assumptions you made;
   - the validator summary line, or "not machine-validated".
-- **Next step in MuseStudio:** paste or import the file in the Studio's script page, then validate and apply it.
+- **Next step in MuseStudio:** paste or import the file in the Studio's script page, then validate and apply it, and run "Rà logic kịch bản" before generating. The production half (frames, videos, takes, export) is the [muse-film-production](../muse-film-production/SKILL.md) skill.
 
 ## Gemini app on the web (skills)
 
@@ -108,4 +119,6 @@ The Gemini app replaced Gems with skills (November 2026). A Gemini-app skill can
 - `SKILL.md`: this workflow condensed, plus a self-check list that replaces the validator. It answers in Vietnamese, with the script in one code block.
 - `references/format.md` and `references/example.txt`: copies of `references/format.md` (with a Gemini-app introduction) and `references/example.museflow`. The example is renamed `.txt`, because the Gemini app does not accept `.museflow`.
 
-To install it, zip the `museflow-script-writer` folder (the folder name must match the skill name, and it must contain no hidden files such as `.DS_Store`). In the Gemini app, open Customize → Skills → Create → Upload and choose the zip. When `references/` changes, copy it there again.
+**Attach it with "Use now".** In a test on 2026-12-11, two plain requests ("viết giúp mình kịch bản…") came back as prose screenplays: once the skill was not used at all, once it was shown as loaded but not followed. With "Use now" (the skill's menu on Customize → Skills), a `museflow-script-writer` chip goes into the message box, and the same request returned a valid MuseFlow v2 script: 0 format errors in the validator. Its MuseStudio logic review found 6 issues. After the copied issues were sent back, Gemini fixed each one with a note per issue, and a second review found 1.
+
+To update it, use **Replace skill** in the same menu and choose the `gemini-app/museflow-script-writer` folder; the dialog takes files or a folder, not a zip. Gemini applies the new version after about a minute and leaves the skill uninstalled, so press **Install** again and check that it is listed under Installed. For the first install, open Customize → Skills → Create → Upload and choose the same folder. The folder name must match the skill name, and the folder must contain no hidden files such as `.DS_Store`. When `references/` changes, copy it into `gemini-app/` again before uploading.
