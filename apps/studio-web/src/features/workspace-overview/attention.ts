@@ -1,3 +1,5 @@
+import type { StoryBibleEntity } from "@/entities/story-bible/api";
+import { isSetImageJob, setJobTarget } from "@/entities/story-bible/set-target";
 import type { Connection } from "@/entities/connection/api";
 import {
   isReferenceImageJobWaiting,
@@ -45,7 +47,14 @@ export type AttentionItem =
    * Image jobs whose model asked a question and keeps its conversation open (ADR-020); a batch
    * of first frames waits until it is answered. Answered where the image is used.
    */
-  | { kind: "image_questions"; count: number; target: "shot_first_frame" | "bible_entry" }
+  | {
+      kind: "image_questions";
+      count: number;
+      target: "shot_first_frame" | "bible_entry" | "set";
+      /** For a set image: the location code and camera id the question is about. */
+      set?: string;
+      cam?: string;
+    }
   /** Several shots without a take: one row, resolved by a batch launch on the storyboard. */
   | { kind: "needs_takes"; shots: AttentionShot[] };
 
@@ -115,13 +124,28 @@ export function attentionCount(items: readonly AttentionItem[]): number {
  * Image jobs waiting on the operator, one row per place they are answered: first frames on the
  * storyboard, Story Bible references in the Story Bible. Shown before the shot rows.
  */
-export function imageQuestionAttention(jobs: readonly ReferenceImageJob[]): AttentionItem[] {
+export function imageQuestionAttention(
+  jobs: readonly ReferenceImageJob[],
+  entries: readonly StoryBibleEntity[] = [],
+): AttentionItem[] {
   const items: AttentionItem[] = [];
   for (const target of ["shot_first_frame", "bible_entry"] as const) {
     const count = jobs.filter(
       (job) => job.target_kind === target && isReferenceImageJobWaiting(job),
     ).length;
     if (count > 0) items.push({ kind: "image_questions", count, target });
+  }
+  // A set's floor plan and camera views are answered on the set design stage.
+  const setJobs = jobs.filter((job) => isSetImageJob(job) && isReferenceImageJobWaiting(job));
+  if (setJobs.length > 0) {
+    const where = setJobTarget(setJobs[0], entries);
+    items.push({
+      kind: "image_questions",
+      count: setJobs.length,
+      target: "set",
+      set: where?.entry.code_name,
+      cam: where?.cameraId,
+    });
   }
   return items;
 }

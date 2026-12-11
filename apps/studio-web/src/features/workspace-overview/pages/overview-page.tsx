@@ -1,3 +1,6 @@
+import { isReferenceImageJobWaiting } from "@/entities/reference-image/state";
+import { isSetImageJob } from "@/entities/story-bible/set-target";
+import { useStoryBible } from "@/entities/story-bible/api";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
@@ -219,9 +222,14 @@ function HeroAndInbox({
 }) {
   const tasksQuery = useRecentProjectTasks(project.id);
   const imageJobs = useReferenceImageJobList(project.id);
+  // Only read to say which location a waiting set image question is about.
+  const setQuestion = (imageJobs.data?.items ?? []).some(
+    (job) => isSetImageJob(job) && isReferenceImageJobWaiting(job),
+  );
+  const bible = useStoryBible(project.id, { enabled: setQuestion });
   const imageItems = useMemo(
-    () => imageQuestionAttention(imageJobs.data?.items ?? []),
-    [imageJobs.data],
+    () => imageQuestionAttention(imageJobs.data?.items ?? [], bible.data ?? []),
+    [imageJobs.data, bible.data],
   );
   const shots = shotsQuery.data;
   const tasks = tasksQuery.data;

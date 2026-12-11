@@ -129,6 +129,15 @@ const PAGES: PageCase[] = [
       await expect(page.getByText("Detective Linh").first()).toBeVisible();
     },
   },
+  {
+    name: "set-design",
+    path: `/projects/${PROJECT_ID}/set-design`,
+    module: "set-design",
+    ready: async (page) => {
+      await expect(page.getByRole("heading", { name: "Grand Hall" })).toBeVisible();
+      await expect(page.getByTestId("camera-marker-C1")).toBeVisible();
+    },
+  },
 ];
 
 /** Describes up to 8 elements whose right edge extends past the viewport, for the report. */

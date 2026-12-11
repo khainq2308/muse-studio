@@ -38,12 +38,14 @@ describe("StageNav", () => {
     expect(steps.map((link) => link.textContent)).toEqual([
       "Kịch bản",
       "Nhân vật & DNA",
+      "Bối cảnh",
       "Shot",
       "Dựng",
       "Xuất",
     ]);
-    expect(steps[2]).toHaveAttribute("aria-current", "page");
-    expect(steps[2]).toHaveAttribute("href", "/projects/project-a/shot-board");
+    expect(steps[2]).toHaveAttribute("href", "/projects/project-a/set-design");
+    expect(steps[3]).toHaveAttribute("aria-current", "page");
+    expect(steps[3]).toHaveAttribute("href", "/projects/project-a/shot-board");
     expect(steps[0]).not.toHaveAttribute("aria-current");
   });
 

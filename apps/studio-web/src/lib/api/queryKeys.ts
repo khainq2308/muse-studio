@@ -54,6 +54,9 @@ export const queryKeys = {
   /** Story Bible entries of a project (`GET /api/v1/projects/{project_id}/story-bible`). */
   storyBible: (sessionVersion: number, projectId: string) =>
     ["story-bible", sessionVersion, projectId] as const,
+  /** Set design of a location (`GET /api/v1/projects/{project_id}/locations/{code_name}/set`). */
+  setDesign: (sessionVersion: number, projectId: string, codeName: string) =>
+    ["set-design", sessionVersion, projectId, codeName] as const,
   /** Character DNA version 2 profile (`GET /api/v1/projects/{project_id}/story-bible/{code_name}/dna`). */
   characterDna: (sessionVersion: number, projectId: string, codeName: string) =>
     ["character-dna", sessionVersion, projectId, codeName] as const,

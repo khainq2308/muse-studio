@@ -266,9 +266,20 @@ function AttentionRow({ projectId, item }: { projectId: string | null; item: Att
           to="/projects/$projectId/$module"
           params={{
             projectId,
-            module: item.target === "shot_first_frame" ? "shot-board" : "script-studio",
+            module:
+              item.target === "shot_first_frame"
+                ? "shot-board"
+                : item.target === "set"
+                  ? "set-design"
+                  : "script-studio",
           }}
-          search={item.target === "shot_first_frame" ? { layout: "board" } : { view: "script" }}
+          search={
+            item.target === "shot_first_frame"
+              ? { layout: "board" }
+              : item.target === "set"
+                ? { set: item.set, cam: item.cam }
+                : { view: "script" }
+          }
           className={ROW}
         >
           <IconWell>

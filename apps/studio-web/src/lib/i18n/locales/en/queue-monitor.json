@@ -109,6 +109,8 @@
     "stale": "worker not responding",
     "firstFrame": "First frame",
     "reference": "Reference",
+    "setPlan": "Set floor plan",
+    "setView": "View of camera {{label}}",
     "asking": "asking you · answer it on the storyboard"
   }
 }

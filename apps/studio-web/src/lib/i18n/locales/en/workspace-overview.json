@@ -145,6 +145,8 @@
       "shot_first_frame_other": "The image model is asking about {{count}} first frames",
       "bible_entry_one": "The image model is asking about {{count}} reference image",
       "bible_entry_other": "The image model is asking about {{count}} reference images",
+      "set_one": "The image model is asking about {{count}} set image",
+      "set_other": "The image model is asking about {{count}} set images",
       "detail": "Answer so the batch can go on · no extra image is spent"
     }
   },

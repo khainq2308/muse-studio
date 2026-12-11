@@ -666,6 +666,24 @@ export const storyBible = [
     requires_reference_lock: true,
   },
   {
+    id: "bib_loc1",
+    entry_type: "location",
+    code_name: "LOC_HALL",
+    display_name: "Grand Hall",
+    immutable_traits: "marble floor, chandelier",
+    mutable_attributes: {
+      lighting_rule: "warm chandelier light",
+      set: {
+        schema_version: 1,
+        walls: { north: "tall windows", south: "double doors" },
+        floor_plan_asset_id: null,
+        cameras: [{ view_asset_id: null, view_approved: false }],
+      },
+    },
+    reference_asset_ids: [],
+    requires_reference_lock: false,
+  },
+  {
     id: "bib_style1",
     entry_type: "style",
     code_name: "style_noir",
@@ -679,6 +697,45 @@ export const storyBible = [
     requires_reference_lock: false,
   },
 ];
+
+/** SetDesignOut of the hall: walls, no floor plan yet, two cameras (one with a pending view). */
+export const hallSet = {
+  location_code: "LOC_HALL",
+  display_name: "Grand Hall",
+  walls: { north: "tall windows", south: "double doors" },
+  layout: "NORTH wall: tall windows. SOUTH wall: double doors",
+  floor_plan_asset_id: null,
+  cameras: [
+    {
+      id: "cam_0000000a",
+      label: "C1",
+      x: 0.5,
+      y: 0.9,
+      facing: "north",
+      position: "",
+      height: "eye_level",
+      lens: "normal",
+      view_asset_id: null,
+      view_approved: false,
+      sentence: "Camera C1 stands near the SOUTH wall and looks NORTH.",
+      shot_count: 1,
+    },
+    {
+      id: "cam_0000000b",
+      label: "C2",
+      x: 0.5,
+      y: 0.1,
+      facing: "south",
+      position: "",
+      height: "eye_level",
+      lens: "wide",
+      view_asset_id: null,
+      view_approved: false,
+      sentence: "Camera C2 stands near the NORTH wall and looks SOUTH.",
+      shot_count: 0,
+    },
+  ],
+};
 
 /** QueueTaskListOut (empty) */
 export const emptyQueue = {
@@ -741,6 +798,7 @@ function defaultResponse(
     "/api/v1/queue/shots/shot-2/takes": [],
     "/api/v1/queue/shots/shot-3/takes": [],
     [`${P}/story-bible`]: storyBible,
+    [`${P}/locations/LOC_HALL/set`]: hallSet,
     "/api/v1/queue/tasks": emptyQueue,
   };
   return pathname in table ? { status: 200, body: table[pathname] } : undefined;

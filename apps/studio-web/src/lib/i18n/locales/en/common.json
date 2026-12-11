@@ -9,6 +9,7 @@
     "modules": {
       "scriptStudio": "Script",
       "characterDna": "Character DNA",
+      "setDesign": "Sets",
       "shotBoard": "Shots",
       "queueMonitor": "Queue",
       "timelineEditor": "Edit",
@@ -177,11 +178,13 @@
       "imageQuestions_other": "The image model is asking you about {{count}} images",
       "imageQuestionsOnBoard": "Answer in the First frames dialog on the storyboard",
       "imageQuestionsInBible": "Answer in the Story Bible on the Script stage",
+      "imageQuestionsInSet": "Answer on the Sets stage",
       "frameBatch": "First frames: {{done}}/{{total}} done · {{failed}} failed",
       "frameSingles": "Making {{count}} first frames",
       "drawing": "Drawing: {{shot}}",
       "waitingTurn": "Waiting for the gateway",
       "referenceJobs": "Making {{count}} reference images",
+      "setJobs": "Rendering {{count}} set images",
       "drawingRetry": "Drawing {{shot}} again: muse.ai asked once, Studio sent it again in a new conversation"
     },
     "session": {
