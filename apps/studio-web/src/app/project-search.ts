@@ -1,4 +1,5 @@
 import { parseCharacterDnaSearch } from "@/features/character-dna/search";
+import { parseCameraSearch, parseSetSearch } from "@/features/set-design/search";
 import { parseScriptStudioView, type ScriptStudioView } from "@/features/script-studio/search";
 import { validateShotBoardSearch, type ShotBoardSearch } from "@/features/shot-board/search";
 import { parseWorkflowRunSearch } from "@/features/workflow-canvas/search";
@@ -11,6 +12,10 @@ export interface ProjectModuleSearch extends ShotBoardSearch {
   run?: string;
   /** Character shown on the Character DNA stage (`?character=<code_name>`). */
   character?: string;
+  /** Location shown on the set design stage (`?set=<code_name>`). */
+  set?: string;
+  /** Camera selected on the set design stage (`?cam=<camera id>`). */
+  cam?: string;
 }
 
 /**
@@ -23,5 +28,7 @@ export function validateProjectModuleSearch(search: Record<string, unknown>): Pr
     view: parseScriptStudioView(search.view),
     run: parseWorkflowRunSearch(search.run),
     character: parseCharacterDnaSearch(search.character),
+    set: parseSetSearch(search.set),
+    cam: parseCameraSearch(search.cam),
   };
 }

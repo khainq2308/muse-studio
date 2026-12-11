@@ -1055,6 +1055,20 @@ class StudioRepository:
         )
         return result.scalar_one_or_none()
 
+    async def lock_story_bible_entry(
+        self, project_id: str, *, code_name: str | None = None, entry_id: str | None = None
+    ) -> StoryBibleEntry | None:
+        """The entry read fresh and locked for this transaction (``FOR UPDATE`` on PostgreSQL;
+        SQLite has one writer anyway), so a read-modify-write of its JSON cannot lose another write."""
+        query = select(StoryBibleEntry).where(StoryBibleEntry.project_id == project_id)
+        query = query.where(StoryBibleEntry.code_name == code_name) if code_name is not None else query.where(
+            StoryBibleEntry.id == entry_id
+        )
+        result = await self.session.execute(
+            query.with_for_update().execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
+
     async def get_scene(self, scene_id: str) -> SceneRecord | None:
         return await self.session.get(SceneRecord, scene_id)
 

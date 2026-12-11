@@ -206,6 +206,25 @@ describe("Script Studio state helpers", () => {
     expect(summarizeMutableAttributes({ ...location, mutable_attributes: {} })).toEqual([]);
   });
 
+  it("leaves a location's set design out of the save request and the card summary", () => {
+    const location = makeEntry({
+      entry_type: "location",
+      code_name: "loc_library",
+      requires_reference_lock: false,
+      mutable_attributes: {
+        lighting_rule: "green desk lamp",
+        set: { schema_version: 1, walls: { north: "window" }, cameras: [] },
+      },
+    });
+    // The backend keeps the set when it is left out; a stale copy would be refused (409).
+    const request = buildBibleEntryCreateRequest(bibleEntryFormDefaults(location), location);
+    expect(request.mutable_attributes).not.toHaveProperty("set");
+    expect(request.mutable_attributes).toMatchObject({ lighting_rule: "green desk lamp" });
+    expect(summarizeMutableAttributes(location).map((item) => item.value)).toEqual([
+      "green desk lamp",
+    ]);
+  });
+
   it("keeps empty scene facts empty through the editor defaults and the save request", () => {
     const location = makeEntry({
       entry_type: "location",

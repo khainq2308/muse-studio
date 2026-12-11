@@ -164,6 +164,9 @@ class ShotState(_Strict):
     reference_tags: dict[Annotated[str, Field(min_length=1, max_length=64)], ReferenceTag] = Field(
         default_factory=dict, max_length=32
     )
+    # The camera of the shot's location set it is shot from (services/set_design.py); its approved
+    # view takes the set slot of the first frame and its per-wall sentence the setting line.
+    set_camera: Annotated[str, Field(pattern=r"^cam_[0-9a-f]{8}$")] | None = None
 
 
 class SceneEntryState(_Strict):

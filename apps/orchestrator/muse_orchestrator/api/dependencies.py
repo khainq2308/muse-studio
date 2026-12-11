@@ -12,6 +12,7 @@ from muse_orchestrator.application.account_service import ConnectionAccountServi
 from muse_orchestrator.application.batch_service import BatchLaunchService
 from muse_orchestrator.application.export_service import ExportJobService
 from muse_orchestrator.application.reference_image_service import ReferenceImageService
+from muse_orchestrator.application.set_design_service import SetDesignService
 from muse_orchestrator.application.script_logic_service import ScriptLogicService
 from muse_orchestrator.application.script_normalization_service import ScriptNormalizationService
 from muse_orchestrator.application.pipeline_service import PipelineService
@@ -68,6 +69,12 @@ def get_reference_image_service(
     repository: StudioRepository = Depends(get_studio_repository),
 ) -> ReferenceImageService:
     return ReferenceImageService(repository)
+
+
+def get_set_design_service(
+    repository: StudioRepository = Depends(get_studio_repository),
+) -> SetDesignService:
+    return SetDesignService(repository)
 
 
 def get_project_service(

@@ -1,0 +1,162 @@
+{
+  "loading": "Đang tải phim trường…",
+  "errors": {
+    "bible": "Không tải được Story Bible.",
+    "set": "Không tải được phim trường: {{message}}",
+    "retry": "Thử lại"
+  },
+  "empty": {
+    "title": "Chưa có bối cảnh nào",
+    "body": "Bối cảnh đến từ [SET] của kịch bản hoặc được thêm trong Story Bible. Có bối cảnh rồi mới dựng được phim trường.",
+    "action": "Mở kịch bản"
+  },
+  "image": {
+    "loading": "Đang tải ảnh…",
+    "loadFailed": "Không tải được ảnh"
+  },
+  "nav": {
+    "title": "Bối cảnh",
+    "ready": "Phim trường đã sẵn sàng",
+    "shots": "{{count}} shot",
+    "cameras": "{{count}} máy",
+    "next": {
+      "walls": "Chưa có bố cục",
+      "plan": "Chưa có sơ đồ",
+      "cameras": "Chưa đặt máy",
+      "views": "Ảnh đã duyệt {{approved}}/{{total}}"
+    }
+  },
+  "header": {
+    "lighting": "Ánh sáng: {{rule}}",
+    "steps": "Các bước dựng phim trường",
+    "step": {
+      "walls": "Bố cục",
+      "plan": "Sơ đồ",
+      "cameras": "Máy quay",
+      "views": "Ảnh góc nhìn {{approved}}/{{total}}"
+    }
+  },
+  "compass": {
+    "short": {
+      "north": "B",
+      "north_east": "ĐB",
+      "east": "Đ",
+      "south_east": "ĐN",
+      "south": "N",
+      "south_west": "TN",
+      "west": "T",
+      "north_west": "TB"
+    },
+    "long": {
+      "north": "Bắc",
+      "north_east": "Đông Bắc",
+      "east": "Đông",
+      "south_east": "Đông Nam",
+      "south": "Nam",
+      "south_west": "Tây Nam",
+      "west": "Tây",
+      "north_west": "Tây Bắc"
+    }
+  },
+  "canvas": {
+    "label": "Sơ đồ mặt bằng",
+    "place": "Đặt máy",
+    "placing": "Nhấp lên sơ đồ…",
+    "placeCentre": "Đặt ở giữa phòng",
+    "hint": "Kéo máy để dời, chọn máy rồi dùng phím mũi tên để dời và [ ] để xoay.",
+    "planAlt": "Sơ đồ mặt bằng của {{name}}, nhìn từ trên xuống, Bắc ở trên",
+    "noPlan": "Chưa có sơ đồ mặt bằng",
+    "noPlanHint": "Nhập bố cục theo từng bức tường rồi sinh sơ đồ. Vẫn đặt máy được trên lưới này, Bắc ở trên.",
+    "unplaced": "Máy chưa có vị trí trên sơ đồ:",
+    "marker": "Máy {{label}}, nhìn về {{facing}}"
+  },
+  "inspector": {
+    "label": "Thông tin phim trường",
+    "walls": "Bố cục",
+    "camera": "Máy {{label}}",
+    "noCamera": "Chưa chọn máy"
+  },
+  "walls": {
+    "intro": "Ghi đồ vật theo từng bức tường và góc phòng, theo la bàn (Bắc ở trên). Đừng viết \"bên trái màn hình\" hay \"sau lưng máy\": câu cho từng máy được suy ra từ đây.",
+    "wall": "Tường {{side}}",
+    "corner": "Góc {{side}}",
+    "placeholder": "Ví dụ: cửa sổ cao có ô vuông nhỏ; bàn gỗ sồi với đèn bàn xanh",
+    "cornerPlaceholder": "Ví dụ: lò sưởi đá",
+    "unapproveWarning": "Lưu bố cục mới sẽ bỏ duyệt {{count}} ảnh góc nhìn đã duyệt; sinh lại hoặc duyệt lại chúng sau.",
+    "reset": "Hoàn tác",
+    "save": "Lưu bố cục",
+    "saveAction": "lưu bố cục"
+  },
+  "plan": {
+    "generate": "Sinh sơ đồ",
+    "regenerate": "Sinh lại sơ đồ",
+    "confirmTitle": "Sinh sơ đồ mặt bằng của {{name}}",
+    "summary": "Sinh một ảnh sơ đồ {{name}} nhìn thẳng từ trên xuống, Bắc ở trên, từ bố cục theo từng bức tường và ảnh bối cảnh. Sơ đồ mới sẽ bỏ duyệt mọi ảnh góc nhìn đã có.",
+    "needsWalls": "Nhập và lưu bố cục trước.",
+    "saveFirst": "Lưu bố cục trước khi sinh sơ đồ.",
+    "keptNote": "Sơ đồ cũ được giữ nguyên.",
+    "action": "sinh sơ đồ"
+  },
+  "view": {
+    "generate": "Sinh ảnh góc nhìn",
+    "regenerate": "Sinh lại ảnh",
+    "confirmTitle": "Sinh ảnh góc nhìn của máy {{label}}",
+    "summary": "Sinh một ảnh {{name}} trống người, nhìn từ máy {{label}}, chỉ dựa trên sơ đồ và câu mô tả từng bức tường theo hướng máy. Ảnh mới chờ bạn duyệt.",
+    "needsPlan": "Sinh sơ đồ trước.",
+    "keptNote": "Ảnh cũ của máy được giữ nguyên.",
+    "action": "sinh ảnh góc nhìn"
+  },
+  "camera": {
+    "viewAlt": "Ảnh góc nhìn của máy {{label}}",
+    "noView": "Máy chưa có ảnh góc nhìn.",
+    "noViewNoPlan": "Sinh sơ đồ trước, rồi sinh ảnh góc nhìn cho máy này.",
+    "state": {
+      "approved": "Đã duyệt",
+      "pending": "Chờ duyệt",
+      "missing": "Chưa có ảnh"
+    },
+    "approve": "Duyệt ảnh",
+    "unapprove": "Bỏ duyệt",
+    "approveHint": "Chỉ ảnh đã duyệt mới được dùng cho khung đầu. Kiểm tra cửa, cửa sổ và đồ lớn có đúng chỗ theo sơ đồ.",
+    "label": "Tên máy",
+    "facing": "Hướng nhìn",
+    "turnLeft": "Xoay trái 45°",
+    "turnRight": "Xoay phải 45°",
+    "height": "Độ cao",
+    "heights": {
+      "eye_level": "Ngang tầm mắt",
+      "high": "Từ trên cao",
+      "low": "Từ dưới thấp"
+    },
+    "lens": "Ống kính",
+    "lenses": {
+      "wide": "Góc rộng",
+      "normal": "Thường",
+      "tele": "Tele"
+    },
+    "position": "Vị trí bằng lời",
+    "positionPlaceholder": "Để trống thì suy ra từ vị trí trên sơ đồ",
+    "cancel": "Huỷ",
+    "save": "Lưu",
+    "moveUnapproves": "Dời hoặc xoay máy sẽ bỏ duyệt ảnh góc nhìn của nó.",
+    "sentence": "Câu mô tả gửi cho model",
+    "shots": "{{count}} shot dùng máy này",
+    "delete": "Xoá máy",
+    "deleteTitle": "Xoá máy {{label}}?",
+    "deleteBody": "{{count}} shot đang dùng máy này sẽ quay về ảnh bối cảnh chung.",
+    "addAction": "đặt máy",
+    "updateAction": "cập nhật máy",
+    "deleteAction": "xoá máy"
+  },
+  "strip": {
+    "label": "Ảnh góc nhìn của các máy",
+    "empty": "Chưa có máy nào. Bấm \"Đặt máy\" rồi nhấp lên sơ đồ.",
+    "rendering": "Đang sinh…",
+    "asking": "Cần trả lời"
+  },
+  "leave": {
+    "title": "Bố cục chưa lưu",
+    "body": "Bạn có thay đổi bố cục chưa lưu. Rời đi sẽ mất các thay đổi này.",
+    "confirm": "Rời đi"
+  }
+}

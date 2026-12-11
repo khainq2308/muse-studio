@@ -82,7 +82,8 @@
     "emptyBlockedFrame": "Waiting for last frame · {{shot}}",
     "emptyBlockedFrameGeneric": "Waiting for last frame",
     "firstFrame": "First frame of {{label}}",
-    "hasFirstFrame": "First frame ready"
+    "hasFirstFrame": "First frame ready",
+    "camera": "Camera"
   },
   "frames": {
     "first": "First frame",
@@ -713,7 +714,11 @@
     "asking": "the image model is asking you; the batch waits for your answer",
     "dockAsking_one": "The image model is asking you",
     "dockAsking_other": "The image model is asking you ({{count}})",
-    "retrying": "muse.ai asked once; Studio sent the request again in a new conversation (no answer needed yet)"
+    "retrying": "muse.ai asked once; Studio sent the request again in a new conversation (no answer needed yet)",
+    "withoutCamera_one": "{{count}} shot is at a location with cameras but has none: its first frame uses the location's own references and may face the wrong way.",
+    "withoutCamera_other": "{{count}} shots are at a location with cameras but have none: their first frames use the location's own references and may face the wrong way.",
+    "unapprovedView_one": "{{count}} shot uses a camera whose view is not approved: the view is not sent, only the camera's sentence.",
+    "unapprovedView_other": "{{count}} shots use a camera whose view is not approved: the view is not sent, only the camera's sentence."
   },
   "framePending": {
     "running": "Rendering first frame…",
@@ -762,5 +767,38 @@
     "set": "Use as the scene's master frame",
     "unset": "Remove master frame",
     "action": "set the master frame"
+  },
+  "setCamera": {
+    "title": "Set camera",
+    "none": "{{location}} has no cameras yet. Place them on the Sets stage so first frames face the right way.",
+    "open": "Open the set",
+    "planLabel": "Plan of {{location}}, the shot's camera: {{camera}}",
+    "noCamera": "No camera (the location's own references)",
+    "option": "{{label}} · {{state}}",
+    "state": {
+      "approved": "view approved",
+      "pending": "view awaiting approval",
+      "missing": "no view"
+    },
+    "hintNone": "The first frame uses the location's own references and layout text.",
+    "hintApproved": "The first frame is drawn from camera {{label}}'s view and its wall-by-wall sentence.",
+    "hintUnapproved": "Camera {{label}}'s view is not approved, so it is not sent; the first frame still uses the camera's sentence.",
+    "action": "set the camera",
+    "hintChained": "A chained shot takes its first frame from the previous shot; the camera is used by frame checks and when the shot is drawn again unchained."
+  },
+  "referenceRoles": {
+    "title": "Images sent with the latest first frame",
+    "number": "Image {{n}}",
+    "style": "Drawing style",
+    "character": "Identity of {{name}}",
+    "scene_master": "Scene master frame",
+    "set_view": "Camera view (room layout)",
+    "location": "Location sheet",
+    "prop": "Prop",
+    "group": "Cast group sheet",
+    "layout": "Layout you chose",
+    "pose": "Pose you chose",
+    "operator_shot": "Image you chose",
+    "titleRendering": "Images sent with the first frame being drawn"
   }
 }

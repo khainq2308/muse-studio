@@ -1,0 +1,167 @@
+{
+  "loading": "Loading the set…",
+  "errors": {
+    "bible": "The Story Bible could not be loaded.",
+    "set": "The set could not be loaded: {{message}}",
+    "retry": "Retry"
+  },
+  "empty": {
+    "title": "No locations yet",
+    "body": "Locations come from the script's [SET] block or are added in the Story Bible. A set is designed for a location.",
+    "action": "Open the script"
+  },
+  "image": {
+    "loading": "Loading image…",
+    "loadFailed": "Image could not be loaded"
+  },
+  "nav": {
+    "title": "Locations",
+    "ready": "Set ready",
+    "shots_one": "{{count}} shot",
+    "shots_other": "{{count}} shots",
+    "cameras_one": "{{count}} camera",
+    "cameras_other": "{{count}} cameras",
+    "next": {
+      "walls": "No layout yet",
+      "plan": "No floor plan yet",
+      "cameras": "No cameras yet",
+      "views": "Views approved {{approved}}/{{total}}"
+    }
+  },
+  "header": {
+    "lighting": "Lighting: {{rule}}",
+    "steps": "Set design steps",
+    "step": {
+      "walls": "Layout",
+      "plan": "Floor plan",
+      "cameras": "Cameras",
+      "views": "Views {{approved}}/{{total}}"
+    }
+  },
+  "compass": {
+    "short": {
+      "north": "N",
+      "north_east": "NE",
+      "east": "E",
+      "south_east": "SE",
+      "south": "S",
+      "south_west": "SW",
+      "west": "W",
+      "north_west": "NW"
+    },
+    "long": {
+      "north": "North",
+      "north_east": "North-east",
+      "east": "East",
+      "south_east": "South-east",
+      "south": "South",
+      "south_west": "South-west",
+      "west": "West",
+      "north_west": "North-west"
+    }
+  },
+  "canvas": {
+    "label": "Floor plan",
+    "place": "Place camera",
+    "placing": "Click the plan…",
+    "placeCentre": "Place in the middle",
+    "hint": "Drag a camera to move it; with a camera selected, the arrow keys move it and [ ] turn it.",
+    "planAlt": "Floor plan of {{name}} seen from above, north at the top",
+    "noPlan": "No floor plan yet",
+    "noPlanHint": "Write the layout wall by wall, then render the plan. Cameras can be placed on this grid meanwhile, north at the top.",
+    "unplaced": "Cameras without a place on the plan:",
+    "marker": "Camera {{label}}, looking {{facing}}"
+  },
+  "inspector": {
+    "label": "Set details",
+    "walls": "Layout",
+    "camera": "Camera {{label}}",
+    "noCamera": "No camera selected"
+  },
+  "walls": {
+    "intro": "Write what stands on each wall and in each corner, by compass (north at the top). Avoid \"screen-left\" or \"behind the camera\": each camera's sentence is derived from these.",
+    "wall": "{{side}} wall",
+    "corner": "{{side}} corner",
+    "placeholder": "e.g. one tall window with small square panes; the oak desk with a green lamp",
+    "cornerPlaceholder": "e.g. a stone fireplace",
+    "unapproveWarning_one": "Saving a new layout withdraws the approval of {{count}} approved view; render or approve it again afterwards.",
+    "unapproveWarning_other": "Saving a new layout withdraws the approval of {{count}} approved views; render or approve them again afterwards.",
+    "reset": "Undo",
+    "save": "Save layout",
+    "saveAction": "save the layout"
+  },
+  "plan": {
+    "generate": "Render floor plan",
+    "regenerate": "Render plan again",
+    "confirmTitle": "Render the floor plan of {{name}}",
+    "summary": "Renders one image of {{name}} seen straight from above, north at the top, from the wall-by-wall layout and the location sheet. A new plan withdraws the approval of every view.",
+    "needsWalls": "Write and save the layout first.",
+    "saveFirst": "Save the layout before rendering the plan.",
+    "keptNote": "The previous plan is kept.",
+    "action": "render the floor plan"
+  },
+  "view": {
+    "generate": "Render view",
+    "regenerate": "Render again",
+    "confirmTitle": "Render the view of camera {{label}}",
+    "summary": "Renders one image of the empty {{name}} as camera {{label}} sees it, from the floor plan and the camera's wall-by-wall sentence only. The new image waits for your approval.",
+    "needsPlan": "Render the floor plan first.",
+    "keptNote": "The camera's previous view is kept.",
+    "action": "render the view"
+  },
+  "camera": {
+    "viewAlt": "View of camera {{label}}",
+    "noView": "This camera has no view yet.",
+    "noViewNoPlan": "Render the floor plan first, then this camera's view.",
+    "state": {
+      "approved": "Approved",
+      "pending": "Awaiting approval",
+      "missing": "No view"
+    },
+    "approve": "Approve view",
+    "unapprove": "Withdraw approval",
+    "approveHint": "Only an approved view is used for first frames. Check that doors, windows and large furniture sit where the plan puts them.",
+    "label": "Name",
+    "facing": "Facing",
+    "turnLeft": "Turn left 45°",
+    "turnRight": "Turn right 45°",
+    "height": "Height",
+    "heights": {
+      "eye_level": "Eye level",
+      "high": "High",
+      "low": "Low"
+    },
+    "lens": "Lens",
+    "lenses": {
+      "wide": "Wide",
+      "normal": "Normal",
+      "tele": "Long"
+    },
+    "position": "Position in words",
+    "positionPlaceholder": "Empty: derived from the place on the plan",
+    "cancel": "Cancel",
+    "save": "Save",
+    "moveUnapproves": "Moving or turning the camera withdraws the approval of its view.",
+    "sentence": "Sentence sent to the model",
+    "shots_one": "{{count}} shot uses this camera",
+    "shots_other": "{{count}} shots use this camera",
+    "delete": "Delete camera",
+    "deleteTitle": "Delete camera {{label}}?",
+    "deleteBody_one": "{{count}} shot that uses this camera goes back to the location's own references.",
+    "deleteBody_other": "{{count}} shots that use this camera go back to the location's own references.",
+    "addAction": "place the camera",
+    "updateAction": "update the camera",
+    "deleteAction": "delete the camera"
+  },
+  "strip": {
+    "label": "Views of the cameras",
+    "empty": "No cameras yet. Click \"Place camera\", then the plan.",
+    "rendering": "Rendering…",
+    "asking": "Needs an answer"
+  },
+  "leave": {
+    "title": "Unsaved layout",
+    "body": "You have layout changes that are not saved. Leaving discards them.",
+    "confirm": "Leave"
+  }
+}

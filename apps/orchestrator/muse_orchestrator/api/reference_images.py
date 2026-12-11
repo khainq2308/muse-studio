@@ -77,7 +77,7 @@ class FirstFrameBatchIn(BaseModel):
 
 class SkippedShotOut(BaseModel):
     shot_id: str
-    reason: Literal["chained", "has_first_frame", "job_running", "shot_state_blocker", "operator_references_exceed_budget"]
+    reason: Literal["chained", "has_first_frame", "job_running", "shot_state_blocker", "operator_references_exceed_budget", "prompt_too_long"]
 
 
 class ProviderQuestionOut(BaseModel):
@@ -90,7 +90,7 @@ class ProviderQuestionOut(BaseModel):
 
 class ReferenceSlotOut(BaseModel):
     asset_id: str
-    slot_class: Literal["style", "operator_shot", "character", "scene_master", "location", "prop", "group"]
+    slot_class: Literal["style", "operator_shot", "character", "scene_master", "set_view", "location", "prop", "group"]
     reason: str
     character: str | None = None
 
@@ -110,7 +110,7 @@ class ReferenceSelectionOut(BaseModel):
 
 class ReferenceImageJobOut(BaseModel):
     id: str
-    target_kind: Literal["bible_entry", "shot_first_frame"]
+    target_kind: Literal["bible_entry", "shot_first_frame", "set_plan", "set_view"]
     target_id: str
     # The bulk request the job belongs to; null for a single job.
     batch_id: str | None
@@ -349,7 +349,7 @@ async def generate_first_frame_images(
 @router.get("/reference-image-jobs", response_model=ReferenceImageJobListOut)
 async def list_reference_image_jobs(
     project_id: str,
-    target_kind: Literal["bible_entry", "shot_first_frame"] | None = None,
+    target_kind: Literal["bible_entry", "shot_first_frame", "set_plan", "set_view"] | None = None,
     limit: int = Query(default=100, ge=1, le=200),
     service: ReferenceImageService = Depends(get_reference_image_service),
     actor: str = Depends(verify_single_admin),

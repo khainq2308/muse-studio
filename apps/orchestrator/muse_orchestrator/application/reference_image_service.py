@@ -7,6 +7,7 @@ appended to a Story Bible entry's ``reference_asset_ids``, or set as a shot's
 from __future__ import annotations
 
 import asyncio
+import re
 import logging
 import os
 import uuid
@@ -27,7 +28,23 @@ from muse_orchestrator.services.generation_queue import GenerationQueueService, 
 from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
 from muse_orchestrator.services.screen_direction import for_cast
 from muse_orchestrator.services.reference_selection import STILL_FIELD
-from muse_orchestrator.services.shot_context import dna_blocks, load_shot_context, prop_lines, still_selection
+from muse_orchestrator.services.set_design import (
+    SetDesign,
+    camera_sentence,
+    find_camera,
+    floor_plan_prompt,
+    set_view_prompt,
+    stored_set,
+    walls_layout,
+    with_set,
+)
+from muse_orchestrator.services.shot_context import (
+    dna_blocks,
+    load_shot_context,
+    prop_lines,
+    shot_set_camera,
+    still_selection,
+)
 from muse_orchestrator.services.character_prompt import budget_for
 from muse_orchestrator.application.script_normalization_service import _chat_provider
 from muse_orchestrator.services.character_dna import DnaEditError, approved_values
@@ -52,8 +69,8 @@ from muse_orchestrator.services.reference_prompts import (
     MAX_REFERENCE_IMAGES,
     REFERENCE_ENTRY_TYPES,
     bible_reference_prompt,
+    reference_role_notes,
     shot_first_frame_prompt,
-    master_frame_note,
     style_reference_id,
     with_style_note,
     with_style_reference,
@@ -71,6 +88,12 @@ CANONICAL_NOTE = (
     "hair, colours and proportions exactly; only the views and the pose change."
 )
 TARGET_SHOT_FIRST_FRAME = "shot_first_frame"
+# Set design (services/set_design.py): the floor plan of a location (target = entry id) and the view
+# of one of its cameras (target = camera id).
+TARGET_SET_PLAN = "set_plan"
+TARGET_SET_VIEW = "set_view"
+# A view prompt built by set_design.set_view_prompt names its camera this way.
+_CAMERA_WORDS = re.compile(r"\bCamera \S+ stands\b")
 MAX_PROMPT_CHARS = 8000
 MAX_BATCH_JOBS = 100
 # Same cap as the Story Bible API (api/pipeline.py MAX_REFERENCE_ASSETS).
@@ -248,6 +271,54 @@ class ReferenceImageService:
         await self._validate_references(project_id, refs)
         return await self._stage(project, connection, model_id, TARGET_BIBLE_ENTRY, entry.id, text, refs)
 
+    async def _set_entry(self, project_id: str, code_name: str) -> tuple[StoryBibleEntry, SetDesign]:
+        entry = await self.repository.get_story_bible_entry(project_id, code_name)
+        if entry is None or entry.entry_type != "location":
+            raise ApplicationError(404, "Không tìm thấy bối cảnh trong Story Bible.")
+        design = stored_set(entry.mutable_attributes)
+        if design is None or not walls_layout(design):
+            raise ApplicationError(
+                422, "Bối cảnh chưa có bố cục theo từng bức tường; nhập bố cục trước khi sinh ảnh.",
+                category="set_layout_missing", retryable=False,
+            )
+        return entry, design
+
+    async def create_set_plan_job(
+        self, project_id: str, code_name: str, *, connection_id: str, model_id: str | None, prompt: str | None,
+    ) -> ReferenceImageJob:
+        """Render the floor plan of a location from its wall-by-wall layout and its location sheet."""
+        project = await self._project(project_id)
+        connection = await self._connection(connection_id)
+        entry, design = await self._set_entry(project_id, code_name)
+        sheet = next((r for r in entry.reference_asset_ids or [] if r), None)
+        text = (prompt or "").strip() or floor_plan_prompt(entry.display_name, design, has_reference=sheet is not None)
+        text, refs = with_style_reference(text, [sheet] if sheet else [], await self._style(project_id))
+        await self._validate_references(project_id, refs)
+        return await self._stage(project, connection, model_id, TARGET_SET_PLAN, entry.id, text, refs)
+
+    async def create_set_view_job(
+        self, project_id: str, code_name: str, camera_id: str, *, connection_id: str, model_id: str | None,
+        prompt: str | None,
+    ) -> ReferenceImageJob:
+        """Render the empty set seen from one camera, from the floor plan alone (P0: an earlier view
+        sent with the plan was copied instead of turned)."""
+        project = await self._project(project_id)
+        connection = await self._connection(connection_id)
+        entry, design = await self._set_entry(project_id, code_name)
+        camera = find_camera(design, camera_id)
+        if camera is None:
+            raise ApplicationError(404, "Không tìm thấy máy quay trong bối cảnh này.")
+        if not design.floor_plan_asset_id:
+            raise ApplicationError(
+                422, "Bối cảnh chưa có sơ đồ mặt bằng; sinh sơ đồ trước khi sinh ảnh góc nhìn.",
+                category="set_plan_missing", retryable=False,
+            )
+        lighting = str((entry.mutable_attributes or {}).get("lighting_rule") or "")
+        text = (prompt or "").strip() or set_view_prompt(entry.display_name, design, camera, lighting)
+        text, refs = with_style_reference(text, [design.floor_plan_asset_id], await self._style(project_id))
+        await self._validate_references(project_id, refs)
+        return await self._stage(project, connection, model_id, TARGET_SET_VIEW, camera.id, text, refs)
+
     async def create_sheet_jobs(
         self,
         project_id: str,
@@ -407,9 +478,9 @@ class ReferenceImageService:
                 ))
             except ApplicationError as exc:
                 # A shot whose stored lint predates the budget check: skipped, not the whole batch.
-                if exc.category != "operator_references_exceed_budget":
+                if exc.category not in ("operator_references_exceed_budget", "prompt_too_long"):
                     raise
-                skipped.append({"shot_id": shot.id, "reason": "operator_references_exceed_budget"})
+                skipped.append({"shot_id": shot.id, "reason": exc.category})
         await self.repository.commit_pipeline_changes()
         return staged, skipped
 
@@ -429,10 +500,13 @@ class ReferenceImageService:
         context, profiles, names = await load_shot_context(
             self.repository, shot, entries, for_cast(direction, cast, characters)
         )
+        found = shot_set_camera(shot, entries)
+        set_camera = camera_sentence(*found) if found is not None else None
         text = (prompt or "").strip() or shot_first_frame_prompt(
             shot, entries, style, continuity_state, context.direction, previous_end,
             views=context.views, prop_states=prop_lines(context.opening_props),
             dna_blocks=dna_blocks(context, profiles, names, budget_for(settings.prompt_budgets), kind="first_frame"),
+            set_camera=set_camera,
         )
         # Style, the operator's images, then the slots of the shot's intent (spec 6.4).
         selection = still_selection(context, shot, entries, style_reference_id(style), master_frame)
@@ -447,9 +521,9 @@ class ReferenceImageService:
             )
         refs = selection.asset_ids
         text = with_style_note(text, refs, style)
-        note = master_frame_note(refs, master_frame)
-        if note:
-            text = f"{text}\n{note}"
+        notes = reference_role_notes(selection.slots, entries, context.effective.reference_tags)
+        if notes:
+            text = f"{text}\n{notes}"
         await self._validate_references(project.id, refs)
         job = await self._stage(
             project, connection, model_id, TARGET_SHOT_FIRST_FRAME, shot.id, text, refs,
@@ -557,7 +631,8 @@ class ReferenceImageService:
         prompt: str, refs: list[str], *, commit: bool = True, batch_id: str | None = None,
     ) -> ReferenceImageJob:
         if len(prompt) > MAX_PROMPT_CHARS:
-            raise ApplicationError(422, f"Prompt ảnh tối đa {MAX_PROMPT_CHARS} ký tự.")
+            raise ApplicationError(422, f"Prompt ảnh tối đa {MAX_PROMPT_CHARS} ký tự.",
+                                   category="prompt_too_long", retryable=False)
         job = ReferenceImageJob(
             id=f"rij_{uuid.uuid4().hex[:10]}",
             project_id=project.id,
@@ -824,7 +899,8 @@ class ReferenceImageService:
         try:
             stored = await provider.download_result(result_ref, dest_dir)
             await verify_downloaded_artifact(stored.local_path, "image", connection.provider_type, stored.mime_type)
-            if job.target_kind == TARGET_SHOT_FIRST_FRAME:
+            if job.target_kind in (TARGET_SHOT_FIRST_FRAME, TARGET_SET_VIEW):
+                # A view is the set of a first frame: in the film's shape, or the frame follows its shape.
                 stored = await self._crop_to_aspect(stored, job.aspect_ratio)
             stored = await asyncio.to_thread(_with_sniffed_image_mime, stored)
             # muse.ai sometimes attaches an earlier file from its workspace instead of a new render
@@ -858,7 +934,7 @@ class ReferenceImageService:
             sha256=stored.sha256,
             provider_id=connection.id,
             model_id=job.model_id,
-            is_locked_reference=job.target_kind == TARGET_BIBLE_ENTRY,
+            is_locked_reference=job.target_kind in (TARGET_BIBLE_ENTRY, TARGET_SET_PLAN, TARGET_SET_VIEW),
         )
         self.repository.session.add(asset)
         return asset
@@ -901,12 +977,50 @@ class ReferenceImageService:
                 return
             entry.reference_asset_ids = [*(entry.reference_asset_ids or []), asset.id]
             return
+        if job.target_kind in (TARGET_SET_PLAN, TARGET_SET_VIEW):
+            await self._attach_set_image(job, asset)
+            return
         shot = await session.get(ShotRecord, job.target_id)
         if shot is None:
             raise _JobFailed("The shot was deleted while the image was rendering.")
         if shot.continuity_mode == "frame_chain" and shot.previous_shot_id:
             raise _JobFailed("The shot now takes its first frame from the previous shot; the image was not applied.")
         shot.first_frame_asset_id = asset.id
+
+    async def _attach_set_image(self, job: ReferenceImageJob, asset: Asset) -> None:
+        """A floor plan replaces the location's plan and unapproves every view drawn from the old one;
+        a view replaces its camera's view, unapproved. The entry is read locked, as every writer of
+        the set does (application/set_design_service.py)."""
+        entries = await self.repository.list_story_bible_entries(job.project_id)
+        for listed in entries:
+            design = stored_set(listed.mutable_attributes) if listed.entry_type == "location" else None
+            if design is None:
+                continue
+            if job.target_kind == TARGET_SET_PLAN and listed.id != job.target_id:
+                continue
+            if job.target_kind == TARGET_SET_VIEW and find_camera(design, job.target_id) is None:
+                continue
+            entry = await self.repository.lock_story_bible_entry(job.project_id, entry_id=listed.id)
+            design = stored_set(entry.mutable_attributes) if entry is not None else None
+            if entry is None or design is None:
+                break
+            if job.target_kind == TARGET_SET_PLAN:
+                design.floor_plan_asset_id = asset.id
+                for camera in design.cameras:
+                    camera.view_approved = False
+            else:
+                camera = find_camera(design, job.target_id)
+                if camera is None:
+                    break
+                if _CAMERA_WORDS.search(job.prompt) and camera_sentence(design, camera) not in job.prompt:
+                    raise _JobFailed(
+                        f"Camera {camera.label} or the layout changed while the view was rendering; the image was not attached. Render the view again."
+                    )
+                camera.view_asset_id = asset.id
+                camera.view_approved = False
+            entry.mutable_attributes = with_set(entry.mutable_attributes, design)
+            return
+        raise _JobFailed("The location or its camera was deleted while the image was rendering.")
 
     async def _fail(
         self, job: ReferenceImageJob, message: str, question: dict[str, Any] | None = None

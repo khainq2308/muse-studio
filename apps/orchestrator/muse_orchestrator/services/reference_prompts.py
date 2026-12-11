@@ -65,11 +65,91 @@ MASTER_FRAME_NOTE = (
 )
 
 
-def master_frame_note(references: Sequence[str], master_frame: str | None) -> str:
-    """Name the master frame's position among the attached images ('' when it is not attached)."""
-    if not master_frame or master_frame not in references:
-        return ""
-    return MASTER_FRAME_NOTE.format(n=list(references).index(master_frame) + 1)
+# Every attached image says what it is for. The location sheet used to go out with no word at all, and
+# character and prop images with only "as in the attached reference images", so the model could take a
+# sheet's camera, framing or layout for the shot's own (CineART set-design study, 2026-12-11).
+_IDENTITY_NOTE = (
+    "Image {n} is the identity reference of {name}: keep the face, hair, skin tone and outfit; do not copy "
+    "its pose, framing, background or lighting. If it is a sheet of several views, draw {name} only once."
+)
+_SET_NOTE = (
+    "Image {n} is the set reference of {name}: keep its walls, doors, windows, furniture and where they are; "
+    "the camera position, framing, time of day and lighting follow this shot's description. It shows the "
+    "place only: do not copy any person from it."
+)
+_LAYOUT_NOTE = (
+    "Image {n} sets the layout of the place for this shot: keep its walls, doors, windows, furniture and where "
+    "they are; the framing follows this shot's description. Do not copy any person from it."
+)
+_PROP_NOTE = (
+    "Image {n} is the reference of {name}: keep its shape, colours and markings only; do not copy its "
+    "background or framing."
+)
+_SET_VIEW_NOTE = (
+    "Image {n} is the empty set seen from this shot's camera: the shot is taken from where this image was "
+    "taken, looking the same way. Keep its walls, doors, windows, furniture and where they are; the framing "
+    "follows this shot's size. Do not copy any person from it."
+)
+_POSE_NOTE = (
+    "Image {n} shows a pose only: take the body pose and placement, not the face, hair, outfit or background."
+)
+_GROUP_NOTE = (
+    "Image {n} is a group sheet of the cast: use it for how each character looks, not for where they stand "
+    "or how they pose."
+)
+
+
+def _owner_name(asset_id: str, entries: Mapping[str, Any], entry_type: str) -> str:
+    """Display name of the ``entry_type`` entry whose references hold ``asset_id`` ('' when none)."""
+    for entry in entries.values():
+        if getattr(entry, "entry_type", "") == entry_type and asset_id in (getattr(entry, "reference_asset_ids", None) or []):
+            return _clean(entry.display_name)
+    return ""
+
+
+def _tagged_name(tag: str, entries: Mapping[str, Any]) -> str:
+    entry = _entry_for(tag.split(":", 1)[1], entries)
+    return _clean(entry.display_name) if entry is not None else tag.split(":", 1)[1]
+
+
+def reference_role_notes(slots: Sequence[Any], entries: Mapping[str, Any], tags: Mapping[str, str]) -> str:
+    """One line per attached image of a first frame, naming its position and what it is for.
+
+    ``slots`` is the still selection (``reference_selection.Slot``); the style image keeps the note
+    ``with_style_note`` puts first, so it is skipped here. ``tags`` are the operator images' roles.
+    """
+    lines: list[str] = []
+    for n, slot in enumerate(slots, start=1):
+        kind, asset_id = slot.slot_class, slot.asset_id
+        if kind == "style":
+            continue
+        if kind == "scene_master":
+            lines.append(MASTER_FRAME_NOTE.format(n=n))
+        elif kind == "set_view":
+            lines.append(_SET_VIEW_NOTE.format(n=n))
+        elif kind == "character":
+            entry = _entry_for(slot.character or "", entries)
+            name = _clean(entry.display_name) if entry is not None else _owner_name(asset_id, entries, "character")
+            lines.append(_IDENTITY_NOTE.format(n=n, name=name or "the character"))
+        elif kind == "location":
+            name = _owner_name(asset_id, entries, "location")
+            lines.append(_SET_NOTE.format(n=n, name=name or "this place"))
+        elif kind == "prop":
+            name = _owner_name(asset_id, entries, "prop")
+            lines.append(_PROP_NOTE.format(n=n, name=name or "the prop"))
+        elif kind == "group":
+            lines.append(_GROUP_NOTE.format(n=n))
+        elif kind == "operator_shot":
+            tag = tags.get(asset_id, "pose")
+            if tag == "layout":
+                lines.append(_LAYOUT_NOTE.format(n=n))
+            elif tag.startswith("character:"):
+                lines.append(_IDENTITY_NOTE.format(n=n, name=_tagged_name(tag, entries)))
+            elif tag.startswith("prop:"):
+                lines.append(_PROP_NOTE.format(n=n, name=_tagged_name(tag, entries)))
+            else:
+                lines.append(_POSE_NOTE.format(n=n))
+    return "\n".join(lines)
 
 
 def _clean(value: Any) -> str:
@@ -225,8 +305,14 @@ def shot_first_frame_prompt(
     shot: Any, entries: Mapping[str, Any], style: Any | None, continuity_state: str = "",
     screen_direction: str = "", previous_end: str = "", *, views: Mapping[str, str] | None = None,
     prop_states: Mapping[str, str] | None = None, dna_blocks: Mapping[str, str] | None = None,
+    set_camera: str | None = None,
 ) -> str:
     """The still that opens ``shot``: its explicit first-frame prompt, or one built from its fields.
+
+    ``set_camera`` = the camera sentence of the shot's set camera (services/set_design.py), which
+    names every wall once relative to the camera; it replaces the location's own layout text, which
+    may be written for one camera ("screen-left", "behind the camera") and won over the view on
+    reverse shots (P0).
 
     The built prompt names every cast member with their locked look and the shot's outfit, so
     the image model sees the same descriptions as the reference images it receives. ``views``,
@@ -313,13 +399,23 @@ def shot_first_frame_prompt(
         lines.append(line + ".")
     location = _entry_for(shot.location_code or "", entries)
     if location is not None:
-        lines.append(f"Setting, {_clean(location.display_name)}: {_clean(location.immutable_traits)}.")
-        # The shot's own lighting replaces the location's default.
-        lighting = _clean(getattr(shot, "lighting", "")) or _clean(
-            (location.mutable_attributes or {}).get("lighting_rule")
-        )
-        if lighting:
-            lines.append(f"Lighting: {lighting}.")
+        if set_camera:
+            lines.append(f"Setting, {_clean(location.display_name)}: {set_camera}")
+        else:
+            lines.append(f"Setting, {_clean(location.display_name)}: {_clean(location.immutable_traits)}.")
+        # The place keeps one light, word for word, in every shot; the shot's own lighting is added on
+        # top instead of replacing it, so the light of a room does not change from shot to shot
+        # (CineART set-design study, 2026-12-11). The full video prompt already carries both.
+        shot_light = _clean(getattr(shot, "lighting", ""))
+        place_light = _clean((location.mutable_attributes or {}).get("lighting_rule"))
+        if shot_light:
+            lines.append(f"Lighting: {shot_light}.")
+        if place_light and place_light.casefold() not in shot_light.casefold():
+            lines.append(
+                f"The place's own light stays the same (its direction and colours): {place_light}."
+                if shot_light else f"Lighting: {place_light}."
+            )
+        lighting = " ".join(p for p in (shot_light, place_light) if p)
         if location_is_interior(
             location.display_name, location.immutable_traits,
             (location.mutable_attributes or {}).get("space"),

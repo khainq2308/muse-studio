@@ -139,6 +139,8 @@
       "shot_first_frame_other": "Model ảnh đang hỏi về {{count}} khung đầu",
       "bible_entry_one": "Model ảnh đang hỏi về {{count}} ảnh tham chiếu",
       "bible_entry_other": "Model ảnh đang hỏi về {{count}} ảnh tham chiếu",
+      "set_one": "Model ảnh đang hỏi về {{count}} ảnh phim trường",
+      "set_other": "Model ảnh đang hỏi về {{count}} ảnh phim trường",
       "detail": "Trả lời để loạt ảnh chạy tiếp · không tốn thêm lượt ảnh"
     }
   },

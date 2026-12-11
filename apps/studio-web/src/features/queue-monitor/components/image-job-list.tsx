@@ -7,9 +7,11 @@ import {
 } from "@/entities/reference-image/state";
 import type { ProjectShot } from "@/entities/shot/api";
 import type { StoryBibleEntity } from "@/entities/story-bible/api";
+import { setJobTarget } from "@/entities/story-bible/set-target";
 import { cn } from "@/lib/utils";
 
 const FRAME_MAX_BYTES = 20 * 1024 * 1024;
+
 /** Recent finished jobs shown under the running ones. */
 const RECENT_FINISHED = 12;
 
@@ -30,10 +32,12 @@ export function ImageJobList({ jobs, shots, entries }: ImageJobListProps) {
   const { t } = useTranslation("queue-monitor");
   const active = jobs.filter((job) => !isReferenceImageJobFinished(job));
   // Finished jobs: only the newest per target, so repeated retries of one shot show once.
-  const seen = new Set(active.map((job) => job.target_id));
+  // Keyed by kind too: a location's floor plan and its reference images share the entry id.
+  const targetKey = (job: ReferenceImageJob) => `${job.target_kind}:${job.target_id}`;
+  const seen = new Set(active.map(targetKey));
   const finished = jobs
     .filter((job) => isReferenceImageJobFinished(job))
-    .filter((job) => (seen.has(job.target_id) ? false : (seen.add(job.target_id), true)))
+    .filter((job) => (seen.has(targetKey(job)) ? false : (seen.add(targetKey(job)), true)))
     .slice(0, RECENT_FINISHED);
   const rows = [...active, ...finished];
   if (rows.length === 0) {
@@ -43,10 +47,23 @@ export function ImageJobList({ jobs, shots, entries }: ImageJobListProps) {
     <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="image-job-list">
       {rows.map((job) => {
         const shot = job.target_kind === "shot_first_frame" ? shots.get(job.target_id) : undefined;
-        const entry = job.target_kind === "bible_entry" ? entries.get(job.target_id) : undefined;
+        const entry =
+          job.target_kind === "bible_entry" || job.target_kind === "set_plan"
+            ? entries.get(job.target_id)
+            : undefined;
+        const camera =
+          job.target_kind === "set_view" ? setJobTarget(job, [...entries.values()]) : undefined;
         const name = shot
           ? t("task.shotTitle", { number: shot.sequence_index, title: shot.title || shot.id })
-          : (entry?.display_name ?? job.target_id);
+          : (entry?.display_name ?? camera?.entry.display_name ?? job.target_id);
+        const kind =
+          job.target_kind === "shot_first_frame"
+            ? t("images.firstFrame")
+            : job.target_kind === "set_plan"
+              ? t("images.setPlan")
+              : job.target_kind === "set_view"
+                ? t("images.setView", { label: camera?.cameraLabel ?? "" })
+                : t("images.reference");
         const running = !isReferenceImageJobFinished(job);
         // A failed first frame on a shot that still has one (usually a failed regeneration) did
         // not break the shot: the frame it has is kept. Say both, and show that frame.
@@ -98,9 +115,7 @@ export function ImageJobList({ jobs, shots, entries }: ImageJobListProps) {
                 {name}
               </span>
               <span className="block truncate text-xs text-muted-foreground">
-                {job.target_kind === "shot_first_frame"
-                  ? t("images.firstFrame")
-                  : t("images.reference")}
+                {kind}
                 {" · "}
                 <span
                   className={cn(

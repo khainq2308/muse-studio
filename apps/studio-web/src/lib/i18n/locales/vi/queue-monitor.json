@@ -107,6 +107,8 @@
     "stale": "worker không phản hồi",
     "firstFrame": "Khung đầu",
     "reference": "Ảnh tham chiếu",
+    "setPlan": "Sơ đồ phim trường",
+    "setView": "Ảnh góc nhìn máy {{label}}",
     "asking": "đang hỏi bạn · trả lời ở Storyboard"
   }
 }

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   tasks: vi.fn(),
   shots: vi.fn(),
   images: vi.fn(() => ({ data: undefined as unknown })),
+  bible: vi.fn(() => ({ data: undefined as unknown })),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -39,6 +40,7 @@ vi.mock("@/entities/shot/api", () => ({ useProjectShots: mocks.shots }));
 vi.mock("@/entities/reference-image/api", () => ({
   useReferenceImageJobList: mocks.images,
 }));
+vi.mock("@/entities/story-bible/api", () => ({ useStoryBible: mocks.bible }));
 
 import { QueueControl } from "@/app/shell/queue-control";
 
@@ -197,6 +199,45 @@ describe("QueueControl", () => {
     expect(link).toHaveAttribute("href", "/projects/p1/shot-board");
     expect(link).toHaveAttribute("data-search", JSON.stringify({ layout: "board" }));
     mocks.images.mockReturnValue({ data: undefined });
+  });
+
+  it("links a set view's question to its location and camera on the set stage", async () => {
+    mocks.tasks.mockReturnValue(tasksResult({}));
+    mocks.images.mockReturnValue({
+      data: {
+        items: [
+          {
+            id: "rij_9",
+            target_kind: "set_view",
+            target_id: "cam_0000000b",
+            state: "awaiting_input",
+            stale: false,
+            question: { kind: "question", text: "Which side?", options: [] },
+          },
+        ],
+      },
+    });
+    mocks.bible.mockReturnValue({
+      data: [
+        {
+          id: "bib_lib",
+          entry_type: "location",
+          code_name: "loc_library",
+          mutable_attributes: { set: { cameras: [{ id: "cam_0000000b", label: "C2" }] } },
+        },
+      ],
+    });
+    render(<QueueControl projectId="p1" current={false} />);
+    const { drawer } = await openDrawer();
+    const link = within(drawer).getByTestId("queue-image-questions");
+    expect(link).toHaveTextContent("Trả lời ở stage Bối cảnh");
+    expect(link).toHaveAttribute("href", "/projects/p1/set-design");
+    expect(link).toHaveAttribute(
+      "data-search",
+      JSON.stringify({ set: "loc_library", cam: "cam_0000000b" }),
+    );
+    mocks.images.mockReturnValue({ data: undefined });
+    mocks.bible.mockReturnValue({ data: undefined });
   });
 
   it("lists the running first-frame batch in the drawer, with the shot being drawn", async () => {

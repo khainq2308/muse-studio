@@ -20,6 +20,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useProjectShots } from "@/entities/shot/api";
+import { useStoryBible } from "@/entities/story-bible/api";
+import { isSetImageJob, setJobTarget } from "@/entities/story-bible/set-target";
 import { useRecentProjectTasks } from "@/entities/task/api";
 import type { QueueTask } from "@/entities/task/state";
 import { summarizeFirstFrameJobs } from "@/features/shot-board/first-frame-activity";
@@ -53,6 +55,14 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
   const imagesRunning =
     images.filter((job) => !isReferenceImageJobFinished(job)).length - imageQuestions.length;
   const frameQuestions = imageQuestions.filter((job) => job.target_kind === "shot_first_frame");
+  const setQuestions = imageQuestions.filter(isSetImageJob);
+  // The set stage shows a question only for the location (and camera) it is about.
+  const bible = useStoryBible(projectId, { enabled: setQuestions.length > 0 });
+  const setTarget = setQuestions[0] ? setJobTarget(setQuestions[0], bible.data ?? []) : undefined;
+  // Where the questions are answered: first frames on the storyboard, set images on the set
+  // stage, Story Bible references in the Story Bible.
+  const questionPlace =
+    frameQuestions.length > 0 ? "board" : setQuestions.length > 0 ? "set" : "bible";
   const videoStatus = queuePillStatus(tasksQuery.data);
   const status = {
     ...videoStatus,
@@ -107,9 +117,20 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
               to="/projects/$projectId/$module"
               params={{
                 projectId,
-                module: frameQuestions.length > 0 ? "shot-board" : "script-studio",
+                module:
+                  questionPlace === "board"
+                    ? "shot-board"
+                    : questionPlace === "set"
+                      ? "set-design"
+                      : "script-studio",
               }}
-              search={frameQuestions.length > 0 ? { layout: "board" } : { view: "script" }}
+              search={
+                questionPlace === "board"
+                  ? { layout: "board" }
+                  : questionPlace === "set"
+                    ? { set: setTarget?.entry.code_name, cam: setTarget?.cameraId }
+                    : { view: "script" }
+              }
               onClick={() => setOpen(false)}
               data-testid="queue-image-questions"
               className="mb-3 flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm text-foreground transition-colors hover:bg-warning/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -120,9 +141,11 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
                   {t("shell.queue.imageQuestions", { count: imageQuestions.length })}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  {frameQuestions.length > 0
+                  {questionPlace === "board"
                     ? t("shell.queue.imageQuestionsOnBoard")
-                    : t("shell.queue.imageQuestionsInBible")}
+                    : questionPlace === "set"
+                      ? t("shell.queue.imageQuestionsInSet")
+                      : t("shell.queue.imageQuestionsInBible")}
                 </span>
               </span>
             </Link>
@@ -189,9 +212,12 @@ function ImageWork({
   const references = jobs.filter(
     (job) => job.target_kind === "bible_entry" && !isReferenceImageJobFinished(job),
   );
+  const setImages = jobs.filter((job) => isSetImageJob(job) && !isReferenceImageJobFinished(job));
+  const bible = useStoryBible(projectId, { enabled: setImages.length > 0 });
+  const setTarget = setImages[0] ? setJobTarget(setImages[0], bible.data ?? []) : undefined;
   const batch = frames.batch && frames.batch.active > 0 ? frames.batch : null;
   const singles = frames.pendingByShot.size - (batch ? batch.active : 0);
-  if (!batch && singles <= 0 && references.length === 0) return null;
+  if (!batch && singles <= 0 && references.length === 0 && setImages.length === 0) return null;
   const drawing = jobs.find(
     (job) => job.target_kind === "shot_first_frame" && job.state === "running" && !job.stale,
   );
@@ -207,7 +233,9 @@ function ImageWork({
         className="flex justify-between px-2 pb-1 font-mono text-xs tracking-wider text-muted-foreground uppercase"
       >
         <span>{t("shell.queue.groups.images")}</span>
-        <span>{(batch?.active ?? 0) + Math.max(0, singles) + references.length}</span>
+        <span>
+          {(batch?.active ?? 0) + Math.max(0, singles) + references.length + setImages.length}
+        </span>
       </h3>
       {(batch || singles > 0) && (
         <Link
@@ -255,6 +283,24 @@ function ImageWork({
           />
           <span className="block truncate text-sm font-medium text-foreground">
             {t("shell.queue.referenceJobs", { count: references.length })}
+          </span>
+        </Link>
+      )}
+      {setImages.length > 0 && (
+        <Link
+          to="/projects/$projectId/$module"
+          params={{ projectId, module: "set-design" }}
+          search={{ set: setTarget?.entry.code_name, cam: setTarget?.cameraId }}
+          onClick={onNavigate}
+          className={row}
+          data-testid="queue-set-images"
+        >
+          <LoaderCircle
+            className="mt-0.5 size-4 shrink-0 animate-spin text-info"
+            aria-hidden="true"
+          />
+          <span className="block truncate text-sm font-medium text-foreground">
+            {t("shell.queue.setJobs", { count: setImages.length })}
           </span>
         </Link>
       )}

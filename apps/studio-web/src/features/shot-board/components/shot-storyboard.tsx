@@ -1,4 +1,4 @@
-import { ArrowRight, Dot } from "lucide-react";
+import { ArrowRight, Camera, Dot } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { FramePendingOverlay } from "@/features/shot-board/components/frame-pending-overlay";
@@ -31,6 +31,8 @@ interface ShotStoryboardProps {
   pendingFrames?: ReadonlyMap<string, FramePending>;
   /** Display names of Story Bible locations by code, for scene headings. */
   locationNames?: ReadonlyMap<string, string>;
+  /** Label of the set camera each shot is taken from (C1, C2, …), by shot id. */
+  cameraLabels?: ReadonlyMap<string, string>;
 }
 
 function statusDotClass(state: ProjectShot["generation_state"]): string {
@@ -93,6 +95,7 @@ export function ShotStoryboard({
   onOpen,
   pendingFrames,
   locationNames,
+  cameraLabels,
 }: ShotStoryboardProps) {
   const { t } = useTranslation("shot-board");
   const aspect = useMediaAspect();
@@ -252,6 +255,16 @@ export function ShotStoryboard({
                         <span className="sr-only">{t("storyboard.shotPrefix")}</span>
                         {String(shot.sequence_index).padStart(2, "0")}
                       </span>
+                      {cameraLabels?.get(shot.id) && (
+                        <span
+                          data-testid={`storyboard-camera-${shot.id}`}
+                          className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/55 px-1.5 font-mono text-xs font-semibold text-white"
+                        >
+                          <Camera className="size-3" aria-hidden="true" />
+                          <span className="sr-only">{t("storyboard.camera")} </span>
+                          {cameraLabels.get(shot.id)}
+                        </span>
+                      )}
                       <span
                         className={cn(
                           "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-2.5 text-white",
