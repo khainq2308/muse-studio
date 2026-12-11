@@ -337,6 +337,9 @@ export function buildBibleEntryCreateRequest(
 
   if (existingEntry && existingEntry.entry_type === values.entry_type) {
     for (const [key, val] of Object.entries(existingEntry.mutable_attributes ?? {})) {
+      // A location's set design is edited through /locations/{code}/set; the backend keeps it when
+      // it is left out, and refuses a copy that went stale while the editor was open.
+      if (key === "set") continue;
       mutableAttributes[key] = val;
     }
   }
@@ -411,7 +414,15 @@ export function summarizeMutableAttributes(entry: StoryBibleEntry): MutableAttri
   const items: MutableAttributeSummaryItem[] = [];
   for (const [key, rawValue] of Object.entries(entry.mutable_attributes ?? {})) {
     // The character DNA has its own display (badge on the card, fields in the editor).
-    if (rawValue === null || rawValue === undefined || key === "dna" || key === "dna_v1") continue;
+    // The set design of a location is shown on its own stage, not as raw JSON.
+    if (
+      rawValue === null ||
+      rawValue === undefined ||
+      key === "dna" ||
+      key === "dna_v1" ||
+      key === "set"
+    )
+      continue;
     const label = mutableAttributeLabel(key);
     if (Array.isArray(rawValue)) {
       const text = rawValue

@@ -6,6 +6,8 @@ transaction, then commit once. A failure anywhere leaves the database untouched.
 
 from __future__ import annotations
 
+import dataclasses
+
 import asyncio
 import uuid
 from dataclasses import dataclass
@@ -47,6 +49,14 @@ from muse_orchestrator.services.generation_guards import prompt_version_of
 from muse_orchestrator.services.post_camera_move import post_camera_move
 from muse_orchestrator.services.continuity_state import carry_forward
 from muse_orchestrator.services.character_dna import is_v2 as is_dna_v2
+from muse_orchestrator.services.set_design import (
+    SET_KEY,
+    behind_camera_issues,
+    camera_sentence,
+    carry_set,
+    find_camera,
+    stored_set,
+)
 from muse_orchestrator.services.character_references import typed_reference_mode
 from muse_orchestrator.services.screen_direction import for_cast
 from muse_orchestrator.services.continuity_state import scene_carried
@@ -143,6 +153,53 @@ class ScriptImportResult:
     revision: ScriptRevision
     proposal: ParsedScriptProposal
     generated_shots: int
+
+
+def _with_camera_anchors(
+    locations: dict[str, LocationLock], values: dict[str, Any], entries: dict[str, Any]
+) -> dict[str, LocationLock]:
+    """The locations of one shot: a shot taken from a set camera describes its location by the camera
+    sentence, as its first frame does, instead of the location's own (maybe one-camera) layout."""
+    found = _set_camera_of(values, entries)
+    code = values.get("location_code") or ""
+    if found is None or code not in locations:
+        return locations
+    return {**locations, code: dataclasses.replace(locations[code], spatial_anchors=camera_sentence(*found))}
+
+
+def _set_camera_of(values: dict[str, Any], entries: dict[str, Any]) -> tuple[Any, Any] | None:
+    state = values.get("shot_state")
+    camera_id = state.get("set_camera") if isinstance(state, dict) else None
+    entry = entries.get(values.get("location_code") or "")
+    if not camera_id or entry is None or entry.entry_type != "location":
+        return None
+    design = stored_set(entry.mutable_attributes)
+    camera = find_camera(design, camera_id)
+    return (design, camera) if design is not None and camera is not None else None
+
+
+def _set_camera_issues(values: dict[str, Any], entries: dict[str, Any]) -> list[tuple[str, str]]:
+    """Set objects the shot's opening names that stand behind its set camera (SET_CAMERA_BEHIND)."""
+    found = _set_camera_of(values, entries)
+    if found is None:
+        return []
+    design, camera = found
+    opening = values.get("action_start") or values.get("action") or ""
+    return behind_camera_issues(design, camera, [values.get("composition") or "", opening])
+
+
+def _guard_set_design(existing: StoryBibleEntry | None, values: dict[str, Any]) -> None:
+    """A Story Bible upsert may carry a location's set design only unchanged; it is edited through
+    ``/locations/{code}/set`` (services/set_design.py). Leaving it out keeps it."""
+    incoming = values.get("mutable_attributes") or {}
+    current = (existing.mutable_attributes or {}) if existing is not None else {}
+    if SET_KEY in incoming and incoming.get(SET_KEY) != current.get(SET_KEY):
+        raise ApplicationError(
+            409,
+            "Bố cục phim trường của bối cảnh được sửa qua /locations/{code}/set.",
+            category="set_design_protected",
+            retryable=False,
+        )
 
 
 def _guard_dna_v2(existing: StoryBibleEntry | None, values: dict[str, Any]) -> None:
@@ -468,13 +525,17 @@ class PipelineService:
                 shot=spec,
                 style=style_lock,
                 characters=characters,
-                locations=locations,
+                locations=_with_camera_anchors(locations, values, entries_by_code),
                 available_assets=available_assets,
                 previous_shot=previous_spec,
                 props=props,
             )
             compiled.lint_issues.extend(
                 LintIssue(i.code, i.severity, i.message, i.field) for i in context.issues
+            )
+            compiled.lint_issues.extend(
+                LintIssue(code, "warning", message, "composition")
+                for code, message in _set_camera_issues(values, entries_by_code)
             )
             compiled.lint_issues.extend(
                 LintIssue(code, severity, message, lint_field)
@@ -781,7 +842,7 @@ class PipelineService:
                 if existing is not None and existing.entry_type == entry_type:
                     existing.display_name = row["display_name"]
                     existing.immutable_traits = row["immutable_traits"]
-                    existing.mutable_attributes = row["mutable_attributes"]
+                    existing.mutable_attributes = carry_set(existing.mutable_attributes, row["mutable_attributes"])
                     if references:
                         existing.reference_asset_ids = references
                     existing.requires_reference_lock = existing.requires_reference_lock or bool(
@@ -923,6 +984,7 @@ class PipelineService:
                 project_id, values["code_name"]
             )
             _guard_dna_v2(existing, values)
+            _guard_set_design(existing, values)
             if existing is not None:
                 if existing.entry_type != values["entry_type"]:
                     raise ApplicationError(
@@ -932,7 +994,7 @@ class PipelineService:
                     )
                 existing.display_name = values["display_name"]
                 existing.immutable_traits = values["immutable_traits"]
-                existing.mutable_attributes = values["mutable_attributes"]
+                existing.mutable_attributes = carry_set(existing.mutable_attributes, values["mutable_attributes"])
                 existing.reference_asset_ids = values["reference_asset_ids"]
                 existing.requires_reference_lock = values["requires_reference_lock"]
                 entry = existing
@@ -975,7 +1037,7 @@ class PipelineService:
         if not shot or shot.project_id != project_id:
             raise ApplicationError(404, "Không tìm thấy Shot trong dự án.")
 
-        nullable_fields = {"previous_shot_id", "first_frame_asset_id", "shot_state"}
+        nullable_fields = {"previous_shot_id", "first_frame_asset_id", "shot_state", "set_camera_id"}
         invalid_null_fields = [
             k for k, v in updates.items() if v is None and k not in nullable_fields
         ]
@@ -997,6 +1059,12 @@ class PipelineService:
             await self.validate_project_asset_references(
                 project_id, updates["reference_asset_ids"]
             )
+        sent_state = updates.get("shot_state")
+        if (
+            "set_camera_id" in updates or "location_code" in updates
+            or (isinstance(sent_state, dict) and sent_state.get("set_camera"))
+        ):
+            updates = await self._with_set_camera(project_id, shot, updates)
         if "shot_state" in updates:
             updates = {**updates, "shot_state": await self._valid_shot_state(project_id, shot, updates)}
         elif isinstance(shot.shot_state, dict) and ("reference_asset_ids" in updates or "subject_codes" in updates):
@@ -1056,6 +1124,42 @@ class PipelineService:
         await repo.commit_pipeline_changes()
         await repo.refresh_pipeline_entity(shot)
         return shot
+
+    async def _with_set_camera(
+        self, project_id: str, shot: ShotRecord, updates: dict[str, Any]
+    ) -> dict[str, Any]:
+        """``updates`` with ``set_camera_id`` folded into the shot state (services/set_design.py).
+
+        The camera must belong to the set of the shot's location; a shot moved to another location
+        loses a camera of the old one.
+        """
+        updates = dict(updates)
+        state = dict(updates["shot_state"] or {}) if "shot_state" in updates else dict(shot.shot_state or {})
+        location_code = updates.get("location_code", shot.location_code) or ""
+        entry = await self.repository.get_story_bible_entry(project_id, location_code) if location_code else None
+        design = stored_set(entry.mutable_attributes) if entry is not None and entry.entry_type == "location" else None
+        if "set_camera_id" in updates:
+            camera_id = updates.pop("set_camera_id")
+            if camera_id and find_camera(design, camera_id) is None:
+                raise ApplicationError(
+                    422, f"Máy quay '{camera_id}' không thuộc bối cảnh của shot.",
+                    category="shot_state_invalid", retryable=False,
+                )
+            if camera_id:
+                state["set_camera"] = camera_id
+            else:
+                state.pop("set_camera", None)
+        elif state.get("set_camera") and find_camera(design, state["set_camera"]) is None:
+            if "shot_state" in updates:
+                # The operator sent this camera: say so instead of dropping it.
+                raise ApplicationError(
+                    422, f"Máy quay '{state['set_camera']}' không thuộc bối cảnh của shot.",
+                    category="shot_state_invalid", retryable=False,
+                )
+            state.pop("set_camera", None)
+        else:
+            return updates
+        return {**updates, "shot_state": state or None}
 
     # --- shot state and scene entry state (docs/CHARACTER_DNA_SPEC.md 8, step 1B) ------
 

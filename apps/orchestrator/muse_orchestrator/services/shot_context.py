@@ -42,6 +42,7 @@ from muse_orchestrator.services.reference_selection import (
     select_video,
 )
 from muse_orchestrator.services.continuity_state import scene_carried
+from muse_orchestrator.services.set_design import SetCamera, SetDesign, find_camera, stored_set
 from muse_orchestrator.services.screen_direction import _names
 from muse_orchestrator.services.prop_states import (
     SceneInput,
@@ -528,11 +529,32 @@ def shot_values(shot: Any) -> dict[str, Any]:
     return {name: getattr(shot, name, None) for name in _SHOT_FIELDS}
 
 
+def shot_set_camera(shot: Any, entries: Mapping[str, Any]) -> tuple[SetDesign, SetCamera] | None:
+    """The set design of the shot's location and the camera the shot is taken from, if both exist."""
+    camera_id = stored_shot_state(getattr(shot, "shot_state", None)).set_camera
+    entry = entries.get(getattr(shot, "location_code", None) or "")
+    if not camera_id or entry is None or getattr(entry, "entry_type", "") != "location":
+        return None
+    design = stored_set(getattr(entry, "mutable_attributes", None))
+    camera = find_camera(design, camera_id)
+    return (design, camera) if design is not None and camera is not None else None
+
+
+def approved_set_view(shot: Any, entries: Mapping[str, Any]) -> str | None:
+    """The approved view image of the shot's set camera (None without one)."""
+    found = shot_set_camera(shot, entries)
+    if found is None:
+        return None
+    camera = found[1]
+    return camera.view_asset_id if camera.view_asset_id and camera.view_approved else None
+
+
 def still_selection(context: ShotContext, shot: Any, entries: Mapping[str, Any], style_id: str | None,
                     master: str | None) -> Selection:
     """The images of a first frame (6.4, still image)."""
     values = shot_values(shot)
     return select_still(
+        set_view=approved_set_view(shot, entries),
         intent=context.effective.intent, style=style_id, operator=list(shot.reference_asset_ids or []),
         tags=context.effective.reference_tags, cast=selection_cast(context, entries, values, opening=True),
         master=master, location=entry_first_reference(entries, shot.location_code),
@@ -554,6 +576,7 @@ def check_selection(context: ShotContext, shot: Any, entries: Mapping[str, Any],
                     set_checked: bool) -> Selection:
     """The images of a first-frame check (6.4, checks)."""
     return select_check(
+        set_view=approved_set_view(shot, entries),
         cast=selection_cast(context, entries, shot_values(shot), opening=True), master=master,
         location=entry_first_reference(entries, shot.location_code), set_checked=set_checked,
     )

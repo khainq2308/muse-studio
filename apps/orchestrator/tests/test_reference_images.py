@@ -365,7 +365,13 @@ async def test_style_image_goes_first_in_every_image_request(env) -> None:
 
     custom = (await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image",
                                 json={"connection_id": cid, "prompt": "Conan alone by the window"})).json()
-    assert custom["prompt"] == f"{STYLE_REFERENCE_NOTE}\nConan alone by the window"
+    # An operator-written prompt is sent with the same images, so it gets the same role notes.
+    assert custom["prompt"] == (
+        f"{STYLE_REFERENCE_NOTE}\nConan alone by the window\n"
+        "Image 2 is the identity reference of Conan Edogawa: keep the face, hair, skin tone and outfit; do not "
+        "copy its pose, framing, background or lighting. If it is a sheet of several views, draw Conan Edogawa "
+        "only once."
+    )
 
 
 async def test_a_video_from_a_first_frame_gets_the_motion_prompt(env) -> None:
@@ -421,7 +427,7 @@ async def test_shot_emotion_and_lighting_reach_every_prompt(env) -> None:
     frame = (await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image",
                                json={"connection_id": cid})).json()
     assert "Emotion and expression: Conan: sharp, narrowed eyes." in frame["prompt"]
-    # The shot's lighting replaces the location's default lighting.
+    # The shot's lighting is the one "Lighting:" line; the location's own light, if any, is kept beside it.
     assert frame["prompt"].count("Lighting:") == 1
     assert "Lighting: a white lightning flash fills the room." in frame["prompt"]
 
@@ -1057,6 +1063,64 @@ def test_first_frame_prompts_spell_out_the_shot_size() -> None:
     # No cast: nobody may be drawn (the master frame's people included).
     assert "No people are in the frame." in prompt
     assert "low angle: the camera looks up at the subject" in prompt
+
+
+def test_every_attached_image_gets_a_role_note_in_its_position() -> None:
+    from types import SimpleNamespace
+
+    from muse_orchestrator.services.reference_prompts import reference_role_notes
+    from muse_orchestrator.services.reference_selection import Slot
+
+    entries = {
+        "char_kenji": SimpleNamespace(entry_type="character", display_name="Kenji", reference_asset_ids=["ast_kenji"]),
+        "loc_library": SimpleNamespace(entry_type="location", display_name="Library", reference_asset_ids=["ast_sheet"]),
+        "prop_clock": SimpleNamespace(entry_type="prop", display_name="Desk clock", reference_asset_ids=["ast_clock"]),
+    }
+    slots = [
+        Slot("ast_style", "style", "style image"),
+        Slot("ast_view", "operator_shot", "operator image (layout)"),
+        Slot("ast_kenji", "character", "speaker: legacy", "char_kenji"),
+        Slot("ast_clock", "prop", "key prop sheet"),
+    ]
+    notes = reference_role_notes(slots, entries, {"ast_view": "layout"}).splitlines()
+    # The style image keeps its own note at the top of the prompt; every other image is named by position.
+    assert [line.split(" ", 2)[1] for line in notes] == ["2", "3", "4"]
+    assert notes[0].startswith("Image 2 sets the layout of the place for this shot")
+    assert notes[1].startswith("Image 3 is the identity reference of Kenji: keep the face")
+    assert notes[2].startswith("Image 4 is the reference of Desk clock: keep its shape")
+
+    sheet = reference_role_notes([Slot("ast_sheet", "location", "location sheet (no scene master)")], entries, {})
+    # The location sheet used to go out with no word; it must not set the camera or bring people in.
+    assert sheet.startswith("Image 1 is the set reference of Library: keep its walls, doors, windows")
+    assert "the camera position, framing, time of day and lighting follow this shot's description" in sheet
+    assert "do not copy any person from it" in sheet
+    pose = reference_role_notes([Slot("ast_pose", "operator_shot", "operator image (pose)")], entries, {})
+    assert pose.startswith("Image 1 shows a pose only")
+
+
+def test_the_place_keeps_its_light_when_the_shot_adds_its_own() -> None:
+    from types import SimpleNamespace
+
+    from muse_orchestrator.services.reference_prompts import shot_first_frame_prompt
+
+    library = SimpleNamespace(entry_type="location", display_name="Library", immutable_traits="oak desk by the window",
+                              mutable_attributes={"lighting_rule": "flat green desk-lamp light and blue night window light"},
+                              reference_asset_ids=[])
+
+    def prompt(lighting: str) -> str:
+        shot = SimpleNamespace(first_frame_prompt="", action_start="Kenji waits", action="", shot_size="medium",
+                               camera_angle="eye_level", composition="", emotion="", outfit_overrides={}, subject_codes=[],
+                               location_code="loc_library", lighting=lighting, prop_codes=[])
+        return shot_first_frame_prompt(shot, {"loc_library": library}, None)
+
+    assert "Lighting: flat green desk-lamp light and blue night window light." in prompt("")
+    added = prompt("a white lightning flash fills the room")
+    assert "Lighting: a white lightning flash fills the room." in added
+    assert ("The place's own light stays the same (its direction and colours): flat green desk-lamp light and "
+            "blue night window light.") in added
+    # Said once when the shot already repeats the place's light.
+    same = prompt("flat green desk-lamp light and blue night window light, a little dimmer")
+    assert same.count("flat green desk-lamp light") == 1
 
 
 def test_qc_compares_the_frame_with_the_scene_master_and_the_previous_shot() -> None:

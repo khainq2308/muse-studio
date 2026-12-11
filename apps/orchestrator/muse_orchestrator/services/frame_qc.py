@@ -12,6 +12,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
+from muse_orchestrator.services.set_design import SetCamera, SetDesign, camera_view_items, find_camera, stored_set
 from muse_orchestrator.services.character_prompt import dna_look
 from muse_orchestrator.services.screen_direction import FACINGS, parse_direction, subject_key_for
 
@@ -88,11 +89,20 @@ def qc_checklist(
     if _clean(previous_end):
         checks.append({"group": "previous", "item": f"consistent with how the previous shot ended: {_clean(previous_end)}"})
     if location is not None:
-        checks += [
-            {"group": "set", "item": c}
-            for c in _clauses(location.immutable_traits, commas=False)
-        ]
+        camera = _set_camera(shot, location)
+        # From a set camera: what that camera sees, side by side; the location's own layout text may
+        # be written for another camera and would fail a correct reverse shot.
+        items = camera_view_items(*camera) if camera is not None else _clauses(location.immutable_traits, commas=False)
+        checks += [{"group": "set", "item": c} for c in items]
     return checks[:24]
+
+
+def _set_camera(shot: Any, location: Any) -> tuple[SetDesign, SetCamera] | None:
+    state = getattr(shot, "shot_state", None)
+    camera_id = state.get("set_camera") if isinstance(state, Mapping) else None
+    design = stored_set(getattr(location, "mutable_attributes", None)) if camera_id else None
+    camera = find_camera(design, camera_id)
+    return (design, camera) if design is not None and camera is not None else None
 
 
 def qc_images(
@@ -148,6 +158,8 @@ def qc_selected_images(selection: Any, entries: Mapping[str, Any], location: tup
     for slot in selection.slots:
         if slot.slot_class == "scene_master":
             label = "the master frame of this place (the same room; camera, time of day and lighting may differ)"
+        elif slot.slot_class == "set_view":
+            label = "the empty set seen from this shot's camera (the same place and camera position; nobody in it)"
         elif slot.slot_class == "location" and location is not None:
             label = f"the set {_clean(location[1].display_name)}"
         else:
@@ -209,7 +221,11 @@ def qc_prompt(
             "Checklist. For EVERY numbered item, first write what you actually see in image 1 for it, then "
             "ok = true only when it is clearly visible and correct; missing, different or unclear is false. "
             "Exception, [set], [previous] and [continuity] items: ok = false only when that part is visible and contradicts "
-            "the description" + (" (or the master frame)" if any("master frame" in label for label, _ in images) else "")
+            "the description" + (
+                " (or the master frame)" if any("master frame" in label for label, _ in images)
+                else " (or the empty set seen from this camera)" if any("empty set" in label for label, _ in images)
+                else ""
+            )
             + "; a part out of view, hidden or too small to judge is ok = true."
         )
         lines += [f"{i}. [{c['group']}] {c['item']}" for i, c in enumerate(checklist, 1)]

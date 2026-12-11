@@ -172,6 +172,8 @@ class ShotUpdateIn(BaseModel):
 
     # String lengths match the shots table columns (String(64) / Text).
     shot_size: str | None = Field(default=None, min_length=1, max_length=64)
+    # The MuseFlow v2 angle vocabulary (services/script_v2.py CAMERA_ANGLES).
+    camera_angle: Literal["eye_level", "low", "high", "overhead", "dutch", "pov"] | None = None
     camera_motion: str | None = Field(default=None, min_length=1, max_length=64)
     composition: str | None = Field(default=None, min_length=1, max_length=2000)
     action: str | None = Field(default=None, min_length=1, max_length=4000)
@@ -199,6 +201,9 @@ class ShotUpdateIn(BaseModel):
     # each character's view and regions, prop states, reference role tags. Replaces the stored
     # state; null or {} clears it. Validated against the shot (422 shot_state_invalid).
     shot_state: ShotState | None = None
+    # The camera of the shot's location set it is taken from (/locations/{code}/set/cameras); null
+    # clears it. Stored in the shot state, after ``shot_state`` when both are sent.
+    set_camera_id: str | None = Field(default=None, pattern=r"^cam_[0-9a-f]{8}$")
     # Spoken lines (MuseFlow v2 "Thoại"); replaces the shot's lines. [] removes them.
     dialogue_lines: list[DialogueLineIn] | None = Field(default=None, max_length=12)
     duration_seconds: float | None = Field(

@@ -36,6 +36,7 @@ from muse_orchestrator.models.domain import (
 from muse_orchestrator.providers.base import ErrorCategory, ProviderFailure
 from muse_orchestrator.providers.mock_provider import MockVideoProvider
 from muse_orchestrator.providers.muse2api_adapter import Muse2ApiAdapter
+from muse_orchestrator.services.set_design import detach_set_asset, set_asset_ids
 from muse_orchestrator.services.asset_storage import (
     AUDIO_ALLOWED_CODECS,
     AUDIO_MIME_TYPES,
@@ -599,6 +600,8 @@ class AssetService:
             entry
             for entry in await self.repository.list_story_bible_entries(asset.project_id)
             if asset.id in (entry.reference_asset_ids or [])
+            # A location's floor plan or camera view (services/set_design.py).
+            or asset.id in set_asset_ids(entry.mutable_attributes if isinstance(entry.mutable_attributes, dict) else None)
         ]
         return takes, shots, bible
 
@@ -785,6 +788,10 @@ class AssetService:
                 shot.last_frame_asset_id = None
         for entry in bible:
             entry.reference_asset_ids = [ref for ref in entry.reference_asset_ids if ref != asset.id]
+            attributes = entry.mutable_attributes if isinstance(entry.mutable_attributes, dict) else None
+            if asset.id in set_asset_ids(attributes):
+                # The plan or the view goes; a camera stays, without a view (and its approval).
+                entry.mutable_attributes = detach_set_asset(attributes, asset.id)
             profile = stored_profile(entry.mutable_attributes)
             if profile is not None and any(r.asset_id == asset.id for r in profile.references):
                 # The deleted image leaves the typed references too (a deleted canonical outdates

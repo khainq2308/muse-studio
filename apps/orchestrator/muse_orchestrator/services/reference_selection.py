@@ -26,7 +26,7 @@ MAX_VIDEO = 3
 MAX_CHECK = 3
 EXCEED = "OPERATOR_REFERENCES_EXCEED_BUDGET"
 FILL = "OPERATOR_REFERENCES_FILL_BUDGET"
-SlotClass = Literal["style", "operator_shot", "character", "scene_master", "location", "prop", "group"]
+SlotClass = Literal["style", "operator_shot", "character", "scene_master", "set_view", "location", "prop", "group"]
 
 
 @dataclass(frozen=True)
@@ -188,8 +188,10 @@ def _coverage(b: _Builder, cast: Sequence[CastMember], group: str | None, group_
 def select_still(
     *, intent: str, style: str | None, operator: Sequence[str], tags: Mapping[str, str],
     cast: Sequence[CastMember], master: str | None, location: str | None, prop_sheets: Sequence[str],
-    group: str | None = None, group_members: Sequence[str] = (),
+    group: str | None = None, group_members: Sequence[str] = (), set_view: str | None = None,
 ) -> Selection:
+    """``set_view``: the approved view of the shot's set camera; it takes the set slot before the
+    scene master and the location sheet (services/set_design.py)."""
     b = _Builder(MAX_STILL)
     b.add(style, "style", "style image")
     covered = _operator_slots(b, operator, tags, video=False)
@@ -206,7 +208,9 @@ def select_still(
     def set_image() -> None:
         if "scene_master" in covered:
             return
-        if master:
+        if set_view:
+            b.add(set_view, "set_view", "camera view of the set")
+        elif master:
             b.add(master, "scene_master", "scene master frame")
         else:
             b.add(location, "location", "location sheet (no scene master)")
@@ -261,13 +265,16 @@ def select_video(
 
 def select_check(
     *, cast: Sequence[CastMember], master: str | None, location: str | None, set_checked: bool,
+    set_view: str | None = None,
 ) -> Selection:
     b = _Builder(MAX_CHECK)
     ranked = [m for m in by_importance(cast) if m.in_frame]
     for m in ranked:
         b.add(m.identity, "character", f"identity: {m.identity_kind}", m.code)
     if set_checked and len(cast) <= 1:
-        if master:
+        if set_view:
+            b.add(set_view, "set_view", "camera view of the set")
+        elif master:
             b.add(master, "scene_master", "scene master frame")
         else:
             b.add(location, "location", "location sheet (no scene master)")
