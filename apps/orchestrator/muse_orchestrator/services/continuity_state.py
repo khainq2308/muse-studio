@@ -47,8 +47,12 @@ def carry_forward(states: Iterable[str]) -> list[str]:
     return effective
 
 
-async def scene_carried(repository: Any, shot: Any) -> tuple[str, str]:
-    """``(continuity state, screen direction)`` in effect in ``shot``, carried through its scene."""
+async def scene_carried(repository: Any, shot: Any, *, at_opening: bool = False) -> tuple[str, str]:
+    """``(continuity state, screen direction)`` in effect in ``shot``, carried through its scene.
+
+    ``at_opening``: the state as the shot opens, without the shot's own change. "MINH: holding the key"
+    on the shot where he picks it up drew the key already in his hand in its first frame (2026-12-11).
+    """
     shots = await repository.list_project_shots(shot.project_id) or []
     scene = sorted(
         (s for s in shots if s.scene_id == shot.scene_id and s.sequence_index <= shot.sequence_index),
@@ -56,8 +60,11 @@ async def scene_carried(repository: Any, shot: Any) -> tuple[str, str]:
     )
     if not scene:
         return "", ""
+    states = carry_forward(s.continuity_state or "" for s in scene)
+    if at_opening:
+        states = ["", *states][:-1]
     return (
-        carry_forward(s.continuity_state or "" for s in scene)[-1],
+        states[-1],
         carry_forward(getattr(s, "screen_direction", "") or "" for s in scene)[-1],
     )
 

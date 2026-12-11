@@ -208,7 +208,7 @@ def qc_prompt(
         lines.append(
             "Checklist. For EVERY numbered item, first write what you actually see in image 1 for it, then "
             "ok = true only when it is clearly visible and correct; missing, different or unclear is false. "
-            "Exception, [set] and [previous] items: ok = false only when that part is visible and contradicts "
+            "Exception, [set], [previous] and [continuity] items: ok = false only when that part is visible and contradicts "
             "the description" + (" (or the master frame)" if any("master frame" in label for label, _ in images) else "")
             + "; a part out of view, hidden or too small to judge is ok = true."
         )

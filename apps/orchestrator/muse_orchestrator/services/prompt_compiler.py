@@ -799,6 +799,9 @@ def motion_prompt(
     return " ".join(parts)
 
 
+DIALOGUE_NOT_ON_SCREEN = "the spoken words are sound only: no subtitle, caption or speech text of them appears in the picture"
+
+
 def _audio_section(shot: ShotSpec, style: StyleBibleLock, characters: dict[str, CharacterLock]) -> str:
     """Spoken lines (with each speaker's voice lock) and sound notes, for audio-capable models."""
     parts: list[str] = []
@@ -813,6 +816,10 @@ def _audio_section(shot: ShotSpec, style: StyleBibleLock, characters: dict[str, 
         how = f", {line['delivery']}" if line.get("delivery") else ""
         mode = "voice-over, no lip sync" if line.get("off_screen") else "on screen, lip-synced"
         parts.append(f'at {float(line.get("at", 0)):g}s {who} says in {style.spoken_language}{how} ({mode}): "{line.get("text", "")}"')
+    if shot.dialogue_lines:
+        # The words were burned in as a subtitle although the prompt's general rule said no subtitles
+        # (shot 2.3 of the 2026-12-11 Gemini film): say it beside the quoted line itself.
+        parts.append(DIALOGUE_NOT_ON_SCREEN)
     if shot.audio_notes.strip():
         parts.append(f"Sound: {shot.audio_notes.strip()}")
     return f"Audio: {'; '.join(parts)}." if parts else ""

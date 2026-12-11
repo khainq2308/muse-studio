@@ -27,6 +27,7 @@ from muse_orchestrator.infrastructure.repositories import StudioRepository
 from muse_orchestrator.models.domain import ReferenceImageJob, ShotRecord
 from muse_orchestrator.providers.base import ProviderFailure
 from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
+from muse_orchestrator.services.reference_prompts import unseen_cast
 from muse_orchestrator.services.screen_direction import for_cast
 from muse_orchestrator.services import rule_check
 from muse_orchestrator.services.shot_context import applied_rules, check_selection, load_shot_context, ready_profiles
@@ -216,10 +217,12 @@ class FrameQcService:
         await session.commit()
 
         entries = {e.code_name: e for e in await self.repository.list_story_bible_entries(project_id)}
-        cast = qc_cast(shot, entries)
+        # Someone the opening keeps out of frame is not checked for (spec of reference_prompts.unseen_cast).
+        unseen = unseen_cast(shot, entries)
+        cast = [c for c in qc_cast(shot, entries) if c[0] not in unseen]
         previous_end, master_frame = await scene_neighbours(self.repository, shot)
         location = qc_location(shot, entries, master_frame)
-        continuity_state, screen_direction = await scene_carried(self.repository, shot)
+        continuity_state, screen_direction = await scene_carried(self.repository, shot, at_opening=True)
         # The shot state's own position, eyeline and movement win over the carried text (spec 14.4).
         characters = [(c, e.display_name) for c, e in entries.items() if e.entry_type == "character"]
         context, profiles, _names = await load_shot_context(
