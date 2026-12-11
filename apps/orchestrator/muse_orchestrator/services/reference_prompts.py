@@ -19,8 +19,11 @@ from muse_orchestrator.services.shot_logic import (
     SHELTER_WEATHER_RULE,
     entering_characters,
     hidden_props,
+    present_in,
+    out_of_frame,
     props_coming_in,
     sheltered_and_wet,
+    unnamed_in_insert,
 )
 
 # muse2api accepts at most four reference images per image request.
@@ -73,13 +76,21 @@ def _clean(value: Any) -> str:
     return " ".join(str(value or "").split()).strip(" .;")
 
 
-def _style_line(style: Any | None) -> str:
+def _style_line(style: Any | None, without: Sequence[str] = ()) -> str:
+    """The style, name and palette; palette clauses naming any phrase in ``without`` are left out."""
     if style is None:
         return ""
     attrs = style.mutable_attributes or {}
     parts = [_clean(style.display_name), _clean(style.immutable_traits)]
     if attrs.get("color_palette"):
-        parts.append("palette: " + _clean(attrs["color_palette"]))
+        palette = _clean(attrs["color_palette"])
+        if without:
+            clauses = [c.strip() for c in re.split(r"[;,]", palette)]
+            palette = ", ".join(
+                c for c in clauses if c and not any(w and w.lower() in c.lower() for w in without)
+            )
+        if palette:
+            parts.append("palette: " + palette)
     return "; ".join(p for p in parts if p)
 
 
@@ -115,19 +126,41 @@ def _negative_line(style: Any | None) -> str:
     return ", ".join(_clean(t) for t in terms if _clean(t))
 
 
-def bible_reference_prompt(entry: Any, style: Any | None) -> str:
-    """One reference still for a character, location or prop of the Story Bible."""
+# DNA fields that describe acting, not looks. In a reference sheet "acting: polite small bow" and
+# "signature expression: relieved when smiling" drew a bowing boy with his eyes shut (2026-12-11).
+_PERFORMANCE_FIELDS = re.compile(r"^(?:acting|signature expression|expression|diễn xuất|biểu cảm)\s*:", re.I)
+# The film's palette may name a prop ("one brass gold accent on the house key"); copied into every
+# character sheet, it hung the key on both characters (2026-12-11).
+REFERENCE_PROPS_RULE = (
+    "Draw only what the appearance and outfit above name. The style's palette may mention props of the "
+    "film; none of them is on, held by or near this character unless named above."
+)
+
+
+def _reference_traits(traits: str) -> str:
+    """The looks of a character for a reference sheet: the DNA without its acting and expression."""
+    parts = [part.strip() for part in traits.split(";")]
+    return "; ".join(part for part in parts if part and not _PERFORMANCE_FIELDS.match(part))
+
+
+def bible_reference_prompt(entry: Any, style: Any | None, prop_names: Sequence[str] = ()) -> str:
+    """One reference still for a character, location or prop of the Story Bible.
+
+    ``prop_names``: the film's props. A character or location sheet leaves out palette clauses that
+    name one: the palette's "accent on the house key" hung the key on both characters even with a
+    sentence telling the model not to (2026-12-11)."""
     attrs = entry.mutable_attributes or {}
     name, traits = _clean(entry.display_name), _clean(entry.immutable_traits)
     if entry.entry_type == "character":
         lines = [
-            f"Character reference sheet of {name}: a single full-body front view, standing in a neutral pose, "
-            "arms relaxed, the whole figure visible from head to shoes, plain light-gray studio background, "
-            "even soft lighting, no other characters.",
-            f"Appearance: {traits}.",
+            f"Character reference sheet of {name}: a single full-body front view, standing upright in a neutral "
+            "pose, arms relaxed at the sides, eyes open, calm neutral expression, the whole figure visible from "
+            "head to shoes, plain light-gray studio background, even soft lighting, no other characters.",
+            f"Appearance: {_reference_traits(traits)}.",
         ]
         if attrs.get("current_outfit"):
             lines.append(f"Outfit: {_clean(attrs['current_outfit'])}.")
+        lines.append(REFERENCE_PROPS_RULE)
     elif entry.entry_type == "location":
         lines = [
             f"Location reference of {name}: a wide establishing view that shows the full layout, "
@@ -142,7 +175,7 @@ def bible_reference_prompt(entry: Any, style: Any | None) -> str:
             "no hands, no people.",
             f"Details: {traits}.",
         ]
-    style_line = _style_line(style)
+    style_line = _style_line(style, prop_names if entry.entry_type != "prop" else ())
     if style_line:
         lines.append(f"Style: {style_line}.")
     negative = _negative_line(style)
@@ -171,6 +204,21 @@ OPENING_ONLY_RULE = (
 
 def _without_unshown_writing(text: str, opening: str) -> str:
     return _QUOTED.sub(lambda m: m.group(0) if m.group(0).strip('"“”「」') in opening else NOT_READABLE_YET, text)
+
+
+def unseen_cast(shot: Any, entries: Mapping[str, Any]) -> set[str]:
+    """Codes of the cast that are not in the shot's opening frame at all, though not entering later:
+    the opening keeps them out of frame, or an insert of hands never names them."""
+    explicit = _clean(getattr(shot, "first_frame_prompt", ""))
+    opening = explicit or _clean(getattr(shot, "action_start", ""))
+    if not opening:
+        return set()
+    cast = [(c, _clean(entries[c].display_name)) for c in shot.subject_codes or [] if _entry_for(c, entries) is not None]
+    unseen = {c for c, name in cast if c in out_of_frame(cast, opening) and not present_in(opening, name, c)}
+    if is_partial_view(_clean(shot.composition)) or is_partial_view(explicit):
+        unseen |= unnamed_in_insert(cast, [opening, _clean(shot.action), _clean(shot.composition)])
+    beats = [b.strip() for b in re.split(r"\s*;\s*", _clean(shot.action)) if b.strip()]
+    return unseen - set(entering_characters(cast, beats, opening))
 
 
 def shot_first_frame_prompt(
@@ -214,7 +262,8 @@ def shot_first_frame_prompt(
         lines.append(
             f"This shot follows a cut from the previous shot of the scene, which ended with: {_clean(previous_end)}. "
             "Keep the props, positions and state it left, seen from this shot's camera; anyone not listed "
-            "for this shot is off-screen."
+            "for this shot is off-screen. Where this shot's opening differs (someone or something out of frame, "
+            "an action that has not happened yet), draw the opening."
         )
     if _clean(shot.composition):
         lines.append(f"Composition: {_clean(shot.composition)}.")
@@ -227,8 +276,12 @@ def shot_first_frame_prompt(
     # Someone the action brings in later is not in the opening frame: listed among the people in it,
     # Hana was drawn already outside the door she was to come out of (2026-12-10).
     entering = entering_characters(cast_names, beats, opening_text) if opening_text else {}
-    if entering:
-        screen_direction = for_cast(screen_direction, [c for c in cast_names if c[0] not in entering], cast_names)
+    # Someone the opening keeps out of frame, or an insert of hands never names, is not drawn at all.
+    unseen = unseen_cast(shot, entries)
+    if entering or unseen:
+        screen_direction = for_cast(
+            screen_direction, [c for c in cast_names if c[0] not in entering and c[0] not in unseen], cast_names
+        )
     if screen_direction_sentence(screen_direction):
         lines.append(screen_direction_sentence(screen_direction))
     emotion = _clean(getattr(shot, "emotion", ""))
@@ -241,8 +294,11 @@ def shot_first_frame_prompt(
             "Draw the place they come from as it is before that: a door stays closed, nobody stands in it."
         )
     for code in shot.subject_codes or []:
+        if code in unseen and _entry_for(code, entries) is not None:
+            lines.append(f"{_clean(entries[code].display_name)} is outside this frame: no part of them is drawn.")
+    for code in shot.subject_codes or []:
         entry = _entry_for(code, entries)
-        if entry is None or code in entering:
+        if entry is None or code in entering or code in unseen:
             continue
         if dna_blocks.get(code):
             lines.append(f"{dna_blocks[code]}.")
@@ -281,8 +337,15 @@ def shot_first_frame_prompt(
     shot_props = [(c, _clean(entries[c].display_name)) for c in shot.prop_codes or [] if _entry_for(c, entries) is not None]
     hidden = hidden_props(shot_props, _clean(shot.action), opening_text) if opening_text else {}
     coming = props_coming_in(shot_props, entering, dict(cast_names))
+    outside = out_of_frame(shot_props, opening_text)
     for code in shot.prop_codes or []:
         prop = _entry_for(code, entries)
+        if prop is not None and code in outside:
+            lines.append(
+                f"Prop, {_clean(prop.display_name)}: not visible in this frame (the opening keeps it out of view); "
+                "at most its light or shadow reaches in."
+            )
+            continue
         if prop is not None and code in coming:
             lines.append(f"Prop, {_clean(prop.display_name)}: not in this frame; it comes in later with {coming[code]}.")
             continue
@@ -310,7 +373,7 @@ def shot_first_frame_prompt(
     # The master frame and the previous shot's end name other people; a close-up of one character
     # came back with three (2026-10-30), so the cast is closed explicitly.
     names = [_clean(entries[c].display_name) for c in shot.subject_codes or []
-             if _entry_for(c, entries) is not None and c not in entering]
+             if _entry_for(c, entries) is not None and c not in entering and c not in unseen]
     if names and hands_only:
         lines.append(f"Only the hands of {', '.join(names)} are in the frame; no face or head appears. Nobody else appears.")
     else:

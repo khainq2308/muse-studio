@@ -229,7 +229,11 @@ class ReferenceImageService:
                 retryable=False,
             )
         style = await self._style(project_id)
-        text = (prompt or "").strip() or bible_reference_prompt(entry, style)
+        props = [
+            name for e in await self.repository.list_story_bible_entries(project_id) if e.entry_type == "prop"
+            for name in (e.display_name, e.code_name.removeprefix("prop_").replace("_", " "))
+        ]
+        text = (prompt or "").strip() or bible_reference_prompt(entry, style, props)
         text, refs = with_style_reference(
             text, list(dict.fromkeys(a for a in (reference_asset_ids or []) if a)), style
         )
@@ -418,7 +422,7 @@ class ReferenceImageService:
         entries: dict[str, StoryBibleEntry], style: StoryBibleEntry | None, prompt: str | None,
         *, commit: bool = True, batch_id: str | None = None,
     ) -> ReferenceImageJob:
-        continuity_state, direction = await scene_carried(self.repository, shot)
+        continuity_state, direction = await scene_carried(self.repository, shot, at_opening=True)
         previous_end, master_frame = await scene_neighbours(self.repository, shot)
         characters = [(c, e.display_name) for c, e in entries.items() if e.entry_type == "character"]
         cast = [(c, n) for c, n in characters if c in (shot.subject_codes or [])]

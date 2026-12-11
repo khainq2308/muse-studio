@@ -17,6 +17,8 @@ from muse_orchestrator.services.shot_logic import (
     SHELTER_WEATHER_RULE,
     entering_characters,
     hidden_props,
+    out_of_frame,
+    present_in,
     set_logic_issues,
     sheltered_and_wet,
 )
@@ -179,3 +181,77 @@ def test_a_prop_that_first_appears_in_a_chained_shot_is_flagged() -> None:
 def test_verbs_are_not_set_elements() -> None:
     # "lifts the key" once read as an elevator the set lacks (Gemini script test, 2026-12-11).
     assert set_logic_issues(PLATFORM, ["2–5s his hand reaches into the light and lifts the key"]) == []
+
+
+def test_a_character_sheet_draws_looks_not_acting_or_other_props() -> None:
+    from muse_orchestrator.services.reference_prompts import REFERENCE_PROPS_RULE, bible_reference_prompt
+
+    boy = _entry("char_minh", "character", "Minh",
+                 "face: round face; eyes: large dark brown eyes; signature expression: relieved when smiling; "
+                 "signature detail: yellow backpack; acting: polite small bow",
+                 current_outfit="dark blue rain jacket")
+    style = SimpleNamespace(display_name="2D anime", immutable_traits="cel shading",
+                            mutable_attributes={"color_palette": "indigo; one brass gold accent on the house key"})
+    prompt = bible_reference_prompt(boy, style)
+    assert "Appearance: face: round face; eyes: large dark brown eyes; signature detail: yellow backpack." in prompt
+    assert "bow" not in prompt and "smiling" not in prompt
+    assert "eyes open, calm neutral expression" in prompt
+    assert REFERENCE_PROPS_RULE in prompt
+    # The palette's prop clause stays out of a character sheet once the film's props are known.
+    assert "house key" in prompt
+    clean = bible_reference_prompt(boy, style, ["House Key", "house key"])
+    assert "house key" not in clean.lower() and "palette: indigo" in clean
+
+
+# The 2026-12-11 Gemini film ("Chìa khóa trong mưa"): shot 2.2 drew the key already in Minh's hand and
+# Ba Lan's hands holding the flashlight; shot 1.1 left out the bag Minh carries.
+INSERT_OPENING = ("the warm flashlight beam from screen-right rests on the brass house key and red cord lying "
+                  "on the wet stone floor, with the flashlight itself out of frame")
+
+
+def test_a_thing_the_opening_keeps_out_of_frame_is_not_drawn() -> None:
+    props = [("prop_house_key", "House Key"), ("prop_pocket_flashlight", "Pocket Flashlight")]
+    assert out_of_frame(props, INSERT_OPENING) == {"prop_pocket_flashlight"}
+    entries = {
+        "char_minh_boy": _entry("char_minh_boy", "character", "Minh", "boy, short black hair"),
+        "char_ba_lan": _entry("char_ba_lan", "character", "Bà Lan", "elderly woman, grey bun"),
+        "prop_house_key": _entry("prop_house_key", "prop", "House Key", "small brass key on a red cord"),
+        "prop_pocket_flashlight": _entry("prop_pocket_flashlight", "prop", "Pocket Flashlight", "black flashlight"),
+    }
+    shot = SimpleNamespace(
+        first_frame_prompt="", action_start=INSERT_OPENING, shot_size="close_up", camera_angle="high",
+        composition="hands only; the flashlight beam enters from screen-right onto the key",
+        action="0–2s the beam holds over the key; 2–5s Minh's right hand reaches into the light and lifts the key",
+        subject_codes=["char_minh_boy", "char_ba_lan"], outfit_overrides={}, location_code="",
+        prop_codes=["prop_house_key", "prop_pocket_flashlight"], lighting="", emotion="",
+    )
+    prompt = shot_first_frame_prompt(shot, entries, None, previous_end="Bà Lan holds the lit flashlight")
+    assert "Prop, Pocket Flashlight: not visible in this frame" in prompt
+    assert "black flashlight" not in prompt
+    # The insert never names her: only her light is there.
+    assert "Bà Lan is outside this frame" in prompt
+    assert "Only the hands of Minh are in the frame" in prompt
+    assert "Where this shot's opening differs" in prompt
+
+
+def test_an_absent_word_hides_only_what_it_is_said_of() -> None:
+    opening = ("Minh steps into the rain holding a white plastic bag in his left hand, his right hand near his "
+               "jacket pocket with the brass house key hidden inside")
+    assert present_in(opening, "Plastic Bag", "prop_plastic_bag")
+    assert not present_in(opening, "House Key", "prop_house_key")
+    assert not present_in("Hana, not yet visible, waits behind the door", "Hana Kirishima", "char_hana_kirishima")
+
+
+async def test_the_first_frame_state_is_the_one_the_shot_opens_with() -> None:
+    from muse_orchestrator.services.continuity_state import scene_carried
+
+    shots = [SimpleNamespace(project_id="p", scene_id="c", sequence_index=i, continuity_state=state,
+                             screen_direction="")
+             for i, state in enumerate(["BA_LAN: holding the lit flashlight", "MINH: holding the key in his right hand"])]
+    repo = SimpleNamespace(list_project_shots=lambda _pid: _async(shots))
+    assert await scene_carried(repo, shots[1], at_opening=True) == ("BA_LAN: holding the lit flashlight", "")
+    assert (await scene_carried(repo, shots[1]))[0].endswith("MINH: holding the key in his right hand")
+
+
+async def _async(value):
+    return value

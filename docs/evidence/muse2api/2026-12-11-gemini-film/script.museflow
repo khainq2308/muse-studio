@@ -1,0 +1,147 @@
+MUSEFLOW 2
+
+[STYLE]
+Chất liệu: 2D Japanese slice-of-life anime, cel-shading
+Chỉ đạo hình ảnh: expressive linework, natural human proportions, warm tungsten stall bulbs contrasting with cold rain-blue night; gentle steady camera rhythm; no text, subtitles or watermark
+Bảng màu: deep indigo, rain slate gray, wet stone black; warm amber tungsten glow; one brass gold accent on the house key
+Khung hình: 16:9, 24fps
+Âm thanh trong video: có
+
+[CHAR]
+MINH_BOY: Minh
+  Khuôn mặt: soft round boyish face with slightly rosy cheeks and a small chin
+  Mắt: large dark brown eyes with worried eyebrows
+  Tóc: damp short black hair with uneven bangs clinging to his forehead
+  Vóc dáng: slender 10-year-old boy, small frame, narrow shoulders
+  Độ tuổi cảm nhận: 10
+  Biểu cảm: anxious, earnest, relieved when smiling
+  Phụ kiện nhận diện: bright yellow canvas school backpack worn on both shoulders
+  Trang phục: oversized dark blue rain jacket with hood down, rolled-up gray shorts, worn white sneakers
+  Diễn xuất: hesitant, eager, polite small bow
+  Giọng: young boy, sincere and slightly breathless, Vietnamese
+BA_LAN: Bà Lan
+  Khuôn mặt: weathered oval face with deep smile wrinkles, gentle sagging cheeks, and silver eyebrows
+  Mắt: warm squinting dark eyes behind thin silver-rimmed reading glasses
+  Tóc: gray-white hair neatly tied in a low bun at the nape
+  Vóc dáng: petite elderly woman, slightly stooped posture
+  Độ tuổi cảm nhận: 72
+  Biểu cảm: calm, maternal, reassuring half-smile
+  Phụ kiện nhận diện: faded dark green knitted wool shawl draped over her shoulders
+  Trang phục: dark brown cotton blouse, loose black trousers, worn dark rubber sandals
+  Diễn xuất: unhurried, steady hands, warm attentive posture
+  Giọng: elderly woman, soft and gravelly warm voice, Vietnamese
+
+[SET]
+NIGHT_MARKET_LANE: Covered alley beside a late-night market stall
+  Bố cục: narrow stone-paved market lane; wooden vendor stall with a hanging warm tungsten bulb and corrugated plastic awning on the RIGHT; low wooden stool beside the stall on the RIGHT; open rain-swept stone walkway in the CENTER and LEFT; shuttered market stalls along the BACK
+  Ánh sáng: warm tungsten bulb glow under the right awning, cool blue night rain light across the open center and left walkway
+
+[PROP]
+HOUSE_KEY: small brass house key attached to a faded red braided cord loop
+POCKET_FLASHLIGHT: compact black plastic flashlight casting a narrow warm beam
+PLASTIC_BAG: small translucent white plastic bag holding two warm steamed buns
+
+[NEGATIVE]
+bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters appearing or disappearing, extra people, 3D CGI, live-action, photorealistic, garbled text, subtitles, watermark
+
+[VIDEO SUFFIX]
+Natural motion with inertia; the camera performs only the described movement.
+
+CẢNH 1 (0:00–0:15): Đánh rơi chìa khóa
+  Bối cảnh: NIGHT_MARKET_LANE | night, steady rain, late evening
+  Tóm tắt: Minh vội vã chạy qua chợ đêm đang vãn khách trong mưa và vô tình làm rơi chiếc chìa khóa nhà.
+
+  SHOT 1.1 (5s): Chạy qua chợ mưa
+    Nhân vật: MINH_BOY, BA_LAN
+    Đạo cụ: PLASTIC_BAG, HOUSE_KEY
+    Cỡ cảnh: wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: wide view of the night market lane; open rain-swept stone walkway on screen-left and center, covered wooden stall with warm bulb on screen-right; Ba Lan seated on the wooden stool under the dry awning on screen-right; Minh entering from screen-left in the rain
+    Hướng: MINH_BOY: screen-left, walks screen-right; BA_LAN: screen-right, looks screen-left at MINH_BOY
+    Khung đầu: Ba Lan sits quietly under the dry stall awning on screen-right; Minh steps into the rain at screen-left holding a white plastic bag in his left hand, his right hand near his jacket pocket with the brass house key hidden inside
+    Khung cuối: Minh stands at the center of the rain-swept walkway while the brass house key lies on the wet stone directly behind his heels
+    Hành động: 0–3s Minh hurries from screen-left to the center in the rain; 3–5s he stops at the center, reaches into his right pocket and the brass key slips onto the wet stone directly behind his heels
+    Âm thanh: steady rain pattering on the awning, quick wet footsteps, faint metallic clink on stone
+    Nối khung: cắt
+
+  SHOT 1.2 (5s): Chìa khóa trên nền đá
+    Nhân vật: —
+    Đạo cụ: HOUSE_KEY
+    Cỡ cảnh: close_up
+    Góc máy: high
+    Chuyển động máy: push_in slow
+    Bố cục: the wet dark stone pavement in the center of the open walkway; the small brass house key with its red braided cord lying near a shallow rain puddle
+    Khung đầu: the brass house key and red braided cord lie still on the wet stone pavement as raindrops splash beside them
+    Khung cuối: the camera settles closer on the gleaming brass key and soaked red cord in the rain
+    Hành động: 0–5s raindrops ripple the puddle next to the brass house key lying on the wet stone pavement
+    Âm thanh: crisp raindrop splashes on stone pavement
+    Nối khung: cắt
+
+  SHOT 1.3 (5s): Hốt hoảng tìm kiếm
+    Nhân vật: MINH_BOY, BA_LAN
+    Đạo cụ: PLASTIC_BAG, HOUSE_KEY, POCKET_FLASHLIGHT
+    Cỡ cảnh: medium_wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Minh standing in the center of the rain-swept walkway patting his pockets; the brass key lying on the stone ground slightly behind his heels; Ba Lan seated under the dry stall awning on screen-right watching him
+    Hướng: MINH_BOY: center, looks down; BA_LAN: screen-right, looks screen-left at MINH_BOY
+    Khung đầu: Minh stands frozen in the center walkway holding the plastic bag in his left hand, the brass key lying behind his feet on the wet stone; Ba Lan sits under the dry stall awning on screen-right with an unlit black pocket flashlight resting on the wooden stool beside her
+    Khung cuối: Minh crouches down on the wet walkway searching the ground with his right hand as Ba Lan leans forward under her awning
+    Hành động: 0–2.5s Minh frantically pats his empty right jacket pocket; 2.5–5s he crouches in the rain scanning the wet stone floor
+    Cảm xúc: MINH_BOY: sudden panic and distress; BA_LAN: gentle concern
+    Thoại: 1s MINH_BOY (hốt hoảng, gấp gáp): "Chết rồi, chìa khóa của mình!"
+    Âm thanh: rain falling, rustling rain jacket, soft gasp
+    Nối khung: cắt
+
+CẢNH 2 (0:15–0:30): Ánh đèn giữa màn mưa
+  Bối cảnh: NIGHT_MARKET_LANE | night, steady rain, late evening
+  Tóm tắt: Bà Lan cầm đèn pin soi giúp Minh tìm lại chìa khóa và mỉm cười trao lại cho cậu bé.
+
+  SHOT 2.1 (5s): Ánh đèn pin soi đường
+    Nhân vật: MINH_BOY, BA_LAN
+    Đạo cụ: POCKET_FLASHLIGHT, HOUSE_KEY, PLASTIC_BAG
+    Cỡ cảnh: medium_wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Minh crouched in the center walkway searching; Ba Lan seated on the wooden stool under the dry awning on screen-right holding the unlit black pocket flashlight in her right hand; the brass key lying on the stone near Minh's heels
+    Hướng: MINH_BOY: center, looks screen-right at BA_LAN; BA_LAN: screen-right, looks screen-left at MINH_BOY
+    Khung đầu: Minh is crouched in the center walkway holding the plastic bag in his left hand; Ba Lan sits under the dry awning on screen-right holding the unlit pocket flashlight in her right hand
+    Khung cuối: Ba Lan holds the already lit flashlight under the dry awning as its warm beam settles on the brass key near Minh's heels
+    Hành động: 0–2s Ba Lan stands, steps to the dry awning edge and raises the pocket flashlight; 2–5s she clicks it on and sweeps the warm beam across the wet stones toward Minh
+    Cảm xúc: BA_LAN: calm kindness; MINH_BOY: hopeful surprise
+    Liên tục: BA_LAN: standing at the dry awning edge holding lit POCKET_FLASHLIGHT
+    Thoại: 1.5s BA_LAN (nhẹ nhàng, ấm áp): "Để bà soi đèn tìm giúp cháu."
+    Âm thanh: flashlight click, steady rain on awning
+    Nối khung: cắt
+
+  SHOT 2.2 (5s): Bàn tay nhặt chìa khóa
+    Nhân vật: MINH_BOY, BA_LAN
+    Đạo cụ: HOUSE_KEY, POCKET_FLASHLIGHT
+    Cỡ cảnh: close_up
+    Góc máy: high
+    Chuyển động máy: static
+    Bố cục: hands only; the warm flashlight beam enters from screen-right and illuminates the wet stone pavement in the center; the brass house key with its red cord gleaming in the light
+    Khung đầu: the warm flashlight beam from screen-right rests on the brass house key and red cord lying on the wet stone floor, with the flashlight itself out of frame
+    Khung cuối: Minh's wet right hand picks up the brass house key by its red cord from the stone
+    Hành động: 0–2s the warm flashlight beam holds steady over the gleaming brass key; 2–5s Minh's right hand reaches into the light and lifts the key
+    Liên tục: MINH_BOY: holding HOUSE_KEY in right hand
+    Âm thanh: rain pattering, fingers brushing wet stone, faint key jingle
+    Nối khung: cắt
+
+  SHOT 2.3 (5s): Lời cảm ơn ấm áp
+    Nhân vật: MINH_BOY, BA_LAN
+    Đạo cụ: HOUSE_KEY, PLASTIC_BAG, POCKET_FLASHLIGHT
+    Cỡ cảnh: two_shot
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Minh standing at the center, just outside the dry awning edge in the rain, holding the brass key in his right hand and the plastic bag in his left; Ba Lan standing under the dry awning on screen-right holding the lit flashlight lowered in her right hand
+    Hướng: MINH_BOY: center, looks screen-right at BA_LAN; BA_LAN: screen-right, looks screen-left at MINH_BOY
+    Khung đầu: Minh stands at the center just outside the dry awning edge holding the brass key and plastic bag, looking screen-right at Ba Lan; Ba Lan stands under the dry awning on screen-right holding the lowered flashlight
+    Khung cuối: Minh bows politely with a bright grateful smile while Ba Lan smiles warmly back
+    Hành động: 0–2.5s Minh holds up the brass key and bows politely toward Ba Lan; 2.5–5s Ba Lan nods with a gentle smile under the warm bulb
+    Cảm xúc: MINH_BOY: bright relief and gratitude; BA_LAN: warm maternal affection
+    Thoại: 0.5s MINH_BOY (vui mừng, lễ phép): "Cháu cảm ơn bà nhiều ạ!"
+    Âm thanh: soft rain on the awning, gentle sigh of relief
+    Nhạc: warm gentle acoustic piano chord
+    Nối khung: cắt

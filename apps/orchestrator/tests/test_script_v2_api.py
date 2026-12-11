@@ -51,6 +51,8 @@ async def test_v2_import_builds_bible_and_compiles_v2_prompts(client: AsyncClien
     assert "Camera: medium_wide, low, slow pan right." in prompt
     assert ('at 2.5s Yuka Kobayashi (young woman, soft and anxious, Vietnamese) says in Vietnamese, '
             'hoảng hốt, nhanh (on screen, lip-synced): "Chú Daiki…!"') in prompt
+    # The words stay sound: a quoted line was burned in as a subtitle on the 2026-12-11 run.
+    assert "the spoken words are sound only: no subtitle, caption or speech text of them appears" in prompt
     assert stairs["camera_angle"] == "low"
     assert stairs["prop_codes"] == ["prop_teacup"]
     assert stairs["dialogue_lines"][0]["speaker"] == "char_yuka_kobayashi"

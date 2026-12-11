@@ -92,12 +92,22 @@ _ABSENT = re.compile(
 )
 
 
-def _present_in(opening: str, name: str, code: str) -> bool:
-    """The opening shows the character: named in a clause that does not say they are absent."""
-    return any(
-        _mentions(clause, name, code) and not _ABSENT.search(clause)
-        for clause in re.split(r"[;.]|,\s*(?:and|but)\b", opening or "")
-    )
+def present_in(opening: str, name: str, code: str) -> bool:
+    """The opening shows the character or prop: named in a part that does not say it is absent.
+
+    Parts are split at commas too: "holding a white plastic bag in his left hand, his right hand near his
+    pocket with the key hidden inside" hid the bag along with the key (2026-12-11). A short absent aside
+    right after the name ("Hana, not yet visible, waits") still counts for it.
+    """
+    parts = [p for p in re.split(r"[;.,]", opening or "")]
+    for i, part in enumerate(parts):
+        if not _mentions(part, name, code) or _ABSENT.search(part):
+            continue
+        following = parts[i + 1] if i + 1 < len(parts) else ""
+        if _ABSENT.search(following) and len(following.split()) <= 4:
+            continue
+        return True
+    return False
 
 
 def entering_characters(
@@ -110,7 +120,7 @@ def entering_characters(
     """
     out: dict[str, str] = {}
     for code, name in cast:
-        if _present_in(opening, name, code):
+        if present_in(opening, name, code):
             continue
         for beat in beats:
             if _mentions(beat, name, code) and _ENTERS.search(beat):
@@ -145,7 +155,35 @@ def hidden_props(props: Sequence[tuple[str, str]], action: str, opening: str) ->
     if match is None:
         return {}
     place = f"{match.group(1).lower()} the {match.group(2).lower()}"
-    return {code: place for code, name in props if not _present_in(opening, name, code)}
+    return {code: place for code, name in props if not present_in(opening, name, code)}
+
+
+def out_of_frame(items: Sequence[tuple[str, str]], opening: str) -> set[str]:
+    """Codes of the props or characters the opening keeps out of the frame.
+
+    ``items``: ``(code, display name)``. "the beam rests on the key, with the flashlight itself out of
+    frame" gives the flashlight: a clause that names the thing (by its head noun) and says it is not seen.
+    Drawn anyway on the 2026-12-11 run, with the hand holding it.
+    """
+    clauses = [c for c in re.split(r"[;.,]", opening or "") if _ABSENT.search(c)]
+    out: set[str] = set()
+    for code, name in items:
+        words = _name_words(name)
+        head = words[-1].lower() if words else code.split("_")[-1].lower()
+        if any(re.search(rf"\b{re.escape(head)}s?\b", c.lower()) or (code.startswith("char_") and _mentions(c, name, code))
+               for c in clauses):
+            out.add(code)
+    return out
+
+
+def unnamed_in_insert(cast: Sequence[tuple[str, str]], texts: Iterable[str]) -> set[str]:
+    """Codes of the cast an insert of hands never names: their hands are not in it.
+
+    A hands-only shot listing two characters drew both pairs of hands although its text only had
+    Minh's hand reaching in; the other was there only through her flashlight's beam (2026-12-11).
+    """
+    text = " ".join(t for t in texts if t)
+    return {code for code, name in cast if not _mentions(text, name, code)}
 
 
 def sheltered_and_wet(location_text: str, weather_text: str) -> bool:
