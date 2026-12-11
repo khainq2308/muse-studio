@@ -4,7 +4,7 @@ Bản này đề xuất cách đưa quy trình giữ bối cảnh nhất quán c
 
 Trạng thái:
 - **P0 đã chạy và đạt** (2026-12-11, 22 lượt sinh ảnh; [bằng chứng](../evidence/muse2api/2026-12-11-set-design-p0.md)). Kết quả và những điều chỉnh thiết kế nằm ở mục 9.
-- **P1 và P2 (backend) đã viết code, chưa commit.** P2 gồm các endpoint `/locations/{code}/set`, job `set_plan`/`set_view`, slot `set_view`, câu máy quay và lint `SET_CAMERA_BEHIND`. Xem `docs/ARCHITECTURE.md`, mục Reference images.
+- **P1 + P2 đã commit (`01cfec6`), P3 đã commit (`1abbdda`), P4 đã viết code.** P2 gồm các endpoint `/locations/{code}/set`, job `set_plan`/`set_view`, slot `set_view`, câu máy quay và lint `SET_CAMERA_BEHIND`. Xem `docs/ARCHITECTURE.md`, mục Reference images.
 - P2–P4 chờ người dùng xem kết quả P0.
 
 Người dùng đã chọn (2026-12-11): stage Bối cảnh riêng; làm P0 + P1 trước; sơ đồ kiểu 3D cắt ngang, nhìn thẳng từ trên xuống.
@@ -168,7 +168,7 @@ Theo ngôn ngữ cinematic hiện tại: panel kính nổi, rail trái, sân kh�
 | **P1 – Prompt** | Câu vai trò cho mọi ảnh tham chiếu; giữ dòng ánh sáng của bối cảnh; câu ghi chú cho location sheet. Không đổi schema. | Không | Test của prompt compiler; P0 hoặc một lượt sinh nhỏ cho thấy không xấu đi. |
 | **P2 – Dữ liệu và API** — **ĐÃ LÀM (chưa commit)** | Lưu phim trường trong mục bối cảnh (không migration), CRUD bức tường và máy quay, job sơ đồ và ảnh góc nhìn, `set_camera_id`, slot `set_view`. Câu máy quay dùng cho khung đầu, QC và prompt video. Lint `SET_CAMERA_BEHIND`. | Không | Test orchestrator (20 test mới), e2e ARQ, `check_openapi`, test web. |
 | **P3 – Stage Bối cảnh** — **ĐÃ LÀM (chưa commit)** | Module `set-design`: rail, canvas đặt máy, inspector, dải ảnh góc nhìn, composer; i18n vi/en. | Có | `scripts/test.sh web`, test canvas (thêm/kéo/xoay/bàn phím), e2e viewport 1440/1280/768/390. |
-| **P4 – Nối vào stage Shot** | Ô chọn máy, sơ đồ nhỏ, vai trò ảnh tham chiếu, storyboard theo máy, kiểm sẵn sàng trước batch, dòng "Cần bạn". | Có | Test component, e2e luồng Bối cảnh → Shot → khung đầu, kiểm trên trình duyệt thật. |
+| **P4 – Nối vào stage Shot** — **ĐÃ LÀM (chưa commit)** | Ô chọn máy, sơ đồ nhỏ, vai trò ảnh tham chiếu, storyboard theo máy, kiểm sẵn sàng trước batch, dòng "Cần bạn". | Có | Test component, e2e luồng Bối cảnh → Shot → khung đầu, kiểm trên trình duyệt thật. |
 | P5 – Tuỳ chọn | MuseFlow `Máy:`; lint nhảy trục; thử chuyển động máy theo từng giây (độ tin thấp với muse.ai). | — | Theo kết quả P0–P4. |
 
 P1 độc lập, làm trước được và rẻ nhất. P2–P4 chỉ làm sau khi P0 qua.

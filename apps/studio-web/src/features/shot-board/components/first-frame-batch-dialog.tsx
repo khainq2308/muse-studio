@@ -1,3 +1,5 @@
+import type { StoryBibleEntity } from "@/entities/story-bible/api";
+import { locationSet, shotCamera } from "@/entities/story-bible/set-target";
 import { CheckCircle2, ImagePlus, LoaderCircle, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,6 +37,8 @@ interface FirstFrameBatchDialogProps {
   /** The jobs list could not be refreshed. */
   progressError: boolean;
   onRefreshProgress: () => void;
+  /** Story Bible entries by code, to say which shots lack a set camera. */
+  entities?: ReadonlyMap<string, StoryBibleEntity>;
 }
 
 const fieldClass =
@@ -58,6 +62,7 @@ export function FirstFrameBatchDialog({
   batch,
   progressError,
   onRefreshProgress,
+  entities,
 }: FirstFrameBatchDialogProps) {
   const { t } = useTranslation("shot-board");
   const idPrefix = useId();
@@ -110,6 +115,21 @@ export function FirstFrameBatchDialog({
   const running = Boolean(shown && shown.active > 0);
   const skipped = start.data && start.data.batch_id === shown?.id ? start.data.skipped : [];
   const nothingToDo = start.data && start.data.batch_id === null ? start.data.skipped : null;
+  // Shots about to be drawn whose set camera will not help: none chosen although the location has
+  // cameras, or a camera whose view is not approved (only its sentence is sent). A note, not a block.
+  const setNotes = useMemo(() => {
+    let withoutCamera = 0;
+    let unapproved = 0;
+    for (const shot of shots) {
+      if (isChained(shot) || (shot.first_frame_asset_id && !regenerateExisting)) continue;
+      const set = locationSet(entities?.get(shot.location_code.trim()));
+      if (set.cameras.length === 0) continue;
+      const camera = shotCamera(shot, set);
+      if (!camera) withoutCamera += 1;
+      else if (!camera.viewApproved) unapproved += 1;
+    }
+    return { withoutCamera, unapproved };
+  }, [entities, regenerateExisting, shots]);
   const shotTitle = (shotId: string) => shots.find((s) => s.id === shotId)?.title ?? shotId;
 
   const begin = () => {
@@ -213,6 +233,19 @@ export function FirstFrameBatchDialog({
               <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
               {t("firstFrameBatch.cost", { count: toRender })}
             </p>
+            {(setNotes.withoutCamera > 0 || setNotes.unapproved > 0) && (
+              <ul
+                data-testid="first-frame-batch-set-notes"
+                className="space-y-1 rounded-md border border-border bg-secondary/60 p-2.5 text-xs text-muted-foreground"
+              >
+                {setNotes.withoutCamera > 0 && (
+                  <li>{t("firstFrameBatch.withoutCamera", { count: setNotes.withoutCamera })}</li>
+                )}
+                {setNotes.unapproved > 0 && (
+                  <li>{t("firstFrameBatch.unapprovedView", { count: setNotes.unapproved })}</li>
+                )}
+              </ul>
+            )}
             {nothingToDo && (
               <p role="status" className="text-xs text-muted-foreground">
                 {t("firstFrameBatch.nothingToDo", { count: nothingToDo.length })}

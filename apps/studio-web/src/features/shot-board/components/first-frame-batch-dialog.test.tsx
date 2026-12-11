@@ -1,3 +1,4 @@
+import type { StoryBibleEntity } from "@/entities/story-bible/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -82,7 +83,11 @@ function stubApi(listItems: () => unknown[]) {
   return calls;
 }
 
-function renderDialog(batch: FirstFrameBatchProgress | null = null) {
+function renderDialog(
+  batch: FirstFrameBatchProgress | null = null,
+  shots: ReturnType<typeof makeShot>[] = SHOTS,
+  entities?: ReadonlyMap<string, StoryBibleEntity>,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -93,7 +98,8 @@ function renderDialog(batch: FirstFrameBatchProgress | null = null) {
         open
         onOpenChange={vi.fn()}
         projectId="proj_1"
-        shots={SHOTS}
+        shots={shots}
+        entities={entities}
         preferredConnectionId=""
         batch={current}
         progressError={false}
@@ -122,6 +128,43 @@ afterEach(() => {
 });
 
 describe("FirstFrameBatchDialog", () => {
+  it("notes the shots to draw whose set camera will not help, without blocking", async () => {
+    stubApi(() => []);
+    const library = {
+      code_name: "loc_library",
+      entry_type: "location",
+      mutable_attributes: {
+        set: {
+          cameras: [
+            { id: "cam_0000000a", label: "C1", view_asset_id: "ast_v", view_approved: true },
+            { id: "cam_0000000b", label: "C2", view_asset_id: null, view_approved: false },
+          ],
+        },
+      },
+    } as unknown as StoryBibleEntity;
+    const at = (id: string, camera?: string, frame: string | null = null) =>
+      makeShot({
+        id,
+        location_code: "loc_library",
+        first_frame_asset_id: frame,
+        shot_state: camera ? { set_camera: camera } : null,
+      });
+    renderDialog(
+      null,
+      // Approved camera, no camera, unapproved camera, and one that already has a frame.
+      [at("s1", "cam_0000000a"), at("s2"), at("s3", "cam_0000000b"), at("s4", undefined, "ast")],
+      new Map([["loc_library", library]]),
+    );
+    const notes = screen.getByTestId("first-frame-batch-set-notes");
+    expect(notes).toHaveTextContent("1 shot ở bối cảnh đã có máy quay nhưng chưa gắn máy");
+    expect(notes).toHaveTextContent("1 shot dùng máy quay chưa duyệt ảnh góc nhìn");
+    // Redrawing the shots that have a frame counts them too.
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(screen.getByTestId("first-frame-batch-set-notes")).toHaveTextContent(
+      "2 shot ở bối cảnh đã có máy quay nhưng chưa gắn máy",
+    );
+  });
+
   it("counts what will be rendered and lets existing first frames be regenerated", async () => {
     stubApi(() => []);
     const user = userEvent.setup();

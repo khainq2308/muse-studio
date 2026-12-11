@@ -72,6 +72,9 @@ import { summarizeFirstFrameJobs } from "@/features/shot-board/first-frame-activ
 import { ShotFirstFrameGenerator } from "@/features/shot-board/components/shot-first-frame-generator";
 import { ShotFrameQc } from "@/features/shot-board/components/shot-frame-qc";
 import { ShotSceneMaster } from "@/features/shot-board/components/shot-scene-master";
+import { ShotReferenceRoles } from "@/features/shot-board/components/shot-reference-roles";
+import { ShotSetCamera } from "@/features/shot-board/components/shot-set-camera";
+import { locationSet, shotCamera } from "@/entities/story-bible/set-target";
 import { ShotWorkspace } from "@/features/shot-board/components/shot-workspace";
 import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 import {
@@ -218,6 +221,15 @@ export function ShotBoardPage({
       ),
     [storyBible.data],
   );
+  // The set camera of each shot (C1, C2, …), read from its location's set in the Story Bible.
+  const cameraLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const shot of shots) {
+      const camera = shotCamera(shot, locationSet(entities.get(shot.location_code.trim())));
+      if (camera) labels.set(shot.id, camera.label);
+    }
+    return labels;
+  }, [entities, shots]);
   const firstFrameJobs = useFirstFrameJobs(projectId);
   const frameActivity = useMemo(
     () => summarizeFirstFrameJobs(firstFrameJobs.data?.items ?? []),
@@ -706,6 +718,7 @@ export function ShotBoardPage({
           batch={frameActivity.batch}
           progressError={firstFrameJobs.isError}
           onRefreshProgress={() => void firstFrameJobs.refetch()}
+          entities={entities}
         />
 
         <RetryFailedDialog
@@ -800,6 +813,7 @@ export function ShotBoardPage({
                   onOpen={openShotAndFocus}
                   pendingFrames={frameActivity.pendingByShot}
                   locationNames={locationNames}
+                  cameraLabels={cameraLabels}
                 />
                 {/* Room for the floating dock, so it never covers the last row of cards. */}
                 <div aria-hidden="true" className="h-28 sm:h-20" />
@@ -948,12 +962,23 @@ export function ShotBoardPage({
                       latestTask={renderLatestTask(selectedShot)}
                       firstFrameAction={
                         <>
+                          {/* The camera decides the room of the first frame: chosen before drawing. */}
+                          <ShotSetCamera
+                            projectId={projectId}
+                            shot={selectedShot}
+                            location={entities.get(selectedShot.location_code.trim())}
+                          />
                           <ShotFirstFrameGenerator
                             key={selectedShot.id}
                             projectId={projectId}
                             shot={selectedShot}
                             preferredConnectionId={settings.connectionId}
                             serverJob={frameActivity.latestByShot.get(selectedShot.id)}
+                          />
+                          <ShotReferenceRoles
+                            job={frameActivity.latestByShot.get(selectedShot.id)}
+                            firstFrameAssetId={selectedShot.first_frame_asset_id}
+                            entities={entities}
                           />
                           <ShotFrameQc
                             projectId={projectId}

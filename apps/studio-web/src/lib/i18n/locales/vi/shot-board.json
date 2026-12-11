@@ -81,7 +81,8 @@
     "emptyBlockedFrame": "Chờ frame cuối · {{shot}}",
     "emptyBlockedFrameGeneric": "Chờ frame cuối",
     "firstFrame": "Khung đầu của {{label}}",
-    "hasFirstFrame": "Có khung đầu"
+    "hasFirstFrame": "Có khung đầu",
+    "camera": "Máy quay"
   },
   "frames": {
     "first": "Frame đầu",
@@ -703,7 +704,9 @@
     "asking": "model ảnh đang hỏi bạn, loạt ảnh chờ câu trả lời",
     "dockAsking_one": "Model ảnh đang hỏi bạn",
     "dockAsking_other": "Model ảnh đang hỏi bạn ({{count}})",
-    "retrying": "muse.ai đã hỏi lại một lần; Studio tự gửi lại trong cuộc hội thoại mới (chưa cần bạn trả lời)"
+    "retrying": "muse.ai đã hỏi lại một lần; Studio tự gửi lại trong cuộc hội thoại mới (chưa cần bạn trả lời)",
+    "withoutCamera": "{{count}} shot ở bối cảnh đã có máy quay nhưng chưa gắn máy: khung đầu dùng ảnh bối cảnh chung, dễ sai hướng nhìn.",
+    "unapprovedView": "{{count}} shot dùng máy quay chưa duyệt ảnh góc nhìn: ảnh không được gửi, chỉ có câu mô tả theo hướng máy."
   },
   "framePending": {
     "running": "Đang vẽ khung đầu…",
@@ -752,5 +755,38 @@
     "set": "Đặt làm khung gốc của cảnh",
     "unset": "Bỏ khung gốc",
     "action": "đặt khung gốc"
+  },
+  "setCamera": {
+    "title": "Máy quay của phim trường",
+    "none": "Bối cảnh {{location}} chưa có máy quay. Đặt máy ở stage Bối cảnh để khung đầu đúng hướng nhìn.",
+    "open": "Mở phim trường",
+    "planLabel": "Sơ đồ {{location}}, máy của shot: {{camera}}",
+    "noCamera": "Không dùng máy (ảnh bối cảnh chung)",
+    "option": "{{label}} · {{state}}",
+    "state": {
+      "approved": "ảnh đã duyệt",
+      "pending": "ảnh chờ duyệt",
+      "missing": "chưa có ảnh"
+    },
+    "hintNone": "Khung đầu dùng ảnh bối cảnh chung và mô tả bố cục của bối cảnh.",
+    "hintApproved": "Khung đầu được vẽ từ ảnh góc nhìn của máy {{label}} và câu mô tả từng bức tường theo hướng máy.",
+    "hintUnapproved": "Ảnh góc nhìn của máy {{label}} chưa được duyệt nên chưa được gửi; khung đầu vẫn dùng câu mô tả theo hướng máy.",
+    "action": "gắn máy quay",
+    "hintChained": "Shot nối khung lấy khung đầu từ shot trước; máy quay được dùng khi kiểm tra khung và khi bỏ nối khung để vẽ lại."
+  },
+  "referenceRoles": {
+    "title": "Ảnh đã gửi ở khung đầu gần nhất",
+    "number": "Ảnh {{n}}",
+    "style": "Phong cách vẽ",
+    "character": "Nhận diện {{name}}",
+    "scene_master": "Khung gốc của cảnh",
+    "set_view": "Góc nhìn máy quay (bố cục phòng)",
+    "location": "Ảnh bối cảnh chung",
+    "prop": "Đạo cụ",
+    "group": "Ảnh nhóm nhân vật",
+    "layout": "Bố cục do bạn chọn",
+    "pose": "Dáng người do bạn chọn",
+    "operator_shot": "Ảnh do bạn chọn",
+    "titleRendering": "Ảnh đang gửi cho lượt khung đầu đang sinh"
   }
 }
