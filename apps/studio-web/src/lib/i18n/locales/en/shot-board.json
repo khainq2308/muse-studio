@@ -871,5 +871,10 @@
       "piano": "piano",
       "stall": "stall"
     }
+  },
+  "density": {
+    "label": "Card size",
+    "large": "Large",
+    "compact": "Compact"
   }
 }

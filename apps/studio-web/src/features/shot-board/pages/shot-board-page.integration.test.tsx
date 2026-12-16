@@ -9,6 +9,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 import type { ShotBoardSearch } from "@/features/shot-board/search";
 import {
+  makeBatchResult,
   makeConnection,
   makeEnqueuedTask,
   makeReview,
@@ -877,6 +878,53 @@ describe("ShotBoardPage workspace navigation", () => {
     await waitFor(() => expect(screen.queryByTestId("batch-launch-panel")).not.toBeInTheDocument());
     // Focus returns to the dock button that opened the dialog.
     await waitFor(() => expect(open).toHaveFocus());
+  });
+
+  it("launches a video batch for the picked shots and then puts the picks away", async () => {
+    const user = userEvent.setup();
+    const base = boardHandler();
+    const requests = stubApi((request) => {
+      if (request.pathname === "/api/v1/connections")
+        return {
+          status: 200,
+          body: [
+            makeConnection({
+              id: "conn-live",
+              name: "Live gateway",
+              provider_type: "muse2api",
+              capabilities_snapshot: {
+                models: [{ model_id: "veo-3", modality: "video", verification_status: "verified" }],
+              },
+            }),
+          ],
+        };
+      if (
+        request.method === "POST" &&
+        request.pathname === "/api/v1/projects/project-1/batch/launch"
+      )
+        return { status: 200, body: makeBatchResult() };
+      return base(request);
+    });
+    mount({ layout: "board" });
+
+    await user.click(await screen.findByTestId("storyboard-pick-shot-1"));
+    const bar = await screen.findByTestId("selection-bar");
+    expect(bar).toHaveTextContent("1 shot đã chọn");
+    await user.click(within(bar).getByRole("button", { name: "Sinh video" }));
+    const dialog = await screen.findByRole("dialog", { name: "Sinh media hàng loạt" });
+    await user.click(within(dialog).getByRole("button", { name: "Khởi chạy hàng loạt" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Xác nhận khởi chạy",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        requests.find((request) => request.pathname.endsWith("/batch/launch"))?.body,
+      ).toMatchObject({ shot_ids: ["shot-1"] }),
+    );
+    await waitFor(() => expect(screen.queryByTestId("selection-bar")).not.toBeInTheDocument());
   });
 
   it("marks no shot as current when the board opens without one", async () => {

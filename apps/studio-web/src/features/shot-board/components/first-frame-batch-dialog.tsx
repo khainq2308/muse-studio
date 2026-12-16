@@ -41,6 +41,8 @@ interface FirstFrameBatchDialogProps {
   entities?: ReadonlyMap<string, StoryBibleEntity>;
   /** Shots picked on the storyboard: the batch covers only these. */
   selectedShotIds?: readonly string[];
+  /** Called once the server started a batch from this dialog (not for a retry). */
+  onStarted?: () => void;
 }
 
 const fieldClass =
@@ -66,6 +68,7 @@ export function FirstFrameBatchDialog({
   onRefreshProgress,
   entities,
   selectedShotIds,
+  onStarted,
 }: FirstFrameBatchDialogProps) {
   const picked = selectedShotIds && selectedShotIds.length > 0 ? selectedShotIds : null;
   const shots = useMemo(() => {
@@ -132,6 +135,14 @@ export function FirstFrameBatchDialog({
     lastPickKey.current = pickKey;
     resetStart();
   }, [open, pickKey, resetStart]);
+  // A batch started with "Create" (not a retry of failed images) reports back once.
+  const startedFromDialog = useRef(false);
+  const startedBatchId = start.data?.batch_id ?? null;
+  useEffect(() => {
+    if (!startedBatchId || !startedFromDialog.current) return;
+    startedFromDialog.current = false;
+    onStarted?.();
+  }, [startedBatchId, onStarted]);
   const shown =
     batch &&
     (batch.active > 0 ||
@@ -166,6 +177,7 @@ export function FirstFrameBatchDialog({
       only_missing: !regenerateExisting,
       ...(picked ? { shot_ids: [...picked] } : {}),
     });
+    startedFromDialog.current = true;
   };
 
   // Only the shots whose image failed or stalled, got no newer job since and still have no first

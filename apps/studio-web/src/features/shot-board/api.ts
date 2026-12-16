@@ -475,7 +475,7 @@ export function useApplyCameraSuggestions(projectId: string) {
   const sessionVersion = useSessionStore((state) => state.sessionVersion);
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: ["apply-camera-suggestions", sessionVersion, projectId],
+    mutationKey: queryKeys.applyCameraSuggestions(sessionVersion, projectId),
     mutationFn: async (suggestions: readonly SetCameraSuggestion[]) => {
       for (const suggestion of suggestions) {
         await apiPatch<ShotPatchResponse>(

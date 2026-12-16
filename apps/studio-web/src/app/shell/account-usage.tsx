@@ -2,6 +2,7 @@ import { LoaderCircle, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useConnectionQuota, useConnections, type AccountQuota } from "@/entities/connection/api";
+import { useGenerationSettingsStore } from "@/features/shot-board/generation-settings-store";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
@@ -12,12 +13,15 @@ const NEARLY_USED_PCT = 80;
  * How much of their muse.ai allowance the gateway accounts have used, for the enabled muse2api
  * connection, as the gateway last read each account's Usage settings. Only loaded while shown.
  */
-export function AccountUsage({ enabled }: { enabled: boolean }) {
+export function AccountUsage({ projectId, enabled }: { projectId: string; enabled: boolean }) {
   const { t } = useTranslation();
   const connections = useConnections();
-  const connection = (connections.data ?? []).find(
+  const chosenId = useGenerationSettingsStore((state) => state.byProject[projectId]?.connectionId);
+  const gateways = (connections.data ?? []).filter(
     (item) => item.enabled && item.provider_type === "muse2api",
   );
+  // The connection the project generates with, else the first enabled gateway.
+  const connection = gateways.find((item) => item.id === chosenId) ?? gateways[0];
   const quota = useConnectionQuota(connection?.id ?? null, { enabled });
   if (!connection) return null;
 
@@ -32,8 +36,12 @@ export function AccountUsage({ enabled }: { enabled: boolean }) {
       className="mb-4 rounded-xl bg-secondary p-3"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 id="queue-account-usage" className="text-xs font-medium text-muted-foreground">
+        <h3
+          id="queue-account-usage"
+          className="min-w-0 truncate text-xs font-medium text-muted-foreground"
+        >
           {t("shell.usage.title")}
+          {gateways.length > 1 && ` · ${connection.name}`}
         </h3>
         <Button
           type="button"

@@ -853,5 +853,10 @@
       "piano": "đàn piano",
       "stall": "quầy hàng"
     }
+  },
+  "density": {
+    "label": "Cỡ thẻ",
+    "large": "Lớn",
+    "compact": "Gọn"
   }
 }

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountUsage } from "@/app/shell/account-usage";
 import { makeConnection } from "@/features/shot-board/test-fixtures";
+import { useGenerationSettingsStore } from "@/features/shot-board/generation-settings-store";
 import { useSessionStore } from "@/lib/stores/session-store";
 
 function quota(overrides: Record<string, unknown> = {}) {
@@ -23,7 +24,10 @@ function quota(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function stubApi(quotaResponse: () => Response) {
+function stubApi(
+  quotaResponse: () => Response,
+  connections = [makeConnection({ id: "conn_gw", provider_type: "muse2api", enabled: true })],
+) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -31,9 +35,7 @@ function stubApi(quotaResponse: () => Response) {
       const url = new URL(String(input));
       calls.push(url.pathname + url.search);
       if (url.pathname === "/api/v1/connections") {
-        return Response.json([
-          makeConnection({ id: "conn_gw", provider_type: "muse2api", enabled: true }),
-        ]);
+        return Response.json(connections);
       }
       return quotaResponse();
     }),
@@ -45,12 +47,15 @@ function renderUsage(enabled = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <AccountUsage enabled={enabled} />
+      <AccountUsage projectId="p1" enabled={enabled} />
     </QueryClientProvider>,
   );
 }
 
-beforeEach(() => useSessionStore.setState({ adminToken: "", sessionVersion: 0 }));
+beforeEach(() => {
+  useSessionStore.setState({ adminToken: "", sessionVersion: 0 });
+  useGenerationSettingsStore.setState({ byProject: {} });
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -131,5 +136,35 @@ describe("AccountUsage", () => {
     await user.click(screen.getByRole("button", { name: "Đọc lại" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Gateway timed out");
     expect(screen.getByTestId("account-usage-acc_a")).toHaveTextContent("đã dùng 86%");
+  });
+
+  it("reads the gateway the project generates with and names it among several", async () => {
+    const calls = stubApi(
+      () => Response.json([quota()]),
+      [
+        makeConnection({
+          id: "conn_a",
+          name: "Gateway A",
+          provider_type: "muse2api",
+          enabled: true,
+        }),
+        makeConnection({
+          id: "conn_b",
+          name: "Gateway B",
+          provider_type: "muse2api",
+          enabled: true,
+        }),
+      ],
+    );
+    useGenerationSettingsStore.setState({
+      byProject: { p1: { connectionId: "conn_b", modelId: "", taskType: "video" } },
+    });
+    renderUsage();
+
+    expect(
+      await screen.findByRole("heading", { name: "Lượt muse.ai · Gateway B" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(calls).toContain("/api/v1/connections/conn_b/quota"));
+    expect(calls.some((path) => path.startsWith("/api/v1/connections/conn_a/quota"))).toBe(false);
   });
 });

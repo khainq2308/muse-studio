@@ -147,4 +147,22 @@ describe("ShotStoryboard", () => {
     expect(onTogglePick).toHaveBeenCalledWith("shot-1");
     expect(onOpen).not.toHaveBeenCalled();
   });
+
+  it("leaves the beats and the size and motion chips out of compact cards", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ShotStoryboard
+          shots={defaultShots()}
+          filter="all"
+          onOpen={() => undefined}
+          cameraLabels={new Map([["shot-1", "C2"]])}
+          density="compact"
+        />
+      </QueryClientProvider>,
+    );
+    const [first] = screen.getAllByRole("button");
+    expect(within(first).getByTestId("storyboard-camera-shot-1")).toHaveTextContent("C2");
+    expect(first).not.toHaveTextContent("áp điện thoại lên tai");
+    expect(first).not.toHaveTextContent("Toàn cảnh");
+  });
 });

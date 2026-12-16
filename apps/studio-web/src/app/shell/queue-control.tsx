@@ -113,7 +113,7 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
           <SheetDescription>{t("shell.queue.description")}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          <AccountUsage enabled={open} />
+          <AccountUsage projectId={projectId} enabled={open} />
           {imageQuestions.length > 0 && (
             <Link
               to="/projects/$projectId/$module"
