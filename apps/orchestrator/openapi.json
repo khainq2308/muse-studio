@@ -200,13 +200,13 @@
           "extra_left": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Extra usage left beyond the weekly allowance.",
+            "description": "Extra tokens left beyond the weekly allowance, as muse.ai words it (\"875 million tokens left\").",
             "title": "Extra Left"
           },
           "found": {

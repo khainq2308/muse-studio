@@ -125,7 +125,8 @@ async def test_the_api_lists_only_quota_fields(monkeypatch: pytest.MonkeyPatch, 
         assert refresh is True
         return [{"account_id": "acc_a", "label": "pthanh", "enabled": True, "status": "active",
                  "quota": {"plan": "Pro", "weekly_used_pct": 37.5, "resets_at": "Mon 9:00",
-                           "found": True, "checked_at": 1765000000, "source": "browser"},
+                           "extra_left": "còn 875 triệu token", "found": True, "checked_at": 1765000000,
+                           "source": "browser"},
                  "error": None}]
     monkeypatch.setattr(Muse2ApiAdapter, "account_quotas", fake)
     cid = await _connection(client)
@@ -135,7 +136,7 @@ async def test_the_api_lists_only_quota_fields(monkeypatch: pytest.MonkeyPatch, 
     assert response.status_code == 200, response.text
     assert response.json() == [{
         "account_id": "acc_a", "label": "pthanh", "enabled": True, "status": "active", "plan": "Pro",
-        "weekly_used_pct": 37.5, "resets_at": "Mon 9:00", "extra_left": None, "found": True,
+        "weekly_used_pct": 37.5, "resets_at": "Mon 9:00", "extra_left": "còn 875 triệu token", "found": True,
         "checked_at": 1765000000.0, "error": None,
     }]
 
@@ -171,3 +172,14 @@ async def test_a_disabled_connection_is_not_read(client: AsyncClient) -> None:
     await client.patch(f"/api/v1/connections/{cid}", json={"enabled": False})
     response = await client.get(f"/api/v1/connections/{cid}/quota")
     assert response.status_code == 409 and response.json()["category"] == "connection_disabled"
+
+
+async def test_a_reading_without_usage_says_why(monkeypatch: pytest.MonkeyPatch, client: AsyncClient) -> None:
+    async def fake(self, *, refresh: bool = False):
+        return [{"account_id": "acc_a", "label": "pthanh", "enabled": True, "status": "active",
+                 "quota": {"found": False, "error": "settings menu item not found"}, "error": None}]
+    monkeypatch.setattr(Muse2ApiAdapter, "account_quotas", fake)
+    cid = await _connection(client)
+    body = (await client.get(f"/api/v1/connections/{cid}/quota")).json()
+    assert body[0]["found"] is False
+    assert body[0]["error"] == "muse.ai: settings menu item not found"

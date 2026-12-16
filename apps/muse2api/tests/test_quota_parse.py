@@ -27,6 +27,9 @@ EN = ("Settings\nGeneral\nUsage\nFree plan\nWeekly limit resets on Sep 30\n"
       "1% used\nAdditional tokens\nNever expires\n0% used (2B tokens left)\nLanguage")
 ZH_TW = ("設定\n一般\nMeta 帳戶\n用量\n免費計劃\n每星期上限會於 10月30日重設\n已用 7%\n"
          "額外的符元\n永不過期\n已使用 0%（剩餘 20 億個憑證）\n升級\n語言\n外觀")
+VI = ("Cài đặt\nChung\nTài khoản Meta\nMức sử dụng\nGói miễn phí\n"
+      "Giới hạn hàng tuần sẽ đặt lại vào 17 tháng 12\nĐã dùng 100%\nToken bổ sung\n"
+      "Không bao giờ hết hạn\nĐã dùng 12% (còn 875 triệu token)\nNâng cấp\nNgôn ngữ\nGiao diện")
 ZH_CN = ("设置\n用量\n免费计划\n每周上限将于 10月22日重置\n已使用 12.5%\n"
          "额外令牌\n永不过期\n已使用 0%（剩余 20 亿令牌）\n语言")
 
@@ -39,6 +42,9 @@ ZH_CN = ("设置\n用量\n免费计划\n每周上限将于 10月22日重置\n已
              "extra_left": "剩餘 20 億個憑證"}),
     (ZH_CN, {"plan": "免费计划", "weekly_used_pct": 12.5, "resets_at": "10月22日",
              "extra_left": "剩余 20 亿令牌"}),
+    # Read from a Vietnamese muse.ai account on 2026-12-16.
+    (VI, {"plan": "Gói miễn phí", "weekly_used_pct": 100.0, "resets_at": "17 tháng 12",
+          "extra_left": "còn 875 triệu token"}),
 ])
 def test_localized_usage(text, want):
     assert parse(text) == {**want, "found": True}
