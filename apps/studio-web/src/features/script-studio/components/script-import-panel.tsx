@@ -598,10 +598,7 @@ export function ScriptImportPanel({
         {/* Left Column: local, non-interactive outline preview of the textarea content */}
         <div className="bg-secondary/20 p-4 lg:col-span-3">
           <div className="flex items-center justify-between gap-2">
-            <h3
-              id={outlineHeadingId}
-              className="text-xs font-bold uppercase tracking-wider text-muted-foreground"
-            >
+            <h3 id={outlineHeadingId} className="text-xs font-medium text-muted-foreground">
               {t("import.desk.outlineHeading")}
             </h3>
             <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">

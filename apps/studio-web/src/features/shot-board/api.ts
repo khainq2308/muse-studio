@@ -449,3 +449,45 @@ export function useFirstFrameJobs(projectId: string) {
         : false,
   });
 }
+
+export type SetCameraSuggestion = components["schemas"]["SetCameraSuggestionOut"];
+
+/** Cameras the server suggests for shots without one, or whose camera has the action behind it. */
+export function useSetCameraSuggestions(projectId: string, options?: { enabled?: boolean }) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  return useQuery({
+    queryKey: queryKeys.setCameraSuggestions(sessionVersion, projectId),
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/projects/{project_id}/set-camera-suggestions", {
+        signal,
+        pathParams: { project_id: projectId },
+      }),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/**
+ * Take shots from their suggested cameras: one shot PATCH (`set_camera_id`) after another, since
+ * each recompiles the project's shots, then one refresh of the shot list (and the suggestions).
+ * Stops at the first failure; the shots patched before it keep their new camera.
+ */
+export function useApplyCameraSuggestions(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["apply-camera-suggestions", sessionVersion, projectId],
+    mutationFn: async (suggestions: readonly SetCameraSuggestion[]) => {
+      for (const suggestion of suggestions) {
+        await apiPatch<ShotPatchResponse>(
+          SHOT_PATCH_PATH,
+          { set_camera_id: suggestion.camera_id },
+          { pathParams: { project_id: projectId, shot_id: suggestion.shot_id } },
+        );
+      }
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.projectShots(sessionVersion, projectId),
+      }),
+  });
+}

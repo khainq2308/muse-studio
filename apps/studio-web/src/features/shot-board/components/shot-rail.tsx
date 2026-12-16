@@ -222,7 +222,7 @@ export function ShotRail({
                   className="space-y-1.5"
                 >
                   <h4
-                    className="px-1.5 font-mono text-xs tracking-wider text-muted-foreground uppercase"
+                    className="px-1.5 text-xs font-medium text-muted-foreground"
                     title={
                       totals
                         ? `${t("shotCount", { count: totals.count })} · ${formatSeconds(totals.seconds)}`

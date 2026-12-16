@@ -246,21 +246,15 @@ export function QueueMonitorPage({ projectId }: QueueMonitorPageProps) {
         </div>
         <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label={t("summary.label")}>
           <article className="glass rounded-2xl p-4">
-            <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-              {t("summary.total")}
-            </p>
+            <p className="text-xs font-medium text-muted-foreground">{t("summary.total")}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.total_tasks ?? 0}</p>
           </article>
           <article className="glass rounded-2xl p-4">
-            <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-              {t("summary.active")}
-            </p>
+            <p className="text-xs font-medium text-muted-foreground">{t("summary.active")}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.active_tasks ?? 0}</p>
           </article>
           <article className="glass rounded-2xl p-4">
-            <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-              {t("summary.failed")}
-            </p>
+            <p className="text-xs font-medium text-muted-foreground">{t("summary.failed")}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.failed_tasks ?? 0}</p>
           </article>
         </div>

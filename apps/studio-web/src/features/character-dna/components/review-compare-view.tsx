@@ -334,7 +334,7 @@ export function ReviewCompareView({
                 <span className="block font-mono text-xs break-all text-muted-foreground">
                   {rightRef.asset_id}
                 </span>
-                <span className="text-xs font-bold tracking-wider text-foreground uppercase">
+                <span className="text-xs font-medium text-foreground">
                   {t(`references.kind.${rightRef.kind}`)}
                 </span>
               </div>
@@ -530,9 +530,7 @@ export function ReviewCompareView({
         >
           <div className="flex items-center gap-2">
             <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            <h3 className="text-xs font-bold tracking-wider text-foreground uppercase">
-              {t("review.checklistTitle")}
-            </h3>
+            <h3 className="text-xs font-medium text-foreground">{t("review.checklistTitle")}</h3>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t("review.checklistDisclaimer")}

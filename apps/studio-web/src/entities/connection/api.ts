@@ -10,6 +10,7 @@ export type ConnectionCreateRequest = components["schemas"]["ConnectionCreateIn"
 export type ConnectionAccount = components["schemas"]["AccountOut"];
 export type AccountCreateRequest = components["schemas"]["AccountCreateIn"];
 export type AccountUpdateRequest = components["schemas"]["AccountUpdateIn"];
+export type AccountQuota = components["schemas"]["AccountQuotaOut"];
 export type ConnectionUpdateRequest = components["schemas"]["ConnectionUpdateIn"];
 
 /**
@@ -339,4 +340,40 @@ export function useTestAccount(connectionId: string) {
     [connectionId, rawMutate, sessionVersion],
   );
   return { ...mutation, mutate };
+}
+
+/**
+ * Usage of each muse.ai account behind a muse2api connection, as the gateway reads it from the
+ * account's Usage settings (cached there for 30 minutes). Read-only; spends no generation.
+ * `refresh` makes the gateway read the settings again.
+ */
+/** The gateway reads each account's settings in a browser tab, which takes tens of seconds. */
+const QUOTA_TIMEOUT_MS = 150_000;
+
+export function useConnectionQuota(connectionId: string | null, options?: { enabled?: boolean }) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.connectionQuota(sessionVersion, connectionId ?? "");
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/connections/{connection_id}/quota", {
+        signal,
+        pathParams: { connection_id: connectionId! },
+        timeoutMs: QUOTA_TIMEOUT_MS,
+      }),
+    enabled: Boolean(connectionId) && (options?.enabled ?? true),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const refresh = useMutation({
+    mutationFn: () =>
+      apiGet("/api/v1/connections/{connection_id}/quota", {
+        pathParams: { connection_id: connectionId! },
+        query: { refresh: true },
+        timeoutMs: QUOTA_TIMEOUT_MS,
+      }),
+    onSuccess: (data) => queryClient.setQueryData(queryKey, data),
+  });
+  return { ...query, refresh };
 }

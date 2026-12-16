@@ -207,8 +207,8 @@ test.describe("Timeline Editor module", () => {
 
     // Export is its own stage and renders the saved sequence.
     await page
-      .getByRole("navigation", { name: /Project modules|Module dự án/i })
-      .getByRole("link", { name: /^(?:Xuất|Deliver)$/ })
+      .getByRole("navigation", { name: /Parts of this step|Các phần của bước/i })
+      .getByRole("link", { name: /^(?:Xuất|Export)$/ })
       .click();
     await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}/deliver$`));
     const aspect = page.getByRole("radiogroup", { name: "Tỉ lệ khung hình" });
@@ -298,8 +298,8 @@ test.describe("Timeline Editor clip editing", () => {
 
     // Leaving the stage with unsaved edits asks first; staying keeps the draft.
     await page
-      .getByRole("navigation", { name: /Project modules|Module dự án/i })
-      .getByRole("link", { name: /^(?:Xuất|Deliver)$/ })
+      .getByRole("navigation", { name: /Parts of this step|Các phần của bước/i })
+      .getByRole("link", { name: /^(?:Xuất|Export)$/ })
       .click();
     const leave = page.getByRole("alertdialog").filter({ hasText: /Rời stage Dựng|Leave Edit/ });
     await expect(leave).toBeVisible();

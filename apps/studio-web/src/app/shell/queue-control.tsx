@@ -19,6 +19,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { AccountUsage } from "@/app/shell/account-usage";
 import { useProjectShots } from "@/entities/shot/api";
 import { useStoryBible } from "@/entities/story-bible/api";
 import { isSetImageJob, setJobTarget } from "@/entities/story-bible/set-target";
@@ -112,6 +113,7 @@ export function QueueControl({ projectId, current }: { projectId: string; curren
           <SheetDescription>{t("shell.queue.description")}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          <AccountUsage enabled={open} />
           {imageQuestions.length > 0 && (
             <Link
               to="/projects/$projectId/$module"
@@ -230,7 +232,7 @@ function ImageWork({
     <section aria-labelledby="queue-group-images" className="mb-4" data-testid="queue-image-work">
       <h3
         id="queue-group-images"
-        className="flex justify-between px-2 pb-1 font-mono text-xs tracking-wider text-muted-foreground uppercase"
+        className="flex justify-between px-2 pb-1 text-xs font-medium text-muted-foreground"
       >
         <span>{t("shell.queue.groups.images")}</span>
         <span>
@@ -335,6 +337,14 @@ function QueueDigestList({
     { key: "done", tasks: digest.done, total: digest.doneTotal },
   ];
 
+  // The storyboard's retry takes shots whose generation failed; a poll timeout may still be
+  // running upstream, and a task without a shot has nothing to retry there.
+  const retryableShots = new Set(
+    digest.failed
+      .filter((task) => task.state === "failed" && task.shot_id)
+      .map((task) => task.shot_id),
+  ).size;
+
   if (groups.every((group) => group.tasks.length === 0)) {
     if (hasImageWork) return null;
     return <p className="p-3 text-sm text-muted-foreground">{t("shell.queue.empty")}</p>;
@@ -348,10 +358,23 @@ function QueueDigestList({
           <section key={group.key} aria-labelledby={`queue-group-${group.key}`}>
             <h3
               id={`queue-group-${group.key}`}
-              className="flex justify-between px-2 pb-1 font-mono text-xs tracking-wider text-muted-foreground uppercase"
+              className="flex justify-between px-2 pb-1 text-xs font-medium text-muted-foreground"
             >
               <span>{t(`shell.queue.groups.${group.key}`)}</span>
-              <span>{group.total}</span>
+              {group.key === "failed" && retryableShots > 0 ? (
+                <Link
+                  to="/projects/$projectId/$module"
+                  params={{ projectId, module: "shot-board" }}
+                  search={{ layout: "board", retry: "failed" }}
+                  onClick={onNavigate}
+                  data-testid="queue-retry-failed"
+                  className="rounded font-medium text-foreground underline-offset-2 hover:underline focus-ring"
+                >
+                  {t("shell.queue.retryFailed", { count: retryableShots })}
+                </Link>
+              ) : (
+                <span>{group.total}</span>
+              )}
             </h3>
             <ul className="space-y-0.5">
               {group.tasks.map((task) => (
@@ -405,6 +428,15 @@ function QueueDigestRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-foreground">{title}</span>
         <span className="block truncate font-mono text-xs text-muted-foreground">{meta}</span>
+        {(task.state === "failed" || task.state === "poll_timeout") &&
+          task.error_message_redacted && (
+            <span
+              className="mt-0.5 line-clamp-2 text-xs text-destructive"
+              title={task.error_message_redacted}
+            >
+              {task.error_message_redacted}
+            </span>
+          )}
       </span>
     </>
   );

@@ -404,7 +404,7 @@ export function ShotWorkspace({
               </Button>
             )}
           </div>
-          <p className="flex flex-wrap items-center justify-center gap-x-2.5 font-mono text-xs tracking-wider text-muted-foreground uppercase">
+          <p className="flex flex-wrap items-center justify-center gap-x-2.5 text-xs font-medium text-muted-foreground">
             <span>{t("studio.scene", { number: position.scene })}</span>
             <span>{t("studio.shotOf", { index: position.index, total: position.total })}</span>
             {shot.shot_size && (

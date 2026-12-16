@@ -197,3 +197,31 @@ async def generate_set_camera_view(
     )
     await schedule_reference_image_job(request, job.id)
     return _serialize(job)
+
+
+suggestions_router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["Set design"])
+
+
+class SetCameraSuggestionOut(BaseModel):
+    """A camera to take a shot from: the shot has none, or its camera has a set object the shot
+    names behind it. Apply it with the shot PATCH (``set_camera_id``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    shot_id: str
+    location_code: str
+    current_camera_id: str | None
+    current_camera_label: str | None
+    current_behind: list[str] = Field(description="Set objects the shot names that stand behind its current camera.")
+    camera_id: str
+    camera_label: str
+    view_approved: bool
+    seen: list[str] = Field(description="Set objects the shot names that the suggested camera sees (English element names).")
+
+
+@suggestions_router.get("/set-camera-suggestions", response_model=list[SetCameraSuggestionOut])
+async def list_set_camera_suggestions(
+    project_id: str,
+    service: SetDesignService = Depends(get_set_design_service),
+) -> list[SetCameraSuggestionOut]:
+    return [SetCameraSuggestionOut(**item) for item in await service.camera_suggestions(project_id)]

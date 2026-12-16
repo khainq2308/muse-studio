@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  batchTargetShots,
   buildBatchLaunchRequest,
   buildEnqueueRequest,
   buildShotUpdate,
@@ -216,6 +217,27 @@ describe("generation requests", () => {
       force_retry: false,
     });
     expect(request).not.toHaveProperty("idempotency_key");
+  });
+
+  it("builds a batch for the shots picked on the storyboard and counts only those", () => {
+    expect(
+      buildBatchLaunchRequest({
+        connectionId: "conn-1",
+        modelId: "m",
+        scope: { kind: "shots", shotIds: ["shot-2", "shot-5"] },
+        onlyChanged: true,
+      }),
+    ).toEqual({
+      connection_id: "conn-1",
+      model_id: "m",
+      only_changed: true,
+      require_first_frame_qc: false,
+      shot_ids: ["shot-2", "shot-5"],
+    });
+    const shots = [makeShot({ id: "shot-1" }), makeShot({ id: "shot-2" })];
+    expect(
+      batchTargetShots(shots, { kind: "shots", shotIds: ["shot-2", "gone"] }).map((s) => s.id),
+    ).toEqual(["shot-2"]);
   });
 
   it("builds batch payloads for the whole project or a single scene", () => {

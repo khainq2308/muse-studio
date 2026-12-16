@@ -382,6 +382,37 @@ class ConnectionService:
             connection.last_error_redacted = None
         return await self.repository.save_connection(connection)
 
+    async def account_quotas(self, connection_id: str, *, refresh: bool = False) -> list[dict[str, Any]]:
+        """Usage of each muse.ai account behind a muse2api connection, as its gateway reads it
+        (plan, share of the weekly allowance used, when it resets, extra left). Read-only: no
+        generation is spent, nothing is stored here."""
+        connection = await self.repository.get_connection(connection_id)
+        if connection is None:
+            raise ApplicationError(404, "Không tìm thấy Connection Profile.")
+        if connection.provider_type != "muse2api":
+            raise ApplicationError(400, "Chỉ connection muse2api có thông tin lượt dùng của tài khoản.",
+                                   category="quota_unsupported", retryable=False)
+        if not connection.enabled:
+            raise ApplicationError(409, "Connection đang tắt; bật lại để đọc lượt dùng.",
+                                   category="connection_disabled", retryable=False)
+        provider = Muse2ApiAdapter(
+            base_url=connection.base_url,
+            api_key=self.secret_vault.decrypt(connection.encrypted_api_key),
+            timeout=connection.timeout_seconds,
+        )
+        try:
+            return await provider.account_quotas(refresh=refresh)
+        except ProviderFailure as exc:
+            if exc.category == ErrorCategory.AUTH_FAILED:
+                raise ApplicationError(
+                    502,
+                    "Gateway từ chối khoá của connection ở /admin: gateway đặt khoá admin riêng "
+                    "(MUSE2API_ADMIN_KEY) khác khoá API, nên không đọc được lượt dùng.",
+                    category="gateway_admin_auth", retryable=False,
+                ) from exc
+            raise ApplicationError(502, f"Không đọc được lượt dùng từ gateway: {exc.message}",
+                                   category="gateway_unavailable", retryable=exc.retryable) from exc
+
     async def test_connection(self, connection_id: str) -> ProviderConnection:
         connection = await self.repository.get_connection(connection_id)
         if connection is None:

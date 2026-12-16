@@ -37,8 +37,8 @@
   },
   "layout": {
     "label": "View",
-    "board": "Storyboard",
-    "focus": "Focus"
+    "board": "Board",
+    "focus": "One shot"
   },
   "filters": {
     "group": "Filter shots",
@@ -83,7 +83,23 @@
     "emptyBlockedFrameGeneric": "Waiting for last frame",
     "firstFrame": "First frame of {{label}}",
     "hasFirstFrame": "First frame ready",
-    "camera": "Camera"
+    "camera": "Camera",
+    "beatStart": "Start",
+    "beatEnd": "End",
+    "noCamera": "No camera",
+    "selectedTake": "Picked",
+    "more": "+{{count}}",
+    "qcPass": "First frame passed QC",
+    "qcReview": "First frame needs a look",
+    "sceneNoCamera_one": "{{count}} shot without a camera",
+    "sceneNoCamera_other": "{{count}} shots without a camera",
+    "sceneUnapproved": "View {{cameras}} not approved",
+    "sceneWarnings_one": "{{count}} prompt warning",
+    "sceneWarnings_other": "{{count}} prompt warnings",
+    "sceneReady": "Ready to generate",
+    "readiness": "Checks before generating",
+    "planOf": "Set plan of {{name}}",
+    "pick": "Pick {{label}}"
   },
   "frames": {
     "first": "First frame",
@@ -273,7 +289,13 @@
     "lastFrame": "Shot last frame:",
     "noLastFrame": "none (this take has no last frame, so frame-chained shots cannot continue from it)",
     "downstream": "Re-pointed frame-chained downstream shots:",
-    "noDownstream": "No downstream shots were re-pointed."
+    "noDownstream": "No downstream shots were re-pointed.",
+    "label": "Actions on the picked shots",
+    "count_one": "{{count}} shot picked",
+    "count_other": "{{count}} shots picked",
+    "firstFrames": "Create first frames",
+    "generate": "Generate video",
+    "clear": "Clear"
   },
   "flagResult": {
     "saved": "Continuity flag saved on {{take}}.",
@@ -293,7 +315,13 @@
     "promptHash": "Prompt hash",
     "selectSide": "Select {{label}} (side {{side}})",
     "select": "Select {{label}}",
-    "selecting": "Selecting..."
+    "selecting": "Selecting...",
+    "keysHint": "Keys 1, 2 pick a take",
+    "checksLabel": "Quality checks",
+    "checksPassed": "{{passed}}/{{total}} passed",
+    "continuityLabel": "Continuity",
+    "continuityOk": "Not flagged",
+    "issueAt": "At {{time}}s: {{issue}}"
   },
   "flagForm": {
     "title": "Flag continuity on {{label}}",
@@ -423,7 +451,9 @@
     "confirm": "Confirm launch",
     "keepEditing": "Keep editing",
     "requireQc": "Only make videos from first frames that passed the check",
-    "requireQcHint": "Shots whose own first frame has not passed the character and framing check are held back; frame-chained shots are not."
+    "requireQcHint": "Shots whose own first frame has not passed the character and framing check are held back; frame-chained shots are not.",
+    "scopeSelected_one": "{{count}} picked shot",
+    "scopeSelected_other": "{{count}} picked shots"
   },
   "batchResult": {
     "region": "Batch launch result",
@@ -593,9 +623,10 @@
   "board": {
     "eyebrow_one": "Storyboard · {{count}} shot · {{seconds}}",
     "eyebrow_other": "Storyboard · {{count}} shots · {{seconds}}",
-    "title": "Shots",
+    "title": "Storyboard",
     "dock_one": "{{count}} shot without a take · {{blocked}} blocked will be skipped",
-    "dock_other": "{{count}} shots without a take · {{blocked}} blocked will be skipped"
+    "dock_other": "{{count}} shots without a take · {{blocked}} blocked will be skipped",
+    "eyebrow": "{{count}} shots · {{seconds}}"
   },
   "labels": {
     "shotSize": {
@@ -718,7 +749,9 @@
     "withoutCamera_one": "{{count}} shot is at a location with cameras but has none: its first frame uses the location's own references and may face the wrong way.",
     "withoutCamera_other": "{{count}} shots are at a location with cameras but have none: their first frames use the location's own references and may face the wrong way.",
     "unapprovedView_one": "{{count}} shot uses a camera whose view is not approved: the view is not sent, only the camera's sentence.",
-    "unapprovedView_other": "{{count}} shots use a camera whose view is not approved: the view is not sent, only the camera's sentence."
+    "unapprovedView_other": "{{count}} shots use a camera whose view is not approved: the view is not sent, only the camera's sentence.",
+    "selection_one": "Only the picked shot: {{count}} shot",
+    "selection_other": "Only the picked shots: {{count}} shots"
   },
   "framePending": {
     "running": "Rendering first frame…",
@@ -800,5 +833,43 @@
     "pose": "Pose you chose",
     "operator_shot": "Image you chose",
     "titleRendering": "Images sent with the first frame being drawn"
+  },
+  "suggestions": {
+    "title": "Camera suggestions · {{count}}",
+    "intro": "From the set's floor plan and eight-side layout.",
+    "hide": "Hide suggestions",
+    "apply": "Apply",
+    "applyAll": "Apply all {{count}}",
+    "free": "Uses no generations",
+    "more": "Show {{count}} more",
+    "fold": "Show fewer",
+    "viewNotApproved": "view not approved yet",
+    "whySeen": "The shot names the {{elements}}; camera {{camera}} sees it.",
+    "whyBehind": "The {{elements}} stands behind {{current}}; camera {{camera}} sees it.",
+    "failed": "Could not apply the suggestion: {{message}}",
+    "elements": {
+      "door": "door",
+      "window": "window",
+      "desk": "desk",
+      "table": "table",
+      "fireplace": "fireplace",
+      "armchair": "armchair",
+      "sofa": "sofa",
+      "bookshelves": "bookshelves",
+      "bed": "bed",
+      "stairs": "stairs",
+      "counter": "counter",
+      "bench": "bench",
+      "cabinet": "cabinet",
+      "sink": "sink",
+      "stove": "stove",
+      "fridge": "fridge",
+      "mirror": "mirror",
+      "television": "television",
+      "clock": "clock",
+      "lamp": "lamp",
+      "piano": "piano",
+      "stall": "stall"
+    }
   }
 }

@@ -1,12 +1,13 @@
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { LeaveGuardDialog } from "@/components/shared/leave-guard-dialog";
 import { useLeaveGuard } from "@/components/shared/use-leave-guard";
 import ModuleLoadingFallback from "@/app/module-loading-fallback";
 import NotFoundPage from "@/app/not-found-page";
-import { isProjectModule } from "@/app/project-modules";
+import { hasStageTabs, isProjectModule, STAGE_TABS_HEIGHT } from "@/app/project-modules";
+import { StageTabs } from "@/app/shell/stage-tabs";
 import { useProjects } from "@/entities/project/api";
 import type { ScriptStudioView } from "@/features/script-studio";
 import type { ShotBoardNavigateOptions, ShotBoardSearch } from "@/features/shot-board";
@@ -103,7 +104,20 @@ export default function ProjectModuleRoute() {
   // The project name, format and module navigation live in the app shell's project bar.
   return (
     <>
-      <section data-testid="project-module-route" data-project-id={projectId} data-module={module}>
+      <section
+        data-testid="project-module-route"
+        data-project-id={projectId}
+        data-module={module}
+        // Full-height stages size themselves from --app-chrome-h; the tab row is chrome too.
+        style={
+          hasStageTabs(module)
+            ? ({
+                "--app-chrome-h": `calc(var(--app-header-pt) + var(--app-header-h) + var(--app-main-pt) + var(--app-main-pb) + ${STAGE_TABS_HEIGHT})`,
+              } as CSSProperties)
+            : undefined
+        }
+      >
+        <StageTabs projectId={projectId} module={module} />
         {content}
       </section>
     </>

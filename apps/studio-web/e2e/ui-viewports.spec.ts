@@ -101,7 +101,7 @@ const PAGES: PageCase[] = [
   },
   {
     name: "shot-board",
-    path: `/projects/${PROJECT_ID}/shot-board`,
+    path: `/projects/${PROJECT_ID}/shot-board?layout=focus`,
     module: "shot-board",
     ready: async (page) => {
       // Shot 1 opens with its selected take in the viewer (last frame loaded) and its action bar.
@@ -119,6 +119,18 @@ const PAGES: PageCase[] = [
       ).toBeVisible();
       await expect(panel.getByTestId("shot-composer")).toBeAttached();
       await page.evaluate(() => window.scrollTo(0, 0));
+    },
+  },
+  {
+    name: "shot-board-storyboard",
+    path: `/projects/${PROJECT_ID}/shot-board`,
+    module: "shot-board",
+    ready: async (page) => {
+      // Without a shot in the URL the stage opens on the storyboard.
+      await expect(page.getByTestId("shot-storyboard")).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 1, name: /^(?:Storyboard|Phân cảnh)$/ }),
+      ).toBeVisible();
     },
   },
   {

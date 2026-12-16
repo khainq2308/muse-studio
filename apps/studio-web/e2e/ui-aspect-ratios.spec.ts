@@ -53,7 +53,7 @@ for (const ratio of RATIOS) {
     });
 
     test("Shot stage: focus layout viewer fits its container", async ({ page }) => {
-      await page.goto(`/projects/${PROJECT_ID}/shot-board`);
+      await page.goto(`/projects/${PROJECT_ID}/shot-board?layout=focus`);
       const viewer = page.getByTestId("shot-viewer");
       await expectInsideParent(viewer, `shot viewer ${ratio}`);
       await expectNoHorizontalOverflow(page, `shot focus ${ratio}`);

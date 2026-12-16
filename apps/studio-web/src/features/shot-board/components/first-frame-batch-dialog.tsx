@@ -1,7 +1,7 @@
 import type { StoryBibleEntity } from "@/entities/story-bible/api";
 import { locationSet, shotCamera } from "@/entities/story-bible/set-target";
 import { CheckCircle2, ImagePlus, LoaderCircle, RotateCcw, TriangleAlert } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -39,6 +39,8 @@ interface FirstFrameBatchDialogProps {
   onRefreshProgress: () => void;
   /** Story Bible entries by code, to say which shots lack a set camera. */
   entities?: ReadonlyMap<string, StoryBibleEntity>;
+  /** Shots picked on the storyboard: the batch covers only these. */
+  selectedShotIds?: readonly string[];
 }
 
 const fieldClass =
@@ -57,13 +59,20 @@ export function FirstFrameBatchDialog({
   open,
   onOpenChange,
   projectId,
-  shots,
+  shots: allShots,
   preferredConnectionId,
   batch,
   progressError,
   onRefreshProgress,
   entities,
+  selectedShotIds,
 }: FirstFrameBatchDialogProps) {
+  const picked = selectedShotIds && selectedShotIds.length > 0 ? selectedShotIds : null;
+  const shots = useMemo(() => {
+    if (!picked) return allShots;
+    const ids = new Set(picked);
+    return allShots.filter((shot) => ids.has(shot.id));
+  }, [allShots, picked]);
   const { t } = useTranslation("shot-board");
   const idPrefix = useId();
   const adminToken = useSessionStore((state) => state.adminToken);
@@ -111,7 +120,25 @@ export function FirstFrameBatchDialog({
   }, [shots]);
   const toRender = counts.missing + (regenerateExisting ? counts.withFrame : 0);
 
-  const shown = batch && (batch.active > 0 || batch.id !== dismissedBatchId) ? batch : null;
+  // Opened for picked shots, a finished batch from before is not what the user asked about: show
+  // only a running batch or the one started from this dialog.
+  // Opened again for other picked shots, the dialog starts over instead of showing the batch it
+  // started for the previous pick.
+  const pickKey = picked ? picked.join(",") : "";
+  const { reset: resetStart } = start;
+  const lastPickKey = useRef(pickKey);
+  useEffect(() => {
+    if (!open || pickKey === lastPickKey.current) return;
+    lastPickKey.current = pickKey;
+    resetStart();
+  }, [open, pickKey, resetStart]);
+  const shown =
+    batch &&
+    (batch.active > 0 ||
+      batch.id === start.data?.batch_id ||
+      (!picked && batch.id !== dismissedBatchId))
+      ? batch
+      : null;
   const running = Boolean(shown && shown.active > 0);
   const skipped = start.data && start.data.batch_id === shown?.id ? start.data.skipped : [];
   const nothingToDo = start.data && start.data.batch_id === null ? start.data.skipped : null;
@@ -130,13 +157,14 @@ export function FirstFrameBatchDialog({
     }
     return { withoutCamera, unapproved };
   }, [entities, regenerateExisting, shots]);
-  const shotTitle = (shotId: string) => shots.find((s) => s.id === shotId)?.title ?? shotId;
+  const shotTitle = (shotId: string) => allShots.find((s) => s.id === shotId)?.title ?? shotId;
 
   const begin = () => {
     start.mutate({
       connection_id: selectedConnection,
       model_id: modelId.trim() || DEFAULT_IMAGE_MODEL,
       only_missing: !regenerateExisting,
+      ...(picked ? { shot_ids: [...picked] } : {}),
     });
   };
 
@@ -145,7 +173,7 @@ export function FirstFrameBatchDialog({
   // (drawn elsewhere and attached, or kept from before a "regenerate" batch) is never redrawn
   // from here: replacing a frame is a per-shot decision. The server skips them too.
   const hasFrame = (shotId: string) =>
-    Boolean(shots.find((shot) => shot.id === shotId)?.first_frame_asset_id);
+    Boolean(allShots.find((shot) => shot.id === shotId)?.first_frame_asset_id);
   const retryJobs = shown ? shown.retryable.filter((job) => !hasFrame(job.target_id)) : [];
   const keptFrames = shown ? shown.retryable.length - retryJobs.length : 0;
   const retryFailed = () => {
@@ -169,6 +197,11 @@ export function FirstFrameBatchDialog({
           {t("firstFrameBatch.title")}
         </DialogTitle>
         <DialogDescription className="text-xs">{t("firstFrameBatch.intro")}</DialogDescription>
+        {picked && !shown && (
+          <p data-testid="first-frame-batch-selection" className="text-sm font-medium">
+            {t("firstFrameBatch.selection", { count: picked.length })}
+          </p>
+        )}
 
         {!shown ? (
           <div className="space-y-4 text-sm">

@@ -79,8 +79,8 @@ test("picking a project audio file, saving and seeing the mixed audio in the Del
   expect((saves[0]!.body as { custom_clips: unknown[] }).custom_clips).toHaveLength(3);
 
   await page
-    .getByRole("navigation", { name: /Project modules|Module dự án/i })
-    .getByRole("link", { name: /^(?:Xuất|Deliver)$/ })
+    .getByRole("navigation", { name: /Parts of this step|Các phần của bước/i })
+    .getByRole("link", { name: /^(?:Xuất|Export)$/ })
     .click();
   await expect(page).toHaveURL(new RegExp(`${DELIVER_URL}$`));
   await expect(page.getByTestId("export-contents-audio")).toContainText(

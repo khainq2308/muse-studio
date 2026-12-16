@@ -69,7 +69,7 @@ export function AttentionInbox({
           {t("inbox.title")}
         </h2>
         {complete && (
-          <span className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+          <span className="text-xs font-medium text-muted-foreground">
             {t("inbox.count", { count: attentionCount(items) })}
           </span>
         )}

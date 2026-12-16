@@ -87,7 +87,7 @@ const shots = [
 ];
 
 function mount(
-  initialSearch: ShotBoardSearch = {},
+  initialSearch: ShotBoardSearch = { layout: "focus" },
   onUnsavedWorkChange?: (unsaved: boolean) => void,
 ) {
   const queryClient = new QueryClient({
@@ -183,7 +183,7 @@ describe("ShotBoardPage", () => {
 
     // The focus layout has no toolbar: no filter, and the storyboard is one icon button away.
     expect(screen.queryByRole("group", { name: "Lọc shot" })).not.toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: "Storyboard" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Bảng" })).toBeInTheDocument();
     // No dead Shot Editor toggle or soundtrack.
     expect(screen.queryByRole("button", { name: "Shot Editor" })).not.toBeInTheDocument();
     // Module links live in the project navigation, not repeated inside the page.
@@ -743,7 +743,7 @@ describe("ShotBoardPage workspace navigation", () => {
         ? { status: 200, body: approvedShots }
         : boardHandler()(request),
     );
-    const { onNavigate } = mount({ layout: "board" });
+    const { onNavigate } = mount({ layout: "board", shot: "shot-1" });
 
     expect(await screen.findByRole("heading", { level: 1, name: "Shot" })).toBeInTheDocument();
     const storyboard = await screen.findByTestId("shot-storyboard");
@@ -753,7 +753,7 @@ describe("ShotBoardPage workspace navigation", () => {
       });
     expect(card("Hero enters")).toBeInTheDocument();
     expect(within(storyboard).getAllByRole("listitem")).toHaveLength(3);
-    // The first shot is the open one.
+    // The shot named in the URL is the open one.
     expect(card("Hero enters")).toHaveAttribute("aria-current", "true");
 
     const filters = screen.getByRole("group", { name: "Lọc shot" });
@@ -778,7 +778,7 @@ describe("ShotBoardPage workspace navigation", () => {
     expect(card("Rooftop")).not.toBeInTheDocument();
 
     // The focus layout's rail ignores the storyboard filter.
-    await user.click(screen.getByRole("button", { name: "Tập trung" }));
+    await user.click(screen.getByRole("button", { name: "Từng shot" }));
     expect(onNavigate).toHaveBeenLastCalledWith(
       { shot: "shot-1", tab: undefined, layout: undefined },
       { replace: true },
@@ -792,7 +792,7 @@ describe("ShotBoardPage workspace navigation", () => {
     // Back on the storyboard the filter is still applied; opening a card focuses that shot.
     await user.click(
       within(screen.getByTestId("shot-workspace-shot-1")).getByRole("button", {
-        name: "Storyboard",
+        name: "Bảng",
       }),
     );
     expect(onNavigate).toHaveBeenLastCalledWith(
@@ -877,6 +877,38 @@ describe("ShotBoardPage workspace navigation", () => {
     await waitFor(() => expect(screen.queryByTestId("batch-launch-panel")).not.toBeInTheDocument());
     // Focus returns to the dock button that opened the dialog.
     await waitFor(() => expect(open).toHaveFocus());
+  });
+
+  it("marks no shot as current when the board opens without one", async () => {
+    stubApi(boardHandler());
+    mount({ layout: "board" });
+    const storyboard = await screen.findByTestId("shot-storyboard");
+    for (const card of within(storyboard).getAllByRole("button", { name: /Shot/ }))
+      expect(card).not.toHaveAttribute("aria-current");
+  });
+
+  it("opens the retry of failed shots once when the queue drawer links here", async () => {
+    stubApi(({ pathname }) => {
+      if (pathname === "/api/v1/projects/project-1/shots")
+        return {
+          status: 200,
+          body: [
+            makeShot({ id: "shot-1", sequence_index: 1, generation_state: "failed" }),
+            makeShot({ id: "shot-2", sequence_index: 2, title: "Chase" }),
+          ],
+        };
+      return undefined;
+    });
+    const { onNavigate } = mount({ layout: "board", retry: "failed" });
+
+    // The confirmation opens by itself; nothing is retried before it is confirmed.
+    expect(
+      await screen.findByRole("alertdialog", { name: "Thử lại 1 shot lỗi?" }),
+    ).toBeInTheDocument();
+    expect(onNavigate).toHaveBeenCalledWith(
+      { layout: "board", retry: undefined },
+      { replace: true },
+    );
   });
 
   it("retries failed shots from the storyboard dock only after a quota confirmation", async () => {
@@ -1386,7 +1418,7 @@ describe("ShotBoardPage lost-input protection", () => {
     ).toContain("edited");
 
     // Layout switches ask too; confirming discards the edits and continues.
-    await user.click(screen.getByRole("button", { name: "Storyboard" }));
+    await user.click(screen.getByRole("button", { name: "Bảng" }));
     const again = await screen.findByRole("alertdialog");
     await user.click(within(again).getByRole("button", { name: "Bỏ thay đổi và tiếp tục" }));
     expect(await screen.findByTestId("shot-board-page")).toBeInTheDocument();

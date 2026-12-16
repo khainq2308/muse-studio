@@ -83,7 +83,7 @@ export function OverviewHero({
 
       <div className="flex min-h-80 flex-col justify-end gap-6 p-6 sm:p-10 lg:min-h-[26rem] lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl min-w-0">
-          <p className="font-mono text-xs tracking-widest text-white/60 uppercase">
+          <p className="text-xs font-medium text-white/60">
             <time
               dateTime={project.last_activity_at}
               title={formatDateTime(project.last_activity_at)}
@@ -181,9 +181,7 @@ export function OverviewHero({
 function HeroStat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0 rounded-2xl border border-white/15 bg-black/40 px-3 py-3 backdrop-blur-md sm:px-4 lg:min-w-32">
-      <dt className="font-mono text-xs tracking-wider break-words text-white/60 uppercase">
-        {label}
-      </dt>
+      <dt className="text-xs font-medium break-words text-white/60">{label}</dt>
       <dd className="mt-1 text-2xl font-semibold tabular-nums">{children}</dd>
     </div>
   );

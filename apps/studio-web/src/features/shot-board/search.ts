@@ -11,13 +11,21 @@ export type ShotBoardLayout = (typeof SHOT_BOARD_LAYOUTS)[number];
 
 /**
  * Shot stage navigation state kept in the URL (`?shot=<id>&tab=<tab>&layout=board`), so a
- * selected shot deep-links and survives a reload. Every key is optional: without `shot` the
- * first shot is shown, without `tab` the prompt, without `layout` the focus view.
+ * selected shot deep-links and survives a reload. Every key is optional: without `tab` the
+ * prompt is shown; without `layout` the stage opens on the storyboard, unless a `shot` is named,
+ * which opens that shot in the focus view (links to one shot keep working as before).
  */
 export interface ShotBoardSearch {
   shot?: string;
   tab?: ShotBoardTab;
   layout?: ShotBoardLayout;
+  /** `failed`: open the retry of failed shots once (from the queue drawer), then drop the key. */
+  retry?: "failed";
+}
+
+/** The layout a URL opens: an explicit `layout`, else focus for a named shot, else the board. */
+export function shotBoardLayout(search: ShotBoardSearch): ShotBoardLayout {
+  return search.layout ?? (search.shot ? "focus" : "board");
 }
 
 export function isShotBoardTab(value: unknown): value is ShotBoardTab {
@@ -36,6 +44,7 @@ export function validateShotBoardSearch(search: Record<string, unknown>): ShotBo
   return {
     shot: typeof shot === "string" && shot.trim() ? shot : undefined,
     tab: isShotBoardTab(search.tab) ? search.tab : undefined,
-    layout: search.layout === "board" ? "board" : undefined,
+    layout: search.layout === "board" || search.layout === "focus" ? search.layout : undefined,
+    retry: search.retry === "failed" ? "failed" : undefined,
   };
 }

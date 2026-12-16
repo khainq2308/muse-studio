@@ -8,9 +8,9 @@
     "system": "Hệ thống",
     "modules": {
       "scriptStudio": "Kịch bản",
-      "characterDna": "Nhân vật & DNA",
-      "setDesign": "Bối cảnh",
-      "shotBoard": "Shot",
+      "characterDna": "Nhân vật",
+      "setDesign": "Phim trường",
+      "shotBoard": "Phân cảnh",
       "queueMonitor": "Hàng đợi",
       "timelineEditor": "Dựng",
       "deliver": "Xuất",
@@ -20,10 +20,17 @@
     "steps": {
       "production": "Các bước sản xuất",
       "moreTools": "Công cụ dự án khác",
-      "advanced": "Nâng cao"
+      "advanced": "Nâng cao",
+      "stageParts": "Các phần của bước"
     },
     "breadcrumb": {
       "projects": "Dự án"
+    },
+    "stages": {
+      "script": "Kịch bản",
+      "assets": "Tài sản",
+      "board": "Phân cảnh",
+      "edit": "Dựng & Xuất"
     }
   },
   "actions": {
@@ -177,7 +184,8 @@
       "waitingTurn": "Đang chờ tới lượt trên gateway",
       "referenceJobs": "Đang tạo {{count}} ảnh tham chiếu",
       "setJobs": "Đang sinh {{count}} ảnh phim trường",
-      "drawingRetry": "Đang vẽ lại {{shot}}: muse.ai đã hỏi lại một lần, Studio tự gửi lại trong cuộc hội thoại mới"
+      "drawingRetry": "Đang vẽ lại {{shot}}: muse.ai đã hỏi lại một lần, Studio tự gửi lại trong cuộc hội thoại mới",
+      "retryFailed": "Thử lại {{count}} shot lỗi"
     },
     "session": {
       "connected": "Phiên quản trị: đã kết nối",
@@ -187,7 +195,22 @@
       "serverTitle": "Máy chủ studio",
       "serverDescription": "Trạng thái kết nối tới máy chủ API của studio."
     },
-    "close": "Đóng"
+    "close": "Đóng",
+    "usage": {
+      "title": "Lượt muse.ai",
+      "refresh": "Đọc lại",
+      "loading": "Đang đọc lượt dùng…",
+      "failed": "Không đọc được lượt dùng.",
+      "noAccounts": "Gateway chưa có tài khoản nào.",
+      "used": "đã dùng {{pct}}%",
+      "meter": "Lượt tuần đã dùng của {{name}}",
+      "disabled": "đang tắt",
+      "status": "trạng thái {{status}}",
+      "resets": "đặt lại {{when}}",
+      "extra": "còn {{count}} lượt thêm",
+      "unread": "chưa đọc được lượt",
+      "readFailed": "Lần đọc mới lỗi: {{error}}"
+    }
   },
   "taskStates": {
     "queued": "Đang chờ",

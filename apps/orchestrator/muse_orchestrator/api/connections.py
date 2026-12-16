@@ -120,3 +120,54 @@ async def test_and_probe_connection(
     service: ConnectionService = Depends(get_connection_service),
 ) -> ConnectionOut:
     return _to_connection_out(await service.test_connection(connection_id))
+
+
+class AccountQuotaOut(BaseModel):
+    """What the gateway last read from one muse.ai account's Usage settings."""
+
+    account_id: str
+    label: str
+    enabled: bool
+    status: str = Field(description="Gateway account status: active, cooling, invalid, …")
+    plan: str | None = None
+    weekly_used_pct: float | None = Field(default=None, description="Share of the weekly allowance used, 0–100.")
+    resets_at: str | None = Field(default=None, description="When the weekly allowance resets, as muse.ai words it.")
+    extra_left: float | None = Field(default=None, description="Extra usage left beyond the weekly allowance.")
+    found: bool = Field(default=False, description="True when the weekly usage was read; false: no reading.")
+    checked_at: float | None = Field(default=None, description="Unix time of the reading on the gateway.")
+    error: str | None = Field(default=None, description="Why a fresh reading failed; the last one is shown.")
+
+
+def _number(value: object) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _text(value: object) -> str | None:
+    return value.strip() or None if isinstance(value, str) else None
+
+
+def _quota_out(item: dict) -> AccountQuotaOut:
+    quota = item.get("quota") if isinstance(item.get("quota"), dict) else {}
+    return AccountQuotaOut(
+        account_id=item["account_id"],
+        label=item.get("label") or "",
+        enabled=bool(item.get("enabled")),
+        status=item.get("status") or "",
+        plan=_text(quota.get("plan")),
+        weekly_used_pct=_number(quota.get("weekly_used_pct")),
+        resets_at=_text(quota.get("resets_at")),
+        extra_left=_number(quota.get("extra_left")),
+        found=quota.get("found") is True,
+        checked_at=_number(quota.get("checked_at")),
+        error=item.get("error"),
+    )
+
+
+@router.get("/{connection_id}/quota", response_model=list[AccountQuotaOut])
+async def connection_account_quotas(
+    connection_id: str,
+    refresh: bool = False,
+    service: ConnectionService = Depends(get_connection_service),
+) -> list[AccountQuotaOut]:
+    """Usage of each muse.ai account behind a muse2api connection (read-only, spends nothing)."""
+    return [_quota_out(item) for item in await service.account_quotas(connection_id, refresh=refresh)]

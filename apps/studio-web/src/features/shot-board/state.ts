@@ -480,7 +480,11 @@ export function buildEnqueueRequest(input: {
   };
 }
 
-export type BatchScope = { kind: "project" } | { kind: "scene"; sceneId: string };
+export type BatchScope =
+  | { kind: "project" }
+  | { kind: "scene"; sceneId: string }
+  /** The shots picked on the storyboard. */
+  | { kind: "shots"; shotIds: readonly string[] };
 
 export function buildBatchLaunchRequest(input: {
   connectionId: string;
@@ -496,14 +500,18 @@ export function buildBatchLaunchRequest(input: {
     only_changed: input.onlyChanged,
     require_first_frame_qc: input.requireFirstFrameQc ?? false,
     ...(input.scope.kind === "scene" ? { scene_id: input.scope.sceneId } : {}),
+    ...(input.scope.kind === "shots" ? { shot_ids: [...input.scope.shotIds] } : {}),
   };
 }
 
 /** Shots a batch would target, mirroring the backend scene filter. */
 export function batchTargetShots(shots: readonly ProjectShot[], scope: BatchScope): ProjectShot[] {
-  return scope.kind === "scene"
-    ? shots.filter((shot) => shot.scene_id === scope.sceneId)
-    : [...shots];
+  if (scope.kind === "scene") return shots.filter((shot) => shot.scene_id === scope.sceneId);
+  if (scope.kind === "shots") {
+    const ids = new Set(scope.shotIds);
+    return shots.filter((shot) => ids.has(shot.id));
+  }
+  return [...shots];
 }
 
 /** Operator-facing message for a failed enqueue or batch launch. */

@@ -132,7 +132,7 @@ describe("ShotWorkspace", () => {
 
     await user.click(composer.getByRole("button", { name: "muse-video-v1 · Primary" }));
     expect(onSetUpGeneration).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: "Storyboard" }));
+    await user.click(screen.getByRole("button", { name: "Bảng" }));
     expect(onOpenBoard).toHaveBeenCalledTimes(1);
   });
 

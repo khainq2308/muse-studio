@@ -8,6 +8,9 @@ export const queryKeys = {
     ["project-revisions", sessionVersion, projectId] as const,
   projectActions: (sessionVersion: number) => ["project-actions", sessionVersion] as const,
   connections: (sessionVersion: number) => ["connections", sessionVersion] as const,
+  /** Usage of the muse.ai accounts behind a connection (`GET /api/v1/connections/{id}/quota`). */
+  connectionQuota: (sessionVersion: number, connectionId: string) =>
+    ["connection-quota", sessionVersion, connectionId] as const,
   connectionAccounts: (sessionVersion: number, connectionId: string) =>
     ["connection-accounts", sessionVersion, connectionId] as const,
   connectionActions: (sessionVersion: number) => ["connection-actions", sessionVersion] as const,
@@ -27,6 +30,12 @@ export const queryKeys = {
   /** Every shot of a project; a shot edit recompiles neighbours, so invalidate the whole list. */
   projectShots: (sessionVersion: number, projectId: string) =>
     ["project-shots", sessionVersion, projectId] as const,
+  /**
+   * Set cameras suggested for shots (`GET /api/v1/projects/{project_id}/set-camera-suggestions`);
+   * under the shot list key, so every shot edit that refreshes the shots refreshes these too.
+   */
+  setCameraSuggestions: (sessionVersion: number, projectId: string) =>
+    ["project-shots", sessionVersion, projectId, "set-camera-suggestions"] as const,
   /** Mutation key for shot board generation requests (single enqueue and batch launch). */
   shotBoardGeneration: (sessionVersion: number, projectId: string) =>
     ["shot-board-generation", sessionVersion, projectId] as const,

@@ -675,6 +675,7 @@ export function ShotTakeReview({
               onSelect={select}
               onSwap={() => setSwapped((current) => !current)}
               onClose={closeCompare}
+              takes={takeById}
             />
           )}
         </DialogContent>

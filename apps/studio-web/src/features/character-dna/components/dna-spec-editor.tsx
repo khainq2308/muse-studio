@@ -364,7 +364,7 @@ export function DnaSpecEditor({
         {(showSection("identity") || showSection("physical")) && (
           <div className="space-y-2.5 p-4" data-testid="section-panel-identity">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              <span className="text-xs font-semibold text-muted-foreground">
                 {t("editor.identity.title")}
               </span>
               <span className="font-mono text-xs text-muted-foreground/70">
@@ -492,7 +492,7 @@ export function DnaSpecEditor({
         {(showSection("face") || showSection("hair")) && (
           <div className="space-y-2.5 p-4" data-testid="section-panel-face">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              <span className="text-xs font-semibold text-muted-foreground">
                 {t("editor.faceHair.faceTitle")}
               </span>
               <span className="font-mono text-xs text-muted-foreground/70">face · hair</span>
@@ -563,7 +563,7 @@ export function DnaSpecEditor({
               return (
                 <div key={outfit.id} className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       {outfit.name || t("editor.outfits.title")}
                     </span>
                     <span className="font-mono text-xs font-medium text-success">{outfit.id}</span>
@@ -594,7 +594,7 @@ export function DnaSpecEditor({
         {showSection("props") && (profile.signature_props ?? []).length > 0 && (
           <div className="space-y-2.5 p-4" data-testid="section-panel-props">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              <span className="text-xs font-semibold text-muted-foreground">
                 {t("editor.props.title")}
               </span>
               <span className="font-mono text-xs text-muted-foreground/70">

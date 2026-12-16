@@ -266,7 +266,7 @@ test("selects a take from the A/B compare and reports re-pointed downstream shot
   page,
 }) => {
   const requests = await mockApi(page);
-  await page.goto("/projects/test-project/shot-board");
+  await page.goto("/projects/test-project/shot-board?layout=focus");
 
   await openTakes(page, "Shot 1 · Hero enters");
   const panel = page.getByTestId("shot-take-review-shot-1");
@@ -364,7 +364,7 @@ test("Escape in the A/B compare and the flag form keeps the shot workspace open"
   page,
 }) => {
   await mockApi(page);
-  await page.goto("/projects/test-project/shot-board");
+  await page.goto("/projects/test-project/shot-board?layout=focus");
 
   await openTakes(page, "Shot 1 · Hero enters");
   const workspace = page.getByTestId("shot-workspace-shot-1");
@@ -404,7 +404,7 @@ test("flags continuity with regenerate after confirmation and links to the Gener
   page,
 }) => {
   const requests = await mockApi(page);
-  await page.goto("/projects/test-project/shot-board");
+  await page.goto("/projects/test-project/shot-board?layout=focus");
 
   // The only enabled connection is chosen; the composer's model chip names it.
   await expect(
