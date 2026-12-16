@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
   BookOpenText,
+  Box,
   Clapperboard,
   Dna,
   FileVideo,
@@ -11,11 +12,11 @@ import {
   Languages,
   LayoutGrid,
   ListChecks,
+  type LucideIcon,
   MapPinned,
   Monitor,
   Moon,
   Sun,
-  type LucideIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -44,6 +45,7 @@ const STAGE_ORDER: ProjectModule[] = [
   "script-studio",
   "character-dna",
   "set-design",
+  "props",
   "shot-board",
   "timeline-editor",
   "deliver",
@@ -56,6 +58,7 @@ const STAGE_ICONS: Record<ProjectModule, LucideIcon> = {
   "script-studio": BookOpenText,
   "character-dna": Dna,
   "set-design": MapPinned,
+  props: Box,
   "shot-board": LayoutGrid,
   "timeline-editor": Clapperboard,
   deliver: FileVideo,

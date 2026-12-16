@@ -451,5 +451,19 @@
     "copied": "Copied",
     "copyFix": "Suggested fix",
     "copyIntro": "MuseStudio reviewed the script's logic and found the issues below. Fix exactly these (use the suggested fix where it fits), change nothing else, and return the complete corrected MuseFlow script in one code block, with one line per issue saying what you changed:"
+  },
+  "needs": {
+    "title": "What the script needs",
+    "ready": "{{ready}}/{{total}} ready",
+    "intro": "Characters, locations and props the shots name that generation cannot keep consistent yet.",
+    "allReady": "Every asset the script names has a reference image.",
+    "noReference": "No reference image",
+    "noEntry": "Not in the Story Bible",
+    "shots_one": "{{count}} shot",
+    "shots_other": "{{count}} shots",
+    "addReference": "Add image",
+    "create": "Create entry",
+    "more": "Show {{count}} more",
+    "fold": "Show fewer"
   }
 }

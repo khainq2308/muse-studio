@@ -1103,6 +1103,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/shots/{shot_id}/first-frame-image/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Edit Shot First Frame Image
+         * @description Redraw the shot's first frame with one change and keep the rest (muse.ai has no inpainting:
+         *     the current frame is sent as the first reference, a region as a red box on a copy). On success
+         *     the new image becomes the first frame; the old one stays as an asset. Spends one image generation.
+         */
+        post: operations["edit_shot_first_frame_image_api_v1_projects__project_id__shots__shot_id__first_frame_image_edit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/shots/{shot_id}/state": {
         parameters: {
             query?: never;
@@ -3422,6 +3444,20 @@ export interface components {
             /** Skipped */
             skipped: components["schemas"]["SkippedShotOut"][];
         };
+        /** FirstFrameEditIn */
+        FirstFrameEditIn: {
+            /** Connection Id */
+            connection_id: string;
+            /**
+             * Instruction
+             * @description The one change to make, e.g. 'close the umbrella in her hand'.
+             */
+            instruction: string;
+            /** Model Id */
+            model_id?: string | null;
+            /** @description Where the change goes; boxed in red on a copy. */
+            region?: components["schemas"]["FrameRegionIn"] | null;
+        };
         /** FirstFrameQcIn */
         FirstFrameQcIn: {
             /** Connection Id */
@@ -3482,6 +3518,20 @@ export interface components {
             verdict?: ("pass" | "review") | null;
             /** Warnings */
             warnings?: string[];
+        };
+        /**
+         * FrameRegionIn
+         * @description A rectangle on the frame, as shares of its width and height (0–1).
+         */
+        FrameRegionIn: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** Hair */
         Hair: {
@@ -11855,6 +11905,8 @@ export interface operations {
             query?: {
                 target_kind?: ("bible_entry" | "shot_first_frame" | "set_plan" | "set_view") | null;
                 limit?: number;
+                /** @description Only the jobs of one shot, entry or camera (e.g. a shot's first-frame history). */
+                target_id?: string | null;
             };
             header?: {
                 "x-studio-admin-token"?: string | null;
@@ -14418,6 +14470,143 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReferenceImageGenerateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceImageJobOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    edit_shot_first_frame_image_api_v1_projects__project_id__shots__shot_id__first_frame_image_edit_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+                shot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstFrameEditIn"];
             };
         };
         responses: {

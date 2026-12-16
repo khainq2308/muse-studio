@@ -8,6 +8,7 @@ import { ProjectSwitcher } from "@/app/shell/project-switcher";
 import { QueueControl } from "@/app/shell/queue-control";
 import { SessionMenu } from "@/app/shell/session-menu";
 import { StageNav } from "@/app/shell/stage-nav";
+import { useStageProgress } from "@/app/shell/use-stage-progress";
 import { useShellContext } from "@/app/shell/use-shell-context";
 import { WorkspaceNav } from "@/app/shell/workspace-nav";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
@@ -56,7 +57,7 @@ export function AppShell() {
 
           <div className="order-last flex w-full min-w-0 justify-center md:order-none md:w-auto md:flex-1">
             {projectId ? (
-              <StageNav projectId={projectId} activeModule={module} />
+              <ProjectStageNav projectId={projectId} activeModule={module} />
             ) : (
               <WorkspaceNav />
             )}
@@ -95,6 +96,18 @@ export function AppShell() {
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} projectId={projectId} />
     </div>
   );
+}
+
+/** The stage bar with the project's progress (its shots and Story Bible are usually cached). */
+function ProjectStageNav({
+  projectId,
+  activeModule,
+}: {
+  projectId: string;
+  activeModule: Parameters<typeof StageNav>[0]["activeModule"];
+}) {
+  const progress = useStageProgress(projectId);
+  return <StageNav projectId={projectId} activeModule={activeModule} progress={progress} />;
 }
 
 export default AppShell;

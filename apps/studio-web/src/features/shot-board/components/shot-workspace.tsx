@@ -1,7 +1,10 @@
 import {
+  AlertTriangle,
   ArrowRight,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Eye,
   ImageOff,
   LayoutGrid,
   Pencil,
@@ -717,6 +720,7 @@ function ContinuityPanel({
   const label = shotLabel(shot);
   return (
     <div className="space-y-4 text-sm">
+      {predecessor && <CutCheck shot={shot} previous={predecessor} />}
       <p>
         <span className="text-muted-foreground">{t("continuity.mode")} </span>
         {shotContinuityLabel(shot.continuity_mode)}
@@ -780,5 +784,86 @@ function ContinuityPanel({
         </div>
       </dl>
     </div>
+  );
+}
+
+/**
+ * The cut into this shot: how the previous shot ends (its picked take's last frame, else its
+ * first frame) beside how this one opens, with the two action lines, and what the first-frame
+ * check said about continuity with the previous shot. Nothing is run from here.
+ */
+function CutCheck({ shot, previous }: { shot: ProjectShot; previous: ProjectShot }) {
+  const { t } = useTranslation("shot-board");
+  const previousEnd = previous.selected_take_id ? previous.last_frame_asset_id : null;
+  const previousStill = previousEnd ?? previous.first_frame_asset_id;
+  const chained = shot.continuity_mode === "frame_chain";
+  const qc = shot.first_frame_qc;
+  const checked = qc && qc.state === "done" && qc.current && !qc.outdated;
+  const verdict: { tone: string; icon: typeof CheckCircle2; text: string } = chained
+    ? { tone: "text-success", icon: CheckCircle2, text: t("continuity.cut.chained") }
+    : !checked || qc.continuity_ok == null
+      ? { tone: "text-muted-foreground", icon: Eye, text: t("continuity.cut.unchecked") }
+      : qc.continuity_ok
+        ? { tone: "text-success", icon: CheckCircle2, text: t("continuity.cut.ok") }
+        : { tone: "text-warning", icon: AlertTriangle, text: t("continuity.cut.off") };
+  const Icon = verdict.icon;
+  return (
+    <section
+      aria-label={t("continuity.cut.title", { shot: shotLabel(previous) })}
+      data-testid="cut-check"
+      className="space-y-2.5 rounded-xl bg-secondary p-3"
+    >
+      <p className="text-xs font-medium text-muted-foreground">
+        {t("continuity.cut.title", { shot: shotLabel(previous) })}
+      </p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2">
+        <figure className="min-w-0 space-y-1">
+          <TakeMedia
+            assetId={previousStill}
+            label={t("continuity.cut.previousEnd", { shot: shotLabel(previous) })}
+            maxBytes={FRAME_PREVIEW_MAX_BYTES}
+            variant="frame"
+            emptyText={t("frames.noLast")}
+          />
+          <figcaption className="text-xs text-muted-foreground">
+            {previousEnd ? t("frames.last") : t("continuity.cut.previousFirst")}
+            {previous.action_end.trim() && (
+              <span className="mt-0.5 line-clamp-2 block text-foreground/80">
+                {previous.action_end.trim()}
+              </span>
+            )}
+          </figcaption>
+        </figure>
+        <ArrowRight className="mt-6 size-4 text-muted-foreground" aria-hidden="true" />
+        <figure className="min-w-0 space-y-1">
+          <TakeMedia
+            assetId={shot.first_frame_asset_id}
+            label={t("continuity.cut.thisFirst", { shot: shotLabel(shot) })}
+            maxBytes={FRAME_PREVIEW_MAX_BYTES}
+            variant="frame"
+            emptyText={t("frames.noFirst")}
+          />
+          <figcaption className="text-xs text-muted-foreground">
+            {t("frames.first")}
+            {(shot.action_start.trim() || shot.action.trim()) && (
+              <span className="mt-0.5 line-clamp-2 block text-foreground/80">
+                {shot.action_start.trim() || shot.action.trim()}
+              </span>
+            )}
+          </figcaption>
+        </figure>
+      </div>
+      <p className={`flex items-start gap-1.5 text-xs ${verdict.tone}`}>
+        <Icon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+        {verdict.text}
+      </p>
+      {!chained && checked && qc.continuity_ok === false && (qc.issues ?? []).length > 0 && (
+        <ul className="ml-5 list-disc space-y-0.5 text-xs text-warning">
+          {(qc.issues ?? []).slice(0, 3).map((issue) => (
+            <li key={issue}>{issue}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

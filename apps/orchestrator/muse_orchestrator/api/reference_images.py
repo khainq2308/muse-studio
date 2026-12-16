@@ -20,6 +20,7 @@ from muse_orchestrator.application.reference_image_service import (
 )
 from muse_orchestrator.api.queue import TaskReplyIn
 from muse_orchestrator.core.security import verify_single_admin
+from muse_orchestrator.services.frame_edit import MAX_INSTRUCTION_CHARS, Region
 from muse_orchestrator.services.reference_prompts import MAX_REFERENCE_IMAGES
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["Reference Images"])
@@ -261,6 +262,57 @@ async def generate_shot_first_frame_image(
     return _serialize(job)
 
 
+class FrameRegionIn(BaseModel):
+    """A rectangle on the frame, as shares of its width and height (0–1)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: float = Field(..., ge=0, le=1)
+    y: float = Field(..., ge=0, le=1)
+    w: float = Field(..., gt=0.01, le=1)
+    h: float = Field(..., gt=0.01, le=1)
+
+
+class FirstFrameEditIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    connection_id: str = Field(..., min_length=1, max_length=64)
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
+    instruction: str = Field(..., min_length=3, max_length=MAX_INSTRUCTION_CHARS,
+                             description="The one change to make, e.g. 'close the umbrella in her hand'.")
+    region: FrameRegionIn | None = Field(default=None, description="Where the change goes; boxed in red on a copy.")
+
+
+@router.post(
+    "/shots/{shot_id}/first-frame-image/edit",
+    response_model=ReferenceImageJobOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def edit_shot_first_frame_image(
+    project_id: str,
+    shot_id: str,
+    payload: FirstFrameEditIn,
+    request: Request,
+    service: ReferenceImageService = Depends(get_reference_image_service),
+    actor: str = Depends(verify_single_admin),
+) -> ReferenceImageJobOut:
+    """Redraw the shot's first frame with one change and keep the rest (muse.ai has no inpainting:
+    the current frame is sent as the first reference, a region as a red box on a copy). On success
+    the new image becomes the first frame; the old one stays as an asset. Spends one image generation.
+    """
+    region = payload.region
+    job = await service.create_shot_first_frame_edit_job(
+        project_id,
+        shot_id,
+        connection_id=payload.connection_id,
+        model_id=payload.model_id,
+        instruction=payload.instruction,
+        region=Region(region.x, region.y, region.w, region.h) if region else None,
+    )
+    await schedule_reference_image_job(request, job.id)
+    return _serialize(job)
+
+
 @router.get("/reference-image-jobs/{job_id}", response_model=ReferenceImageJobOut)
 async def get_reference_image_job(
     project_id: str,
@@ -351,11 +403,19 @@ async def list_reference_image_jobs(
     project_id: str,
     target_kind: Literal["bible_entry", "shot_first_frame", "set_plan", "set_view"] | None = None,
     limit: int = Query(default=100, ge=1, le=200),
+    target_id: str | None = Query(default=None, min_length=1, max_length=64,
+                                  description="Only the jobs of one shot, entry or camera (e.g. a shot's first-frame history)."),
     service: ReferenceImageService = Depends(get_reference_image_service),
     actor: str = Depends(verify_single_admin),
 ) -> ReferenceImageJobListOut:
     """The project's reference image jobs, newest first."""
-    jobs = await service.list_jobs(project_id, target_kind=target_kind, limit=limit)
+    jobs = await service.list_jobs(project_id, target_kind=target_kind, limit=limit, target_id=target_id)
+    if target_id:
+        # Staleness is a property of the whole queue of a kind, not of one target's jobs.
+        stale: set[str] = set()
+        for kind in {job.target_kind for job in jobs}:
+            stale |= await service.stale_ids_for(project_id, kind)
+        return ReferenceImageJobListOut(items=[_serialize(job, stale) for job in jobs])
     stale = stale_job_ids(jobs) if target_kind else set()
     if not target_kind:
         for kind in {job.target_kind for job in jobs}:

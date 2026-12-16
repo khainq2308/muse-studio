@@ -153,7 +153,17 @@
     "lastFrameInto": "Frame cuối nối tiếp sang",
     "notChained": "Không nối frame",
     "noFollowing": "Không có shot nối tiếp",
-    "predecessorWarning": "Shot liền trước nằm sau shot này trong thứ tự"
+    "predecessorWarning": "Shot liền trước nằm sau shot này trong thứ tự",
+    "cut": {
+      "title": "Cú cắt từ {{shot}}",
+      "previousEnd": "Khung cuối của {{shot}}",
+      "previousFirst": "Khung đầu (shot trước chưa chọn take)",
+      "chained": "Shot nối khung: khung đầu lấy thẳng từ khung cuối shot trước.",
+      "unchecked": "Chưa có QC khung đầu cho cú cắt này; so bằng mắt hai khung trên.",
+      "ok": "QC khung đầu: khớp với cách shot trước kết thúc.",
+      "off": "QC khung đầu: lệch với cách shot trước kết thúc.",
+      "thisFirst": "Khung đầu của {{shot}} sau cú cắt"
+    }
   },
   "lint": {
     "blockerCount": "{{count}} lỗi chặn",
@@ -858,5 +868,33 @@
     "label": "Cỡ thẻ",
     "large": "Lớn",
     "compact": "Gọn"
+  },
+  "frameEdit": {
+    "title": "Sửa khung đầu bằng một câu",
+    "intro": "Vẽ lại khung đầu hiện tại, giữ nguyên bố cục, nhân vật và ánh sáng, chỉ đổi điều bạn ghi. Kéo trên ảnh để khoanh vùng cần sửa (không bắt buộc).",
+    "regionHint": "Khung đầu hiện tại; kéo để khoanh vùng cần sửa",
+    "regionSet": "Vùng cần sửa: từ {{x}}%, {{y}}%, rộng {{w}}%, cao {{h}}%",
+    "regionOn": "Đã khoanh vùng cần sửa",
+    "regionOff": "Chưa khoanh vùng: sửa trên cả khung",
+    "clearRegion": "Bỏ vùng",
+    "instruction": "Cần đổi gì",
+    "placeholder": "Ví dụ: gập chiếc ô trên tay Ran lại",
+    "submit": "Sửa khung đầu",
+    "confirmTitle": "Sửa khung đầu của “{{title}}”?",
+    "confirmChange": "Đổi: {{change}}",
+    "confirmRegion": "Chỉ trong vùng đã khoanh (gửi kèm bản có khung đỏ).",
+    "confirmWhole": "Không khoanh vùng: model tự tìm chỗ cần đổi.",
+    "confirmKeeps": "Khung mới thay khung đầu hiện tại; khung cũ vẫn được giữ trong kho ảnh.",
+    "needsInstruction": "Ghi điều cần đổi (ít nhất 3 ký tự).",
+    "action": "sửa khung đầu"
+  },
+  "frameHistory": {
+    "title": "Lịch sử khung đầu ({{count}})",
+    "intro": "Mọi khung đầu shot này từng có, mới nhất trước. Dùng lại một khung cũ không tốn lượt và không xoá khung nào.",
+    "version": "Bản {{number}}",
+    "versionOf": "Khung đầu bản {{number}}",
+    "current": "Đang dùng",
+    "use": "Dùng khung này",
+    "action": "dùng lại khung đầu"
   }
 }

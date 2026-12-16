@@ -40,7 +40,7 @@ test("project navigation shows the production steps in order and keeps workspace
   const projectNav = page.getByRole("navigation", { name: /Project modules|Module dự án/i });
   await expect(
     projectNav.getByRole("list", { name: /Production steps|Các bước sản xuất/i }).getByRole("link"),
-  ).toHaveText(["Kịch bản", "Tài sản", "Phân cảnh", "Dựng & Xuất"]);
+  ).toHaveText([/^Kịch bản/, /^Tài sản/, /^Phân cảnh/, /^Dựng & Xuất/]);
   await expect(
     projectNav.getByRole("link", { name: /Connections|System|Kết nối|Hệ thống/ }),
   ).toHaveCount(0);

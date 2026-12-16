@@ -71,7 +71,9 @@ import { useBoardDensityStore } from "@/features/shot-board/board-density-store"
 import { CameraSuggestions } from "@/features/shot-board/components/camera-suggestions";
 import { FirstFrameBatchDialog } from "@/features/shot-board/components/first-frame-batch-dialog";
 import { summarizeFirstFrameJobs } from "@/features/shot-board/first-frame-activity";
+import { ShotFirstFrameEditor } from "@/features/shot-board/components/shot-first-frame-editor";
 import { ShotFirstFrameGenerator } from "@/features/shot-board/components/shot-first-frame-generator";
+import { ShotFirstFrameHistory } from "@/features/shot-board/components/shot-first-frame-history";
 import { ShotFrameQc } from "@/features/shot-board/components/shot-frame-qc";
 import { ShotSceneMaster } from "@/features/shot-board/components/shot-scene-master";
 import { ShotReferenceRoles } from "@/features/shot-board/components/shot-reference-roles";
@@ -1095,6 +1097,23 @@ export function ShotBoardPage({
                             shot={selectedShot}
                             preferredConnectionId={settings.connectionId}
                             serverJob={frameActivity.latestByShot.get(selectedShot.id)}
+                          />
+                          {selectedShot.first_frame_asset_id &&
+                            !(
+                              selectedShot.continuity_mode === "frame_chain" &&
+                              selectedShot.previous_shot_id
+                            ) && (
+                              <ShotFirstFrameEditor
+                                key={`edit-${selectedShot.id}`}
+                                projectId={projectId}
+                                shot={selectedShot}
+                                preferredConnectionId={settings.connectionId}
+                              />
+                            )}
+                          <ShotFirstFrameHistory
+                            key={`history-${selectedShot.id}`}
+                            projectId={projectId}
+                            shot={selectedShot}
                           />
                           <ShotReferenceRoles
                             job={frameActivity.latestByShot.get(selectedShot.id)}

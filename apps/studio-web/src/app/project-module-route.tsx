@@ -18,6 +18,7 @@ const QueueMonitorPage = lazyWithRetry(() => import("@/features/queue-monitor"))
 const ScriptStudioPage = lazyWithRetry(() => import("@/features/script-studio"));
 const CharacterDnaPage = lazyWithRetry(() => import("@/features/character-dna"));
 const SetDesignPage = lazyWithRetry(() => import("@/features/set-design"));
+const PropsPage = lazyWithRetry(() => import("@/features/props"));
 const ShotBoardPage = lazyWithRetry(() => import("@/features/shot-board"));
 const WorkflowCanvasPage = lazyWithRetry(() => import("@/features/workflow-canvas"));
 const TimelineEditorPage = lazyWithRetry(() =>
@@ -80,6 +81,8 @@ export default function ProjectModuleRoute() {
         <CharacterDnaPage key={projectId} projectId={projectId} />
       ) : module === "set-design" ? (
         <SetDesignPage key={projectId} projectId={projectId} />
+      ) : module === "props" ? (
+        <PropsPage key={projectId} projectId={projectId} />
       ) : module === "queue-monitor" ? (
         <QueueMonitorPage key={projectId} projectId={projectId} />
       ) : module === "shot-board" ? (

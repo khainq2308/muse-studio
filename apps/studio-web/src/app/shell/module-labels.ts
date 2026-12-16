@@ -5,6 +5,7 @@ export const MODULE_TRANSLATION_KEYS = {
   "script-studio": "nav.modules.scriptStudio",
   "character-dna": "nav.modules.characterDna",
   "set-design": "nav.modules.setDesign",
+  props: "nav.modules.props",
   "shot-board": "nav.modules.shotBoard",
   "queue-monitor": "nav.modules.queueMonitor",
   "timeline-editor": "nav.modules.timelineEditor",

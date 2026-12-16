@@ -394,5 +394,13 @@
       "center": "giữa",
       "none": "không xác định"
     }
+  },
+  "gallery": {
+    "title": "Nhân vật",
+    "summary": "{{ready}}/{{total}} nhân vật đã đủ DNA",
+    "ready": "DNA đủ",
+    "needsWork": "Cần hoàn thiện DNA",
+    "portraitOf": "Chân dung {{name}}",
+    "back": "Tất cả nhân vật"
   }
 }

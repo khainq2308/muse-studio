@@ -34,7 +34,9 @@ import { ScriptDocument } from "@/features/script-studio/components/script-docum
 import { LogicReviewPanel } from "@/features/script-studio/components/logic-review-panel";
 import { ScriptImportPanel } from "@/features/script-studio/components/script-import-panel";
 import { StoryBibleEditor } from "@/features/script-studio/components/story-bible-editor";
+import { ScriptNeedsPanel } from "@/features/script-studio/components/script-needs-panel";
 import { StoryBiblePanel } from "@/features/script-studio/components/story-bible-panel";
+import { scriptAssetNeeds } from "@/entities/story-bible/needs";
 import {
   mapBibleEntryError,
   mapScriptImportError,
@@ -108,6 +110,12 @@ export function ScriptStudioPage({
   const entries = useMemo(() => bibleQuery.data ?? [], [bibleQuery.data]);
   const revisions = useMemo(() => revisionsQuery.data ?? [], [revisionsQuery.data]);
   const shots = useMemo(() => shotsQuery.data ?? [], [shotsQuery.data]);
+  // Only once both are loaded: a Story Bible still loading would list every asset as missing.
+  const assetNeeds = useMemo(
+    () =>
+      bibleQuery.data && shotsQuery.data ? scriptAssetNeeds(shotsQuery.data, bibleQuery.data) : [],
+    [bibleQuery.data, shotsQuery.data],
+  );
   // Shot codes as the script writes them ("2.1"): scene in order, then shot within the scene.
   const shotLabels = useMemo(
     () =>
@@ -544,6 +552,12 @@ export function ScriptStudioPage({
                 : null
             }
             onStart={(connectionId) => startLogicReview.mutate(connectionId)}
+          />
+          <ScriptNeedsPanel
+            needs={assetNeeds}
+            disabled={isEditorBusy}
+            onAddReference={openReferenceEditor}
+            onNew={openNewEditor}
           />
           <StoryBiblePanel
             entries={entries}

@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { LoaderCircle, TriangleAlert, Users } from "lucide-react";
+import { ChevronLeft, LoaderCircle, TriangleAlert, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LeaveGuardDialog } from "@/components/shared/leave-guard-dialog";
@@ -12,6 +12,7 @@ import {
   useCharacterDna,
   useCharacterSheetJobs,
 } from "@/features/character-dna/api";
+import { CastGallery } from "@/features/character-dna/components/cast-gallery";
 import { CastNavigator } from "@/features/character-dna/components/cast-navigator";
 import { CharacterReferencesPanel } from "@/features/character-dna/components/character-references-panel";
 import { CharacterRulesMatrix } from "@/features/character-dna/components/character-rules-matrix";
@@ -105,6 +106,16 @@ export default function CharacterDnaPage({ projectId }: CharacterDnaPageProps) {
         replace: true,
       });
     },
+    [navigate, projectId],
+  );
+
+  const openGallery = useCallback(
+    () =>
+      navigate({
+        to: "/projects/$projectId/$module",
+        params: { projectId, module: "character-dna" },
+        search: (prev) => ({ ...prev, character: undefined }),
+      }),
     [navigate, projectId],
   );
 
@@ -210,6 +221,17 @@ export default function CharacterDnaPage({ projectId }: CharacterDnaPageProps) {
     );
   }
 
+  // Without a character in the URL the stage opens on the cast; a card opens its DNA studio.
+  if (!searchCharacter) {
+    return (
+      <CastGallery
+        characters={characters}
+        shots={shotsQuery.data ?? []}
+        onOpen={handleSelectCharacter}
+      />
+    );
+  }
+
   const rulesCount = activeProfile?.rules?.length ?? 0;
   const refsCount = activeProfile?.references?.length ?? 0;
   const candidateRefsCount = activeReadiness?.candidateRefsCount ?? 0;
@@ -259,6 +281,16 @@ export default function CharacterDnaPage({ projectId }: CharacterDnaPageProps) {
     >
       <header className="glass flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2">
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            // Same page, other URL state: unsaved DNA drafts stay in memory for this character.
+            onClick={() => void openGallery()}
+            data-testid="cast-gallery-back"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-ring"
+          >
+            <ChevronLeft className="size-4" aria-hidden="true" />
+            {t("gallery.back")}
+          </button>
           <div className="hidden items-center gap-2 border-r border-border pr-3 text-xs sm:flex">
             <span className="size-2 rounded-full bg-success" aria-hidden="true" />
             <h1 className="font-semibold text-foreground">{t("title")}</h1>

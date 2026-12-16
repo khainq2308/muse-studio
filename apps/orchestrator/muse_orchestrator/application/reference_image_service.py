@@ -64,6 +64,7 @@ from muse_orchestrator.services.sheet_prompts import (
     prop_sheet_prompt,
     turnaround_prompt,
 )
+from muse_orchestrator.services.frame_edit import Region, first_frame_edit_prompt, mark_region
 from muse_orchestrator.services.image_framing import crop_to_aspect
 from muse_orchestrator.services.reference_prompts import (
     MAX_REFERENCE_IMAGES,
@@ -417,6 +418,75 @@ class ReferenceImageService:
         entries, style = await self._bible(project_id)
         return await self._stage_first_frame(project, connection, model_id, shot, entries, style, prompt)
 
+    async def create_shot_first_frame_edit_job(
+        self,
+        project_id: str,
+        shot_id: str,
+        *,
+        connection_id: str,
+        model_id: str | None,
+        instruction: str,
+        region: Region | None,
+    ) -> ReferenceImageJob:
+        """Redraw the shot's first frame with one change (frame_edit.py): the current frame is the
+        first reference and the only image a plain edit sends; a region adds a copy of the frame with
+        a red box. The result replaces the first frame like any first-frame job. One image generation."""
+        project = await self._project(project_id)
+        connection = await self._connection(connection_id)
+        shot = await self.repository.get_shot(shot_id)
+        if shot is None or shot.project_id != project_id:
+            raise ApplicationError(404, "Shot không tồn tại.")
+        if shot.continuity_mode == "frame_chain" and shot.previous_shot_id:
+            raise ApplicationError(
+                422, "Shot nối khung lấy khung đầu từ shot trước; sửa khung cuối của shot trước.",
+                category="first_frame_from_upstream", retryable=False,
+            )
+        if not shot.first_frame_asset_id:
+            raise ApplicationError(
+                422, "Shot chưa có khung đầu để sửa; tạo khung đầu trước.",
+                category="first_frame_missing", retryable=False,
+            )
+        refs = [shot.first_frame_asset_id]
+        if region is not None:
+            refs.append((await self._marked_frame(project_id, shot, region)).id)
+        text = first_frame_edit_prompt(instruction, marked=region is not None)
+        await self._validate_references(project_id, refs)
+        return await self._stage(project, connection, model_id, TARGET_SHOT_FIRST_FRAME, shot.id, text, refs)
+
+    async def _marked_frame(self, project_id: str, shot: Any, region: Region) -> Asset:
+        """A copy of the shot's first frame with the region boxed in red, stored as a reference asset
+        of the shot (added to the session; committed with the job)."""
+        source = await self.repository.get_asset(shot.first_frame_asset_id)
+        if source is None or source.project_id != project_id:
+            raise ApplicationError(404, "Không tìm thấy ảnh khung đầu của shot.")
+        storage = LocalAssetStorage(settings.media_root)
+        try:
+            content = await asyncio.to_thread(storage.resolve_safe_path(source.storage_rel_path).read_bytes)
+            marked = await asyncio.to_thread(mark_region, content, region)
+            saved = await asyncio.to_thread(
+                storage.save_bytes, project_id, f"edit-region-{shot.id}.png", marked, "image/png"
+            )
+        except (OSError, ValueError, AssetStorageError) as exc:
+            raise ApplicationError(
+                422, f"Không vẽ được vùng cần sửa lên khung đầu: {exc}",
+                category="first_frame_edit_region", retryable=False,
+            ) from exc
+        asset = Asset(
+            id=f"ast_{uuid.uuid4().hex[:10]}",
+            project_id=project_id,
+            scene_id=shot.scene_id,
+            shot_id=shot.id,
+            asset_type="reference",
+            filename=saved.safe_filename,
+            storage_rel_path=saved.storage_rel_path,
+            mime_type=saved.detected_mime,
+            size_bytes=saved.size_bytes,
+            sha256=saved.sha256,
+        )
+        self.repository.session.add(asset)
+        await self.repository.session.flush()
+        return asset
+
     async def create_first_frame_batch(
         self,
         project_id: str,
@@ -534,9 +604,13 @@ class ReferenceImageService:
             await self.repository.commit_pipeline_changes()
         return job
 
-    async def list_jobs(self, project_id: str, *, target_kind: str | None, limit: int) -> list[ReferenceImageJob]:
+    async def list_jobs(
+        self, project_id: str, *, target_kind: str | None, limit: int, target_id: str | None = None
+    ) -> list[ReferenceImageJob]:
         await self._project(project_id)
-        return await self.repository.list_reference_image_jobs(project_id, target_kind=target_kind, limit=limit)
+        return await self.repository.list_reference_image_jobs(
+            project_id, target_kind=target_kind, limit=limit, target_id=target_id
+        )
 
     async def stale_ids_for(self, project_id: str, target_kind: str) -> set[str]:
         """Stale jobs of a project's queue (see ``stale_job_ids``)."""

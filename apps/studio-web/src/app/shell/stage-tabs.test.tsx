@@ -28,7 +28,7 @@ describe("StageTabs", () => {
 
     const nav = screen.getByRole("navigation", { name: "Các phần của bước" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["Nhân vật", "Phim trường"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Nhân vật", "Phim trường", "Đạo cụ"]);
     expect(links[0]).toHaveAttribute("href", "/projects/project-a/character-dna");
     expect(links[1]).toHaveAttribute("aria-current", "page");
   });

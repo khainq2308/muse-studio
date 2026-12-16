@@ -1016,12 +1016,15 @@ class StudioRepository:
         return list(result.scalars().all())
 
     async def list_reference_image_jobs(
-        self, project_id: str, *, target_kind: str | None = None, limit: int = 100
+        self, project_id: str, *, target_kind: str | None = None, limit: int = 100,
+        target_id: str | None = None,
     ) -> list[ReferenceImageJob]:
-        """Newest first."""
+        """Newest first; ``target_id`` narrows to one shot, entry or camera."""
         query = select(ReferenceImageJob).where(ReferenceImageJob.project_id == project_id)
         if target_kind:
             query = query.where(ReferenceImageJob.target_kind == target_kind)
+        if target_id:
+            query = query.where(ReferenceImageJob.target_id == target_id)
         result = await self.session.execute(
             query.order_by(ReferenceImageJob.created_at.desc(), ReferenceImageJob.id.desc()).limit(limit)
         )
