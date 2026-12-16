@@ -156,7 +156,17 @@
     "lastFrameInto": "Last frame continues into",
     "notChained": "Not chained",
     "noFollowing": "No following shot",
-    "predecessorWarning": "Previous shot comes after this shot in the sequence"
+    "predecessorWarning": "Previous shot comes after this shot in the sequence",
+    "cut": {
+      "title": "Cut from {{shot}}",
+      "previousEnd": "Last frame of {{shot}}",
+      "previousFirst": "First frame (no take picked before)",
+      "chained": "Frame-chained: the first frame is the previous shot's last frame.",
+      "unchecked": "No first-frame check for this cut yet; compare the two frames above.",
+      "ok": "First-frame check: consistent with how the previous shot ends.",
+      "off": "First-frame check: off from how the previous shot ends.",
+      "thisFirst": "First frame of {{shot}} after the cut"
+    }
   },
   "lint": {
     "blockerCount_one": "{{count}} lint blocker",
@@ -876,5 +886,33 @@
     "label": "Card size",
     "large": "Large",
     "compact": "Compact"
+  },
+  "frameEdit": {
+    "title": "Edit the first frame in one sentence",
+    "intro": "Redraws the current first frame keeping its composition, cast and lighting, changing only what you write. Drag on the image to box the area to change (optional).",
+    "regionHint": "Current first frame; drag to box the area to change",
+    "regionSet": "Area to change: from {{x}}%, {{y}}%, {{w}}% wide, {{h}}% high",
+    "regionOn": "An area to change is boxed",
+    "regionOff": "No area boxed: the whole frame may change",
+    "clearRegion": "Clear area",
+    "instruction": "What to change",
+    "placeholder": "For example: close the umbrella in Ran's hand",
+    "submit": "Edit first frame",
+    "confirmTitle": "Edit the first frame of “{{title}}”?",
+    "confirmChange": "Change: {{change}}",
+    "confirmRegion": "Only inside the boxed area (a red-boxed copy is sent).",
+    "confirmWhole": "No area boxed: the model finds where to change.",
+    "confirmKeeps": "The new frame replaces the current one; the old frame stays in the asset library.",
+    "needsInstruction": "Write what to change (at least 3 characters).",
+    "action": "edit the first frame"
+  },
+  "frameHistory": {
+    "title": "First-frame history ({{count}})",
+    "intro": "Every first frame this shot has had, newest first. Putting an old one back spends nothing and deletes nothing.",
+    "version": "Version {{number}}",
+    "versionOf": "First frame version {{number}}",
+    "current": "In use",
+    "use": "Use this frame",
+    "action": "restore the first frame"
   }
 }

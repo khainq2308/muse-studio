@@ -6,6 +6,7 @@ export const PROJECT_MODULES = [
   "script-studio",
   "character-dna",
   "set-design",
+  "props",
   "shot-board",
   "queue-monitor",
   "timeline-editor",
@@ -29,7 +30,7 @@ export function isProjectModule(module: string): module is ProjectModule {
  */
 export const PRODUCTION_STAGES = [
   { id: "script", modules: ["script-studio"] },
-  { id: "assets", modules: ["character-dna", "set-design"] },
+  { id: "assets", modules: ["character-dna", "set-design", "props"] },
   { id: "board", modules: ["shot-board"] },
   { id: "edit", modules: ["timeline-editor", "deliver"] },
 ] as const satisfies readonly { id: string; modules: readonly ProjectModule[] }[];

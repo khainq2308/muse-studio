@@ -15,7 +15,8 @@
       "timelineEditor": "Dựng",
       "deliver": "Xuất",
       "workflowCanvas": "Workflow",
-      "settings": "Cài đặt dự án"
+      "settings": "Cài đặt dự án",
+      "props": "Đạo cụ"
     },
     "steps": {
       "production": "Các bước sản xuất",
@@ -31,6 +32,11 @@
       "assets": "Tài sản",
       "board": "Phân cảnh",
       "edit": "Dựng & Xuất"
+    },
+    "stageProgress": {
+      "done": "đã xong",
+      "assets": "{{done}}/{{total}} tài sản có ảnh tham chiếu",
+      "shots": "{{done}}/{{total}} shot đã chọn take"
     }
   },
   "actions": {

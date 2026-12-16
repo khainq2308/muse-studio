@@ -1,0 +1,20 @@
+{
+  "title": "Đạo cụ",
+  "summary": "{{ready}}/{{total}} đạo cụ có ảnh tham chiếu",
+  "editInBible": "Sửa trong Story Bible",
+  "missingEntries": "{{count}} đạo cụ shot nhắc tới chưa có trong Story Bible: {{names}}",
+  "loading": "Đang tải đạo cụ…",
+  "resource": "đạo cụ",
+  "emptyTitle": "Chưa có đạo cụ",
+  "emptyDescription": "Thêm đạo cụ ở Story Bible của bước Kịch bản; đạo cụ shot nhắc tới sẽ hiện ở đây.",
+  "imageOf": "Ảnh tham chiếu của {{name}}",
+  "noImage": "Chưa có ảnh",
+  "images": "{{count}} ảnh tham chiếu",
+  "needsImage": "Cần ảnh tham chiếu",
+  "shots": "{{count}} shot",
+  "generate": "Tạo ảnh tham chiếu",
+  "generateAnother": "Tạo thêm ảnh",
+  "generateTitle": "Tạo ảnh tham chiếu cho {{name}}?",
+  "generateSummary": "Vẽ một ảnh của {{name}} từ mô tả trong Story Bible rồi gắn vào đạo cụ.",
+  "generateAction": "tạo ảnh tham chiếu"
+}

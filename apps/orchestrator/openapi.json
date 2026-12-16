@@ -4108,6 +4108,54 @@
         "title": "FirstFrameBatchOut",
         "type": "object"
       },
+      "FirstFrameEditIn": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "instruction": {
+            "description": "The one change to make, e.g. 'close the umbrella in her hand'.",
+            "maxLength": 600,
+            "minLength": 3,
+            "title": "Instruction",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FrameRegionIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the change goes; boxed in red on a copy."
+          }
+        },
+        "required": [
+          "connection_id",
+          "instruction"
+        ],
+        "title": "FirstFrameEditIn",
+        "type": "object"
+      },
       "FirstFrameQcIn": {
         "additionalProperties": false,
         "properties": {
@@ -4339,6 +4387,44 @@
           "outdated"
         ],
         "title": "FirstFrameQcResultOut",
+        "type": "object"
+      },
+      "FrameRegionIn": {
+        "additionalProperties": false,
+        "description": "A rectangle on the frame, as shares of its width and height (0–1).",
+        "properties": {
+          "h": {
+            "exclusiveMinimum": 0.01,
+            "maximum": 1.0,
+            "title": "H",
+            "type": "number"
+          },
+          "w": {
+            "exclusiveMinimum": 0.01,
+            "maximum": 1.0,
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "FrameRegionIn",
         "type": "object"
       },
       "Hair": {
@@ -19895,6 +19981,26 @@
             }
           },
           {
+            "description": "Only the jobs of one shot, entry or camera (e.g. a shot's first-frame history).",
+            "in": "query",
+            "name": "target_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the jobs of one shot, entry or camera (e.g. a shot's first-frame history).",
+              "title": "Target Id"
+            }
+          },
+          {
             "in": "header",
             "name": "x-studio-admin-token",
             "required": false,
@@ -23462,6 +23568,194 @@
           }
         },
         "summary": "Generate Shot First Frame Image",
+        "tags": [
+          "Reference Images"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/shots/{shot_id}/first-frame-image/edit": {
+      "post": {
+        "description": "Redraw the shot's first frame with one change and keep the rest (muse.ai has no inpainting:\nthe current frame is sent as the first reference, a region as a red box on a copy). On success\nthe new image becomes the first frame; the old one stays as an asset. Spends one image generation.",
+        "operationId": "edit_shot_first_frame_image_api_v1_projects__project_id__shots__shot_id__first_frame_image_edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "shot_id",
+            "required": true,
+            "schema": {
+              "title": "Shot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-studio-admin-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Studio-Admin-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstFrameEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceImageJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream provider error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upstream timeout"
+          }
+        },
+        "summary": "Edit Shot First Frame Image",
         "tags": [
           "Reference Images"
         ]

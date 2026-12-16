@@ -397,5 +397,13 @@
       "center": "center",
       "none": "unspecified"
     }
+  },
+  "gallery": {
+    "title": "Characters",
+    "summary": "{{ready}}/{{total}} characters have a complete DNA",
+    "ready": "DNA complete",
+    "needsWork": "DNA needs work",
+    "portraitOf": "Portrait of {{name}}",
+    "back": "All characters"
   }
 }

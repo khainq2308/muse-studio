@@ -250,6 +250,45 @@ describe("ShotWorkspace", () => {
   });
 });
 
+describe("ShotWorkspace cut check", () => {
+  it("says a frame-chained shot starts from the previous shot's last frame", () => {
+    renderWorkspace("continuity");
+    const cut = screen.getByTestId("cut-check");
+    expect(cut).toHaveTextContent("Cú cắt từ Shot 1 · Arrival");
+    expect(cut).toHaveTextContent("khung đầu lấy thẳng từ khung cuối shot trước");
+  });
+
+  it("shows how the previous shot ends beside this opening, with the first-frame check", () => {
+    renderWorkspace("continuity", {
+      shot: {
+        ...shot,
+        continuity_mode: "standard",
+        action_start: "Ran opens the door",
+        first_frame_qc: {
+          state: "done",
+          current: true,
+          outdated: false,
+          continuity_ok: false,
+          issues: ["the umbrella is closed but was open"],
+        },
+      },
+    });
+    const cut = screen.getByTestId("cut-check");
+    expect(within(cut).getByLabelText("Khung đầu của Shot 2 · Terrace sau cú cắt")).toHaveAttribute(
+      "data-asset-id",
+      "frame-first",
+    );
+    expect(cut).toHaveTextContent("Ran opens the door");
+    expect(cut).toHaveTextContent("QC khung đầu: lệch với cách shot trước kết thúc.");
+    expect(cut).toHaveTextContent("the umbrella is closed but was open");
+  });
+
+  it("asks to compare by eye when the first frame has no check", () => {
+    renderWorkspace("continuity", { shot: { ...shot, continuity_mode: "standard" } });
+    expect(screen.getByTestId("cut-check")).toHaveTextContent("so bằng mắt hai khung trên");
+  });
+});
+
 describe("ShotWorkspace composer draft", () => {
   const textbox = () => screen.getByRole("textbox", { name: "Mô tả hành động của shot" });
 

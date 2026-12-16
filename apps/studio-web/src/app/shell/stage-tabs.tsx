@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Download, Map as MapIcon, Scissors, Users, type LucideIcon } from "lucide-react";
+import { Box, Download, Map as MapIcon, Scissors, Users, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { hasStageTabs, stageOfModule, type ProjectModule } from "@/app/project-modules";
 import { MODULE_TRANSLATION_KEYS } from "@/app/shell/module-labels";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 const PART_ICONS: Partial<Record<ProjectModule, LucideIcon>> = {
   "character-dna": Users,
   "set-design": MapIcon,
+  props: Box,
   "timeline-editor": Scissors,
   deliver: Download,
 };

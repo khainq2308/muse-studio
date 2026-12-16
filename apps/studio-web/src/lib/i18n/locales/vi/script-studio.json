@@ -435,5 +435,18 @@
     "copied": "Đã sao chép",
     "copyFix": "Gợi ý sửa",
     "copyIntro": "MuseStudio rà logic kịch bản và thấy các lỗi dưới đây. Hãy sửa đúng các lỗi này (dùng gợi ý sửa nếu hợp), không đổi gì khác, rồi trả lại toàn bộ kịch bản MuseFlow đã sửa trong một code block, kèm một dòng cho mỗi lỗi nói đã sửa gì:"
+  },
+  "needs": {
+    "title": "Kịch bản cần những gì",
+    "ready": "{{ready}}/{{total}} sẵn sàng",
+    "intro": "Các nhân vật, bối cảnh, đạo cụ shot nhắc tới mà chưa thể giữ nhất quán khi sinh.",
+    "allReady": "Mọi tài sản kịch bản nhắc tới đều có ảnh tham chiếu.",
+    "noReference": "Chưa có ảnh tham chiếu",
+    "noEntry": "Chưa có trong Story Bible",
+    "shots": "{{count}} shot",
+    "addReference": "Thêm ảnh",
+    "create": "Tạo mục",
+    "more": "Xem thêm {{count}}",
+    "fold": "Thu gọn"
   }
 }

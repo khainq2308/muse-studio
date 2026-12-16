@@ -93,6 +93,9 @@ export const queryKeys = {
   /** Reference image jobs of a project, newest first (`GET .../reference-image-jobs`). */
   referenceImageJobs: (sessionVersion: number, projectId: string, targetKind: string) =>
     ["reference-image-jobs", sessionVersion, projectId, targetKind] as const,
+  /** One shot's first-frame jobs (its frame history); refreshed with the project's first-frame jobs. */
+  shotFirstFrameHistory: (sessionVersion: number, projectId: string, shotId: string) =>
+    ["reference-image-jobs", sessionVersion, projectId, "shot_first_frame", shotId] as const,
   /** Mutation key for generated Story Bible references and shot first frames. */
   referenceImageActions: (sessionVersion: number, projectId: string) =>
     ["reference-image-actions", sessionVersion, projectId] as const,

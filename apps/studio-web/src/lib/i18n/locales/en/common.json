@@ -15,7 +15,8 @@
       "timelineEditor": "Edit",
       "deliver": "Export",
       "workflowCanvas": "Workflow",
-      "settings": "Project settings"
+      "settings": "Project settings",
+      "props": "Props"
     },
     "steps": {
       "production": "Production steps",
@@ -31,6 +32,11 @@
       "assets": "Assets",
       "board": "Storyboard",
       "edit": "Edit & Export"
+    },
+    "stageProgress": {
+      "done": "done",
+      "assets": "{{done}} of {{total}} assets have a reference image",
+      "shots": "{{done}} of {{total}} shots have a picked take"
     }
   },
   "actions": {

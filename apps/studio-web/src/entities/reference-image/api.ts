@@ -10,6 +10,7 @@ import {
 } from "@/entities/reference-image/state";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
+import type { components } from "@/lib/api/schema";
 import { useSessionStore } from "@/lib/stores/session-store";
 
 interface MutationScope {
@@ -65,6 +66,34 @@ export function useStartShotFirstFrameImage(projectId: string) {
   const { mutate: rawMutate } = mutation;
   const mutate = useCallback(
     (shotId: string, request: FirstFrameRequest) =>
+      rawMutate({ shotId, request, projectId, sessionVersion }),
+    [projectId, rawMutate, sessionVersion],
+  );
+  return { ...mutation, mutate };
+}
+
+export type FirstFrameEditRequest = components["schemas"]["FirstFrameEditIn"];
+
+/**
+ * Redraw a shot's first frame with one change (`POST …/first-frame-image/edit`): the current frame
+ * goes back as the reference, an optional region as a red box on a copy. Spends one image.
+ */
+export function useEditShotFirstFrame(projectId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  const mutation = useMutation({
+    mutationKey: queryKeys.referenceImageActions(sessionVersion, projectId),
+    mutationFn: ({
+      shotId,
+      request,
+      projectId: scopeProjectId,
+    }: { shotId: string; request: FirstFrameEditRequest } & MutationScope) =>
+      apiPost("/api/v1/projects/{project_id}/shots/{shot_id}/first-frame-image/edit", request, {
+        pathParams: { project_id: scopeProjectId, shot_id: shotId },
+      }),
+  });
+  const { mutate: rawMutate } = mutation;
+  const mutate = useCallback(
+    (shotId: string, request: FirstFrameEditRequest) =>
       rawMutate({ shotId, request, projectId, sessionVersion }),
     [projectId, rawMutate, sessionVersion],
   );

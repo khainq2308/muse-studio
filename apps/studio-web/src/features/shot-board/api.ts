@@ -491,3 +491,17 @@ export function useApplyCameraSuggestions(projectId: string) {
       }),
   });
 }
+
+/** One shot's first-frame jobs, newest first: every frame it has had (its history). */
+export function useShotFirstFrameHistory(projectId: string, shotId: string) {
+  const sessionVersion = useSessionStore((state) => state.sessionVersion);
+  return useQuery({
+    queryKey: queryKeys.shotFirstFrameHistory(sessionVersion, projectId, shotId),
+    queryFn: ({ signal }) =>
+      apiGet("/api/v1/projects/{project_id}/reference-image-jobs", {
+        signal,
+        pathParams: { project_id: projectId },
+        query: { target_kind: "shot_first_frame", target_id: shotId, limit: 200 },
+      }),
+  });
+}

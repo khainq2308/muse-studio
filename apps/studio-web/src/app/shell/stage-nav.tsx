@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
+  Check,
   FileText,
   FolderCog,
   GitBranch,
@@ -16,6 +17,7 @@ import {
   type ProjectModule,
 } from "@/app/project-modules";
 import { MODULE_TRANSLATION_KEYS } from "@/app/shell/module-labels";
+import type { StageProgress } from "@/entities/story-bible/needs";
 import { cn } from "@/lib/utils";
 
 const STAGE_LINK =
@@ -44,9 +46,12 @@ const TOOL_ICONS: Partial<Record<ProjectModule, LucideIcon>> = {
 export function StageNav({
   projectId,
   activeModule,
+  progress,
 }: {
   projectId: string;
   activeModule: ProjectModule | null;
+  /** How far each stage is, once known; shown as a count or a check beside its name. */
+  progress?: StageProgress;
 }) {
   const { t } = useTranslation();
   const activeStage = stageOfModule(activeModule);
@@ -73,6 +78,7 @@ export function StageNav({
               >
                 <Icon className="size-4" aria-hidden="true" />
                 {t(`nav.stages.${stage.id}`)}
+                <StageBadge stage={stage.id} progress={progress} />
               </Link>
             </li>
           );
@@ -104,5 +110,43 @@ export function StageNav({
         })}
       </ul>
     </nav>
+  );
+}
+
+/** A stage's progress beside its name: a check when done, else "done/total". */
+function StageBadge({ stage, progress }: { stage: ProductionStageId; progress?: StageProgress }) {
+  const { t } = useTranslation();
+  if (!progress) return null;
+  const count =
+    stage === "assets"
+      ? { done: progress.assets.ready, total: progress.assets.total, key: "assets" as const }
+      : stage === "board"
+        ? { done: progress.shots.picked, total: progress.shots.total, key: "shots" as const }
+        : null;
+  const complete =
+    stage === "script"
+      ? progress.scriptReady
+      : count
+        ? count.total > 0 && count.done === count.total
+        : false;
+  if (complete) {
+    return (
+      <>
+        <Check className="hidden size-3.5 opacity-70 md:inline" aria-hidden="true" />
+        <span className="sr-only">{t("nav.stageProgress.done")}</span>
+      </>
+    );
+  }
+  if (!count || count.total === 0) return null;
+  return (
+    // On a phone the bar has no room for counts; screen readers still get them.
+    <span className="font-mono text-xs tabular-nums opacity-60">
+      <span aria-hidden="true" className="hidden md:inline">
+        {count.done}/{count.total}
+      </span>
+      <span className="sr-only">
+        {t(`nav.stageProgress.${count.key}`, { done: count.done, total: count.total })}
+      </span>
+    </span>
   );
 }

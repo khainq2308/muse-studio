@@ -48,6 +48,28 @@ describe("StageNav", () => {
     expect(steps[0]).not.toHaveAttribute("aria-current");
   });
 
+  it("shows each stage's progress, with a check when it is done", () => {
+    render(
+      <StageNav
+        projectId="project-a"
+        activeModule="shot-board"
+        progress={{
+          scriptReady: true,
+          assets: { ready: 11, total: 12 },
+          shots: { picked: 15, total: 30 },
+        }}
+      />,
+    );
+    const nav = screen.getByRole("navigation", { name: "Module dự án" });
+    expect(within(nav).getByRole("link", { name: /^Kịch bản/ })).toHaveTextContent("đã xong");
+    expect(within(nav).getByRole("link", { name: /^Tài sản/ })).toHaveTextContent(
+      "11/12 tài sản có ảnh tham chiếu",
+    );
+    expect(within(nav).getByRole("link", { name: /^Phân cảnh/ })).toHaveTextContent(
+      "15/30 shot đã chọn take",
+    );
+  });
+
   it("keeps a stage current on every module it holds", () => {
     render(<StageNav projectId="project-a" activeModule="set-design" />);
 

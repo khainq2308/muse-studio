@@ -1,0 +1,23 @@
+{
+  "title": "Props",
+  "summary": "{{ready}}/{{total}} props have a reference image",
+  "editInBible": "Edit in the Story Bible",
+  "missingEntries_one": "{{count}} prop the shots name is not in the Story Bible: {{names}}",
+  "missingEntries_other": "{{count}} props the shots name are not in the Story Bible: {{names}}",
+  "loading": "Loading props…",
+  "resource": "props",
+  "emptyTitle": "No props yet",
+  "emptyDescription": "Add props in the Story Bible of the script stage; props the shots name show here.",
+  "imageOf": "Reference image of {{name}}",
+  "noImage": "No image yet",
+  "images_one": "{{count}} reference image",
+  "images_other": "{{count}} reference images",
+  "needsImage": "Needs a reference image",
+  "shots_one": "{{count}} shot",
+  "shots_other": "{{count}} shots",
+  "generate": "Generate reference image",
+  "generateAnother": "Generate another",
+  "generateTitle": "Generate a reference image for {{name}}?",
+  "generateSummary": "Draws one image of {{name}} from its Story Bible description and attaches it to the prop.",
+  "generateAction": "generate a reference image"
+}

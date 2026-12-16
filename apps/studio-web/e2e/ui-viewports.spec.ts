@@ -142,6 +142,22 @@ const PAGES: PageCase[] = [
     },
   },
   {
+    name: "character-dna-cast",
+    path: `/projects/${PROJECT_ID}/character-dna`,
+    module: "character-dna",
+    ready: async (page) => {
+      await expect(page.getByTestId("cast-gallery")).toBeVisible();
+    },
+  },
+  {
+    name: "props",
+    path: `/projects/${PROJECT_ID}/props`,
+    module: "props",
+    ready: async (page) => {
+      await expect(page.getByTestId("props-page")).toBeVisible();
+    },
+  },
+  {
     name: "set-design",
     path: `/projects/${PROJECT_ID}/set-design`,
     module: "set-design",
