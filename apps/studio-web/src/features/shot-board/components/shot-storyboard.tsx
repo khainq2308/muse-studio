@@ -41,6 +41,8 @@ interface ShotStoryboardProps {
   /** Shots picked for a batch action; each card gets a checkbox when this is given. */
   pickedIds?: ReadonlySet<string>;
   onTogglePick?: (shotId: string) => void;
+  /** Card size; compact leaves out the beats, shot size and motion. */
+  density?: "large" | "compact";
 }
 
 /** `m:ss` from seconds, for a shot's place in the film. */
@@ -77,6 +79,13 @@ function statusDotClass(state: ProjectShot["generation_state"]): string {
 
 /** How far a card may widen past its base width to fill a row. */
 const CARD_MAX_GROWTH = 1.4;
+const COMPACT_MAX_GROWTH = 1.25;
+
+/** Compact cards are three quarters as wide, so more shots fit a row. */
+function compactLayout(layout: CardLayout): CardLayout {
+  const widthRem = layout.widthRem * 0.75;
+  return { ...layout, widthRem, widthClass: "", compactCaption: true };
+}
 
 interface CardLayout {
   /** Tailwind width class for the card. */
@@ -126,7 +135,9 @@ export function ShotStoryboard({
   locationSets,
   pickedIds,
   onTogglePick,
+  density = "large",
 }: ShotStoryboardProps) {
+  const compact = density === "compact";
   const { t } = useTranslation("shot-board");
   const aspect = useMediaAspect();
   const groups = useMemo(() => filterSceneGroups(shots, filter), [shots, filter]);
@@ -146,7 +157,7 @@ export function ShotStoryboard({
       }
     return starts;
   }, [shots]);
-  const layout = cardLayout(aspect);
+  const layout = compact ? compactLayout(cardLayout(aspect)) : cardLayout(aspect);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const containerWidth = useElementWidth(container);
   // Shots per scene in display order: the card width is fitted to how these scenes wrap.
@@ -158,15 +169,21 @@ export function ShotStoryboard({
   const basePx = layout.widthRem * rootPx;
   const cardPx = useMemo(
     // Cards carry a body under the frame, so they grow less than bare frames would.
-    () => fittedCardWidth(containerWidth, basePx, sceneSizes, CARD_MAX_GROWTH),
-    [containerWidth, basePx, sceneSizes],
+    () =>
+      fittedCardWidth(
+        containerWidth,
+        basePx,
+        sceneSizes,
+        compact ? COMPACT_MAX_GROWTH : CARD_MAX_GROWTH,
+      ),
+    [compact, containerWidth, basePx, sceneSizes],
   );
   const cardWidthRem = cardPx ? cardPx / rootPx : layout.widthRem;
   const mediaHeightRem = cardWidthRem / layout.ratio;
   const itemStyle = {
     "--cv-w": `${cardWidthRem + 4.5}rem`,
     // Frame, then the card body (title, chips, two beats, status).
-    "--cv-h": `${(cardWidthRem / layout.ratio + 10).toFixed(2)}rem`,
+    "--cv-h": `${(cardWidthRem / layout.ratio + (compact ? 5.5 : 10)).toFixed(2)}rem`,
   } as CSSProperties;
 
   if (groups.length === 0) {
@@ -302,7 +319,9 @@ export function ShotStoryboard({
                             ? "border-destructive/45"
                             : "border-border",
                       )}
-                      style={{ width: cardPx ?? undefined }}
+                      style={{
+                        width: cardPx ?? (compact ? `${layout.widthRem}rem` : undefined),
+                      }}
                     >
                       <span
                         className={cn(
@@ -363,7 +382,12 @@ export function ShotStoryboard({
                         )}
                       </span>
                       <span className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
-                        <span className="line-clamp-2 text-[15px] leading-snug font-medium tracking-tight">
+                        <span
+                          className={cn(
+                            "leading-snug font-medium tracking-tight",
+                            compact ? "line-clamp-1 text-sm" : "line-clamp-2 text-[15px]",
+                          )}
+                        >
                           {shot.title.trim() || shotLabel(shot)}
                         </span>
                         <span className="flex flex-wrap gap-1">
@@ -382,18 +406,18 @@ export function ShotStoryboard({
                               {t("storyboard.noCamera")}
                             </span>
                           ) : null}
-                          {size && (
+                          {!compact && size && (
                             <span className="inline-flex h-6 items-center rounded-md bg-secondary px-2 text-xs text-muted-foreground">
                               {size}
                             </span>
                           )}
-                          {motion && (
+                          {!compact && motion && (
                             <span className="inline-flex h-6 items-center rounded-md bg-secondary px-2 text-xs text-muted-foreground">
                               {motion}
                             </span>
                           )}
                         </span>
-                        {beats.length > 0 && (
+                        {!compact && beats.length > 0 && (
                           <span className="flex flex-col gap-0.5 text-[13px] leading-snug">
                             {beats.map((beat) => (
                               <span key={beat.label} className="flex min-w-0 gap-2">

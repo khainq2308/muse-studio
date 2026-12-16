@@ -67,6 +67,7 @@ import { ShotFilterBar } from "@/features/shot-board/components/shot-filter-bar"
 import { ShotRail } from "@/features/shot-board/components/shot-rail";
 import { ShotStoryboard } from "@/features/shot-board/components/shot-storyboard";
 import { ShotTakeReview } from "@/features/shot-board/components/shot-take-review";
+import { useBoardDensityStore } from "@/features/shot-board/board-density-store";
 import { CameraSuggestions } from "@/features/shot-board/components/camera-suggestions";
 import { FirstFrameBatchDialog } from "@/features/shot-board/components/first-frame-batch-dialog";
 import { summarizeFirstFrameJobs } from "@/features/shot-board/first-frame-activity";
@@ -485,6 +486,14 @@ export function ShotBoardPage({
     index: navigatorOrder.indexOf(shot) + 1,
     total: navigatorOrder.length,
   });
+  // A video batch launched for the picked shots puts the picks away.
+  const launchedBatch = batchMutation.data;
+  const launchedForPicks = useRef(false);
+  launchedForPicks.current = Boolean(batchSelection);
+  useEffect(() => {
+    if (launchedBatch && launchedForPicks.current) setPickedIds(new Set());
+  }, [launchedBatch]);
+  const density = useBoardDensityStore((state) => state.density);
   const anyDialogOpen = batchOpen || firstFrameBatchOpen || setupOpen || retryFailedOpen;
   // The queue drawer's "Retry" opens the retry of failed shots here (it asks before spending),
   // once the shots are loaded; the key is then dropped so a reload does not open it again.
@@ -765,6 +774,8 @@ export function ShotBoardPage({
           onRefreshProgress={() => void firstFrameJobs.refetch()}
           entities={entities}
           selectedShotIds={batchSelection}
+          // Picks are done with once their batch started.
+          onStarted={() => batchSelection && clearPicked()}
         />
 
         <RetryFailedDialog
@@ -849,6 +860,7 @@ export function ShotBoardPage({
                   <div className="flex flex-wrap items-center gap-2">
                     {modelChip}
                     <ShotFilterBar shots={shots} filter={filter} onFilterChange={setFilter} />
+                    <DensityToggle />
                     <LayoutToggle layout={layout} onChange={changeLayout} />
                   </div>
                 </div>
@@ -865,6 +877,7 @@ export function ShotBoardPage({
                   locationSets={locationSets}
                   pickedIds={pickedIds}
                   onTogglePick={togglePick}
+                  density={density}
                 />
                 {/* Room for the floating dock, so it never covers the last row of cards. */}
                 <div aria-hidden="true" className="h-28 sm:h-20" />
@@ -1139,6 +1152,37 @@ export function ShotBoardPage({
         </section>
       </section>
     </MediaAspectContext.Provider>
+  );
+}
+
+/** Large / compact storyboard cards. */
+function DensityToggle() {
+  const { t } = useTranslation("shot-board");
+  const density = useBoardDensityStore((state) => state.density);
+  const setDensity = useBoardDensityStore((state) => state.setDensity);
+  return (
+    <div
+      role="group"
+      aria-label={t("density.label")}
+      className="flex gap-0.5 rounded-xl border border-border bg-[var(--glass-strong)] p-1"
+    >
+      {(["large", "compact"] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={density === value}
+          onClick={() => setDensity(value)}
+          className={cn(
+            "inline-flex h-8 items-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            density === value
+              ? "bg-accent text-foreground"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {t(`density.${value}`)}
+        </button>
+      ))}
+    </div>
   );
 }
 

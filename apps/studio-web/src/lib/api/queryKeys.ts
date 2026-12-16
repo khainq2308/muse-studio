@@ -11,6 +11,12 @@ export const queryKeys = {
   /** Usage of the muse.ai accounts behind a connection (`GET /api/v1/connections/{id}/quota`). */
   connectionQuota: (sessionVersion: number, connectionId: string) =>
     ["connection-quota", sessionVersion, connectionId] as const,
+  /** Mutation key for "read again" of a connection's account usage. */
+  connectionQuotaRefresh: (sessionVersion: number, connectionId: string) =>
+    ["connection-quota-refresh", sessionVersion, connectionId] as const,
+  /** Mutation key for taking shots from suggested set cameras. */
+  applyCameraSuggestions: (sessionVersion: number, projectId: string) =>
+    ["apply-camera-suggestions", sessionVersion, projectId] as const,
   connectionAccounts: (sessionVersion: number, connectionId: string) =>
     ["connection-accounts", sessionVersion, connectionId] as const,
   connectionActions: (sessionVersion: number) => ["connection-actions", sessionVersion] as const,

@@ -68,6 +68,7 @@ function stubApi(listItems: () => unknown[]) {
       if (method === "POST") {
         return Response.json(
           {
+            batch_id: "batch_new",
             jobs: [job("rij_a", "sht_a"), job("rij_b", "sht_b")],
             skipped: [
               { shot_id: "sht_c", reason: "has_first_frame" },
@@ -88,6 +89,7 @@ function renderDialog(
   shots: ReturnType<typeof makeShot>[] = SHOTS,
   entities?: ReadonlyMap<string, StoryBibleEntity>,
   selectedShotIds?: readonly string[],
+  onStarted?: () => void,
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -102,6 +104,7 @@ function renderDialog(
         shots={shots}
         entities={entities}
         selectedShotIds={selectedShotIds}
+        onStarted={onStarted}
         preferredConnectionId=""
         batch={current}
         progressError={false}
@@ -211,6 +214,17 @@ describe("FirstFrameBatchDialog", () => {
     await user.click(screen.getByRole("checkbox", { name: /Tạo lại cả 1 shot/ }));
     expect(screen.getByRole("button", { name: "Tạo 3 ảnh khung đầu" })).toBeInTheDocument();
     expect(screen.getByText(/tốn 3 lượt ảnh/)).toBeInTheDocument();
+  });
+
+  it("reports a batch it started once, so the storyboard can put the picks away", async () => {
+    stubApi(() => []);
+    const user = userEvent.setup();
+    const onStarted = vi.fn();
+    renderDialog(null, SHOTS, undefined, ["sht_a"], onStarted);
+    const startButton = await screen.findByRole("button", { name: "Tạo 1 ảnh khung đầu" });
+    await waitFor(() => expect(startButton).toBeEnabled());
+    await user.click(startButton);
+    await waitFor(() => expect(onStarted).toHaveBeenCalledTimes(1));
   });
 
   it("starts the batch on the image connection and refreshes the job list", async () => {

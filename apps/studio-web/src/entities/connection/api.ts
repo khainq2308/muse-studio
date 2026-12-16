@@ -367,6 +367,7 @@ export function useConnectionQuota(connectionId: string | null, options?: { enab
     retry: false,
   });
   const refresh = useMutation({
+    mutationKey: queryKeys.connectionQuotaRefresh(sessionVersion, connectionId ?? ""),
     mutationFn: () =>
       apiGet("/api/v1/connections/{connection_id}/quota", {
         pathParams: { connection_id: connectionId! },
