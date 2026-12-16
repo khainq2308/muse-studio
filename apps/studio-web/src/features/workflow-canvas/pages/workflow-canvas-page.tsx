@@ -940,9 +940,7 @@ export function WorkflowCanvasPage({
             <p className="text-xs text-muted-foreground">{t("layout.dragHint")}</p>
 
             <section aria-label={t("nodeList.ariaLabel")} className="glass rounded-3xl p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {t("nodeList.title")}
-              </h3>
+              <h3 className="text-xs font-semibold text-muted-foreground">{t("nodeList.title")}</h3>
               <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
                 {listedNodeIds.map((nodeId, orderIndex) => {
                   const node = graph.nodes.find((item) => item.node_id === nodeId);

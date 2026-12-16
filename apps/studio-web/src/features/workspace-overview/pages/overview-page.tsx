@@ -134,7 +134,7 @@ export function OverviewPage() {
                       {t("viewAllCount", { count: allProjects.length })}
                     </Link>
                   ) : (
-                    <span className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+                    <span className="text-xs font-medium text-muted-foreground">
                       {t("projects.recent")}
                     </span>
                   )}

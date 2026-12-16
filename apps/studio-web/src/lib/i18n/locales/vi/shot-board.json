@@ -36,8 +36,8 @@
   },
   "layout": {
     "label": "Chế độ xem",
-    "board": "Storyboard",
-    "focus": "Tập trung"
+    "board": "Bảng",
+    "focus": "Từng shot"
   },
   "filters": {
     "group": "Lọc shot",
@@ -82,7 +82,21 @@
     "emptyBlockedFrameGeneric": "Chờ frame cuối",
     "firstFrame": "Khung đầu của {{label}}",
     "hasFirstFrame": "Có khung đầu",
-    "camera": "Máy quay"
+    "camera": "Máy quay",
+    "beatStart": "Đầu",
+    "beatEnd": "Cuối",
+    "noCamera": "Chưa gắn máy",
+    "selectedTake": "Đã chọn",
+    "more": "+{{count}}",
+    "qcPass": "Khung đầu đạt QC",
+    "qcReview": "Khung đầu cần xem lại",
+    "sceneNoCamera": "{{count}} shot chưa gắn máy",
+    "sceneUnapproved": "Góc {{cameras}} chưa duyệt",
+    "sceneWarnings": "{{count}} cảnh báo prompt",
+    "sceneReady": "Sẵn sàng sinh",
+    "readiness": "Kiểm tra trước khi sinh",
+    "planOf": "Sơ đồ phim trường {{name}}",
+    "pick": "Chọn {{label}}"
   },
   "frames": {
     "first": "Frame đầu",
@@ -270,7 +284,12 @@
     "lastFrame": "Frame cuối của shot:",
     "noLastFrame": "không có (take này không có frame cuối nên các shot nối frame không thể tiếp nối từ nó)",
     "downstream": "Các shot nối frame phía sau đã được trỏ lại:",
-    "noDownstream": "Không có shot phía sau nào được trỏ lại."
+    "noDownstream": "Không có shot phía sau nào được trỏ lại.",
+    "label": "Thao tác với các shot đã chọn",
+    "count": "{{count}} shot đã chọn",
+    "firstFrames": "Tạo khung đầu",
+    "generate": "Sinh video",
+    "clear": "Bỏ chọn"
   },
   "flagResult": {
     "saved": "Đã lưu cờ nối cảnh cho {{take}}.",
@@ -290,7 +309,13 @@
     "promptHash": "Mã băm prompt",
     "selectSide": "Chọn {{label}} (bên {{side}})",
     "select": "Chọn {{label}}",
-    "selecting": "Đang chọn..."
+    "selecting": "Đang chọn...",
+    "keysHint": "Phím 1, 2 để chọn",
+    "checksLabel": "Kiểm tra chất lượng",
+    "checksPassed": "Đạt {{passed}}/{{total}}",
+    "continuityLabel": "Continuity",
+    "continuityOk": "Không gắn cờ",
+    "issueAt": "Ở {{time}}s: {{issue}}"
   },
   "flagForm": {
     "title": "Gắn cờ nối cảnh cho {{label}}",
@@ -416,7 +441,8 @@
     "confirm": "Xác nhận khởi chạy",
     "keepEditing": "Tiếp tục chỉnh sửa",
     "requireQc": "Chỉ tạo video khi khung đầu đã đạt kiểm tra",
-    "requireQcHint": "Shot có khung đầu riêng chưa qua kiểm tra nhân vật và bố cục sẽ được giữ lại; shot nối khung không bị chặn."
+    "requireQcHint": "Shot có khung đầu riêng chưa qua kiểm tra nhân vật và bố cục sẽ được giữ lại; shot nối khung không bị chặn.",
+    "scopeSelected": "{{count}} shot đã chọn"
   },
   "batchResult": {
     "region": "Kết quả sinh hàng loạt",
@@ -583,8 +609,8 @@
     "firstFrameSet": "ảnh khung đầu đã đặt"
   },
   "board": {
-    "eyebrow": "Storyboard · {{count}} shot · {{seconds}}",
-    "title": "Shot",
+    "eyebrow": "{{count}} shot · {{seconds}}",
+    "title": "Phân cảnh",
     "dock": "{{count}} shot chưa có take · {{blocked}} bị chặn sẽ được bỏ qua"
   },
   "labels": {
@@ -706,7 +732,8 @@
     "dockAsking_other": "Model ảnh đang hỏi bạn ({{count}})",
     "retrying": "muse.ai đã hỏi lại một lần; Studio tự gửi lại trong cuộc hội thoại mới (chưa cần bạn trả lời)",
     "withoutCamera": "{{count}} shot ở bối cảnh đã có máy quay nhưng chưa gắn máy: khung đầu dùng ảnh bối cảnh chung, dễ sai hướng nhìn.",
-    "unapprovedView": "{{count}} shot dùng máy quay chưa duyệt ảnh góc nhìn: ảnh không được gửi, chỉ có câu mô tả theo hướng máy."
+    "unapprovedView": "{{count}} shot dùng máy quay chưa duyệt ảnh góc nhìn: ảnh không được gửi, chỉ có câu mô tả theo hướng máy.",
+    "selection": "Chỉ các shot đã chọn: {{count}} shot"
   },
   "framePending": {
     "running": "Đang vẽ khung đầu…",
@@ -788,5 +815,43 @@
     "pose": "Dáng người do bạn chọn",
     "operator_shot": "Ảnh do bạn chọn",
     "titleRendering": "Ảnh đang gửi cho lượt khung đầu đang sinh"
+  },
+  "suggestions": {
+    "title": "Gợi ý máy quay · {{count}}",
+    "intro": "Từ sơ đồ và bố cục 8 phía của phim trường.",
+    "hide": "Ẩn gợi ý",
+    "apply": "Áp dụng",
+    "applyAll": "Áp dụng cả {{count}}",
+    "free": "Không tốn lượt sinh",
+    "more": "Xem thêm {{count}}",
+    "fold": "Thu gọn",
+    "viewNotApproved": "góc này chưa duyệt ảnh",
+    "whySeen": "Shot nhắc {{elements}}; máy {{camera}} thấy rõ.",
+    "whyBehind": "{{elements}} nằm sau lưng {{current}}; máy {{camera}} nhìn thấy.",
+    "failed": "Không áp dụng được gợi ý: {{message}}",
+    "elements": {
+      "door": "cửa",
+      "window": "cửa sổ",
+      "desk": "bàn làm việc",
+      "table": "bàn",
+      "fireplace": "lò sưởi",
+      "armchair": "ghế bành",
+      "sofa": "sofa",
+      "bookshelves": "kệ sách",
+      "bed": "giường",
+      "stairs": "cầu thang",
+      "counter": "quầy",
+      "bench": "ghế băng",
+      "cabinet": "tủ",
+      "sink": "bồn rửa",
+      "stove": "bếp",
+      "fridge": "tủ lạnh",
+      "mirror": "gương",
+      "television": "tivi",
+      "clock": "đồng hồ",
+      "lamp": "đèn",
+      "piano": "đàn piano",
+      "stall": "quầy hàng"
+    }
   }
 }

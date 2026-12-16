@@ -17,10 +17,13 @@ from muse_orchestrator.services.set_design import (
     SIDES,
     SetCamera,
     SetDesign,
+    behind_camera_issues,
+    camera_fit,
     find_camera,
     new_camera_id,
     next_label,
     stored_set,
+    suggest_camera,
     with_set,
 )
 
@@ -141,3 +144,46 @@ class SetDesignService:
             if shot.location_code == code_name and state and state.get("set_camera"):
                 counts[state["set_camera"]] = counts.get(state["set_camera"], 0) + 1
         return counts
+
+    async def camera_suggestions(self, project_id: str) -> list[dict[str, Any]]:
+        """For each shot in a location with cameras that has no camera, or whose camera has a set
+        object the shot names behind it (SET_CAMERA_BEHIND), the camera that frames what the shot
+        names; shots whose texts name nothing the set places get no suggestion. Read-only: applying
+        one is the shot PATCH with ``set_camera_id``."""
+        if await self.repository.get_project(project_id) is None:
+            raise ApplicationError(404, "Không tìm thấy project.")
+        locations = {
+            entry.code_name: design
+            for entry in await self.repository.list_story_bible_entries(project_id)
+            if entry.entry_type == "location"
+            and (design := stored_set(entry.mutable_attributes)) is not None
+            and design.cameras
+        }
+        suggestions: list[dict[str, Any]] = []
+        for shot in await self.repository.list_project_shots(project_id) or []:
+            design = locations.get(shot.location_code or "")
+            if design is None:
+                continue
+            # The texts the camera lint reads (application/pipeline_service.py, _set_camera_issues).
+            texts = [shot.composition or "", shot.action_start or shot.action or ""]
+            state = shot.shot_state if isinstance(shot.shot_state, dict) else {}
+            current = find_camera(design, state.get("set_camera"))
+            if current is not None and not behind_camera_issues(design, current, texts):
+                continue
+            best = suggest_camera(design, texts)
+            if best is None or (current is not None and best.camera_id == current.id):
+                continue
+            camera = find_camera(design, best.camera_id)
+            assert camera is not None
+            suggestions.append({
+                "shot_id": shot.id,
+                "location_code": shot.location_code,
+                "current_camera_id": current.id if current else None,
+                "current_camera_label": current.label if current else None,
+                "current_behind": camera_fit(design, current, texts).behind if current else [],
+                "camera_id": camera.id,
+                "camera_label": camera.label,
+                "view_approved": camera.view_approved,
+                "seen": best.seen,
+            })
+        return suggestions

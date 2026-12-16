@@ -109,12 +109,12 @@ describe("Shot Board URL state", () => {
     expect(await screen.findByRole("group", { name: "Lọc shot" })).toBeInTheDocument();
     expect(screen.queryByTestId("shot-workspace-shot-1")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Tập trung" }));
+    await user.click(screen.getByRole("button", { name: "Từng shot" }));
     await waitFor(() =>
       expect(router.state.location.href).toBe("/projects/project-1/shot-board?shot=shot-1"),
     );
     const panel = await screen.findByTestId("shot-workspace-shot-1");
-    await user.click(within(panel).getByRole("button", { name: "Storyboard" }));
+    await user.click(within(panel).getByRole("button", { name: "Bảng" }));
     await waitFor(() =>
       expect(router.state.location.search).toEqual({ shot: "shot-1", layout: "board" }),
     );
@@ -124,16 +124,13 @@ describe("Shot Board URL state", () => {
     const user = userEvent.setup();
     const router = mount("/projects/project-1/shot-board?tab=storyboard&layout=grid");
 
-    const panel = await screen.findByTestId("shot-workspace-shot-1");
-    // validateSearch drops the unknown tab and layout, so the default tab and focus layout are used.
+    // validateSearch drops the unknown tab and layout; without a shot the stage opens on the board.
+    expect(await screen.findByRole("group", { name: "Lọc shot" })).toBeInTheDocument();
     expect(router.state.matches[router.state.matches.length - 1]?.search).toEqual({});
-    expect(within(panel).getByRole("tab", { name: /^Prompt & lint/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(screen.queryByTestId("shot-workspace-shot-1")).not.toBeInTheDocument();
 
     // The page has no toolbar links any more; leave through the project's stage navigation.
-    await user.click(screen.getByRole("link", { name: "Dựng" }));
+    await user.click(screen.getByRole("link", { name: "Dựng & Xuất" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/projects/project-1/timeline-editor"),
     );

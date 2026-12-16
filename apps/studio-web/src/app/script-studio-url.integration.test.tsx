@@ -100,7 +100,7 @@ describe("Script & Story Bible URL state", () => {
     expect(router.state.location.href).toBe("/projects/project-1/script-studio?view=script");
 
     const nav = screen.getByRole("navigation", { name: /Project modules|Module dự án/i });
-    await user.click(within(nav).getByRole("link", { name: "Shot" }));
+    await user.click(within(nav).getByRole("link", { name: "Phân cảnh" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/projects/project-1/shot-board"),
     );

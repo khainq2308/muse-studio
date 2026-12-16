@@ -8,22 +8,29 @@
     "system": "System",
     "modules": {
       "scriptStudio": "Script",
-      "characterDna": "Character DNA",
+      "characterDna": "Characters",
       "setDesign": "Sets",
-      "shotBoard": "Shots",
+      "shotBoard": "Storyboard",
       "queueMonitor": "Queue",
       "timelineEditor": "Edit",
-      "deliver": "Deliver",
+      "deliver": "Export",
       "workflowCanvas": "Workflow",
       "settings": "Project settings"
     },
     "steps": {
       "production": "Production steps",
       "moreTools": "More project tools",
-      "advanced": "Advanced"
+      "advanced": "Advanced",
+      "stageParts": "Parts of this step"
     },
     "breadcrumb": {
       "projects": "Projects"
+    },
+    "stages": {
+      "script": "Script",
+      "assets": "Assets",
+      "board": "Storyboard",
+      "edit": "Edit & Export"
     }
   },
   "actions": {
@@ -185,7 +192,9 @@
       "waitingTurn": "Waiting for the gateway",
       "referenceJobs": "Making {{count}} reference images",
       "setJobs": "Rendering {{count}} set images",
-      "drawingRetry": "Drawing {{shot}} again: muse.ai asked once, Studio sent it again in a new conversation"
+      "drawingRetry": "Drawing {{shot}} again: muse.ai asked once, Studio sent it again in a new conversation",
+      "retryFailed_one": "Retry {{count}} failed shot",
+      "retryFailed_other": "Retry {{count}} failed shots"
     },
     "session": {
       "connected": "Admin session: connected",
@@ -195,7 +204,22 @@
       "serverTitle": "Studio server",
       "serverDescription": "Connection status of the studio API server."
     },
-    "close": "Close"
+    "close": "Close",
+    "usage": {
+      "title": "muse.ai usage",
+      "refresh": "Read again",
+      "loading": "Reading usage…",
+      "failed": "Could not read the usage.",
+      "noAccounts": "The gateway has no accounts yet.",
+      "used": "{{pct}}% used",
+      "meter": "Weekly usage of {{name}}",
+      "disabled": "disabled",
+      "status": "status {{status}}",
+      "resets": "resets {{when}}",
+      "extra": "{{count}} extra left",
+      "unread": "usage not read yet",
+      "readFailed": "The fresh read failed: {{error}}"
+    }
   },
   "taskStates": {
     "queued": "Queued",

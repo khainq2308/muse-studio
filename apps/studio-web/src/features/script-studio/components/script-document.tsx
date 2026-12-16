@@ -141,7 +141,7 @@ export function ScriptDocument({
             >
               <h3
                 id={`script-scene-${scene.sceneId}`}
-                className="mt-7 mb-3 flex items-center gap-3 font-mono text-xs font-semibold tracking-widest text-muted-foreground uppercase after:h-px after:flex-1 after:bg-border"
+                className="mt-7 mb-3 flex items-center gap-3 text-xs font-semibold text-muted-foreground after:h-px after:flex-1 after:bg-border"
               >
                 {scene.location
                   ? t("document.sceneWithLocation", {

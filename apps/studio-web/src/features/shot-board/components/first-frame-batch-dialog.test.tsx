@@ -87,6 +87,7 @@ function renderDialog(
   batch: FirstFrameBatchProgress | null = null,
   shots: ReturnType<typeof makeShot>[] = SHOTS,
   entities?: ReadonlyMap<string, StoryBibleEntity>,
+  selectedShotIds?: readonly string[],
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -100,6 +101,7 @@ function renderDialog(
         projectId="proj_1"
         shots={shots}
         entities={entities}
+        selectedShotIds={selectedShotIds}
         preferredConnectionId=""
         batch={current}
         progressError={false}
@@ -128,6 +130,38 @@ afterEach(() => {
 });
 
 describe("FirstFrameBatchDialog", () => {
+  it("draws only the shots picked on the storyboard and keeps an older finished batch aside", async () => {
+    const calls = stubApi(() => []);
+    const user = userEvent.setup();
+    const finished = batchOf([
+      job("img_old", "sht_a", { state: "succeeded", batch_id: "batch_old" }),
+    ]);
+    renderDialog(finished, SHOTS, undefined, ["sht_b", "sht_c"]);
+
+    expect(screen.getByTestId("first-frame-batch-selection")).toHaveTextContent(
+      "Chỉ các shot đã chọn: 2 shot",
+    );
+    // Of the two picked shots one has no first frame yet; the other already has one.
+    expect(screen.getByTestId("first-frame-batch-counts")).toHaveTextContent(
+      "1 shot chưa có khung đầu",
+    );
+    const startButton = await screen.findByRole("button", { name: "Tạo 1 ảnh khung đầu" });
+    await waitFor(() => expect(startButton).toBeEnabled());
+    await user.click(startButton);
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: "POST",
+        path: "/api/v1/projects/proj_1/first-frame-images",
+        body: {
+          connection_id: "conn_gw",
+          model_id: "muse-image",
+          only_missing: true,
+          shot_ids: ["sht_b", "sht_c"],
+        },
+      }),
+    );
+  });
+
   it("notes the shots to draw whose set camera will not help, without blocking", async () => {
     stubApi(() => []);
     const library = {

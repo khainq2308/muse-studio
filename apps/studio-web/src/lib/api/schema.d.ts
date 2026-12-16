@@ -204,6 +204,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections/{connection_id}/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Connection Account Quotas
+         * @description Usage of each muse.ai account behind a muse2api connection (read-only, spends nothing).
+         */
+        get: operations["connection_account_quotas_api_v1_connections__connection_id__quota_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/{connection_id}/test": {
         parameters: {
             query?: never;
@@ -962,6 +982,23 @@ export interface paths {
          * @description Check a script without saving a revision or touching the project.
          */
         post: operations["validate_script_api_v1_projects__project_id__scripts_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/set-camera-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Set Camera Suggestions */
+        get: operations["list_set_camera_suggestions_api_v1_projects__project_id__set_camera_suggestions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2052,6 +2089,56 @@ export interface components {
             priority: number;
             /** Proxy Display Host */
             proxy_display_host: string | null;
+        };
+        /**
+         * AccountQuotaOut
+         * @description What the gateway last read from one muse.ai account's Usage settings.
+         */
+        AccountQuotaOut: {
+            /** Account Id */
+            account_id: string;
+            /**
+             * Checked At
+             * @description Unix time of the reading on the gateway.
+             */
+            checked_at?: number | null;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Error
+             * @description Why a fresh reading failed; the last one is shown.
+             */
+            error?: string | null;
+            /**
+             * Extra Left
+             * @description Extra usage left beyond the weekly allowance.
+             */
+            extra_left?: number | null;
+            /**
+             * Found
+             * @description True when the weekly usage was read; false: no reading.
+             * @default false
+             */
+            found: boolean;
+            /** Label */
+            label: string;
+            /** Plan */
+            plan?: string | null;
+            /**
+             * Resets At
+             * @description When the weekly allowance resets, as muse.ai words it.
+             */
+            resets_at?: string | null;
+            /**
+             * Status
+             * @description Gateway account status: active, cooling, invalid, …
+             */
+            status: string;
+            /**
+             * Weekly Used Pct
+             * @description Share of the weekly allowance used, 0–100.
+             */
+            weekly_used_pct?: number | null;
         };
         /** AccountUpdateIn */
         AccountUpdateIn: {
@@ -5046,6 +5133,37 @@ export interface components {
             /** Y */
             y: number | null;
         };
+        /**
+         * SetCameraSuggestionOut
+         * @description A camera to take a shot from: the shot has none, or its camera has a set object the shot
+         *     names behind it. Apply it with the shot PATCH (``set_camera_id``).
+         */
+        SetCameraSuggestionOut: {
+            /** Camera Id */
+            camera_id: string;
+            /** Camera Label */
+            camera_label: string;
+            /**
+             * Current Behind
+             * @description Set objects the shot names that stand behind its current camera.
+             */
+            current_behind: string[];
+            /** Current Camera Id */
+            current_camera_id: string | null;
+            /** Current Camera Label */
+            current_camera_label: string | null;
+            /** Location Code */
+            location_code: string;
+            /**
+             * Seen
+             * @description Set objects the shot names that the suggested camera sees (English element names).
+             */
+            seen: string[];
+            /** Shot Id */
+            shot_id: string;
+            /** View Approved */
+            view_approved: boolean;
+        };
         /** SetCameraUpdateIn */
         SetCameraUpdateIn: {
             /** Facing */
@@ -7992,6 +8110,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    connection_account_quotas_api_v1_connections__connection_id__quota_get: {
+        parameters: {
+            query?: {
+                refresh?: boolean;
+            };
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountQuotaOut"][];
                 };
             };
             /** @description Invalid request */
@@ -13367,6 +13619,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScriptValidationOut"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream provider error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Upstream timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_set_camera_suggestions_api_v1_projects__project_id__set_camera_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-studio-admin-token"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetCameraSuggestionOut"][];
                 };
             };
             /** @description Invalid request */

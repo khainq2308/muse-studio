@@ -81,9 +81,10 @@ const TEXT_TOKENS = [
   "info",
   "destructive",
   "selection",
+  "rec",
 ];
 
-const STATUS_TOKENS = ["success", "warning", "info", "destructive", "selection"];
+const STATUS_TOKENS = ["success", "warning", "info", "destructive", "selection", "rec"];
 
 /** Foreground/background pairs that are rendered together by the UI. */
 const PAIRS: ReadonlyArray<[string, string]> = [

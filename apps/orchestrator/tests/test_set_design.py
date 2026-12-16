@@ -14,6 +14,7 @@ from muse_orchestrator.services.set_design import (
     SetCamera,
     SetDesign,
     behind_camera_issues,
+    camera_fit,
     camera_sentence,
     carry_set,
     floor_plan_prompt,
@@ -21,6 +22,7 @@ from muse_orchestrator.services.set_design import (
     remap_set_assets,
     set_asset_ids,
     set_view_prompt,
+    suggest_camera,
     walls_layout,
 )
 
@@ -444,3 +446,57 @@ async def test_a_restored_backup_keeps_the_set_with_its_own_images(env) -> None:
     async with maker() as session:
         assert (await session.get(Asset, camera["view_asset_id"])).project_id == new_pid
         assert (await session.get(Asset, design["floor_plan_asset_id"])).project_id == new_pid
+
+
+# --- camera suggestions -------------------------------------------------------------------------
+
+
+def test_the_suggested_camera_sees_what_the_shot_names_ahead() -> None:
+    design = LIBRARY.model_copy(update={"cameras": [
+        SetCamera(id="cam_0000000a", label="C1", facing="south"),
+        SetCamera(id="cam_0000000b", label="C2", facing="north"),
+        SetCamera(id="cam_0000000c", label="C3", facing="west"),
+    ]})
+    texts = ["Kogoro sits at the desk", "he leans on the desk and looks up"]
+    # Facing south the desk (north wall) is behind; facing west it is to the screen-right.
+    assert camera_fit(design, design.cameras[0], texts).behind == ["desk"]
+    assert camera_fit(design, design.cameras[2], texts).score == 2
+    best = suggest_camera(design, texts)
+    assert best is not None and best.camera_id == "cam_0000000b" and best.seen == ["desk"]
+    # A shot naming nothing the set places gets no suggestion.
+    assert suggest_camera(design, ["a close-up of her face"]) is None
+
+
+async def test_camera_suggestions_fix_a_camera_behind_the_action_and_skip_good_ones(env) -> None:
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    behind_id, _view = await _approved_camera(client, maker, pid, cid, "south")
+    base = f"/api/v1/projects/{pid}/locations/loc_living_room/set"
+    ahead = (await client.post(f"{base}/cameras", json={"facing": "north"})).json()
+    shot = next(s for s in await _shots(client, pid) if "clock" in (s["composition"] or "").lower())
+    await client.patch(f"/api/v1/projects/{pid}/shots/{shot['id']}", json={"set_camera_id": behind_id})
+
+    listed = await client.get(f"/api/v1/projects/{pid}/set-camera-suggestions")
+    assert listed.status_code == 200, listed.text
+    mine = [item for item in listed.json() if item["shot_id"] == shot["id"]]
+    assert mine == [{
+        "shot_id": shot["id"],
+        "location_code": "loc_living_room",
+        "current_camera_id": behind_id,
+        "current_camera_label": "C1",
+        "current_behind": ["clock"],
+        "camera_id": ahead["id"],
+        "camera_label": ahead["label"],
+        "view_approved": False,
+        "seen": ["clock"],
+    }]
+
+    # Taken from the suggested camera, the shot drops out of the list.
+    await client.patch(f"/api/v1/projects/{pid}/shots/{shot['id']}", json={"set_camera_id": ahead["id"]})
+    again = (await client.get(f"/api/v1/projects/{pid}/set-camera-suggestions")).json()
+    assert all(item["shot_id"] != shot["id"] for item in again)
+
+
+async def test_camera_suggestions_of_an_unknown_project_are_404(env) -> None:
+    client, _maker, _pool = env
+    assert (await client.get("/api/v1/projects/proj_missing/set-camera-suggestions")).status_code == 404

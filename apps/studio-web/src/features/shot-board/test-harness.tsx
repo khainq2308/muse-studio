@@ -11,7 +11,8 @@ import type { ShotBoardSearch } from "@/features/shot-board/search";
  */
 export function ShotBoardHarness({
   projectId,
-  initialSearch = {},
+  // The stage opens on the board without a shot; most tests exercise the one-shot view.
+  initialSearch = { layout: "focus" },
   onNavigate,
   onUnsavedWorkChange,
 }: {

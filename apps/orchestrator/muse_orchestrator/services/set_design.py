@@ -331,3 +331,57 @@ def behind_camera_issues(design: SetDesign, camera: SetCamera, shot_texts: Seque
                 "Bố cục/hành động của shot.",
             ))
     return issues
+
+
+# --- camera suggestion ---------------------------------------------------------------------------
+
+# How much a named set object counts toward a camera by where the camera sees it: ahead (straight
+# or to either side ahead), at either side, or at an edge close to the camera. Behind counts against.
+_SEEN_WEIGHT: dict[int, int] = {0: 3, 315: 3, 45: 3, 270: 2, 90: 2, 225: 1, 135: 1}
+_BEHIND_WEIGHT = -3
+
+
+class CameraFit(BaseModel):
+    """How well one camera frames the set objects a shot names."""
+
+    camera_id: str
+    score: float
+    seen: list[str]
+    behind: list[str]
+
+
+def camera_fit(design: SetDesign, camera: SetCamera, shot_texts: Sequence[str]) -> CameraFit:
+    """Score a camera for a shot: each set object the shot names counts by where the camera sees it
+    (ahead most, the sides less, the near edges least) and against it when it stands only behind
+    the camera. An approved camera view adds a little, as it keeps the room steady in the frame."""
+    text = " ".join(t for t in shot_texts if t)
+    seen: list[str] = []
+    behind: list[str] = []
+    score = 0.0
+    for element, words in _OBJECT_WORDS:
+        if not _names(text, words):
+            continue
+        weights = [
+            _SEEN_WEIGHT.get(_relative(side, camera.facing), 0)
+            for side in SIDES
+            if _names(_clean(design.walls.get(side)), words)
+        ]
+        if not weights:
+            continue  # the set does not say where it is
+        if max(weights) > 0:
+            seen.append(element)
+            score += max(weights)
+        else:
+            behind.append(element)
+            score += _BEHIND_WEIGHT
+    if camera.view_approved:
+        score += 0.5
+    return CameraFit(camera_id=camera.id, score=score, seen=seen, behind=behind)
+
+
+def suggest_camera(design: SetDesign, shot_texts: Sequence[str]) -> CameraFit | None:
+    """The camera that sees most of the set objects a shot names, with nothing it names behind it;
+    None when no camera sees any of them (the shot names nothing the set places)."""
+    fits = [camera_fit(design, camera, shot_texts) for camera in design.cameras]
+    usable = [fit for fit in fits if fit.seen and not fit.behind]
+    return max(usable, key=lambda fit: fit.score, default=None)

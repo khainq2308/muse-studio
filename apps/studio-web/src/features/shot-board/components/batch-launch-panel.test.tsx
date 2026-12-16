@@ -121,6 +121,25 @@ describe("BatchLaunchPanel", () => {
     });
   });
 
+  it("launches exactly the shots picked on the storyboard with a fixed scope", async () => {
+    const user = userEvent.setup();
+    const { onLaunch } = renderPanel({ selectedShotIds: ["shot-1", "shot-3"] });
+
+    expect(screen.getByTestId("batch-scope-selected")).toHaveTextContent("2 shot đã chọn");
+    expect(screen.queryByRole("combobox", { name: "Phạm vi" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Khởi chạy hàng loạt" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Khởi chạy hàng loạt cho 2 shot?");
+    await user.click(within(dialog).getByRole("button", { name: "Xác nhận khởi chạy" }));
+    expect(onLaunch).toHaveBeenCalledWith({
+      connection_id: "conn-mock",
+      model_id: "muse-video-v1",
+      only_changed: true,
+      require_first_frame_qc: false,
+      shot_ids: ["shot-1", "shot-3"],
+    });
+  });
+
   it("requires a separate acknowledgement before running all shots regardless of changes", async () => {
     const user = userEvent.setup();
     const { onLaunch } = renderPanel();

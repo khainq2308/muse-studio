@@ -37,16 +37,26 @@ describe("StageNav", () => {
     );
     expect(steps.map((link) => link.textContent)).toEqual([
       "Kịch bản",
-      "Nhân vật & DNA",
-      "Bối cảnh",
-      "Shot",
-      "Dựng",
-      "Xuất",
+      "Tài sản",
+      "Phân cảnh",
+      "Dựng & Xuất",
     ]);
-    expect(steps[2]).toHaveAttribute("href", "/projects/project-a/set-design");
-    expect(steps[3]).toHaveAttribute("aria-current", "page");
-    expect(steps[3]).toHaveAttribute("href", "/projects/project-a/shot-board");
+    expect(steps[1]).toHaveAttribute("href", "/projects/project-a/character-dna");
+    expect(steps[2]).toHaveAttribute("aria-current", "page");
+    expect(steps[2]).toHaveAttribute("href", "/projects/project-a/shot-board");
+    expect(steps[3]).toHaveAttribute("href", "/projects/project-a/timeline-editor");
     expect(steps[0]).not.toHaveAttribute("aria-current");
+  });
+
+  it("keeps a stage current on every module it holds", () => {
+    render(<StageNav projectId="project-a" activeModule="set-design" />);
+
+    const nav = screen.getByRole("navigation", { name: "Module dự án" });
+    const assets = within(nav).getByRole("link", { name: "Tài sản" });
+    expect(assets).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Phân cảnh" })).not.toHaveAttribute(
+      "aria-current",
+    );
   });
 
   it("offers workflow and settings as named tool links and keeps workspace tools out", () => {

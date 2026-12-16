@@ -39,7 +39,7 @@ for (const viewport of VIEWPORTS) {
 
     test("A/B compare dialog is centred and fully visible", async ({ page }) => {
       await mockStudioApi(page);
-      await page.goto(`/projects/${PROJECT_ID}/shot-board`);
+      await page.goto(`/projects/${PROJECT_ID}/shot-board?layout=focus`);
       const panel = page.getByTestId("shot-take-review-shot-1");
       await panel.getByRole("button", { name: /^(?:Compare A\/B|So sánh A\/B)$/ }).click();
       await panel.getByRole("checkbox", { name: /^(?:Compare|So sánh) Take 1$/ }).check();
@@ -48,6 +48,12 @@ for (const viewport of VIEWPORTS) {
 
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByTestId("take-compare")).toBeVisible();
+      // On a phone the two sides stack and take B's previews load lazily near the viewport:
+      // bring them in once so no loading spinner keeps animating while the dialog is measured.
+      const sideB = dialog.getByTestId("compare-side-B");
+      await sideB.scrollIntoViewIfNeeded();
+      await expect(sideB.getByRole("status")).toHaveCount(0);
+      await dialog.getByTestId("take-compare").evaluate((node) => node.scrollIntoView());
       const { box, viewport: size } = await expectCentredHorizontally(dialog, page);
       // Vertically centred too, unless it is taller than the viewport minus its margin.
       if (box.height < size.height - 40) {
@@ -69,7 +75,7 @@ for (const viewport of VIEWPORTS) {
 
     test("command palette is horizontally centred at 18% from the top", async ({ page }) => {
       await mockStudioApi(page);
-      await page.goto(`/projects/${PROJECT_ID}/shot-board`);
+      await page.goto(`/projects/${PROJECT_ID}/shot-board?layout=focus`);
       await page.getByTestId("command-palette-trigger").click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();

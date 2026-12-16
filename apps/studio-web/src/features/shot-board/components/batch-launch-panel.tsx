@@ -30,6 +30,8 @@ interface BatchLaunchPanelProps {
   projectId: string;
   shots: readonly ProjectShot[];
   sceneIds: readonly string[];
+  /** Shots picked on the storyboard: the batch covers exactly these and the scope is fixed. */
+  selectedShotIds?: readonly string[];
   connection: Connection | undefined;
   modelId: string;
   /** Batch launch renders video only; an image model must not be sent as a video model. */
@@ -50,6 +52,7 @@ export function BatchLaunchPanel({
   projectId,
   shots,
   sceneIds,
+  selectedShotIds,
   connection,
   modelId,
   taskType,
@@ -73,7 +76,12 @@ export function BatchLaunchPanel({
   // the panel heading instead of being lost. After cancelling, the launch button gets it back.
   const focusHeadingNext = useRef(false);
 
-  const scope: BatchScope = sceneId ? { kind: "scene", sceneId } : { kind: "project" };
+  const picked = selectedShotIds && selectedShotIds.length > 0 ? selectedShotIds : null;
+  const scope: BatchScope = picked
+    ? { kind: "shots", shotIds: picked }
+    : sceneId
+      ? { kind: "scene", sceneId }
+      : { kind: "project" };
   const targetCount = batchTargetShots(shots, scope).length;
   const trimmedModel = modelId.trim();
   const blockedReason = !connection
@@ -153,23 +161,33 @@ export function BatchLaunchPanel({
           <label htmlFor={`${idPrefix}-scope`} className="text-sm font-medium">
             {t("batch.scope")}
           </label>
-          <select
-            id={`${idPrefix}-scope`}
-            value={sceneId}
-            disabled={isLaunching || confirming}
-            onChange={(event) => setSceneId(event.target.value)}
-            className={controlClass}
-          >
-            <option value="">{t("batch.allShots", { count: shots.length })}</option>
-            {sceneIds.map((id) => (
-              <option key={id} value={id}>
-                {t("batch.sceneOption", {
-                  scene: id,
-                  count: batchTargetShots(shots, { kind: "scene", sceneId: id }).length,
-                })}
-              </option>
-            ))}
-          </select>
+          {picked ? (
+            <p
+              id={`${idPrefix}-scope`}
+              data-testid="batch-scope-selected"
+              className="rounded-lg border border-border px-3 py-2 text-sm"
+            >
+              {t("batch.scopeSelected", { count: picked.length })}
+            </p>
+          ) : (
+            <select
+              id={`${idPrefix}-scope`}
+              value={sceneId}
+              disabled={isLaunching || confirming}
+              onChange={(event) => setSceneId(event.target.value)}
+              className={controlClass}
+            >
+              <option value="">{t("batch.allShots", { count: shots.length })}</option>
+              {sceneIds.map((id) => (
+                <option key={id} value={id}>
+                  {t("batch.sceneOption", {
+                    scene: id,
+                    count: batchTargetShots(shots, { kind: "scene", sceneId: id }).length,
+                  })}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
         <div className="flex items-start gap-2 pt-1 md:pt-7">
           <input
@@ -258,7 +276,9 @@ export function BatchLaunchPanel({
                       {t("batch.scopeLabel")}{" "}
                       {scope.kind === "scene"
                         ? t("batch.scopeScene", { scene: scope.sceneId })
-                        : t("batch.scopeAll")}
+                        : scope.kind === "shots"
+                          ? t("batch.scopeSelected", { count: scope.shotIds.length })
+                          : t("batch.scopeAll")}
                     </p>
                     <p>
                       {runAll ? t("batch.runAllNote", { count: targetCount }) : t("batch.skipNote")}

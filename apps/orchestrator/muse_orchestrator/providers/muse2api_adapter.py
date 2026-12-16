@@ -7,6 +7,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import re
 import socket
 import time
 import uuid
@@ -412,6 +413,13 @@ def muse2api_video_references_supported(gateway_capability: str | None = None) -
 MAX_VIDEO_REFERENCE_IMAGES = 3
 
 
+# Account quota reads (``account_quotas``): ids the gateway may hand back, how many browser reads
+# run at once, and the budget of one read (the studio waits 150 s for the whole answer).
+_ACCOUNT_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+_QUOTA_PARALLEL = 4
+_QUOTA_READ_BUDGET_S = 60.0
+
+
 class Muse2ApiAdapter(VideoProvider):
     def __init__(
         self,
@@ -572,6 +580,83 @@ class Muse2ApiAdapter(VideoProvider):
         accounts = data.get("accounts")
         total = accounts.get("total") if isinstance(accounts, dict) else None
         return total if isinstance(total, int) and not isinstance(total, bool) and total >= 0 else None
+
+    async def account_quotas(self, *, refresh: bool = False) -> list[dict[str, Any]]:
+        """The muse.ai usage of each gateway account, read-only and spending no generation.
+
+        ``GET /admin/accounts`` lists the accounts (cookie values come back masked and are
+        dropped here); ``GET /admin/accounts/{id}/quota`` makes the gateway read the account's
+        Usage settings (cached 30 minutes there; ``refresh`` reads them again). Both need the
+        gateway's admin key, which falls back to its API key. An account whose live read fails
+        (busy tab: 409, driver without quota: 501) keeps the gateway's last snapshot and says why.
+        Raises ProviderFailure when the account list itself cannot be read.
+        """
+        listing = await self._request_json("GET", f"{self.base_url}/admin/accounts", headers=self._headers())
+        raw_accounts = listing.get("data")
+        accounts = [
+            a for a in (raw_accounts if isinstance(raw_accounts, list) else [])
+            # The gateway is untrusted input: only a plain id goes into the next URL.
+            if isinstance(a, dict) and isinstance(a.get("id"), str) and _ACCOUNT_ID.fullmatch(a["id"])
+        ]
+        # Each live read drives a browser tab for tens of seconds: read the accounts side by side,
+        # each within its own budget, so the whole answer stays under the studio's request timeout.
+        gate = asyncio.Semaphore(_QUOTA_PARALLEL)
+
+        async def read(account: dict[str, Any]) -> dict[str, Any]:
+            meta = account.get("meta") if isinstance(account.get("meta"), dict) else {}
+            snapshot = meta.get("quota") if isinstance(meta.get("quota"), dict) else None
+            error: str | None = None
+            if account.get("enabled", True):
+                url = f"{self.base_url}/admin/accounts/{quote(account['id'], safe='')}/quota"
+                async with gate:
+                    try:
+                        live, error = await asyncio.wait_for(
+                            self._read_account_quota(url + ("?refresh=1" if refresh else "")),
+                            timeout=_QUOTA_READ_BUDGET_S,
+                        )
+                    except asyncio.TimeoutError:
+                        live, error = None, f"no answer within {int(_QUOTA_READ_BUDGET_S)} s"
+                if live is not None:
+                    snapshot = live
+            return {
+                "account_id": account["id"],
+                "label": str(account.get("label") or "")[:128],
+                "enabled": bool(account.get("enabled", True)),
+                "status": str(account.get("status") or "")[:64],
+                "quota": snapshot,
+                "error": error,
+            }
+
+        return list(await asyncio.gather(*(read(account) for account in accounts)))
+
+    async def _read_account_quota(self, url: str) -> tuple[dict[str, Any] | None, str | None]:
+        """One account's live quota read: ``(snapshot, None)`` or ``(None, why it failed)``, with
+        the gateway's own error message (``{"error": {"message": …}}``, size-bounded, secrets
+        redacted) so "cookies are no longer valid" reaches the operator instead of a bare 502."""
+        secrets = [self.api_key or ""]
+        try:
+            async with self._client(_QUOTA_READ_BUDGET_S) as client:
+                async with client.stream("GET", url, headers=self._headers()) as resp:
+                    if resp.status_code >= 400:
+                        raw = await _read_limited_error_body(resp, limit=4096)
+                        try:
+                            parsed = json.loads(raw)
+                        except ValueError:
+                            parsed = None
+                        err = parsed.get("error") if isinstance(parsed, dict) else None
+                        message = err.get("message") if isinstance(err, dict) else None
+                        text = message if isinstance(message, str) and message.strip() else raw.strip()
+                        reason = SecretRedactor.redact_text(text[:300], secrets) if text else ""
+                        return None, f"HTTP {resp.status_code}" + (f": {reason}" if reason else "")
+                    body = await _read_limited_success_body(resp)
+        except httpx.RequestError as exc:
+            return None, SecretRedactor.redact_text(f"{type(exc).__name__}: {exc}", secrets)[:300]
+        try:
+            data = json.loads(body)
+        except ValueError:
+            return None, "unreadable quota response"
+        quota = data.get("quota") if isinstance(data, dict) else None
+        return (quota, None) if isinstance(quota, dict) else (None, "no quota in the response")
 
     async def list_models(self) -> list[ModelCapability]:
         payload = await self._request_json("GET", f"{self.base_url}/v1/models", headers=self._headers())

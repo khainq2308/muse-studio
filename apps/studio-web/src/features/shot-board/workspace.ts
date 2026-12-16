@@ -191,13 +191,14 @@ export function fittedCardWidth(
   containerPx: number,
   basePx: number,
   sceneSizes: readonly number[],
+  maxGrowth: number = MAX_GROWTH,
 ): number | null {
   if (containerPx <= 0 || basePx <= 0) return null;
   const sizes = sceneSizes.length > 0 ? sceneSizes : [1];
   const widest = Math.max(
     1,
     Math.min(
-      Math.round(basePx * MAX_GROWTH),
+      Math.round(basePx * maxGrowth),
       sizes.some((size) => size > 1) ? containerPx - CONNECTOR_PX : containerPx,
     ),
   );

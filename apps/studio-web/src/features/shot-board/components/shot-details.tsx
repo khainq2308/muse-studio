@@ -39,9 +39,7 @@ function Field({
         wide && "sm:col-span-2 xl:col-span-3",
       )}
     >
-      <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </dt>
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
       <dd
         data-testid={testId}
         className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground"
@@ -156,7 +154,7 @@ export function ShotDetails({
 /** Small mono section heading of the inspector, as in the studio prototype. */
 export function InspectorHeading({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <h4 className="mb-2 flex items-baseline justify-between gap-2 font-mono text-xs font-medium tracking-wider text-muted-foreground uppercase">
+    <h4 className="mb-2 flex items-baseline justify-between gap-2 text-xs font-medium text-muted-foreground">
       <span>{children}</span>
       {aside}
     </h4>

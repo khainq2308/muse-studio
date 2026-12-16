@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
   bible: vi.fn(() => ({ data: undefined as unknown })),
 }));
 
+// The usage block has its own test (account-usage.test.tsx).
+vi.mock("@/app/shell/account-usage", () => ({ AccountUsage: () => null }));
+
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
     to,
@@ -163,6 +166,42 @@ describe("QueueControl", () => {
       "href",
       "/projects/p1/queue-monitor",
     );
+  });
+
+  it("says why a task failed and links the retry of failed shots", async () => {
+    mocks.tasks.mockReturnValue(
+      tasksResult({
+        data: page([
+          {
+            ...task("t1", "failed", "shot-c"),
+            error_message_redacted: "Provider timed out after 3 polls",
+          } as QueueTask,
+          task("t2", "poll_timeout", "shot-d"),
+        ]),
+      }),
+    );
+    render(<QueueControl projectId="p1" current={false} />);
+
+    const { drawer } = await openDrawer();
+    expect(within(drawer).getByText("Provider timed out after 3 polls")).toBeInTheDocument();
+    const retry = within(drawer).getByTestId("queue-retry-failed");
+    // Only the failed shot counts: a poll timeout may still be running upstream.
+    expect(retry).toHaveTextContent("Thử lại 1 shot lỗi");
+    expect(retry).toHaveAttribute("href", "/projects/p1/shot-board");
+    expect(retry).toHaveAttribute(
+      "data-search",
+      JSON.stringify({ layout: "board", retry: "failed" }),
+    );
+  });
+
+  it("offers no retry when the only failures are poll timeouts", async () => {
+    mocks.tasks.mockReturnValue(
+      tasksResult({ data: page([task("t2", "poll_timeout", "shot-d")]) }),
+    );
+    render(<QueueControl projectId="p1" current={false} />);
+    const { drawer } = await openDrawer();
+    expect(within(drawer).getByRole("heading", { name: /Lỗi/ })).toBeInTheDocument();
+    expect(within(drawer).queryByTestId("queue-retry-failed")).not.toBeInTheDocument();
   });
 
   it("marks the pill as the current page only on the queue page", () => {

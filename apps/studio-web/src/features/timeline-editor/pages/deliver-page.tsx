@@ -302,9 +302,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
           <header className="space-y-2">
             {/* Without a timeline the heading itself says "Deliver"; do not say it twice. */}
             {timeline && (
-              <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
-                {t("deliver.eyebrow")}
-              </p>
+              <p className="text-xs font-medium text-muted-foreground">{t("deliver.eyebrow")}</p>
             )}
             <h1 id="deliver-heading" className="text-3xl font-semibold tracking-tight">
               {timeline ? timeline.name : t("deliverTitle")}
@@ -784,10 +782,7 @@ export function DeliverPage({ projectId, onOpenEdit }: DeliverPageProps) {
             className="space-y-3 border-t border-border pt-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2
-                id={`${idPrefix}-history`}
-                className="font-mono text-xs tracking-wider text-muted-foreground uppercase"
-              >
+              <h2 id={`${idPrefix}-history`} className="text-xs font-medium text-muted-foreground">
                 {t("deliver.historyTitle")}
               </h2>
               {historyItems.length > 0 && (

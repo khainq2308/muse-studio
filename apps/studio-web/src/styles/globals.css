@@ -1,29 +1,35 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
+@import "@fontsource/be-vietnam-pro/300.css";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
 @import "@fontsource-variable/geist-mono";
 
 /*
  * Theme tokens — the only runtime token source (docs/FRONTEND_ARCHITECTURE.md §5.7).
- * Dark is the default: chrome stays monochrome so colour comes from the footage. The
+ * Dark is the default: graphite chrome stays monochrome so colour comes from the footage; the
+ * one hue of the chrome is --rec, the red of a recording light, kept for work that is running or
+ * needs doing now (white stays the primary action). The
  * theme store sets `data-theme` on <html>; without it (before JS runs) the dark values
  * apply. Media wells stay black in both themes.
  */
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #07080a;
+  --background: #0b0c0f;
   --foreground: #f5f5f6;
-  --card: #121316;
+  --card: #111216;
   --card-foreground: #f5f5f6;
   --popover: #17181c;
   --popover-foreground: #f5f5f6;
   --primary: #f5f5f6;
   --primary-foreground: #09090b;
-  --secondary: #1c1e22;
+  --secondary: #1a1b20;
   --secondary-foreground: #f5f5f6;
-  --muted: #17191c;
+  --muted: #15161a;
   --muted-foreground: #9a9ea6;
-  --accent: #23262b;
+  --accent: #23252b;
   --accent-foreground: #f5f5f6;
   --destructive: #ff6f66;
   /* Text on a solid destructive fill: dark on the light red (white would be 2.7:1). */
@@ -36,7 +42,8 @@
   --info: #7cc4ff;
   --selection: #a9d2ff;
   /* Text/glyphs drawn on a solid selection fill. */
-  --selection-foreground: #07080a;
+  --selection-foreground: #0b0c0f;
+  --rec: #ff5b3a;
   --glass: rgb(17 18 21 / 0.64);
   --glass-strong: rgb(30 32 36 / 0.8);
   --glass-border: rgb(255 255 255 / 0.08);
@@ -104,6 +111,7 @@
   --info: #1866b0;
   --selection: #1d56c0;
   --selection-foreground: #ffffff;
+  --rec: #b32e14;
   --glass: rgb(255 255 255 / 0.72);
   --glass-strong: rgb(255 255 255 / 0.88);
   --glass-border: rgb(12 14 18 / 0.08);
@@ -116,7 +124,7 @@
 
 @theme inline {
   --font-sans:
-    "Geist Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
   --color-background: var(--background);
@@ -143,6 +151,7 @@
   --color-info: var(--info);
   --color-selection: var(--selection);
   --color-selection-foreground: var(--selection-foreground);
+  --color-rec: var(--rec);
   --color-scrim: var(--overlay-scrim);
   --color-glass: var(--glass);
   --color-glass-strong: var(--glass-strong);

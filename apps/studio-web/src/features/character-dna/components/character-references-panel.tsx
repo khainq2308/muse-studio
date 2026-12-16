@@ -54,9 +54,7 @@ export function CharacterReferencesPanel({
     <div className={cn("flex h-full flex-col border-l border-border bg-card/40", className)}>
       <div className="flex items-center justify-between border-b border-border bg-card/60 p-3.5">
         <div>
-          <h3 className="text-xs font-semibold tracking-wider text-foreground uppercase">
-            {t("references.title")}
-          </h3>
+          <h3 className="text-xs font-semibold text-foreground">{t("references.title")}</h3>
           <span className="text-xs text-muted-foreground">
             {t("references.count", { count: references.length })}
           </span>

@@ -67,6 +67,7 @@ import { ShotFilterBar } from "@/features/shot-board/components/shot-filter-bar"
 import { ShotRail } from "@/features/shot-board/components/shot-rail";
 import { ShotStoryboard } from "@/features/shot-board/components/shot-storyboard";
 import { ShotTakeReview } from "@/features/shot-board/components/shot-take-review";
+import { CameraSuggestions } from "@/features/shot-board/components/camera-suggestions";
 import { FirstFrameBatchDialog } from "@/features/shot-board/components/first-frame-batch-dialog";
 import { summarizeFirstFrameJobs } from "@/features/shot-board/first-frame-activity";
 import { ShotFirstFrameGenerator } from "@/features/shot-board/components/shot-first-frame-generator";
@@ -80,6 +81,7 @@ import { MediaAspectContext, parseMediaAspect } from "@/lib/media/aspect";
 import {
   DEFAULT_SHOT_BOARD_TAB,
   isShotBoardTab,
+  shotBoardLayout,
   type ShotBoardSearch,
   type ShotBoardTab,
 } from "@/features/shot-board/search";
@@ -193,6 +195,10 @@ export function ShotBoardPage({
   const [filter, setFilter] = useState<ShotFilter>("all");
   const [batchOpen, setBatchOpen] = useState(false);
   const [firstFrameBatchOpen, setFirstFrameBatchOpen] = useState(false);
+  /** Shots picked on the storyboard for a batch action (UI state, not in the URL). */
+  const [pickedIds, setPickedIds] = useState<ReadonlySet<string>>(() => new Set());
+  /** The picked shots a batch dialog was opened for; undefined when it covers the project. */
+  const [batchSelection, setBatchSelection] = useState<readonly string[] | undefined>();
   const [retryFailedOpen, setRetryFailedOpen] = useState(false);
 
   const shots = useMemo(() => shotsQuery.data ?? [], [shotsQuery.data]);
@@ -218,6 +224,16 @@ export function ShotBoardPage({
         (storyBible.data ?? [])
           .filter((entry) => entry.entry_type === "location")
           .map((entry) => [entry.code_name, entry.display_name]),
+      ),
+    [storyBible.data],
+  );
+  // The set design of each location (floor plan and cameras), for the storyboard's scene headings.
+  const locationSets = useMemo(
+    () =>
+      new Map(
+        (storyBible.data ?? [])
+          .filter((entry) => entry.entry_type === "location")
+          .map((entry) => [entry.code_name, locationSet(entry)]),
       ),
     [storyBible.data],
   );
@@ -261,7 +277,7 @@ export function ShotBoardPage({
   // Loaded for the selected shot only; shares its cache entry with the take stage.
   useShotTakes(projectId, selectedShot?.id ?? "", { enabled: Boolean(selectedShot) });
   const tab: ShotBoardTab = isShotBoardTab(search.tab) ? search.tab : DEFAULT_SHOT_BOARD_TAB;
-  const layout = search.layout ?? "focus";
+  const layout = shotBoardLayout(search);
 
   const connection = (connectionsQuery.data ?? []).find(
     (item) => item.enabled && item.id === settings.connectionId,
@@ -469,7 +485,35 @@ export function ShotBoardPage({
     index: navigatorOrder.indexOf(shot) + 1,
     total: navigatorOrder.length,
   });
+  const anyDialogOpen = batchOpen || firstFrameBatchOpen || setupOpen || retryFailedOpen;
+  // The queue drawer's "Retry" opens the retry of failed shots here (it asks before spending),
+  // once the shots are loaded; the key is then dropped so a reload does not open it again.
+  const retryRequested = search.retry === "failed" && Boolean(shotsQuery.data);
+  useEffect(() => {
+    if (!retryRequested) return;
+    if (!retryFailedMutation.isPending) resetRetryFailed();
+    setRetryFailedOpen(true);
+    onSearchChange({ ...search, retry: undefined }, { replace: true });
+  }, [retryRequested]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (layout !== "board" || pickedIds.size === 0 || anyDialogOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) setPickedIds(new Set());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [anyDialogOpen, layout, pickedIds.size]);
   const withoutTake = shots.filter((shot) => !shot.selected_take_id).length;
+  // Picked shots in storyboard order; a shot deleted since it was picked drops out.
+  const pickedShots = shots.filter((shot) => pickedIds.has(shot.id));
+  const togglePick = (shotId: string) =>
+    setPickedIds((current) => {
+      const next = new Set(current);
+      if (next.has(shotId)) next.delete(shotId);
+      else next.add(shotId);
+      return next;
+    });
+  const clearPicked = () => setPickedIds(new Set());
   const blockedCount = shots.filter(isShotBlocked).length;
   const failedShots = useMemo(() => shots.filter(isShotFailed), [shots]);
   const totalSeconds = shots.reduce(
@@ -693,6 +737,7 @@ export function ShotBoardPage({
               projectId={projectId}
               shots={shots}
               sceneIds={sceneIds}
+              selectedShotIds={batchSelection}
               connection={connection}
               modelId={settings.modelId}
               taskType={settings.taskType}
@@ -719,6 +764,7 @@ export function ShotBoardPage({
           progressError={firstFrameJobs.isError}
           onRefreshProgress={() => void firstFrameJobs.refetch()}
           entities={entities}
+          selectedShotIds={batchSelection}
         />
 
         <RetryFailedDialog
@@ -787,7 +833,7 @@ export function ShotBoardPage({
               <div className="space-y-6 pb-24">
                 <div className="flex flex-wrap items-end justify-between gap-3 px-1 pt-1">
                   <div>
-                    <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+                    <p className="text-xs font-medium text-muted-foreground">
                       {t("board.eyebrow", {
                         count: shots.length,
                         seconds: formatSeconds(totalSeconds),
@@ -806,107 +852,169 @@ export function ShotBoardPage({
                     <LayoutToggle layout={layout} onChange={changeLayout} />
                   </div>
                 </div>
+                <CameraSuggestions projectId={projectId} shots={shots} />
                 <ShotStoryboard
                   shots={shots}
                   filter={filter}
-                  selectedShotId={selectedShot?.id}
+                  // Opened without a shot, the board marks none as current.
+                  selectedShotId={search.shot ? selectedShot?.id : undefined}
                   onOpen={openShotAndFocus}
                   pendingFrames={frameActivity.pendingByShot}
                   locationNames={locationNames}
                   cameraLabels={cameraLabels}
+                  locationSets={locationSets}
+                  pickedIds={pickedIds}
+                  onTogglePick={togglePick}
                 />
                 {/* Room for the floating dock, so it never covers the last row of cards. */}
                 <div aria-hidden="true" className="h-28 sm:h-20" />
-                <div className="glass fixed bottom-5 left-1/2 z-20 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl py-2.5 pr-2.5 pl-5">
-                  <span className="text-sm text-muted-foreground">
-                    {t("board.dock", { count: withoutTake, blocked: blockedCount })}
-                  </span>
-                  {failedShots.length > 0 && (
+                {pickedShots.length > 0 ? (
+                  <div
+                    role="toolbar"
+                    aria-label={t("selection.label")}
+                    data-testid="selection-bar"
+                    className="fixed bottom-5 left-1/2 z-20 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-2xl bg-primary py-2 pr-2 pl-5 text-primary-foreground shadow-float"
+                  >
+                    <span className="text-sm font-semibold">
+                      {t("selection.count", { count: pickedShots.length })}
+                    </span>
+                    <span className="max-w-60 truncate text-sm opacity-70">
+                      {pickedShots
+                        .map((shot) => String(shot.sequence_index).padStart(2, "0"))
+                        .join(", ")}
+                    </span>
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       className="rounded-full"
                       aria-haspopup="dialog"
                       onClick={() => {
-                        // A previous outcome must not look like the answer to a new confirmation.
-                        if (!retryFailedMutation.isPending) resetRetryFailed();
-                        setRetryFailedOpen(true);
+                        setBatchSelection(pickedShots.map((shot) => shot.id));
+                        setFirstFrameBatchOpen(true);
                       }}
                     >
-                      <RotateCcw aria-hidden="true" />
-                      {t("retryFailed.open", { count: failedShots.length })}
+                      <ImagePlus aria-hidden="true" />
+                      {t("selection.firstFrames")}
                     </Button>
-                  )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={cn(
-                      "rounded-full",
-                      (frameActivity.batch?.waiting.length ?? 0) > 0 &&
-                        "border-warning/50 text-warning",
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="rounded-full"
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        rememberOpener();
+                        setBatchSelection(pickedShots.map((shot) => shot.id));
+                        setBatchOpen(true);
+                      }}
+                    >
+                      <Rocket aria-hidden="true" />
+                      {t("selection.generate")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="rounded-full text-primary-foreground/70 hover:bg-black/5 hover:text-primary-foreground"
+                      onClick={clearPicked}
+                    >
+                      {t("selection.clear")}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="glass fixed bottom-5 left-1/2 z-20 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl py-2.5 pr-2.5 pl-5">
+                    <span className="text-sm text-muted-foreground">
+                      {t("board.dock", { count: withoutTake, blocked: blockedCount })}
+                    </span>
+                    {failedShots.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="rounded-full"
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          // A previous outcome must not look like the answer to a new confirmation.
+                          if (!retryFailedMutation.isPending) resetRetryFailed();
+                          setRetryFailedOpen(true);
+                        }}
+                      >
+                        <RotateCcw aria-hidden="true" />
+                        {t("retryFailed.open", { count: failedShots.length })}
+                      </Button>
                     )}
-                    aria-haspopup="dialog"
-                    onClick={() => setFirstFrameBatchOpen(true)}
-                    data-testid="first-frame-batch-open"
-                  >
-                    {(frameActivity.batch?.waiting.length ?? 0) > 0 ? (
-                      <>
-                        <MessageCircleQuestion aria-hidden="true" />
-                        {t("firstFrameBatch.dockAsking", {
-                          count: frameActivity.batch!.waiting.length,
-                        })}
-                      </>
-                    ) : frameActivity.anyActive &&
-                      !(frameActivity.batch && frameActivity.batch.active > 0) ? (
-                      <>
-                        <LoaderCircle className="animate-spin" aria-hidden="true" />
-                        {t("firstFrameBatch.dockPending", {
-                          count: frameActivity.pendingByShot.size,
-                        })}
-                      </>
-                    ) : frameActivity.batch && frameActivity.batch.active > 0 ? (
-                      <>
-                        <LoaderCircle className="animate-spin" aria-hidden="true" />
-                        {t("firstFrameBatch.dockProgress", {
-                          done: frameActivity.batch.done,
-                          total: frameActivity.batch.jobs.length,
-                        })}
-                        <span
-                          aria-hidden="true"
-                          className="relative ml-1 h-1 w-16 overflow-hidden rounded-full bg-white/15"
-                        >
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={cn(
+                        "rounded-full",
+                        (frameActivity.batch?.waiting.length ?? 0) > 0 &&
+                          "border-warning/50 text-warning",
+                      )}
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        setBatchSelection(undefined);
+                        setFirstFrameBatchOpen(true);
+                      }}
+                      data-testid="first-frame-batch-open"
+                    >
+                      {(frameActivity.batch?.waiting.length ?? 0) > 0 ? (
+                        <>
+                          <MessageCircleQuestion aria-hidden="true" />
+                          {t("firstFrameBatch.dockAsking", {
+                            count: frameActivity.batch!.waiting.length,
+                          })}
+                        </>
+                      ) : frameActivity.anyActive &&
+                        !(frameActivity.batch && frameActivity.batch.active > 0) ? (
+                        <>
+                          <LoaderCircle className="animate-spin" aria-hidden="true" />
+                          {t("firstFrameBatch.dockPending", {
+                            count: frameActivity.pendingByShot.size,
+                          })}
+                        </>
+                      ) : frameActivity.batch && frameActivity.batch.active > 0 ? (
+                        <>
+                          <LoaderCircle className="animate-spin" aria-hidden="true" />
+                          {t("firstFrameBatch.dockProgress", {
+                            done: frameActivity.batch.done,
+                            total: frameActivity.batch.jobs.length,
+                          })}
                           <span
-                            className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-500"
-                            style={{
-                              width: `${Math.round(
-                                ((frameActivity.batch.done + frameActivity.batch.failed.length) /
-                                  Math.max(1, frameActivity.batch.jobs.length)) *
-                                  100,
-                              )}%`,
-                            }}
-                          />
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <ImagePlus aria-hidden="true" />
-                        {t("firstFrameBatch.open")}
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    type="button"
-                    className="rounded-full"
-                    aria-haspopup="dialog"
-                    onClick={() => {
-                      rememberOpener();
-                      setBatchOpen(true);
-                    }}
-                  >
-                    <Rocket aria-hidden="true" />
-                    {t("batchLaunch")}
-                  </Button>
-                </div>
+                            aria-hidden="true"
+                            className="relative ml-1 h-1 w-16 overflow-hidden rounded-full bg-white/15"
+                          >
+                            <span
+                              className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-500"
+                              style={{
+                                width: `${Math.round(
+                                  ((frameActivity.batch.done + frameActivity.batch.failed.length) /
+                                    Math.max(1, frameActivity.batch.jobs.length)) *
+                                    100,
+                                )}%`,
+                              }}
+                            />
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <ImagePlus aria-hidden="true" />
+                          {t("firstFrameBatch.open")}
+                        </>
+                      )}
+                    </Button>
+                    <Button
+                      type="button"
+                      className="rounded-full"
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        rememberOpener();
+                        setBatchSelection(undefined);
+                        setBatchOpen(true);
+                      }}
+                    >
+                      <Rocket aria-hidden="true" />
+                      {t("batchLaunch")}
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="grid gap-4 lg:h-[calc(100dvh-var(--app-chrome-h))] lg:min-h-[34rem] lg:grid-cols-[7.5rem_minmax(0,1fr)]">

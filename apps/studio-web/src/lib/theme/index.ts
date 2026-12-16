@@ -8,7 +8,7 @@ const LIGHT_QUERY = "(prefers-color-scheme: light)";
  * unavailable. The CSP forbids inline scripts, so the static `<meta name="theme-color">` in
  * index.html cannot read the token before the bundle runs.
  */
-const THEME_COLOR_FALLBACK: Record<ResolvedTheme, string> = { dark: "#07080a", light: "#e9ebee" };
+const THEME_COLOR_FALLBACK: Record<ResolvedTheme, string> = { dark: "#0b0c0f", light: "#e9ebee" };
 
 function themeColor(theme: ResolvedTheme): string {
   const live = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();

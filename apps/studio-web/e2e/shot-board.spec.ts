@@ -192,13 +192,13 @@ test("edits a shot, maps a 422 to the field and shows the recompiled prompt", as
     };
   });
 
-  await page.goto("/projects/test-project/shot-board");
+  await page.goto("/projects/test-project/shot-board?layout=focus");
 
   await expect(
     page.getByRole("heading", { level: 1, name: /^(?:Shot Board|Shot)$/ }),
   ).toBeAttached();
   const nav = page.getByRole("navigation", { name: /Project modules|Module dự án/i });
-  await expect(nav.getByRole("link", { name: /^(?:Shot|Shots)$/ })).toHaveAttribute(
+  await expect(nav.getByRole("link", { name: /^(?:Phân cảnh|Storyboard)$/ })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -286,7 +286,7 @@ test("launches a batch after confirmation and lists frame-chain warnings and blo
       : undefined,
   );
 
-  await page.goto("/projects/test-project/shot-board");
+  await page.goto("/projects/test-project/shot-board?layout=focus");
   await expect(page.getByTestId("shot-card-shot-1")).toBeVisible();
 
   // The only enabled connection is chosen; the composer's model chip names it and the setup
@@ -311,10 +311,12 @@ test("launches a batch after confirmation and lists frame-chain warnings and blo
   ).toHaveCount(0);
   await page
     .getByTestId("shot-workspace-shot-1")
-    .getByRole("button", { name: "Storyboard", exact: true })
+    .getByRole("button", { name: /^(?:Board|Bảng)$/ })
     .click();
   await expect(page).toHaveURL(/[?&]layout=board/);
-  await expect(page.getByRole("heading", { level: 1, name: /^(?:Shots|Shot)$/ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: /^(?:Storyboard|Phân cảnh)$/ }),
+  ).toBeVisible();
   await expect(page.getByTestId("generation-setup-summary")).toContainText(
     "muse-video-v1 · Live gateway",
   );
