@@ -207,7 +207,7 @@
       "disabled": "đang tắt",
       "status": "trạng thái {{status}}",
       "resets": "đặt lại {{when}}",
-      "extra": "còn {{count}} lượt thêm",
+      "extra": "token bổ sung: {{left}}",
       "unread": "chưa đọc được lượt",
       "readFailed": "Lần đọc mới lỗi: {{error}}"
     }

@@ -216,7 +216,7 @@
       "disabled": "disabled",
       "status": "status {{status}}",
       "resets": "resets {{when}}",
-      "extra": "{{count}} extra left",
+      "extra": "extra tokens: {{left}}",
       "unread": "usage not read yet",
       "readFailed": "The fresh read failed: {{error}}"
     }

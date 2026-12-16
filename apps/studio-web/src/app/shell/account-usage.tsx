@@ -133,7 +133,7 @@ function AccountRow({ account }: { account: AccountQuota }) {
             account.status !== "active" &&
             t("shell.usage.status", { status: account.status }),
           account.resets_at && t("shell.usage.resets", { when: account.resets_at }),
-          account.extra_left != null && t("shell.usage.extra", { count: account.extra_left }),
+          account.extra_left && t("shell.usage.extra", { left: account.extra_left }),
           used === null && !account.error && t("shell.usage.unread"),
         ]
           .filter(Boolean)

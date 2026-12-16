@@ -132,7 +132,9 @@ class AccountQuotaOut(BaseModel):
     plan: str | None = None
     weekly_used_pct: float | None = Field(default=None, description="Share of the weekly allowance used, 0–100.")
     resets_at: str | None = Field(default=None, description="When the weekly allowance resets, as muse.ai words it.")
-    extra_left: float | None = Field(default=None, description="Extra usage left beyond the weekly allowance.")
+    extra_left: str | None = Field(
+        default=None, description="Extra tokens left beyond the weekly allowance, as muse.ai words it (\"875 million tokens left\")."
+    )
     found: bool = Field(default=False, description="True when the weekly usage was read; false: no reading.")
     checked_at: float | None = Field(default=None, description="Unix time of the reading on the gateway.")
     error: str | None = Field(default=None, description="Why a fresh reading failed; the last one is shown.")
@@ -156,10 +158,17 @@ def _quota_out(item: dict) -> AccountQuotaOut:
         plan=_text(quota.get("plan")),
         weekly_used_pct=_number(quota.get("weekly_used_pct")),
         resets_at=_text(quota.get("resets_at")),
-        extra_left=_number(quota.get("extra_left")),
+        extra_left=_text(quota.get("extra_left")) or (
+            str(int(n)) if (n := _number(quota.get("extra_left"))) is not None else None
+        ),
         found=quota.get("found") is True,
         checked_at=_number(quota.get("checked_at")),
-        error=item.get("error"),
+        # A fresh read that failed, else why the gateway's own reading found no usage.
+        error=item.get("error") or (
+            f"muse.ai: {reading_error}"
+            if quota.get("found") is not True and (reading_error := _text(quota.get("error")))
+            else None
+        ),
     )
 
 

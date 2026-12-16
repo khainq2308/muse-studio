@@ -2111,9 +2111,9 @@ export interface components {
             error?: string | null;
             /**
              * Extra Left
-             * @description Extra usage left beyond the weekly allowance.
+             * @description Extra tokens left beyond the weekly allowance, as muse.ai words it ("875 million tokens left").
              */
-            extra_left?: number | null;
+            extra_left?: string | null;
             /**
              * Found
              * @description True when the weekly usage was read; false: no reading.
