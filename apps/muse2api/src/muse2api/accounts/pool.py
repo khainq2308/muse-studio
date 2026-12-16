@@ -70,6 +70,23 @@ def note_wake(acc: Account, session_meta: dict[str, Any]) -> None:
     acc.meta["kind_blocked_until"] = blocks
 
 
+# A quota reading older than this no longer says the allowance is used up (it may have reset).
+QUOTA_READING_TTL_S = 12 * 3600
+
+
+def weekly_allowance_used_up(acc: Account, now: float | None = None) -> bool:
+    """True when the account's recent quota reading (``meta.quota``, written by
+    ``GET /admin/accounts/{id}/quota``) says its weekly allowance is fully used."""
+    quota = acc.meta.get("quota") if isinstance(acc.meta, dict) else None
+    if not isinstance(quota, dict) or quota.get("found") is not True:
+        return False
+    used = quota.get("weekly_used_pct")
+    checked = quota.get("checked_at")
+    if not isinstance(used, (int, float)) or not isinstance(checked, (int, float)):
+        return False
+    return used >= 100 and (now or time.time()) - checked <= QUOTA_READING_TTL_S
+
+
 # ---------------------------------------------------------------- strategies
 class Strategy(Protocol):
     def choose(self, candidates: list[Account], hint: str | None) -> Account: ...
@@ -276,7 +293,11 @@ class AccountPool:
                    for a in self._accounts.values())
 
     def _reserve(self, free: list[Account], hint: str | None) -> Account:
-        acc = self.strategy.choose(free, hint)
+        # Accounts that still have weekly allowance go first; one that used it all still serves
+        # (muse.ai then spends its extra tokens) when nothing else is free.
+        now = time.time()
+        with_allowance = [acc for acc in free if not weekly_allowance_used_up(acc, now)]
+        acc = self.strategy.choose(with_allowance or free, hint)
         self._inflight[acc.id] += 1
         acc.last_used_at = time.time()
         return acc

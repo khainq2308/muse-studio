@@ -131,3 +131,37 @@ async def test_other_upstream_errors_still_cool_down(tmp_path: Path):
         async with pool.lease():
             raise UpstreamError("browser error")
     assert pool.get("a0").status == AccountStatus.COOLING  # type: ignore[attr-defined]
+
+
+def _used_up(acc: Account, checked_at: float, used: float = 100.0) -> None:
+    acc.meta["quota"] = {"found": True, "weekly_used_pct": used, "checked_at": checked_at}
+
+
+@pytest.mark.parametrize("strategy", ["lru", "round_robin", "affinity"])
+async def test_accounts_with_weekly_allowance_left_go_first(tmp_path: Path, strategy: str):
+    pool = await _pool(tmp_path, strategy=strategy)
+    _used_up(pool.get("a0"), time.time())
+    for _ in range(4):
+        acc = await pool.acquire(hint="conversation-1")
+        assert acc.id == "a1"
+        await pool.release(acc)
+
+
+async def test_a_used_up_account_still_serves_when_nothing_else_is_free(tmp_path: Path):
+    pool = await _pool(tmp_path, strategy="lru", max_concurrency=1)
+    _used_up(pool.get("a0"), time.time())
+    first = await pool.acquire()
+    second = await pool.acquire()
+    assert (first.id, second.id) == ("a1", "a0")
+
+
+async def test_an_old_or_partial_reading_does_not_hold_an_account_back(tmp_path: Path):
+    pool = await _pool(tmp_path, strategy="round_robin")
+    _used_up(pool.get("a0"), time.time() - 13 * 3600)  # read before it may have reset
+    _used_up(pool.get("a1"), time.time(), used=40.0)
+    seen = set()
+    for _ in range(4):
+        acc = await pool.acquire()
+        seen.add(acc.id)
+        await pool.release(acc)
+    assert seen == {"a0", "a1"}
