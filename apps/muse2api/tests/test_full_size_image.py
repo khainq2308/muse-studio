@@ -17,8 +17,10 @@ FULL = "blob:https://muse.ai/full"
 class _Session:
     """Answers the viewer script with ``viewer`` and serves bytes per blob URL."""
 
-    def __init__(self, viewer: dict, blobs: dict[str, bytes]) -> None:
+    def __init__(self, viewer: dict, blobs: dict[str, bytes], dialogs: list[int] | None = None) -> None:
         self.viewer, self.blobs, self.calls = viewer, blobs, []
+        # Dialogs open after the synthetic Escape, then after the real one.
+        self.dialogs = list(dialogs or [0])
 
     async def evaluate(self, expr, **_):
         if expr == dom.open_full_image(PREVIEW):
@@ -26,7 +28,10 @@ class _Session:
             return self.viewer
         if expr == dom.CLOSE_VIEWER:
             self.calls.append("close")
-            return 0
+            return self.dialogs.pop(0)
+        if expr == dom.OPEN_DIALOGS:
+            self.calls.append("count")
+            return self.dialogs.pop(0) if len(self.dialogs) > 1 else self.dialogs[0]
         for url, data in self.blobs.items():
             if expr == dom.fetch_as_base64(url):
                 self.calls.append(f"fetch {url}")
@@ -35,13 +40,19 @@ class _Session:
             return {"ok": False, "err": "revoked"}
         raise AssertionError(f"unexpected script: {expr[:80]}")
 
+    async def send(self, method, params=None):
+        if params and params.get("type") == "keyDown":
+            self.calls.append(f"key {params['key']}")
+
     async def close(self) -> None:
         pass
 
 
 @pytest.fixture
 def driver(tmp_path) -> BrowserDriver:
-    return BrowserDriver(Settings(_env_file=None, data_dir=tmp_path))  # type: ignore[call-arg]
+    d = BrowserDriver(Settings(_env_file=None, data_dir=tmp_path))  # type: ignore[call-arg]
+    d._VIEWER_CLOSE_PAUSE = 0  # type: ignore[misc]
+    return d
 
 
 ATT = {"src": PREVIEW, "kind": "image", "w": 498, "h": 280}
@@ -68,7 +79,25 @@ async def test_a_failed_full_download_falls_back_to_the_preview(driver):
     assert session.calls[0] == "open" and session.calls[-1] == "close"
 
 
+async def test_a_viewer_that_ignores_the_synthetic_escape_gets_a_real_one(driver):
+    session = _Session({"ok": True, "src": FULL, "w": 1920, "h": 1080}, {FULL: b"big"}, dialogs=[1, 0])
+    tab = _Tab("a0", "ctx", "t", session)
+    await driver._download_full_image(tab, ATT)  # type: ignore[arg-type]
+    assert session.calls[-4:] == ["close", "key Escape", "key Escape", "count"]
+    assert not tab.stale
+
+
+async def test_a_viewer_that_will_not_close_retires_the_tab(driver):
+    session = _Session({"ok": True, "src": FULL, "w": 1920, "h": 1080}, {FULL: b"big"}, dialogs=[1, 1])
+    tab = _Tab("a0", "ctx", "t", session)
+    result = await driver._download_full_image(tab, ATT)  # type: ignore[arg-type]
+    assert result.data == b"big" and tab.stale
+
+
 def test_the_viewer_script_targets_the_preview_and_waits_for_a_larger_image():
     script = dom.open_full_image(PREVIEW)
     assert dom.q(dom.ATTACHMENT) in script and PREVIEW in script
     assert "closest('button')" in script and "naturalWidth || 0) > before" in script
+    # The gallery's thumbnails (the request's own attachments) are as wide as the result: the
+    # image on show is ranked by its area on screen.
+    assert "getBoundingClientRect" in script and "area(b) - area(a)" in script

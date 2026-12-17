@@ -1384,8 +1384,32 @@ class BrowserDriver(MuseDriver):
                             full.get("err", "no answer"))
             return await self._download(tab, att, "image")
         finally:
-            with contextlib.suppress(Exception):
-                await tab.session.evaluate(dom.CLOSE_VIEWER)
+            await self._close_viewer(tab)
+
+    _VIEWER_CLOSE_CHECKS = 8
+    _VIEWER_CLOSE_PAUSE = 0.15
+
+    async def _close_viewer(self, tab: Tab) -> None:
+        """Close muse.ai's image viewer; retire the tab if it stays open.
+
+        A viewer left open covers the composer, and the tab's next request then fails with "send
+        button not found" (2026-12-17). The synthetic Escape of CLOSE_VIEWER is ignored by the
+        viewer, so a real key press follows.
+        """
+        try:
+            if await tab.session.evaluate(dom.CLOSE_VIEWER):
+                await self._escape(tab)
+                # The viewer fades out: give it a moment before calling it stuck.
+                for _ in range(self._VIEWER_CLOSE_CHECKS):
+                    if not await tab.session.evaluate(dom.OPEN_DIALOGS):
+                        break
+                    await asyncio.sleep(self._VIEWER_CLOSE_PAUSE)
+                else:
+                    tab.stale = True
+        except Exception:  # noqa: BLE001 - retiring the tab is the safe fallback
+            tab.stale = True
+        if tab.stale:
+            log.warning("image viewer stayed open on a tab of %s; retiring it", tab.account_id)
 
     async def _generate(self, account: Account, prompt: str, images: list[InputImage],
                         kind: str, timeout: float, on_progress: ProgressCallback | None,

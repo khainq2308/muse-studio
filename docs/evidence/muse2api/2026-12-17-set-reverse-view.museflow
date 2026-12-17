@@ -1,0 +1,142 @@
+MUSEFLOW 2
+
+[STYLE]
+Chất liệu: 2D Japanese slice-of-life anime, cel-shading
+Chỉ đạo hình ảnh: clean linework, soft painterly backgrounds, stable character proportions; warm dusk light through a round window against cool shadow by the door; calm dialogue rhythm with static cameras; no text, subtitles or watermark
+Bảng màu: honey wood brown, dusk orange, sea teal, bottle green glass; one bright yellow accent on the raincoat
+Khung hình: 16:9, 24fps
+Âm thanh trong video: có
+
+[CHAR]
+ONG_TAM: Ông Tâm
+  Khuôn mặt: long lean face with deep smile lines and a short neat white beard
+  Mắt: narrow kind dark-brown eyes under bushy white eyebrows
+  Tóc: thin white hair combed back, slightly receding
+  Vóc dáng: tall thin 68-year-old man, slightly stooped shoulders
+  Độ tuổi cảm nhận: 68
+  Biểu cảm: patient half-smile, eyes crinkling
+  Phụ kiện nhận diện: round brass magnifier loupe on a black cord around his neck
+  Trang phục: rolled-up cream linen shirt, dark brown leather work apron, gray trousers
+  Diễn xuất: slow, careful, warm gestures
+  Giọng: old man, low and gentle, slightly raspy, Vietnamese
+LAN_CHI: Lan Chi
+  Khuôn mặt: round face with rosy cheeks and a small chin
+  Mắt: large bright black eyes
+  Tóc: black hair in two short pigtails tied with red ribbons
+  Vóc dáng: small 12-year-old girl
+  Độ tuổi cảm nhận: 12
+  Biểu cảm: shy, biting her lower lip when worried
+  Phụ kiện nhận diện: two red ribbons in her pigtails
+  Trang phục: white short-sleeved school shirt, navy pleated skirt, white socks, brown shoes
+  Diễn xuất: hesitant at first, brightens quickly
+  Giọng: young girl, soft and clear, Vietnamese
+
+[SET]
+VIOLIN_SHOP: Tiệm sửa đàn bên cảng
+  Bố cục: small square workshop. NORTH wall: a large round porthole window showing the harbor and the sea at dusk, a long wooden workbench under it with a brass desk lamp, and a wall shelf above the bench holding three violins. SOUTH wall: the wooden entrance door with a bottle-green stained-glass panel in the middle, a standing coat rack beside the door with a bright yellow raincoat hanging on it, and a large framed old sea map on the wall on the other side of the door. EAST wall: an upright black piano with a closed lid. WEST wall: a tall rack of hanging acoustic guitars. Worn plank floor, a small round stool in the middle of the room.
+  Ánh sáng: warm orange dusk light pouring in through the round window on the NORTH wall, brass desk lamp lit; the SOUTH side by the door is in cooler shadow
+
+[PROP]
+VIOLIN_CASE: small black violin case with a worn handle and a white sticker of a star on the lid
+
+[NEGATIVE]
+bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters appearing or disappearing, extra people, 3D CGI, live-action, photorealistic, garbled text, subtitles, watermark, extra doors or windows
+
+[VIDEO SUFFIX]
+Natural motion with inertia; the camera performs only the described movement.
+
+CẢNH 1 (0:00–0:15): Cây đàn gãy dây
+  Bối cảnh: VIOLIN_SHOP | late afternoon dusk, clear sky over the harbor
+  Tóm tắt: Lan Chi mang cây đàn violin của bà vào tiệm; ông Tâm ngẩng lên từ bàn làm việc.
+
+  SHOT 1.1 (5s): Tiệm đàn lúc hoàng hôn
+    Nhân vật: LAN_CHI, ONG_TAM
+    Đạo cụ: VIOLIN_CASE
+    Cỡ cảnh: wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: camera by the entrance looking toward the NORTH wall; the round window with the harbor, the workbench and the shelf of three violins fill the background; Ông Tâm seated at the workbench frame right; Lan Chi in the foreground frame left, seen from behind, holding the violin case
+    Hướng: LAN_CHI: screen-left, looks away; ONG_TAM: screen-right, looks screen-left at LAN_CHI
+    Khung đầu: Ông Tâm bends over the workbench with a small chisel; Lan Chi stands still in the foreground holding the violin case with both hands
+    Khung cuối: Ông Tâm has set the chisel down and turned on his stool toward Lan Chi
+    Hành động: 0–2s Ông Tâm works at the bench under the lamp; 2–5s he sets the chisel down and turns on his stool toward Lan Chi
+    Âm thanh: soft wood scraping, distant gulls and harbor water
+    Nối khung: cắt
+
+  SHOT 1.2 (5s): Ông Tâm hỏi
+    Nhân vật: ONG_TAM
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Ông Tâm seated frame right, chest up; behind him the round window with the dusk sea and the shelf of three violins
+    Hướng: ONG_TAM: screen-right, looks screen-left
+    Khung đầu: Ông Tâm seated on his stool, turned toward the door, hands resting on his apron
+    Khung cuối: Ông Tâm smiles at the girl
+    Hành động: 0–2s Ông Tâm looks toward the girl; 2–5s he smiles
+    Thoại: 0.5s ONG_TAM (ấm áp): "Cháu mang gì đến cho ông đấy?"
+    Âm thanh: quiet harbor ambience
+    Nối khung: cắt
+
+  SHOT 1.3 (5s): Lan Chi đáp
+    Nhân vật: LAN_CHI
+    Đạo cụ: VIOLIN_CASE
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Lan Chi frame left, chest up, holding the violin case against her chest; behind her the entrance door with the bottle-green glass panel, the coat rack with the yellow raincoat, and the edge of the framed sea map
+    Hướng: LAN_CHI: screen-left, looks screen-right
+    Khung đầu: Lan Chi hugs the violin case, biting her lower lip
+    Khung cuối: Lan Chi holds the case out a little toward screen-right
+    Hành động: 0–2s Lan Chi hesitates, eyes down; 2–5s she looks up and holds the case out a little
+    Cảm xúc: LAN_CHI: shy, worried
+    Thoại: 1.5s LAN_CHI (rụt rè): "Đàn của bà cháu, bị đứt dây ạ."
+    Âm thanh: quiet harbor ambience
+    Nối khung: cắt
+
+CẢNH 2 (0:15–0:30): Lời hứa
+  Bối cảnh: VIOLIN_SHOP | late afternoon dusk, clear sky over the harbor
+  Tóm tắt: Ông Tâm đứng dậy, nhận lời sửa đàn; Lan Chi mừng rỡ.
+
+  SHOT 2.1 (5s): Ông Tâm đứng dậy
+    Nhân vật: ONG_TAM, LAN_CHI
+    Đạo cụ: VIOLIN_CASE
+    Cỡ cảnh: wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: camera by the workbench looking toward the SOUTH wall; the entrance door with the bottle-green glass panel in the background center, the coat rack with the yellow raincoat beside it, the framed sea map on the wall; Ông Tâm in the foreground frame right, seen from behind; Lan Chi near the door frame left holding the violin case
+    Hướng: ONG_TAM: screen-right, looks screen-left at LAN_CHI; LAN_CHI: screen-left, looks screen-right at ONG_TAM
+    Khung đầu: Ông Tâm still seated on his stool in the foreground, back to camera; Lan Chi stands near the door holding the case
+    Khung cuối: Ông Tâm stands, one hand reaching out toward the case
+    Hành động: 0–2s Ông Tâm rises slowly from the stool; 2–5s he reaches out one hand toward the case
+    Âm thanh: stool creaks, floorboards
+    Nối khung: cắt
+
+  SHOT 2.2 (5s): Lời hứa
+    Nhân vật: ONG_TAM
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Ông Tâm standing frame right, chest up; behind him the round window with the dusk sea and the shelf of three violins
+    Hướng: ONG_TAM: screen-right, looks screen-left
+    Khung đầu: Ông Tâm stands, looking down toward the girl with a gentle smile
+    Khung cuối: Ông Tâm nods once, eyes crinkling
+    Hành động: 0–2s Ông Tâm looks down at the girl; 2–5s he nods once with a warm smile
+    Thoại: 0.5s ONG_TAM (chắc chắn): "Mai cháu quay lại, đàn sẽ hát."
+    Âm thanh: quiet harbor ambience
+    Nối khung: cắt
+
+  SHOT 2.3 (5s): Nụ cười
+    Nhân vật: LAN_CHI
+    Đạo cụ: VIOLIN_CASE
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Lan Chi frame left, chest up, still holding the violin case; behind her the entrance door with the bottle-green glass panel and the coat rack with the yellow raincoat
+    Hướng: LAN_CHI: screen-left, looks screen-right
+    Khung đầu: Lan Chi looks up, worried, holding the case
+    Khung cuối: Lan Chi beams a wide smile
+    Hành động: 0–2s Lan Chi looks up at the old man; 2–5s her face breaks into a wide smile
+    Cảm xúc: LAN_CHI: relief turning into joy
+    Thoại: 2s LAN_CHI (vui mừng): "Cháu cảm ơn ông ạ!"
+    Âm thanh: gulls outside, soft music box note
+    Nối khung: cắt
