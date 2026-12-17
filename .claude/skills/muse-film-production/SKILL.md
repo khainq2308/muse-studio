@@ -25,6 +25,10 @@ Generations cost real muse.ai quota. Spend the smallest number that answers the 
   - Without it, muse.ai copies the request word for word, and the image model mirrors rooms when the camera faces south or west.
   - Install it once per account with one chat: ask muse to write `SKILL.md` and `skill.yaml` to `~/workspace/custom-skills/film-set-continuity/`, add a pointer line to `~/MEMORY.md`, and list both files with their sizes. To make sure the chat reaches the account you are installing on, disable the other accounts first (`PATCH /admin/accounts/{id}` with `{"enabled": false}`), then enable them again.
   - Evidence: `docs/evidence/muse2api/2026-12-17-set-reverse-view.md`.
+- **Do not install `muse-app/film-shot-fidelity/`.**
+  - It passes the shot request word for word and adds a fidelity contract for muse.ai's video worker.
+  - On 2026-12-18 it gave no gain over MuseStudio's own prompts: 8/8 clean takes without it, 2/8 acting faults with it.
+  - It is kept as a record. Evidence: `docs/evidence/muse2api/2026-12-18-shot-fidelity-skill.md`.
 
 ## 1. Project and script
 
