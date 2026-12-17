@@ -1390,17 +1390,26 @@ class BrowserDriver(MuseDriver):
                      "generate a new {kind} for this request now, from the instructions above; do "
                      "not reuse or re-attach an earlier file.")
 
+    _VIEWER_ATTEMPTS = 3
+
     async def _download_viewer_video(self, tab: Tab, att: dict[str, Any]) -> MediaResult:
         """The video behind a chat poster: muse.ai only puts the <video> in its viewer (2026-12-18)."""
-        try:
-            found = await tab.session.evaluate(dom.open_video_viewer(att["src"]), await_promise=True,
-                                               timeout=40) or {}
-            if not (found.get("ok") and found.get("src")):
-                raise UpstreamError(f"the finished video could not be opened: {found.get('err', 'no answer')}")
-            return await self._download(
-                tab, {**att, "src": found["src"], "w": found.get("w"), "h": found.get("h")}, "video")
-        finally:
-            await self._close_viewer(tab)
+        last = "no answer"
+        for _ in range(self._VIEWER_ATTEMPTS):
+            try:
+                found = await tab.session.evaluate(dom.open_video_viewer(att["src"]), await_promise=True,
+                                                   timeout=60) or {}
+                if found.get("ok") and found.get("src"):
+                    return await self._download(
+                        tab, {**att, "src": found["src"], "w": found.get("w"), "h": found.get("h")}, "video")
+                last = found.get("err", "no answer")
+            except TimeoutError:
+                # A busy page can take longer than one call allows (2026-12-18); the video is
+                # finished, so close the viewer and open it again rather than lose the take.
+                last = "the page did not answer"
+            finally:
+                await self._close_viewer(tab)
+        raise UpstreamError(f"the finished video could not be opened: {last}")
 
     async def _download_full_image(self, tab: Tab, att: dict[str, Any]) -> MediaResult:
         """The original image from muse.ai's viewer; the chat preview (498 px wide) if that fails."""

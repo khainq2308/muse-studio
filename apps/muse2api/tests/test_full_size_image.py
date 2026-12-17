@@ -136,6 +136,24 @@ async def test_a_poster_video_the_viewer_cannot_show_is_an_upstream_error(driver
     with pytest.raises(UpstreamError, match="no video in the viewer"):
         await driver._download_viewer_video(_Tab("a0", "ctx", "t", session), att)  # type: ignore[arg-type]
     assert session.calls[-1] == "close"
+    assert session.calls.count("open video") == driver._VIEWER_ATTEMPTS
+
+
+async def test_a_viewer_that_times_out_once_is_opened_again(driver):
+    class Flaky(_VideoSession):
+        opened = 0
+
+        async def evaluate(self, expr, **kw):
+            if expr == dom.open_video_viewer(POSTER):
+                self.opened += 1
+                if self.opened == 1:
+                    raise TimeoutError
+            return await super().evaluate(expr, **kw)
+
+    session = Flaky({"ok": True, "src": VIDEO, "w": 1280, "h": 720, "duration": 5}, {VIDEO: b"mp4"})
+    att = {"src": POSTER, "kind": "video", "poster": True}
+    result = await driver._download_viewer_video(_Tab("a0", "ctx", "t", session), att)  # type: ignore[arg-type]
+    assert result.data == b"mp4" and session.opened == 2
 
 
 def test_the_chat_state_counts_a_poster_in_a_video_wrapper_as_a_video():
