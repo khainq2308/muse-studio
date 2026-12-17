@@ -1,0 +1,5 @@
+name: film-shot-fidelity
+title: Film shot fidelity
+description: MUST read before media.image_gen or media.generate_video for any film shot request ("Opening frame of a film shot", "Use the attached image exactly as the first frame", "Subjects:", "Action: 0–", "Screen direction", "Only these characters are in the frame"). Pass the request word for word and append the fidelity contract so the video worker adds no events, people, props, text, camera moves, music or cuts.
+category: creative
+include_in_prompt: true

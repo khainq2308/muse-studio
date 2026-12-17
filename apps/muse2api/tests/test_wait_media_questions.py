@@ -241,3 +241,28 @@ def test_failure_replies_are_told_apart_from_progress_and_success() -> None:
 def test_the_vietnamese_login_page_reads_as_logged_out() -> None:
     head = "Tải ứng dụng xuống Muse, AI hỗ trợ bạn hoàn thành công việc Đăng nhập hoặc tạo tài khoản".lower()
     assert any(hint in head for hint in drv.dom.LOGIN_HINTS)
+
+
+class SlowPage(Page):
+    """A state that is an exception is raised, as a CDP read that timed out."""
+
+    def next(self):
+        state = super().next()
+        if isinstance(state, BaseException):
+            raise state
+        return state
+
+
+async def test_a_few_slow_page_reads_do_not_fail_the_render(tmp_path, monkeypatch):
+    page = SlowPage([TimeoutError(), TimeoutError(), {"agentCount": 1, "attachments": [VIDEO]}])
+    d, tab, _, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    assert await d._wait_media(tab, {"attachments": []}, "video", 30, None, None, None) == VIDEO
+
+
+async def test_a_page_that_never_answers_fails_as_upstream(tmp_path, monkeypatch):
+    from muse2api.errors import UpstreamError
+
+    page = SlowPage([TimeoutError()])
+    d, tab, _, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    with pytest.raises(UpstreamError, match="did not answer"):
+        await d._wait_media(tab, {"attachments": []}, "video", 30, None, None, None)
