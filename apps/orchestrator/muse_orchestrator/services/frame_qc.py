@@ -12,9 +12,14 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
-from muse_orchestrator.services.set_design import SetCamera, SetDesign, camera_view_items, find_camera, stored_set
 from muse_orchestrator.services.character_prompt import dna_look
-from muse_orchestrator.services.screen_direction import FACINGS, parse_direction, subject_key_for
+from muse_orchestrator.services.continuity_state import parse_state
+from muse_orchestrator.services.prop_states import ShotProps, definition_of, prop_state_text, shot_prop_states
+from muse_orchestrator.services.screen_direction import FACINGS, is_partial_view, parse_direction, subject_key_for
+from muse_orchestrator.services.set_design import SetCamera, SetDesign, camera_view_items, find_camera, stored_set
+from muse_orchestrator.services.shot_logic import (
+    entering_characters, hidden_props, out_of_frame, present_in, props_coming_in, unnamed_in_insert,
+)
 
 # The frame plus three references: the gateway attaches at most four images.
 MAX_QC_REFERENCES = 3
@@ -25,7 +30,10 @@ QC_FACINGS = (*FACINGS, "unknown")
 # shot size and camera angle, the set) instead of asking for one "framing_ok": the one-word
 # judgement passed frames with the wrong size, a missing prop or another set (2026-10-30 dry run).
 # Version 3 adds the identity group of the character rules (step 1D, ``apply_identity``).
-QC_VERSION = 3
+# Version 4 adds strict [props] checklist items for who holds each prop, where it lies, or that it
+# is not visible yet at the shot's opening (2026-12-18: shot 1.5 passed with OLD_BOOK in Khang's
+# hands after shot 1.4 handed it to Mai Linh).
+QC_VERSION = 4
 SHOT_SIZE_ORDER = ("extreme_wide", "wide", "medium_wide", "medium", "medium_close_up", "close_up", "extreme_close_up")
 CAMERA_ANGLES = ("eye_level", "low", "high", "overhead", "dutch", "pov")
 
@@ -78,14 +86,176 @@ def qc_location(
     return (shot.location_code, entry, master_frame or (refs[0] if refs else None))
 
 
+_LEADING_ARTICLE = re.compile(r"^(?:one|a|an|the)\s+", re.I)
+
+
+def _prop_label(definition: str, entries: Mapping[str, Any], suffix: str = "") -> str:
+    """Visual label for a prop, e.g. ``the thick old book with a dark green cloth cover (OLD_BOOK)``."""
+    base, entry = definition_of(definition), entries.get(definition_of(definition))
+    code = (base.split(".", 1)[1] if "." in base else base.removeprefix("prop_")).upper()
+    desc = ""
+    if entry is not None and getattr(entry, "entry_type", "") == "prop":
+        traits = _clean(getattr(entry, "immutable_traits", ""))
+        desc = _LEADING_ARTICLE.sub("", _clean(traits.split(";", 1)[0]) if traits else _clean(getattr(entry, "display_name", "")).lower())
+    desc = desc or base.removeprefix("prop_").split(".")[-1].replace("_", " ")
+    desc = desc[:90].rsplit(" ", 1)[0].rstrip(",;:") if len(desc) > 90 else desc
+    return f"the {desc} ({code}{suffix})" if code else f"the {desc}"
+
+
+def _match_prop(subject: str, known: Sequence[str], entries: Mapping[str, Any]) -> str | None:
+    def key(text: str) -> str:
+        return re.sub(r"[\s_-]+", "_", _clean(text).casefold()).strip("_")
+
+    target = key(subject)
+    for code in known if target else ():
+        base, entry = definition_of(code), entries.get(definition_of(code))
+        names = {key(base), key(base.removeprefix("prop_"))}
+        if entry is not None and getattr(entry, "display_name", ""):
+            names.add(key(entry.display_name))
+        if target in names:
+            return base
+    return None
+
+
+def _structured_prop_item(
+    label: str, state: Any, names: Mapping[str, str], *, sole: bool, off_screen: bool, hands_only: bool
+) -> str:
+    kind, holder = getattr(state, "state", ""), getattr(state, "holder", None)
+    who = names.get(holder or "", (holder or "").removeprefix("char_").replace("_", " ").title())
+    all_names = {**({holder: who} if holder else {}), **names}
+    placement = getattr(state, "placement", None)
+    part, side = (placement.body_part, placement.side) if placement is not None else ("", "")
+    if kind == "stored":
+        where = f" in {_clean(state.container)}" if _clean(getattr(state, "container", "")) else ""
+        return f"{label} is stored{where} (not visible yet); must not appear in view or in anyone's hands"
+    if kind == "on_surface":
+        surface = _clean(getattr(state, "surface", ""))
+        if not surface or surface.lower() == "unknown":
+            return ""
+        note = " (may be out of frame in this hands-only framing)" if hands_only else ""
+        return f"{label} lies {prop_state_text(state, all_names)}{note}" + ("; nobody holds it" if sole else "")
+    if kind not in ("in_hand", "worn", "carried", "handed_to") or not holder:
+        return ""
+    if kind == "carried" and part == "pocket":
+        return f"{label} is carried in {who}'s pocket (not visible yet); nobody else holds it"
+    if off_screen:
+        return f"{label} is with {who}, who is off-screen in this framing (out of frame); nobody in the frame holds it"
+    if hands_only and kind in ("worn", "carried") and part not in ("hand", "wrist"):
+        return f"{label} is with {who} (out of frame in this hands-only framing); nobody holds it in hand"
+    where = f"in {who}'s hands" if kind in ("in_hand", "handed_to") and side not in ("left", "right") else prop_state_text(state, all_names)
+    return f"{label} is {where}" + ("; nobody else holds it" if sole else "") if where else ""
+
+
+def _prop_checks(
+    shot: Any, continuity_facts: Sequence[tuple[str, str]],
+    entries: Mapping[str, Any] | None, prop_states: ShotProps | Mapping[str, Any] | None,
+) -> tuple[list[str], set[int]]:
+    """Strict opening-frame [props] items from structured prop states, carried ``Liên tục`` prop
+    facts and opening visibility (``services/shot_logic.py``). Returns ``(items, consumed)``."""
+    entries = entries or {}
+    characters = {c: _clean(e.display_name) or c for c, e in entries.items() if getattr(e, "entry_type", "") == "character"}
+    cast_known, subject_codes = hasattr(shot, "subject_codes"), list(getattr(shot, "subject_codes", None) or [])
+    composition, explicit = _clean(getattr(shot, "composition", "")), _clean(getattr(shot, "first_frame_prompt", ""))
+    opening, action = explicit or _clean(getattr(shot, "action_start", "")), _clean(getattr(shot, "action", ""))
+    hands_only = is_partial_view(composition) or is_partial_view(explicit)
+
+    cast_pairs = [(c, characters.get(c, c.removeprefix("char_").replace("_", " ").title())) for c in subject_codes]
+    entering = entering_characters(cast_pairs, [b.strip() for b in action.split(";") if b.strip()], opening) if (opening and cast_pairs) else {}
+    unseen = ({c for c, n in cast_pairs if c in out_of_frame(cast_pairs, opening) and not present_in(opening, n, c)}
+              if opening and cast_pairs else set())
+    if hands_only and cast_pairs:
+        unseen |= unnamed_in_insert(cast_pairs, [opening, action, composition])
+    visible = {c for c in subject_codes if c not in (unseen | set(entering))}
+
+    shot_props = list(getattr(shot, "prop_codes", None) or [])
+    known = list(dict.fromkeys([*shot_props, *(c for c, e in entries.items() if getattr(e, "entry_type", "") == "prop")]))
+    pairs = [(c, _clean(getattr(entries.get(c), "display_name", "")) or c.removeprefix("prop_").replace("_", " ").title())
+             for c in shot_props]
+    items, covered, consumed = [], set(), set()
+
+    coming = props_coming_in(pairs, entering, dict(cast_pairs)) if pairs else {}
+    hidden = hidden_props(pairs, action, opening) if (pairs and opening) else {}
+    outside = out_of_frame(pairs, opening) if (pairs and opening) else set()
+    for code in shot_props:
+        label = _prop_label(code, entries)
+        msg = (
+            f"{label} is not visible yet (comes in later with {coming[code]}); must not appear in this frame" if code in coming
+            else f"{label} is hidden {hidden[code]} (not visible yet); must not appear in view or in anyone's hands" if code in hidden
+            else f"{label} is not visible yet (hidden or out of frame in the opening); must not appear in this frame" if code in outside
+            else ""
+        )
+        if msg:
+            items.append(msg)
+            covered.add(code)
+
+    if prop_states is not None:
+        from_timeline = isinstance(prop_states, ShotProps)
+        opening_map = (shot_prop_states(prop_states, opening=True) if from_timeline
+                       else {k: v for k, v in prop_states.items() if v is not None and getattr(v, "state", None) != "destroyed"})
+        own_ids, owners = (set(prop_states.own), prop_states.owners) if from_timeline else (set(opening_map), {})
+        defs = [definition_of(iid) for iid in opening_map]
+        for iid in sorted(opening_map):
+            state, definition = opening_map[iid], definition_of(iid)
+            if definition in covered or (from_timeline and state.state == "worn" and definition not in shot_props
+                                         and iid not in own_ids and state.holder == owners.get(iid)):
+                continue
+            sole = defs.count(definition) == 1
+            item = _structured_prop_item(
+                _prop_label(definition, entries, "" if sole or "#" not in iid else f"#{iid.split('#', 1)[1]}"),
+                state, characters, sole=sole,
+                off_screen=bool(state.holder and cast_known and state.holder not in visible), hands_only=hands_only,
+            )
+            if item:
+                items.append(item)
+                covered.add(definition)
+
+    for idx, (subject, state_text) in enumerate(continuity_facts):
+        prop_code = _match_prop(subject, known, entries) if state_text else None
+        if prop_code is None:
+            continue
+        consumed.add(idx)
+        if prop_code in covered:
+            continue
+        label, cleaned = _prop_label(prop_code, entries), _clean(state_text)
+        name = _clean(getattr(entries.get(prop_code), "display_name", "")) or prop_code.removeprefix("prop_").replace("_", " ")
+        named = [c for c, n in characters.items() if n and re.search(rf"(?<!\w){re.escape(n.casefold())}(?!\w)", cleaned.casefold())]
+        if out_of_frame([(prop_code, name)], f"{name} is {cleaned}"):
+            note = "" if "not visible" in cleaned.lower() else " (not visible yet)"
+            items.append(f"{label} is {cleaned}{note}; must not appear in view or in anyone's hands")
+        elif len(named) == 1 and cast_known and named[0] not in visible:
+            items.append(f"{label} is {cleaned} ({characters[named[0]]} is off-screen in this framing, so it is out of frame; nobody in the frame holds it)")
+        elif len(named) == 1:
+            items.append(f"{label} is {cleaned}; nobody else holds it")
+        else:
+            note = " (may be out of frame in this hands-only framing)" if hands_only else ""
+            items.append(f"{label} is {cleaned}{note}; nobody holds it")
+        covered.add(prop_code)
+
+    return items, consumed
+
+
 def qc_checklist(
-    shot: Any, continuity_state: str = "", location: Any | None = None, previous_end: str = ""
+    shot: Any,
+    continuity_state: str = "",
+    location: Any | None = None,
+    previous_end: str = "",
+    *,
+    entries: Mapping[str, Any] | None = None,
+    prop_states: ShotProps | Mapping[str, Any] | None = None,
 ) -> list[dict[str, str]]:
-    """The items the frame is checked against, each in a group (framing, opening, continuity,
-    previous, set)."""
+    """The items the frame is checked against, each in a group (framing, opening, props,
+    continuity, previous, set)."""
     checks = [{"group": "framing", "item": c} for c in _clauses(shot.composition)]
     checks += [{"group": "opening", "item": c} for c in _clauses(getattr(shot, "action_start", ""), commas=False)]
-    checks += [{"group": "continuity", "item": c} for c in _clauses(continuity_state, commas=False)]
+    continuity_facts = parse_state(continuity_state)
+    prop_items, consumed = _prop_checks(shot, continuity_facts, entries, prop_states)
+    checks += [{"group": "props", "item": c} for c in prop_items]
+    remaining_continuity = [
+        _clean(f"{subject}: {state}" if state else subject)
+        for idx, (subject, state) in enumerate(continuity_facts)
+        if idx not in consumed
+    ]
+    checks += [{"group": "continuity", "item": c} for c in remaining_continuity if len(c.split()) >= 2]
     if _clean(previous_end):
         checks.append({"group": "previous", "item": f"consistent with how the previous shot ended: {_clean(previous_end)}"})
     if location is not None:
@@ -173,6 +343,7 @@ def qc_prompt(
     shot: Any, cast: Sequence[tuple[str, Any, str | None]], continuity_state: str = "",
     screen_direction: str = "", location: tuple[str, Any, str | None] | None = None,
     previous_end: str = "", master_frame: str | None = None, images: Sequence[tuple[str, str]] | None = None,
+    *, entries: Mapping[str, Any] | None = None, prop_states: ShotProps | Mapping[str, Any] | None = None,
 ) -> str:
     """The instruction; the images follow it: the frame first, then ``images`` (by default
     ``qc_images``) in order."""
@@ -215,12 +386,22 @@ def qc_prompt(
         f"Report the size you see as one of {', '.join(SHOT_SIZE_ORDER)} and the angle as one of "
         f"{', '.join(CAMERA_ANGLES)}."
     )
-    checklist = qc_checklist(shot, continuity_state, location[1] if location else None, previous_end)
+    checklist = qc_checklist(
+        shot, continuity_state, location[1] if location else None, previous_end,
+        entries=entries, prop_states=prop_states,
+    )
     if checklist:
+        has_props = any(c["group"] == "props" for c in checklist)
         lines.append(
             "Checklist. For EVERY numbered item, first write what you actually see in image 1 for it, then "
-            "ok = true only when it is clearly visible and correct; missing, different or unclear is false. "
-            "Exception, [set], [previous] and [continuity] items: ok = false only when that part is visible and contradicts "
+            "ok = true only when it is clearly visible and correct; missing, different or unclear is false."
+            + (
+                " For [props] items: verify who holds each prop and where it is; ok = false if held by the "
+                "wrong person, duplicated, missing when it should be visible, or visible when it should be "
+                "hidden/not visible yet (unless the item itself states it is out of frame in this framing)."
+                if has_props else ""
+            )
+            + " Exception, [set], [previous] and [continuity] items: ok = false only when that part is visible and contradicts "
             "the description" + (
                 " (or the master frame)" if any("master frame" in label for label, _ in images)
                 else " (or the empty set seen from this camera)" if any("empty set" in label for label, _ in images)
@@ -333,7 +514,7 @@ def parse_verdict(
             checks.append({**check, "ok": ok, "seen": seen})
             if ok:
                 continue
-            if check["group"] in ("continuity", "previous"):
+            if check["group"] in ("continuity", "previous", "props"):
                 continuity_ok = False
             else:
                 framing_ok = False

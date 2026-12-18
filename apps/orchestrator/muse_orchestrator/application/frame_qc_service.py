@@ -280,11 +280,16 @@ class FrameQcService:
         except ProviderFailure as exc:
             return await self._fail(shot_id, f"Could not load the images: {exc.message}")
         expected = qc_expected_directions(cast, screen_direction)
-        checklist = qc_checklist(shot, continuity_state, location[1] if location else None, previous_end)
+        checklist = qc_checklist(
+            shot, continuity_state, location[1] if location else None, previous_end,
+            entries=entries, prop_states=context.props,
+        )
         content: list[dict[str, Any]] = [{
             "type": "text",
-            "text": qc_prompt(shot, cast, continuity_state, screen_direction, location, previous_end, master_frame,
-                              images=labelled),
+            "text": qc_prompt(
+                shot, cast, continuity_state, screen_direction, location, previous_end, master_frame,
+                images=labelled, entries=entries, prop_states=context.props,
+            ),
         }]
         content += [{"type": "image_url", "image_url": {"url": uri}} for uri in images]
 
