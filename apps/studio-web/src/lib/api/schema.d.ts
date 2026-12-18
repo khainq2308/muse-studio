@@ -3692,7 +3692,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "weather" | "set" | "entrance" | "prop" | "character_state" | "time" | "causality" | "continuity" | "dialogue" | "other";
+            category: "weather" | "set" | "entrance" | "presence" | "prop" | "character_state" | "time" | "causality" | "continuity" | "editing" | "dialogue" | "other";
             /**
              * Fix
              * @description Suggested script text; the review never edits the script.

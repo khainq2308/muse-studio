@@ -127,3 +127,14 @@ def test_a_reply_with_unescaped_quotes_is_still_read() -> None:
     issues = script_logic.parse_review(reply, {4: "s4", 6: "s6"})
     assert [(i["shot_id"], i["category"]) for i in issues] == [("s4", "set"), ("s6", "time")]
     assert issues[0]["fix"] == 'Add to the SET: "staff door at the far RIGHT"'
+
+
+def test_presence_and_editing_faults_are_kept() -> None:
+    # 2026-12-18: the review of "Tiệm sách cũ" named the counter left empty and a jump in time.
+    from muse_orchestrator.services.script_logic import REVIEW_INSTRUCTIONS, parse_review
+
+    assert "- presence:" in REVIEW_INSTRUCTIONS and "- editing:" in REVIEW_INSTRUCTIONS
+    reply = ('{"issues": [{"shot": 2, "category": "presence", "severity": "blocker", "problem": "p", "fix": "f"},'
+             ' {"shot": 4, "category": "editing", "severity": "warning", "problem": "q", "fix": "g"}]}')
+    issues = parse_review(reply, {2: "sht_b", 4: "sht_d"})
+    assert [i["category"] for i in issues] == ["presence", "editing"]

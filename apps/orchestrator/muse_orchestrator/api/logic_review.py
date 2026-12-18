@@ -23,7 +23,8 @@ class LogicIssueOut(BaseModel):
     shot_id: str
     shot_number: int = Field(description="The shot's place in the film, 1-based, as the review numbered it.")
     category: Literal[
-        "weather", "set", "entrance", "prop", "character_state", "time", "causality", "continuity", "dialogue", "other"
+        "weather", "set", "entrance", "presence", "prop", "character_state", "time", "causality", "continuity",
+        "editing", "dialogue", "other",
     ]
     severity: Literal["blocker", "warning", "info"]
     problem: str

@@ -4822,11 +4822,13 @@
               "weather",
               "set",
               "entrance",
+              "presence",
               "prop",
               "character_state",
               "time",
               "causality",
               "continuity",
+              "editing",
               "dialogue",
               "other"
             ],

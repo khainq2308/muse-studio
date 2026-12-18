@@ -16,7 +16,8 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 CATEGORIES = (
-    "weather", "set", "entrance", "prop", "character_state", "time", "causality", "continuity", "dialogue", "other",
+    "weather", "set", "entrance", "presence", "prop", "character_state", "time", "causality", "continuity",
+    "editing", "dialogue", "other",
 )
 SEVERITIES = ("blocker", "warning", "info")
 # Shots per chat turn: a whole film in one prompt dilutes the answer; a scene alone loses the cut before it.
@@ -34,6 +35,11 @@ Find faults of story logic, the things a careful continuity supervisor would fla
   another side; a place that changes between shots of one scene.
 - entrance: someone who appears or leaves without a stated way in or out; someone in an opening frame
   who only arrives later in the shot.
+- presence: each shot is drawn only with the characters it lists. A character who is in the scene at a
+  fixed place (behind a counter, in a chair) and does not leave must be listed in every shot whose
+  framing shows that place, or the place comes out empty; and a character first seen sitting somewhere
+  that an earlier shot of the scene showed empty appears from nowhere. Name the shot to fix and who to
+  add (or the framing that keeps the place out of view).
 - prop: an object that appears without being set up, vanishes, doubles, changes hands with no shown
   handoff, or is found somewhere earlier shots never put it.
 - character_state: clothes, items held or worn, wet or dry, sitting or standing, that do not carry from
@@ -42,6 +48,10 @@ Find faults of story logic, the things a careful continuity supervisor would fla
 - causality: a payoff already shown in the opening frame, an action before its cause.
 - continuity: a shot that continues the previous one but changes size, angle or place in a way a
   continuous take cannot.
+- editing: two consecutive cuts on the same subjects with the same shot size and angle (a jump cut:
+  change the size or angle of one); a cut that skips an action the next opening depends on (one shot
+  ends as he turns to the shelf, the next opens with the book already in his hands); a character's
+  pose or place that jumps between the end of one shot and the opening of the next with no action.
 - dialogue: lines that cannot fit the shot's duration, a speaker who is not in the shot.
 - other: anything else a viewer would find illogical.
 

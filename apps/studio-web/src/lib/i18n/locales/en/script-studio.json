@@ -442,6 +442,8 @@
       "prop": "Prop",
       "character_state": "Character state",
       "time": "Time",
+      "presence": "Presence",
+      "editing": "Editing",
       "causality": "Cause and effect",
       "continuity": "Continuity",
       "dialogue": "Dialogue",
