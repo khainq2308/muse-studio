@@ -13,6 +13,26 @@ Script fixes go back to Gemini, not into hand edits that Gemini will overwrite n
 
 Generations cost real muse.ai quota. Spend the smallest number that answers the question, fix what can be fixed without generating first, and say how many generations each step will use. Some users pre-approve high-value tests; otherwise confirm before a batch.
 
+## The gates (do not skip them)
+
+On 2026-12-18 a 6-shot film was made with every check skipped. The logic review was not run, and videos were launched with `require_first_frame_qc: false` although the check had flagged 5 of 6 frames. Each shot looked fine on its own; the film did not:
+- a character vanished from shots that framed his counter;
+- another appeared in a chair earlier shots showed empty;
+- there was a jump cut, and poses jumped across cuts;
+- the sound was quiet and uneven.
+
+The pipeline now enforces these gates. Keep them on, and say why in the evidence if you ever turn one off:
+
+1. **Logic review before first frames.** `first-frame-images` refuses (422 `logic_review_*`) until the review is current and has no blocker. Fix the script and review again. `skip_logic_review: true` is for a deliberate test only.
+2. **First-frame check before video.** Every new frame is checked, and a frame that does not pass is redrawn with the check's findings, up to 2 times. `batch/launch` holds unchecked frames by default (`require_first_frame_qc: true`). For a frame still in review after its redraws, read its issues and fix the script or the frame by hand. Do not animate it as it is.
+3. **Judge the film, not the shots.** After assembling, watch the whole export:
+   - who is visible where across each cut;
+   - same-size cuts and skipped actions;
+   - pose jumps;
+   - the sound: `ffmpeg -af ebur128` (the export is normalised to about -16 LUFS) and `silencedetect=n=-45dB:d=1`.
+
+   Report shot faults and film faults separately.
+
 ## 0. Bring up the real stack
 
 - Start the stack with `bash scripts/studio.sh up`. It runs Redis, the muse2api gateway, the API on :8008, the ARQ worker and Studio Web on :5173, and it applies the migrations. Check it with `bash scripts/studio.sh status`.
@@ -34,7 +54,7 @@ Generations cost real muse.ai quota. Spend the smallest number that answers the 
 
 - **Test runs go in a fresh copy.** Use `POST /api/v1/projects/{id}/duplicate` with `{"include_content": true, "name": "..."}`. Without the body it copies settings only. Judge only the new frames, and never put old frames beside new ones.
 - **New film:** create it with `POST /api/v1/projects`. Check the script with `POST .../scripts/validate {"raw_content": ...}`, then import it with `POST .../scripts/import {"raw_content": ..., "auto_apply_proposal": true}`.
-- **Review the logic before generating:** `POST .../logic-review {"connection_id": ...}`, then poll `GET .../logic-review` until `done`. It costs one chat turn per 12 shots.
+- **Review the logic before generating (gate 1):** `POST .../logic-review {"connection_id": ...}`, then poll `GET .../logic-review` until `done`. It costs one chat turn per 12 shots. It also checks `presence` (everyone at a fixed place listed in every shot that frames it) and `editing` (jump cuts, skipped actions, pose jumps).
 - **Send the issues back to Gemini.** On the Script stage, "Sao chép để gửi Gemini" copies the issues as a message, with the script's shot codes (`SHOT 2.1`) and each suggested fix. Validator errors are sent back the same way.
   - The user pastes the message into the Gemini chat that wrote the script, and Gemini returns the whole corrected script.
   - Import it again (`replace_existing: true`) and review again, until `current: true` and nothing important is left.
