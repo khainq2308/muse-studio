@@ -117,6 +117,9 @@ _TARGET_LRA = 11.0
 # Below this the film is treated as silent and its level is left alone.
 _SILENT_LUFS = -60.0
 _LOUDNESS_TIMEOUT_SECONDS = 300.0
+# Fade of the whole film's sound at its start and end (seconds).
+_FILM_FADE_IN = 0.3
+_FILM_FADE_OUT = 0.6
 # Edge fade of each clip's sound at a hard cut (seconds).
 _EDGE_FADE = 0.02
 
@@ -710,6 +713,10 @@ class TimelineValidationService:
 
         bed = state["aacc"]
         limiter = f"alimiter=limit={_LIMITER_CEILING}:level=0:latency=1"
+        if expected > 2 * (_FILM_FADE_IN + _FILM_FADE_OUT):
+            # The film's sound starts and ends softly instead of being cut off (review 2026-12-18).
+            limiter = (f"afade=t=in:st=0:d={_FILM_FADE_IN},"
+                       f"afade=t=out:st={expected - _FILM_FADE_OUT:.3f}:d={_FILM_FADE_OUT},{limiter}")
         if music_labels:
             # normalize=0: plain sum, so a track's volume means what the user set; the limiter
             # catches the peaks that summing can produce. The bed is first and exactly as long

@@ -138,7 +138,8 @@ def test_plan_clamps_out_of_range_volumes_and_fades() -> None:
     graph = _graph(plan)
     assert "volume=2.0000" in graph  # same ceiling as the API (le=2.0)
     assert "afade=t=in:st=0:d=2.000" in graph  # never longer than the timeline
-    assert "afade=t=out" not in graph
+    # Only the film's own fade-out at the end, none on the clip.
+    assert graph.count("afade=t=out") == 1 and "afade=t=out:st=1.400:d=0.6,alimiter" in graph
 
 
 def test_plan_rejects_too_many_audio_tracks() -> None:
