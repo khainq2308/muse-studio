@@ -30,7 +30,12 @@ from muse_orchestrator.models.domain import (
     QueueTaskState,
 )
 from muse_orchestrator.services.asset_storage import media_rel_path
-from muse_orchestrator.services.arq_dispatch import enqueue_export_job, enqueue_frame_qc_batch, enqueue_generation_step
+from muse_orchestrator.services.arq_dispatch import (
+    enqueue_export_job,
+    enqueue_frame_qc_batch,
+    enqueue_generation_step,
+    enqueue_reference_image_job,
+)
 from muse_orchestrator.services.generation_queue import (
     GENERATION_STEP_JOB_TIMEOUT_SECONDS,
     GenerationQueueService,
@@ -263,8 +268,19 @@ async def clip_check_job(ctx: dict[str, Any], take_id: str) -> dict[str, Any]:
 async def frame_qc_batch_job(ctx: dict[str, Any], project_id: str, shot_ids: list[str]) -> dict[str, Any]:
     """ARQ Worker Job: check queued shot first frames against the Story Bible, one after another."""
     async with AsyncSessionLocal() as db:
-        states = await FrameQcService(StudioRepository(db)).run_batch(project_id, shot_ids)
-    return {"states": states}
+        service = FrameQcService(StudioRepository(db))
+        states = await service.run_batch(project_id, shot_ids)
+        try:
+            redraws = await service.stage_redraws(project_id, [s for s, state in states.items() if state == "done"])
+        except Exception as exc:  # noqa: BLE001 - the checks are stored; a redraw can be started by hand
+            logger.warning("Could not stage first-frame redraws (error type %s)", type(exc).__name__)
+            redraws = []
+    for job_id in redraws:
+        try:
+            await enqueue_reference_image_job(ctx["redis"], job_id)
+        except Exception as exc:  # noqa: BLE001 - the job stays queued and can be retried from the Studio
+            logger.warning("Could not schedule a first-frame redraw (error type %s)", type(exc).__name__)
+    return {"states": states, "redraws": redraws}
 
 
 async def process_export_job(ctx: dict[str, Any], export_id: str) -> dict[str, Any]:

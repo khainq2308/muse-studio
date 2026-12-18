@@ -65,7 +65,7 @@ export function BatchLaunchPanel({
   const idPrefix = useId();
   const [sceneId, setSceneId] = useState("");
   const [runAll, setRunAll] = useState(false);
-  const [requireQc, setRequireQc] = useState(false);
+  const [requireQc, setRequireQc] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [runAllAcknowledged, setRunAllAcknowledged] = useState(false);
   const keepButton = useRef<HTMLButtonElement | null>(null);

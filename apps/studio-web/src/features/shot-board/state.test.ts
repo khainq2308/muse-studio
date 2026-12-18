@@ -231,7 +231,7 @@ describe("generation requests", () => {
       connection_id: "conn-1",
       model_id: "m",
       only_changed: true,
-      require_first_frame_qc: false,
+      require_first_frame_qc: true,
       shot_ids: ["shot-2", "shot-5"],
     });
     const shots = [makeShot({ id: "shot-1" }), makeShot({ id: "shot-2" })];
@@ -252,7 +252,7 @@ describe("generation requests", () => {
       connection_id: "conn-1",
       model_id: "m",
       only_changed: true,
-      require_first_frame_qc: false,
+      require_first_frame_qc: true,
     });
 
     expect(
@@ -266,7 +266,7 @@ describe("generation requests", () => {
       connection_id: "conn-1",
       model_id: "m",
       only_changed: false,
-      require_first_frame_qc: false,
+      require_first_frame_qc: true,
       scene_id: "scene-2",
     });
 

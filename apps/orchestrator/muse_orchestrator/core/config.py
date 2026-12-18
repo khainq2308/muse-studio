@@ -101,6 +101,9 @@ class Settings(BaseSettings):
     # Check every first frame an image batch draws with the vision chat model (one chat turn, no image or
     # video generation); batch launch can then require a passing check (BatchLaunchIn.require_first_frame_qc).
     auto_first_frame_qc: bool = True
+    # Times a first frame whose automatic check did not pass is drawn again with the check's findings
+    # (services/frame_redraw.py); 0 turns the gate off.
+    first_frame_redraws: int = 2
 
     # Process logging (stdout). Format "keyvalue" or "json"; messages are redacted.
     log_level: str = "INFO"

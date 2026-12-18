@@ -1391,3 +1391,43 @@ async def test_a_still_camera_take_is_a_new_request(env, monkeypatch) -> None:
         assert record.prompt_hash == hash_before
     second = (await client.post("/api/v1/queue/tasks", json=body)).json()
     assert second["id"] != first["id"]
+
+
+async def test_a_frame_in_review_is_redrawn_with_the_findings_then_the_best_is_kept(env, monkeypatch) -> None:
+    # Production gate (2026-12-18): 5 of 6 frames of "Tiệm sách cũ" were in review and went to video.
+    from muse_orchestrator.application.frame_qc_service import FrameQcService
+    from muse_orchestrator.core.config import settings
+
+    monkeypatch.setattr(settings, "first_frame_redraws", 1)
+    client, maker, pool = env
+    pid, cid = await _setup(client)
+    shot = await _shot_with_frame(client, maker, pid, cid)
+    first_asset = shot["first_frame_asset_id"]
+    await client.post(f"/api/v1/projects/{pid}/first-frame-qc", json={"connection_id": cid, "shot_ids": [shot["id"]]})
+    review = json.dumps({"verdict": "review", "framing_ok": False, "continuity_ok": True,
+                         "issues": [{"text": "Ran stands still facing the camera instead of walking", "severity": "major"}],
+                         "characters": []})
+    async with maker() as session:
+        service = FrameQcService(StudioRepository(session), provider_factory=lambda _c: FakeChat([review]))
+        assert await service.run_batch(pid, [shot["id"]]) == {shot["id"]: "done"}
+        jobs = await service.stage_redraws(pid, [shot["id"]])
+    assert len(jobs) == 1
+    job = (await client.get(f"/api/v1/projects/{pid}/reference-image-jobs/{jobs[0]}")).json()
+    assert "Draw the frame again" in job["prompt"] and "Ran stands still facing the camera" in job["prompt"]
+    async with maker() as session:
+        record = await session.get(ShotRecord, shot["id"])
+        assert record.first_frame_qc["redraw"]["attempts"] == 1
+
+    # The redraw is drawn and checked again; it has two faults, so the first frame (one fault) is kept.
+    assert await _run(maker, jobs[0], FakeImageProvider([DONE])) == "succeeded"
+    await client.post(f"/api/v1/projects/{pid}/first-frame-qc", json={"connection_id": cid, "shot_ids": [shot["id"]]})
+    worse = json.dumps({"verdict": "review", "framing_ok": False, "continuity_ok": False,
+                        "issues": [{"text": "a", "severity": "major"}, {"text": "b", "severity": "major"}],
+                        "characters": []})
+    async with maker() as session:
+        service = FrameQcService(StudioRepository(session), provider_factory=lambda _c: FakeChat([worse]))
+        assert await service.run_batch(pid, [shot["id"]]) == {shot["id"]: "done"}
+        assert await service.stage_redraws(pid, [shot["id"]]) == []
+        record = await session.get(ShotRecord, shot["id"])
+        assert record.first_frame_asset_id == first_asset
+        assert record.first_frame_qc["redraw"]["closed"] is True

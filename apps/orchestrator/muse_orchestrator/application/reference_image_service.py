@@ -394,6 +394,7 @@ class ReferenceImageService:
         connection_id: str,
         model_id: str | None,
         prompt: str | None,
+        fix_note: str | None = None,
     ) -> ReferenceImageJob:
         project = await self._project(project_id)
         connection = await self._connection(connection_id)
@@ -416,7 +417,9 @@ class ReferenceImageService:
                 retryable=False,
             )
         entries, style = await self._bible(project_id)
-        return await self._stage_first_frame(project, connection, model_id, shot, entries, style, prompt)
+        return await self._stage_first_frame(
+            project, connection, model_id, shot, entries, style, prompt, fix_note=fix_note
+        )
 
     async def create_shot_first_frame_edit_job(
         self,
@@ -561,7 +564,7 @@ class ReferenceImageService:
     async def _stage_first_frame(
         self, project: Any, connection: Any, model_id: str | None, shot: Any,
         entries: dict[str, StoryBibleEntry], style: StoryBibleEntry | None, prompt: str | None,
-        *, commit: bool = True, batch_id: str | None = None,
+        *, commit: bool = True, batch_id: str | None = None, fix_note: str | None = None,
     ) -> ReferenceImageJob:
         continuity_state, direction = await scene_carried(self.repository, shot, at_opening=True)
         previous_end, master_frame = await scene_neighbours(self.repository, shot)
@@ -590,6 +593,9 @@ class ReferenceImageService:
                 retryable=False,
             )
         refs = selection.asset_ids
+        if fix_note:
+            # A redraw after a failed check (services/frame_redraw.py): the check's own findings.
+            text = f"{text}\n{fix_note}"
         text = with_style_note(text, refs, style)
         notes = reference_role_notes(selection.slots, entries, context.effective.reference_tags)
         if notes:

@@ -116,7 +116,7 @@ describe("BatchLaunchPanel", () => {
       connection_id: "conn-mock",
       model_id: "muse-video-v1",
       only_changed: true,
-      require_first_frame_qc: false,
+      require_first_frame_qc: true,
       scene_id: "scene-1",
     });
   });
@@ -135,7 +135,7 @@ describe("BatchLaunchPanel", () => {
       connection_id: "conn-mock",
       model_id: "muse-video-v1",
       only_changed: true,
-      require_first_frame_qc: false,
+      require_first_frame_qc: true,
       shot_ids: ["shot-1", "shot-3"],
     });
   });
@@ -202,15 +202,18 @@ describe("BatchLaunchPanel", () => {
       within(result).getByText("Theo dõi tiến độ trong Hàng đợi sinh media"),
     ).toBeInTheDocument();
   });
-  it("can hold back shots whose first frame has not passed the check", async () => {
+  it("holds back shots whose first frame has not passed the check unless unticked", async () => {
+    // On by default since 2026-12-18: frames the check flagged went to video and kept their faults.
     const user = userEvent.setup();
     const { onLaunch } = renderPanel();
 
-    await user.click(screen.getByLabelText(/Chỉ tạo video khi khung đầu đã đạt kiểm tra/));
+    const gate = screen.getByLabelText(/Chỉ tạo video khi khung đầu đã đạt kiểm tra/);
+    expect(gate).toBeChecked();
+    await user.click(gate);
     await user.click(screen.getByRole("button", { name: "Khởi chạy hàng loạt" }));
     await user.click(screen.getByRole("button", { name: "Xác nhận khởi chạy" }));
     expect(onLaunch).toHaveBeenCalledWith(
-      expect.objectContaining({ require_first_frame_qc: true, only_changed: true }),
+      expect.objectContaining({ require_first_frame_qc: false, only_changed: true }),
     );
   });
 
