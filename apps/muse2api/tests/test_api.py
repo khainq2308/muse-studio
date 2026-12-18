@@ -673,3 +673,9 @@ def test_an_async_image_task_reports_the_references_it_took(client, auth, monkey
     assert with_refs.status_code == 200 and with_refs.json()["references"] == 2
     # An unknown field is ignored: the client sees that nothing arrived.
     assert misnamed.status_code == 200 and misnamed.json()["references"] == 0
+
+
+def test_the_account_list_shows_video_usage(client: TestClient, admin: dict[str, str]):
+    client.post("/admin/accounts", headers=admin, json={"label": "v1", "cookies": {"hatch_sess": "secretvalue123"}})
+    listed = client.get("/admin/accounts", headers=admin).json()["data"][0]
+    assert listed["video_usage"] == {"videos_last_7_days": 0, "blocked_until": None, "limit_seen": None}
