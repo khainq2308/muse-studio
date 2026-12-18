@@ -3514,6 +3514,7 @@ export interface components {
             outdated: boolean;
             /** Queued At */
             queued_at?: string | null;
+            redraw?: components["schemas"]["FirstFrameRedrawOut"] | null;
             /**
              * State
              * @enum {string}
@@ -3523,6 +3524,25 @@ export interface components {
             verdict?: ("pass" | "review") | null;
             /** Warnings */
             warnings?: string[];
+        };
+        /**
+         * FirstFrameRedrawOut
+         * @description Automatic redraws after a check that did not pass (services/frame_redraw.py).
+         */
+        FirstFrameRedrawOut: {
+            /** Attempts */
+            attempts: number;
+            /**
+             * Closed
+             * @default false
+             */
+            closed: boolean;
+            /** History */
+            history?: {
+                [key: string]: unknown;
+            }[];
+            /** Kept */
+            kept?: string | null;
         };
         /**
          * FrameRegionIn

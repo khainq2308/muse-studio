@@ -4353,6 +4353,16 @@
             ],
             "title": "Queued At"
           },
+          "redraw": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstFrameRedrawOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "enum": [
               "queued",
@@ -4392,6 +4402,44 @@
           "outdated"
         ],
         "title": "FirstFrameQcResultOut",
+        "type": "object"
+      },
+      "FirstFrameRedrawOut": {
+        "description": "Automatic redraws after a check that did not pass (services/frame_redraw.py).",
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "closed": {
+            "default": false,
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "kept": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept"
+          }
+        },
+        "required": [
+          "attempts"
+        ],
+        "title": "FirstFrameRedrawOut",
         "type": "object"
       },
       "FrameRegionIn": {
