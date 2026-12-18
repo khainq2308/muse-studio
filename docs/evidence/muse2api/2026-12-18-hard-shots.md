@@ -107,6 +107,6 @@ The `small` model had made 3 more errors on the same audio ("Sẽ cuối đi ch�
 | sound | -15.9 LUFS, silences of 1 s or more 7 → 2, fades at start and end; range still 26 LU |
 
 **Still wrong in v3:**
-- 1.5 opens with the book back in Khang's hands and hands it over again. The first-frame check missed this.
+- ~~1.5 opens with the book back in Khang's hands~~. **Withdrawn:** this was a misreading of the 1 fps contact sheet. At full size, the first frame and the clip both show Mai Linh holding the book while Khang's hands rest empty on the counter. The check passed it correctly. A frame with the book in Khang's hands does fail the new `[props]` check (QC v4).
 - In 1.6 Mai Linh stands by the window instead of at the counter where 1.5 ended. The check had flagged this, and the operator overrode it.
 - The sound range is still wide, so an ambience bed is needed.
