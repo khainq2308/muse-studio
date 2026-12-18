@@ -63,7 +63,7 @@ def test_unknown_or_missing_data_degrades_quietly() -> None:
 
 
 def test_the_new_prompt_is_a_new_request_version() -> None:
-    assert MOTION_PROMPT_VERSION == 7
+    assert MOTION_PROMPT_VERSION == 6
 
 
 def test_the_object_block_says_what_writing_on_a_prop_reads() -> None:
@@ -111,13 +111,3 @@ def test_a_props_writing_is_confined_to_that_prop() -> None:
     assert ("This writing appears only on the train ticket, once: no other object, sign, screen or card shows "
             "it or any other number.") in prompt
     assert "appears only on" not in motion_prompt(TWO, "", [], False, CHARS, {})
-
-
-def test_a_listener_in_a_speaking_shot_is_told_to_stay_silent() -> None:
-    # 2026-12-18: Khang answered "Ừ" although the script only gave him a nod.
-    spoken = replace(TWO, dialogue_lines=[{"speaker": "char_hana_kirishima", "text": "x", "at": 1}])
-    prompt = motion_prompt(spoken, "", [], False, CHARS)
-    assert "Only the quoted lines are spoken; Akira Seno says nothing at all" in prompt
-    assert "Hana Kirishima says nothing" not in prompt
-    both = replace(spoken, dialogue_lines=[*spoken.dialogue_lines, {"speaker": "char_akira_seno", "text": "y", "at": 3}])
-    assert "nothing at all" not in motion_prompt(both, "", [], False, CHARS)

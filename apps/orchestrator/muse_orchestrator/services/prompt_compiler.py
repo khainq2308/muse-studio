@@ -530,8 +530,7 @@ def _action_section(action: str, action_start: str, action_end: str) -> str:
 #     a prop's writing appears only on that prop, once.
 # 6 = story logic (services/shot_logic.py): who comes in during the shot, props hidden at the start,
 #     no rain under a roof.
-# 7 = in a speaking shot, the on-screen characters without a line are told to stay silent.
-MOTION_PROMPT_VERSION = 7
+MOTION_PROMPT_VERSION = 6
 MOTION_PROMPT_OPENING = (
     "This is a new, independent request; do not rely on earlier clips. Animate the attached first frame. "
     "Keep every character, face, hair, outfit, the setting, the lighting and the drawing style exactly as "
@@ -795,32 +794,9 @@ def motion_prompt(
         parts.append(audio)
     if shot.subject_ids and not _speaks_on_screen(shot):
         parts.append(SILENT_SHOT_LINE)
-    elif shot.subject_ids:
-        listeners = _silent_listeners(shot, characters or {})
-        if listeners:
-            verb = "says" if len(listeners) == 1 else "say"
-            parts.append(SILENT_LISTENERS_LINE.format(names=_join_names(listeners), verb=verb))
     if negatives:
         parts.append(f"Avoid: {', '.join(negatives)}.")
     return " ".join(parts)
-
-
-# 2026-12-18: in a two-shot where only one character has a line, the listener answered "Ừ"
-# although the script gave him only a nod.
-SILENT_LISTENERS_LINE = (
-    "Only the quoted lines are spoken; {names} {verb} nothing at all: no reply, no \"yes\", no hum or "
-    "laugh, mouths closed, and any agreement is a silent nod."
-)
-
-
-def _silent_listeners(shot: ShotSpec, characters: dict[str, CharacterLock]) -> list[str]:
-    """Names of on-screen characters of a speaking shot who have no line of their own."""
-    speakers = {str(line.get("speaker", "")) for line in shot.dialogue_lines}
-    return [characters[c].name if c in characters else c for c in shot.subject_ids if c not in speakers]
-
-
-def _join_names(names: list[str]) -> str:
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 DIALOGUE_NOT_ON_SCREEN = "the spoken words are sound only: no subtitle, caption or speech text of them appears in the picture"
