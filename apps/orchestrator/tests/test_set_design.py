@@ -15,6 +15,7 @@ from muse_orchestrator.services.set_design import (
     SetDesign,
     behind_camera_issues,
     camera_fit,
+    camera_view_items,
     camera_sentence,
     carry_set,
     floor_plan_prompt,
@@ -95,6 +96,32 @@ def test_a_diagonal_camera_puts_the_two_walls_of_its_corner_ahead() -> None:
     assert "Ahead on the screen-right is the EAST wall" in sentence
     # Nothing stands in the south-west corner, so nothing is said behind the camera.
     assert "Behind the camera" not in sentence
+
+
+SHOP = SetDesign(walls={
+    "south": "the entrance door; a coat rack on the east side of the door; a sea map on the west side of the door",
+    "west": "a long counter with the stove at the north end and the fridge at the south end",
+    "north": "a round window; a north-east facing shelf of violins",
+})
+
+
+def test_compass_words_inside_a_wall_are_said_as_the_camera_sees_them() -> None:
+    # 2026-12-17: facing SOUTH, "on the east side of the door" came out on the right of the door.
+    south = camera_sentence(SHOP, _camera("south"))
+    assert ("Straight ahead is the SOUTH wall: the entrance door; a coat rack on the screen-left (east) side of "
+            "the door; a sea map on the screen-right (west) side of the door.") in south
+    assert ("On the screen-right is the WEST wall: a long counter with the stove at the near (north) end and the "
+            "fridge at the far (south) end.") in south
+    west = camera_sentence(SHOP, _camera("west"))
+    assert "the stove at the screen-right (north) end and the fridge at the screen-left (south) end" in west
+    # A diagonal names a corner and stays as written.
+    assert "a north-east facing shelf of violins" in west
+
+
+def test_the_first_frame_check_reads_the_translated_wall_too() -> None:
+    items = camera_view_items(SHOP, _camera("north"))
+    assert any("the stove at the far (north) end and the fridge at the near (south) end" in item for item in items)
+    assert all("entrance door" not in item for item in items)  # behind the camera
 
 
 def test_a_plan_position_names_the_part_of_the_room() -> None:

@@ -21,6 +21,11 @@ Generations cost real muse.ai quota. Spend the smallest number that answers the 
 - The worker does not reload code. After any backend change, restart the API and the worker before generating.
 - Find the muse2api connection id with `GET /api/v1/connections`. `batch/launch` requires `model_id` (`muse-video`); images use `muse-image`, checks use `muse-chat`.
 
+- **Every muse.ai account needs the custom skill `.agents/skills/muse-film-production/muse-app/film-set-continuity/`.**
+  - Without it, muse.ai copies the request word for word, and the image model mirrors rooms when the camera faces south or west.
+  - Install it once per account with one chat: ask muse to write `SKILL.md` and `skill.yaml` to `~/workspace/custom-skills/film-set-continuity/`, add a pointer line to `~/MEMORY.md`, and list both files with their sizes. To make sure the chat reaches the account you are installing on, disable the other accounts first (`PATCH /admin/accounts/{id}` with `{"enabled": false}`), then enable them again.
+  - Evidence: `docs/evidence/muse2api/2026-12-17-set-reverse-view.md`.
+
 ## 1. Project and script
 
 - **Test runs go in a fresh copy.** Use `POST /api/v1/projects/{id}/duplicate` with `{"include_content": true, "name": "..."}`. Without the body it copies settings only. Judge only the new frames, and never put old frames beside new ones.

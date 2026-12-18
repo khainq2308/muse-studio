@@ -1,0 +1,142 @@
+MUSEFLOW 2
+
+[STYLE]
+Chất liệu: 2D Japanese slice-of-life anime, cel-shading
+Chỉ đạo hình ảnh: clean linework, soft painterly backgrounds, stable character proportions; warm steam-lit kitchen light against cool blue night outside the window; calm dialogue rhythm with static cameras; no text, subtitles or watermark
+Bảng màu: warm amber, steam white, tiled jade green, night blue; one red accent on the paper lantern
+Khung hình: 16:9, 24fps
+Âm thanh trong video: có
+
+[CHAR]
+BA_SAU: Bà Sáu
+  Khuôn mặt: round kind face with soft wrinkles and full cheeks
+  Mắt: small warm dark eyes, smile lines at the corners
+  Tóc: gray hair in a tight low bun held by a wooden hairpin
+  Vóc dáng: short plump 70-year-old woman
+  Độ tuổi cảm nhận: 70
+  Biểu cảm: gentle closed-mouth smile
+  Phụ kiện nhận diện: faded indigo headscarf tied over the bun
+  Trang phục: loose brown blouse with rolled sleeves, a white cloth apron, black trousers, wooden sandals
+  Diễn xuất: slow, warm, motherly gestures
+  Giọng: old woman, warm and slightly husky, Vietnamese
+MINH_AN: Minh An
+  Khuôn mặt: thin oval face with a small scar on the left eyebrow
+  Mắt: tired almond-shaped dark eyes
+  Tóc: messy short black hair with a cowlick at the back
+  Vóc dáng: lanky 17-year-old boy
+  Độ tuổi cảm nhận: 17
+  Biểu cảm: embarrassed half-smile
+  Phụ kiện nhận diện: oversized mustard-yellow hoodie
+  Trang phục: mustard-yellow hoodie, faded blue jeans, white sneakers, a small canvas backpack on one shoulder
+  Diễn xuất: shy, hands often in pockets
+  Giọng: teenage boy, soft and a little hoarse, Vietnamese
+
+[SET]
+NOODLE_SHOP: Quán mì đêm
+  Bố cục: narrow noodle shop, long from north to south. WEST wall: a long tiled jade-green kitchen counter with a gas stove and a big steaming stockpot at the north end of the counter, and a tall white refrigerator at the south end. EAST wall: the glass entrance door at the north end, and a wide window with a red paper lantern hanging in it at the south end; the night street is seen only through the glass. NORTH wall: tall wooden shelves of glass jars of pickles. SOUTH wall: a big green-lit fish tank on a cabinet. A single wooden table with two stools in the middle of the room.
+  Ánh sáng: warm amber light and steam over the kitchen counter on the WEST side, cool blue night light through the window and door on the EAST side
+
+[PROP]
+COIN_POUCH: small faded canvas coin pouch with a drawstring
+
+[NEGATIVE]
+bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters appearing or disappearing, extra people, 3D CGI, live-action, photorealistic, garbled text, subtitles, watermark, extra doors or windows
+
+[VIDEO SUFFIX]
+Natural motion with inertia; the camera performs only the described movement.
+
+CẢNH 1 (0:00–0:15): Khách cuối
+  Bối cảnh: NOODLE_SHOP | late night, clear, the street outside quiet
+  Tóm tắt: Minh An đứng ở quầy với túi tiền lẻ; bà Sáu đang nấu.
+
+  SHOT 1.1 (5s): Quán mì lúc khuya
+    Nhân vật: MINH_AN, BA_SAU
+    Đạo cụ: COIN_POUCH
+    Cỡ cảnh: wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: camera by the entrance looking toward the WEST wall; the long jade-green kitchen counter fills the background with the stove and the steaming stockpot and the white refrigerator; Bà Sáu behind the counter frame right; Minh An in the foreground frame left, seen from behind, holding the coin pouch
+    Hướng: MINH_AN: screen-left, looks away; BA_SAU: screen-right, looks screen-left at MINH_AN
+    Khung đầu: Bà Sáu stirs the stockpot with a long ladle; Minh An stands still in the foreground holding the coin pouch
+    Khung cuối: Bà Sáu has set the ladle down and turned toward Minh An
+    Hành động: 0–2s Bà Sáu stirs the pot in the steam; 2–5s she sets the ladle down and turns toward Minh An
+    Âm thanh: bubbling broth, a quiet night street
+    Nối khung: cắt
+
+  SHOT 1.2 (5s): Bà Sáu hỏi
+    Nhân vật: BA_SAU
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Bà Sáu frame right, chest up, behind the counter; behind her the steaming stockpot on the stove and the white refrigerator
+    Hướng: BA_SAU: screen-right, looks screen-left
+    Khung đầu: Bà Sáu stands behind the counter, hands on her apron
+    Khung cuối: Bà Sáu smiles at the boy
+    Hành động: 0–2s Bà Sáu looks at the boy; 2–5s she smiles
+    Thoại: 0.5s BA_SAU (ấm áp): "Khuya rồi, con ăn gì?"
+    Âm thanh: bubbling broth
+    Nối khung: cắt
+
+  SHOT 1.3 (5s): Minh An ngập ngừng
+    Nhân vật: MINH_AN
+    Đạo cụ: COIN_POUCH
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Minh An frame left, chest up, holding the coin pouch; behind him the glass entrance door and the window with the red paper lantern, the night street beyond the glass
+    Hướng: MINH_AN: screen-left, looks screen-right
+    Khung đầu: Minh An looks down at the coin pouch in his hand
+    Khung cuối: Minh An looks up with an embarrassed half-smile
+    Hành động: 0–2s Minh An looks at the pouch; 2–5s he looks up, embarrassed
+    Cảm xúc: MINH_AN: embarrassed, hopeful
+    Thoại: 1.5s MINH_AN (ngập ngừng): "Con chỉ còn mười nghìn ạ."
+    Âm thanh: a distant scooter outside
+    Nối khung: cắt
+
+CẢNH 2 (0:15–0:30): Bát mì thêm trứng
+  Bối cảnh: NOODLE_SHOP | late night, clear, the street outside quiet
+  Tóm tắt: Bà Sáu bước ra khỏi quầy, nhận lời nấu; Minh An cảm động.
+
+  SHOT 2.1 (5s): Bà Sáu bước ra
+    Nhân vật: BA_SAU, MINH_AN
+    Đạo cụ: COIN_POUCH
+    Cỡ cảnh: wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: camera by the kitchen counter looking toward the EAST wall; the glass entrance door and the window with the red paper lantern in the background, the night street beyond the glass; Bà Sáu in the foreground frame right, seen from behind; Minh An by the door frame left holding the coin pouch
+    Hướng: BA_SAU: screen-right, looks screen-left at MINH_AN; MINH_AN: screen-left, looks screen-right at BA_SAU
+    Khung đầu: Bà Sáu stands in the foreground with her back to camera; Minh An stands by the door holding the pouch
+    Khung cuối: Bà Sáu raises one hand in a waving-off gesture
+    Hành động: 0–2s Bà Sáu wipes her hands on her apron; 2–5s she raises one hand, waving off the money
+    Âm thanh: steam hiss, a soft night breeze at the door
+    Nối khung: cắt
+
+  SHOT 2.2 (5s): Thêm trứng
+    Nhân vật: BA_SAU
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Bà Sáu frame right, chest up; behind her the steaming stockpot on the stove and the white refrigerator
+    Hướng: BA_SAU: screen-right, looks screen-left
+    Khung đầu: Bà Sáu looks at the boy with a gentle smile
+    Khung cuối: Bà Sáu nods once, eyes crinkling
+    Hành động: 0–2s Bà Sáu looks at the boy; 2–5s she nods once
+    Thoại: 0.5s BA_SAU (dịu dàng): "Ngồi đi, bà thêm trứng cho."
+    Âm thanh: bubbling broth
+    Nối khung: cắt
+
+  SHOT 2.3 (5s): Cảm ơn bà
+    Nhân vật: MINH_AN
+    Đạo cụ: COIN_POUCH
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Minh An frame left, chest up, still holding the coin pouch; behind him the glass entrance door and the window with the red paper lantern
+    Hướng: MINH_AN: screen-left, looks screen-right
+    Khung đầu: Minh An looks up, surprised
+    Khung cuối: Minh An smiles widely
+    Hành động: 0–2s Minh An blinks, surprised; 2–5s his face breaks into a wide smile
+    Cảm xúc: MINH_AN: surprise turning into gratitude
+    Thoại: 2s MINH_AN (xúc động): "Con cảm ơn bà ạ!"
+    Âm thanh: a distant scooter outside
+    Nối khung: cắt

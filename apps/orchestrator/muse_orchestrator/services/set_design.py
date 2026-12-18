@@ -206,11 +206,37 @@ _WORDING: tuple[tuple[int, str, str], ...] = (
 )
 
 
+# A compass word inside a wall's text ("the coat rack on the east side of the door"), on its own:
+# not part of a diagonal such as "north-east", which names a corner.
+_COMPASS_WORD = re.compile(r"(?<![\w-])(north|south|east|west)(ern)?(?![\w-])", re.I)
+_SCREEN_WORDS = {
+    270: "screen-left", 90: "screen-right", 0: "far", 180: "near",
+    315: "ahead-left", 45: "ahead-right", 225: "near-left", 135: "near-right",
+}
+
+
+def screen_directions(text: str, facing: str) -> str:
+    """``text`` with each compass word also said as this camera sees it.
+
+    The wall a text belongs to is placed on screen by ``camera_sentence``, but the compass words
+    inside it are not: with the camera looking SOUTH, "the coat rack on the east side of the door"
+    was drawn on the right of the door, where EAST is on the left (2026-12-17). Each word keeps its
+    compass name in brackets: "on the screen-left (east) side of the door".
+    """
+    def swap(match: re.Match[str]) -> str:
+        word = match.group(0)
+        where = _SCREEN_WORDS.get(_relative(match.group(1).lower(), facing))
+        return f"{where} ({word})" if where else word
+
+    return _COMPASS_WORD.sub(swap, text)
+
+
 def _placed(design: SetDesign, camera: SetCamera) -> dict[int, list[str]]:
     placed: dict[int, list[str]] = {}
     for side in SIDES:
         text = _clean(design.walls.get(side))
         if text:
+            text = screen_directions(text, camera.facing)
             placed.setdefault(_relative(side, camera.facing), []).append(f"{_place(side)}: {text}")
     return placed
 

@@ -1,0 +1,5 @@
+name: film-set-continuity
+title: Film set continuity
+description: MUST read before generating any image whose request describes a room by compass (NORTH/SOUTH/EAST/WEST wall, "Camera … looks SOUTH", floor plan, "Opening frame of a film shot", "empty set seen from this shot's camera"). Translates compass positions into screen-left/right for the camera so walls are never mirrored and nothing behind the camera appears.
+category: creative
+include_in_prompt: true

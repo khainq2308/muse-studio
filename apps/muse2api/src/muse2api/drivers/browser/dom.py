@@ -234,9 +234,13 @@ def open_full_image(src: str, timeout_ms: int = 15000) -> str:
   button.click();
   const deadline = Date.now() + {timeout_ms};
   while (Date.now() < deadline) {{
+    // The viewer is a gallery: its thumbnail strip also holds the images attached to the request,
+    // at the same natural size as the result (2048 px, 2026-12-17). The image on show is the one
+    // drawn largest on screen, so rank by displayed area, not by natural width.
+    const area = m => {{ const r = m.getBoundingClientRect(); return r.width * r.height; }};
     const pick = sel => [...document.querySelectorAll(sel)]
       .filter(m => m.complete && (m.naturalWidth || 0) > before && (m.currentSrc || m.src) !== {q(src)})
-      .sort((a, b) => b.naturalWidth - a.naturalWidth)[0];
+      .sort((a, b) => area(b) - area(a))[0];
     const big = pick('[role=dialog] img, dialog img') || pick('img');
     if (big) return {{ ok: true, src: big.currentSrc || big.src, w: big.naturalWidth, h: big.naturalHeight }};
     await new Promise(r => setTimeout(r, 250));
@@ -245,12 +249,18 @@ def open_full_image(src: str, timeout_ms: int = 15000) -> str:
 }})()"""
 
 
-# Closes the image viewer (Escape); returns how many dialogs are still open.
+# Asks the image viewer to close with a synthetic Escape; returns how many dialogs are still open.
+# muse.ai's viewer ignores a synthetic key event (seen 2026-12-17: the viewer stayed open over the
+# composer and the tab's next request failed with "send button not found"), so the driver follows
+# with a real Escape whenever this returns more than 0.
 CLOSE_VIEWER = """(() => {
   document.dispatchEvent(new KeyboardEvent('keydown',
     { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
   return document.querySelectorAll('[role=dialog], dialog').length;
 })()"""
+
+# How many dialogs (the image viewer, a menu) are open.
+OPEN_DIALOGS = "document.querySelectorAll('[role=dialog], dialog').length"
 
 
 # ---------------------------------------------------------------- quota
