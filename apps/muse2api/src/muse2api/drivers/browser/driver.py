@@ -718,6 +718,21 @@ class BrowserDriver(MuseDriver):
         snippet = " ".join(tail[max(0, i - 120):i + 120].split())
         return hit, snippet
 
+    @staticmethod
+    def _raise_on_video_limit(tab: Tab, state: dict[str, Any]) -> None:
+        """muse.ai's finished reply to a video request says the video limit is used up."""
+        if state.get("generating"):
+            return
+        reply = state.get("lastText", "")
+        low = reply.lower()
+        limit = next((h for h in dom.VIDEO_LIMIT_HINTS if h in low), None)
+        if limit is None:
+            return
+        i = low.find(limit)
+        snippet = " ".join(reply[max(0, i - 120):i + 120].split())
+        log.warning("video limit in reply on %s: %s", tab.thread_url or "new thread", snippet)
+        raise UpstreamVideoLimitError(f"muse.ai reports the account's video limit is used up: …{snippet}…")
+
     async def _state(self, tab: Tab) -> dict[str, Any]:
         state: dict[str, Any] = await tab.session.evaluate(dom.CHAT_STATE) or {}
         # The bubble's innerText is the *rendered* text: markdown markers are
@@ -731,15 +746,6 @@ class BrowserDriver(MuseDriver):
             except Exception:  # noqa: BLE001 - polling must not die on one bad page
                 log.warning("bubble HTML to markdown failed; using rendered text",
                             exc_info=True)
-        reply_text = state.get("lastText", "")
-        if not state.get("generating"):
-            low = reply_text.lower()
-            limit = next((h for h in dom.VIDEO_LIMIT_HINTS if h in low), None)
-            if limit is not None:
-                i = low.find(limit)
-                snippet = " ".join(reply_text[max(0, i - 120):i + 120].split())
-                log.warning("video limit in reply on %s: %s", tab.thread_url or "new thread", snippet)
-                raise UpstreamVideoLimitError(f"muse.ai reports the account's video limit is used up: …{snippet}…")
         tail = state.get("tail", "")
         hint = self._quota_hint_snippet(tail)
         if hint is None:
@@ -1264,6 +1270,10 @@ class BrowserDriver(MuseDriver):
                     raise UpstreamError(f"muse.ai page did not answer for {slow_reads} reads in a row") from None
                 log.warning("%s: page state read timed out (%d in a row); still waiting", kind, slow_reads)
                 continue
+            if kind == "video":
+                # Only while waiting for a video: a chat that merely talks about the limit
+                # must not block the account (2026-12-18).
+                self._raise_on_video_limit(tab, st)
             if st.get("approval"):
                 if on_question is None:
                     await self._deny_approvals(tab)

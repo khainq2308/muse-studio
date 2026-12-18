@@ -54,3 +54,29 @@ async def test_the_gateway_refuses_video_at_once_when_every_account_hit_the_limi
     gw.pool, gw.driver = pool, NoDriver()
     with pytest.raises(UpstreamVideoLimitError, match="every muse.ai account"):
         await gw.generate_video(VideoRequest(model="muse-video", prompt="x"))
+
+
+def test_videos_are_counted_and_the_block_ends_when_the_oldest_leaves_the_window(pool):
+    from muse2api.accounts.pool import VIDEO_WINDOW_SECONDS, video_times
+
+    a = _acc("a")
+    pool._accounts = {"a": a}
+    pool._inflight = {"a": 0}
+    pool._apply_result(a, None, "video")
+    pool._apply_result(a, None, "video")
+    pool._apply_result(a, None, "image")  # images do not count
+    now = time.time()
+    times = video_times(a, now)
+    assert len(times) == 2
+    pool._apply_result(a, UpstreamVideoLimitError("limit"), "video")
+    assert a.meta["video_limit_seen_at"]["videos_in_window"] == 2
+    assert abs(a.meta["video_limit_until"] - (times[0] + VIDEO_WINDOW_SECONDS)) < 1
+
+
+def test_videos_older_than_seven_days_drop_out(pool):
+    from muse2api.accounts.pool import VIDEO_WINDOW_SECONDS, video_times
+
+    a = _acc("a")
+    old = time.time() - VIDEO_WINDOW_SECONDS - 10
+    a.meta["video_times"] = [old]
+    assert video_times(a, time.time()) == []

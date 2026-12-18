@@ -268,11 +268,19 @@ async def test_a_page_that_never_answers_fails_as_upstream(tmp_path, monkeypatch
         await d._wait_media(tab, {"attachments": []}, "video", 30, None, None, None)
 
 
-async def test_a_video_limit_reply_fails_at_once(tmp_path, monkeypatch):
+async def test_a_video_limit_reply_fails_a_video_at_once(tmp_path, monkeypatch):
     from muse2api.errors import UpstreamVideoLimitError
 
     reply = ("I checked — there's no final video file to attach. The generation was blocked by the "
              "7-day video limit, so no MP4 was created for this shot.")
+    page = Page([_text(1, reply)])
+    d, tab, _, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    with pytest.raises(UpstreamVideoLimitError, match="video limit"):
+        await d._wait_media(tab, {"agentCount": 0, "attachments": []}, "video", 30, None, None, None)
+
+
+async def test_an_image_or_chat_reply_naming_the_video_limit_is_not_a_limit(tmp_path, monkeypatch):
+    reply = "Videos allowed by the 7-day video limit: unknown — not reported."
     d = BrowserDriver(Settings(_env_file=None, data_dir=tmp_path / "data", driver="browser"))
 
     class S:
@@ -280,5 +288,8 @@ async def test_a_video_limit_reply_fails_at_once(tmp_path, monkeypatch):
             return {"agentCount": 1, "lastText": reply, "generating": False, "attachments": [], "tail": reply}
 
     tab = drv._Tab(account_id="a", context_id="c", target_id="t", session=S())
-    with pytest.raises(UpstreamVideoLimitError, match="video limit"):
-        await d._state(tab)
+    assert (await d._state(tab))["lastText"] == reply
+    image = {"src": "blob:img", "kind": "image", "tid": "image"}
+    page = Page([_text(1, reply), {"agentCount": 2, "attachments": [image]}])
+    d2, tab2, _, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
+    assert await d2._wait_media(tab2, {"agentCount": 0, "attachments": []}, "image", 30, None, None, None) == image

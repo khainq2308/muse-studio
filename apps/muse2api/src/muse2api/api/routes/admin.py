@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from ... import __version__
 from ...accounts.keepalive import renew_account
 from ...accounts.model import Account, AccountStatus
+from ...accounts.pool import video_times
 from ...auth.keys import ApiKey
 from ...errors import InvalidRequest, Muse2APIError, NotFound
 from ...services.container import Services
@@ -119,7 +120,21 @@ async def status(svc: Annotated[Services, Depends(get_services)]) -> dict[str, A
 
 @router.get("/accounts")
 async def list_accounts(svc: Annotated[Services, Depends(get_services)]) -> dict[str, Any]:
-    return {"data": [a.public() for a in svc.pool.all()]}
+    return {"data": [_with_video_usage(a) for a in svc.pool.all()]}
+
+
+def _with_video_usage(acc: Account) -> dict[str, Any]:
+    """The public view plus muse.ai's video usage as the gateway counts it: muse.ai shows no
+    video count anywhere, so the gateway records each video it delivered (2026-12-18)."""
+    data = acc.public()
+    now = time.time()
+    until = float(acc.meta.get("video_limit_until") or 0.0)
+    data["video_usage"] = {
+        "videos_last_7_days": len(video_times(acc, now)),
+        "blocked_until": until if until > now else None,
+        "limit_seen": acc.meta.get("video_limit_seen_at"),
+    }
+    return data
 
 
 @router.post("/accounts")

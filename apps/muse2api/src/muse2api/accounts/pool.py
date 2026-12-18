@@ -48,6 +48,29 @@ def _kind_blocked_until(acc: Account, kind: str) -> float:
 VIDEO_LIMIT_BLOCK_SECONDS = 12 * 3600
 
 
+VIDEO_WINDOW_SECONDS = 7 * 24 * 3600
+"""muse.ai's video limit counts the videos of the last 7 days."""
+
+
+def video_times(acc: Account, now: float) -> list[float]:
+    """Times of the account's successful videos within the last 7 days, oldest first."""
+    raw = acc.meta.get("video_times") if isinstance(acc.meta, dict) else None
+    times = [float(t) for t in raw if isinstance(t, (int, float))] if isinstance(raw, list) else []
+    return sorted(t for t in times if t > now - VIDEO_WINDOW_SECONDS)
+
+
+def note_video(acc: Account, now: float) -> None:
+    """Record one successful video, keeping only the 7-day window."""
+    acc.meta["video_times"] = [*video_times(acc, now), now]
+
+
+def video_limit_end(acc: Account, now: float) -> float:
+    """When the account may make video again after muse.ai refused one: when its oldest video
+    of the window leaves it, or VIDEO_LIMIT_BLOCK_SECONDS when none is recorded."""
+    times = video_times(acc, now)
+    return times[0] + VIDEO_WINDOW_SECONDS if times else now + VIDEO_LIMIT_BLOCK_SECONDS
+
+
 def block_kind(acc: Account, kind: str, until: float) -> None:
     """Skip ``acc`` for ``kind`` requests until ``until`` (keeps a longer block already set)."""
     raw = acc.meta.get("kind_blocked_until")
@@ -369,15 +392,18 @@ class AccountPool:
                 except asyncio.TimeoutError:
                     continue
 
-    async def release(self, account: Account, error: BaseException | None = None) -> None:
+    async def release(self, account: Account, error: BaseException | None = None,
+                      kind: str | None = None) -> None:
         async with self._cond:
             self._inflight[account.id] = max(0, self._inflight[account.id] - 1)
-            self._apply_result(account, error)
+            self._apply_result(account, error, kind)
             self._cond.notify_all()
         await self.persist()
 
-    def _apply_result(self, acc: Account, error: BaseException | None) -> None:
+    def _apply_result(self, acc: Account, error: BaseException | None, kind: str | None = None) -> None:
         if error is None:
+            if kind == "video":
+                note_video(acc, time.time())
             acc.success_count += 1
             acc.last_error = None
             if acc.status == AccountStatus.COOLING:
@@ -390,11 +416,16 @@ class AccountPool:
             log.warning("account %s marked invalid: %s", acc.id, error)
         elif isinstance(error, UpstreamVideoLimitError):
             # Video only: images and chat on the account still work.
-            until = time.time() + VIDEO_LIMIT_BLOCK_SECONDS
+            now = time.time()
+            until = video_limit_end(acc, now)
             block_kind(acc, "video", until)
             acc.meta["video_limit_until"] = until
-            log.warning("account %s hit the video limit; no video on it for %ds", acc.id,
-                        VIDEO_LIMIT_BLOCK_SECONDS)
+            # How many videos this account had made in the window when muse.ai refused: the
+            # limit muse.ai never states (2026-12-18).
+            acc.meta["video_limit_seen_at"] = {"at": now, "videos_in_window": len(video_times(acc, now))}
+            log.warning("account %s hit the video limit after %d videos in 7 days; no video on it "
+                        "until %s", acc.id, len(video_times(acc, now)),
+                        time.strftime("%Y-%m-%d %H:%M", time.localtime(until)))
         elif isinstance(error, UpstreamQuotaError):
             acc.status = AccountStatus.COOLING
             acc.cooldown_until = time.time() + max(self.cooldown, 3600)
@@ -422,4 +453,4 @@ class AccountPool:
             lease.error = lease.error or exc
             raise
         finally:
-            await self.release(acc, lease.error)
+            await self.release(acc, lease.error, kind)
