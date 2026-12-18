@@ -27,6 +27,10 @@ FILE_INPUT = 'input[type="file"]'
 LOGIN_HINTS = ("log in", "sign in", "create an account", "use another account",
                "đăng nhập", "tạo tài khoản")
 QUOTA_HINTS = ("out of credits", "usage limit", "limit reached", "token limit")
+# muse.ai's reply when an account has used its video allowance (2026-12-18: "The generation was
+# blocked by the 7-day video limit, so no MP4 was created"). It is separate from the token quota.
+VIDEO_LIMIT_HINTS = ("video limit", "7-day limit", "video generation limit", "giới hạn video",
+                     "hạn mức video", "giới hạn tạo video", "giới hạn 7 ngày")
 STALL_HINTS = ("Still sending", "Connecting...")
 # Shown under the user's message when muse.ai never acknowledged it (seen 2026-10-27 with a
 # 4-image video request: the page stayed on /thread/new and no reply ever came).

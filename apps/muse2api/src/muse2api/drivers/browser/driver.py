@@ -40,6 +40,7 @@ from ...errors import (
     UpstreamQuotaError,
     UpstreamRefused,
     UpstreamTimeout,
+    UpstreamVideoLimitError,
 )
 from ...upstream import muse
 from ..base import (
@@ -730,6 +731,15 @@ class BrowserDriver(MuseDriver):
             except Exception:  # noqa: BLE001 - polling must not die on one bad page
                 log.warning("bubble HTML to markdown failed; using rendered text",
                             exc_info=True)
+        reply_text = state.get("lastText", "")
+        if not state.get("generating"):
+            low = reply_text.lower()
+            limit = next((h for h in dom.VIDEO_LIMIT_HINTS if h in low), None)
+            if limit is not None:
+                i = low.find(limit)
+                snippet = " ".join(reply_text[max(0, i - 120):i + 120].split())
+                log.warning("video limit in reply on %s: %s", tab.thread_url or "new thread", snippet)
+                raise UpstreamVideoLimitError(f"muse.ai reports the account's video limit is used up: …{snippet}…")
         tail = state.get("tail", "")
         hint = self._quota_hint_snippet(tail)
         if hint is None:

@@ -266,3 +266,19 @@ async def test_a_page_that_never_answers_fails_as_upstream(tmp_path, monkeypatch
     d, tab, _, _ = _driver(tmp_path, monkeypatch, page, FakeSession())
     with pytest.raises(UpstreamError, match="did not answer"):
         await d._wait_media(tab, {"attachments": []}, "video", 30, None, None, None)
+
+
+async def test_a_video_limit_reply_fails_at_once(tmp_path, monkeypatch):
+    from muse2api.errors import UpstreamVideoLimitError
+
+    reply = ("I checked — there's no final video file to attach. The generation was blocked by the "
+             "7-day video limit, so no MP4 was created for this shot.")
+    d = BrowserDriver(Settings(_env_file=None, data_dir=tmp_path / "data", driver="browser"))
+
+    class S:
+        async def evaluate(self, *_a, **_k):
+            return {"agentCount": 1, "lastText": reply, "generating": False, "attachments": [], "tail": reply}
+
+    tab = drv._Tab(account_id="a", context_id="c", target_id="t", session=S())
+    with pytest.raises(UpstreamVideoLimitError, match="video limit"):
+        await d._state(tab)
