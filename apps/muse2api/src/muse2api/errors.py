@@ -77,6 +77,13 @@ class UpstreamQuotaError(UpstreamError):
     code = "upstream_quota_exhausted"
 
 
+class UpstreamVideoLimitError(UpstreamQuotaError):
+    """The account hit muse.ai's video limit (a rolling 7-day count, separate from the token
+    allowance). Only video is blocked on it; images and chat still work."""
+
+    code = "upstream_video_limit"
+
+
 class UpstreamTimeout(UpstreamError):
     status_code = 504
     code = "upstream_timeout"

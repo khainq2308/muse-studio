@@ -101,3 +101,63 @@ def test_the_viewer_script_targets_the_preview_and_waits_for_a_larger_image():
     # The gallery's thumbnails (the request's own attachments) are as wide as the result: the
     # image on show is ranked by its area on screen.
     assert "getBoundingClientRect" in script and "area(b) - area(a)" in script
+
+
+# --- videos shown as a poster (muse.ai, 2026-12-18) ----------------------------------------------
+
+POSTER = "blob:https://muse.ai/poster"
+VIDEO = "blob:https://muse.ai/video"
+
+
+class _VideoSession(_Session):
+    def __init__(self, viewer: dict, blobs: dict[str, bytes]) -> None:
+        super().__init__(viewer, blobs, dialogs=[0])
+
+    async def evaluate(self, expr, **kw):
+        if expr == dom.open_video_viewer(POSTER):
+            self.calls.append("open video")
+            return self.viewer
+        return await super().evaluate(expr, **kw)
+
+
+async def test_a_poster_video_is_downloaded_from_the_viewer_then_the_viewer_closes(driver):
+    session = _VideoSession({"ok": True, "src": VIDEO, "w": 1280, "h": 720, "duration": 5}, {VIDEO: b"mp4"})
+    att = {"src": POSTER, "kind": "video", "poster": True, "w": 0, "h": 0}
+    result = await driver._download_viewer_video(_Tab("a0", "ctx", "t", session), att)  # type: ignore[arg-type]
+    assert result.data == b"mp4" and result.kind == "video" and (result.width, result.height) == (1280, 720)
+    assert session.calls == ["open video", f"fetch {VIDEO}", "close"]
+
+
+async def test_a_poster_video_the_viewer_cannot_show_is_an_upstream_error(driver):
+    from muse2api.errors import UpstreamError
+
+    session = _VideoSession({"ok": False, "err": "no video in the viewer"}, {})
+    att = {"src": POSTER, "kind": "video", "poster": True}
+    with pytest.raises(UpstreamError, match="no video in the viewer"):
+        await driver._download_viewer_video(_Tab("a0", "ctx", "t", session), att)  # type: ignore[arg-type]
+    assert session.calls[-1] == "close"
+    assert session.calls.count("open video") == driver._VIEWER_ATTEMPTS
+
+
+async def test_a_viewer_that_times_out_once_is_opened_again(driver):
+    class Flaky(_VideoSession):
+        opened = 0
+
+        async def evaluate(self, expr, **kw):
+            if expr == dom.open_video_viewer(POSTER):
+                self.opened += 1
+                if self.opened == 1:
+                    raise TimeoutError
+            return await super().evaluate(expr, **kw)
+
+    session = Flaky({"ok": True, "src": VIDEO, "w": 1280, "h": 720, "duration": 5}, {VIDEO: b"mp4"})
+    att = {"src": POSTER, "kind": "video", "poster": True}
+    result = await driver._download_viewer_video(_Tab("a0", "ctx", "t", session), att)  # type: ignore[arg-type]
+    assert result.data == b"mp4" and session.opened == 2
+
+
+def test_the_chat_state_counts_a_poster_in_a_video_wrapper_as_a_video():
+    assert "tid.endsWith('-video')" in dom.CHAT_STATE and "poster" in dom.CHAT_STATE
+    script = dom.open_video_viewer(POSTER)
+    assert dom.q(dom.VIDEO_WRAPPER) in script and "data-hatch-video-poster" in script
+    assert "[role=dialog] video" in script

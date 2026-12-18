@@ -20,7 +20,13 @@ from contextlib import AbstractAsyncContextManager
 from functools import wraps
 from typing import Any, Protocol, TypeVar, cast
 
-from ..errors import NoAccountAvailable, UpstreamAuthError, UpstreamQuotaError, UpstreamTimeout
+from ..errors import (
+    NoAccountAvailable,
+    UpstreamAuthError,
+    UpstreamQuotaError,
+    UpstreamTimeout,
+    UpstreamVideoLimitError,
+)
 from .model import Account, AccountStatus
 from .store import AccountStore
 
@@ -36,6 +42,19 @@ def _kind_blocked_until(acc: Account, kind: str) -> float:
     if isinstance(blocked, dict):
         return float(cast(dict[str, Any], blocked).get(kind, 0.0))
     return 0.0
+
+
+# muse.ai's video limit counts the last 7 days, so it frees up gradually; look again after this.
+VIDEO_LIMIT_BLOCK_SECONDS = 12 * 3600
+
+
+def block_kind(acc: Account, kind: str, until: float) -> None:
+    """Skip ``acc`` for ``kind`` requests until ``until`` (keeps a longer block already set)."""
+    raw = acc.meta.get("kind_blocked_until")
+    blocks = dict(cast(dict[str, Any], raw)) if isinstance(raw, dict) else {}
+    if float(blocks.get(kind, 0.0)) < until:
+        blocks[kind] = until
+    acc.meta["kind_blocked_until"] = blocks
 
 
 def note_wake(acc: Account, session_meta: dict[str, Any]) -> None:
@@ -251,6 +270,17 @@ class AccountPool:
             "inflight": sum(self._inflight.values()),
         }
 
+    def video_limit_until(self) -> float | None:
+        """When every usable account has hit muse.ai's video limit: the earliest time one
+        may be tried again. None while any usable account may still make video."""
+        now = time.time()
+        usable = [a for a in self._accounts.values()
+                  if a.enabled and a.status != AccountStatus.INVALID]
+        ends = [float(a.meta.get("video_limit_until") or 0.0) for a in usable]
+        if not usable or any(end <= now for end in ends):
+            return None
+        return min(ends)
+
     # ---- scheduling ----
     def _kind_blocked(self, kind: str | None, now: float) -> set[str]:
         """Ids of accounts still blocked for ``kind`` (see ``note_wake``). Empty when
@@ -358,6 +388,13 @@ class AccountPool:
         if isinstance(error, UpstreamAuthError):
             acc.status = AccountStatus.INVALID
             log.warning("account %s marked invalid: %s", acc.id, error)
+        elif isinstance(error, UpstreamVideoLimitError):
+            # Video only: images and chat on the account still work.
+            until = time.time() + VIDEO_LIMIT_BLOCK_SECONDS
+            block_kind(acc, "video", until)
+            acc.meta["video_limit_until"] = until
+            log.warning("account %s hit the video limit; no video on it for %ds", acc.id,
+                        VIDEO_LIMIT_BLOCK_SECONDS)
         elif isinstance(error, UpstreamQuotaError):
             acc.status = AccountStatus.COOLING
             acc.cooldown_until = time.time() + max(self.cooldown, 3600)

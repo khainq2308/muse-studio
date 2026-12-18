@@ -94,6 +94,9 @@ def test_payment_cards_are_detected(text, expected):
     ("Bạn muốn video có phong cách nào?", True),
     ("Which mood should it have? Calm or energetic", True),
     ("Đã giao render free theo thứ tự Kling trước, PixVerse sau.", False),
+    ("Đang tạo video 5 giây: Thu Hà lo lắng hỏi “Xe cuối đi chưa ông?” rồi chờ, máy đứng yên.", False),
+    ('Rendering: she asks "Has the last bus gone?" and waits.', False),
+    ("Thu Hà hỏi “Xe cuối đi chưa ông?” — Khải muốn giữ góc này không?", True),
     ("", False),
 ])
 def test_question_detection(text, expected):

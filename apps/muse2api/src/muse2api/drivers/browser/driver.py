@@ -40,6 +40,7 @@ from ...errors import (
     UpstreamQuotaError,
     UpstreamRefused,
     UpstreamTimeout,
+    UpstreamVideoLimitError,
 )
 from ...upstream import muse
 from ..base import (
@@ -72,9 +73,18 @@ def is_payment_request(text: str) -> bool:
     return bool(_PAYMENT_RE.search(text or ""))
 
 
+# Quoted speech: a progress update often repeats the shot's line ("hỏi “Xe cuối đi chưa ông?”").
+_QUOTED = re.compile(r"“[^”]*”|\"[^\"]*\"|「[^」]*」|『[^』]*』|«[^»]*»")
+
+
 def looks_like_question(text: str) -> bool:
-    """muse.ai asking the operator something, as opposed to a progress update."""
-    tail = (text or "").strip()[-400:]
+    """muse.ai asking the operator something, as opposed to a progress update.
+
+    A question mark inside quotes is a line of dialogue being described, not a question to the
+    operator (2026-12-18: "Đang tạo video …: Thu Hà … hỏi “Xe cuối đi chưa ông?” rồi chờ" held a
+    take in awaiting_input).
+    """
+    tail = _QUOTED.sub("", (text or "").strip())[-400:]
     return "?" in tail or "\uff1f" in tail
 
 
@@ -721,6 +731,15 @@ class BrowserDriver(MuseDriver):
             except Exception:  # noqa: BLE001 - polling must not die on one bad page
                 log.warning("bubble HTML to markdown failed; using rendered text",
                             exc_info=True)
+        reply_text = state.get("lastText", "")
+        if not state.get("generating"):
+            low = reply_text.lower()
+            limit = next((h for h in dom.VIDEO_LIMIT_HINTS if h in low), None)
+            if limit is not None:
+                i = low.find(limit)
+                snippet = " ".join(reply_text[max(0, i - 120):i + 120].split())
+                log.warning("video limit in reply on %s: %s", tab.thread_url or "new thread", snippet)
+                raise UpstreamVideoLimitError(f"muse.ai reports the account's video limit is used up: …{snippet}…")
         tail = state.get("tail", "")
         hint = self._quota_hint_snippet(tail)
         if hint is None:
@@ -1196,6 +1215,9 @@ class BrowserDriver(MuseDriver):
         await self._send(tab, answer.get("text", ""))
         return False
 
+    # Page state reads that may time out in a row before a render counts as failed (30 s each).
+    _SLOW_READS_ALLOWED = 6
+
     async def _wait_media(self, tab: _Tab, base: dict, kind: str, timeout: float,
                           on_progress, cancel: asyncio.Event | None,
                           on_question=None) -> dict:
@@ -1207,7 +1229,7 @@ class BrowserDriver(MuseDriver):
         seen: tuple[int, str] | None = None
         denied = asked_to_attach = busy = False
         answered: set[str] = set()
-        stall_prompts = 0
+        stall_prompts = slow_reads = 0
         while True:
             elapsed = time.monotonic() - started
             if elapsed >= timeout and not (busy and elapsed < timeout * self._OVERRUN_FACTOR):
@@ -1231,7 +1253,17 @@ class BrowserDriver(MuseDriver):
             if cancel and cancel.is_set():
                 raise asyncio.CancelledError
             await asyncio.sleep(0.6)
-            st = await self._state(tab)
+            try:
+                st = await self._state(tab)
+                slow_reads = 0
+            except TimeoutError:
+                # A busy page (several renders at once) can take longer than one CDP call allows;
+                # one slow read is not a failed render (2026-12-18: three takes crashed on it).
+                slow_reads += 1
+                if slow_reads > self._SLOW_READS_ALLOWED:
+                    raise UpstreamError(f"muse.ai page did not answer for {slow_reads} reads in a row") from None
+                log.warning("%s: page state read timed out (%d in a row); still waiting", kind, slow_reads)
+                continue
             if st.get("approval"):
                 if on_question is None:
                     await self._deny_approvals(tab)
@@ -1368,6 +1400,27 @@ class BrowserDriver(MuseDriver):
                      "generate a new {kind} for this request now, from the instructions above; do "
                      "not reuse or re-attach an earlier file.")
 
+    _VIEWER_ATTEMPTS = 3
+
+    async def _download_viewer_video(self, tab: Tab, att: dict[str, Any]) -> MediaResult:
+        """The video behind a chat poster: muse.ai only puts the <video> in its viewer (2026-12-18)."""
+        last = "no answer"
+        for _ in range(self._VIEWER_ATTEMPTS):
+            try:
+                found = await tab.session.evaluate(dom.open_video_viewer(att["src"]), await_promise=True,
+                                                   timeout=60) or {}
+                if found.get("ok") and found.get("src"):
+                    return await self._download(
+                        tab, {**att, "src": found["src"], "w": found.get("w"), "h": found.get("h")}, "video")
+                last = found.get("err", "no answer")
+            except TimeoutError:
+                # A busy page can take longer than one call allows (2026-12-18); the video is
+                # finished, so close the viewer and open it again rather than lose the take.
+                last = "the page did not answer"
+            finally:
+                await self._close_viewer(tab)
+        raise UpstreamError(f"the finished video could not be opened: {last}")
+
     async def _download_full_image(self, tab: Tab, att: dict[str, Any]) -> MediaResult:
         """The original image from muse.ai's viewer; the chat preview (498 px wide) if that fails."""
         try:
@@ -1424,6 +1477,8 @@ class BrowserDriver(MuseDriver):
                                              on_question)
                 if kind == "image":
                     result = await self._download_full_image(tab, att)
+                elif att.get("poster"):
+                    result = await self._download_viewer_video(tab, att)
                 else:
                     result = await self._download(tab, att, kind)
                 digest = hashlib.sha256(result.data).hexdigest()

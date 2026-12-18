@@ -27,6 +27,10 @@ FILE_INPUT = 'input[type="file"]'
 LOGIN_HINTS = ("log in", "sign in", "create an account", "use another account",
                "đăng nhập", "tạo tài khoản")
 QUOTA_HINTS = ("out of credits", "usage limit", "limit reached", "token limit")
+# muse.ai's reply when an account has used its video allowance (2026-12-18: "The generation was
+# blocked by the 7-day video limit, so no MP4 was created"). It is separate from the token quota.
+VIDEO_LIMIT_HINTS = ("video limit", "7-day limit", "video generation limit", "giới hạn video",
+                     "hạn mức video", "giới hạn tạo video", "giới hạn 7 ngày")
 STALL_HINTS = ("Still sending", "Connecting...")
 # Shown under the user's message when muse.ai never acknowledged it (seen 2026-10-27 with a
 # 4-image video request: the page stayed on /thread/new and no reply ever came).
@@ -81,13 +85,18 @@ CHAT_STATE = f"""(() => {{
   const lastHtml = bubbles.length ? (bubbles[bubbles.length - 1].innerHTML || '') : '';
   const atts = [...document.querySelectorAll({q(ATTACHMENT)})].map(a => {{
     const v = a.querySelector('video'), i = a.querySelector('img');
+    const tid = a.getAttribute('data-testid') || '';
+    // Since 2026-12-18 a finished video shows as a poster <img> in a video wrapper; the
+    // <video> itself only exists in the viewer the wrapper opens (VIDEO_WRAPPER).
+    const poster = !v && tid.endsWith('-video') && i;
     const m = v || i;
     return {{
-      tid: a.getAttribute('data-testid') || '',
-      kind: v ? 'video' : (i ? 'image' : 'unknown'),
+      tid,
+      kind: v || poster ? 'video' : (i ? 'image' : 'unknown'),
       src: m ? (m.currentSrc || m.src || '') : '',
-      w: m ? (m.videoWidth || m.naturalWidth || 0) : 0,
-      h: m ? (m.videoHeight || m.naturalHeight || 0) : 0,
+      poster: !!poster,
+      w: poster ? 0 : (m ? (m.videoWidth || m.naturalWidth || 0) : 0),
+      h: poster ? 0 : (m ? (m.videoHeight || m.naturalHeight || 0) : 0),
     }};
   }});
   const body = document.body ? document.body.innerText : '';
@@ -246,6 +255,34 @@ def open_full_image(src: str, timeout_ms: int = 15000) -> str:
     await new Promise(r => setTimeout(r, 250));
   }}
   return {{ ok: false, err: 'no larger image in the viewer' }};
+}})()"""
+
+
+# The clickable wrapper of a finished video in the chat (a poster image, no <video>).
+VIDEO_WRAPPER = "[data-hatch-video-wrapper]"
+
+
+def open_video_viewer(poster_src: str, timeout_ms: int = 20000) -> str:
+    """Open muse.ai's viewer for the video whose chat poster is ``poster_src``; return its video.
+
+    Returns ``{ok, src, w, h, duration}`` of the playable <video> in the viewer, or ``{ok: false,
+    err}``. Download it before CLOSE_VIEWER: closing may revoke its blob URL.
+    """
+    return f"""(async () => {{
+  const wraps = [...document.querySelectorAll({q(VIDEO_WRAPPER)})];
+  const wrap = wraps.reverse().find(w => w.getAttribute('data-hatch-video-poster') === {q(poster_src)}
+    || [...w.querySelectorAll('img')].some(m => (m.currentSrc || m.src) === {q(poster_src)}));
+  if (!wrap) return {{ ok: false, err: 'video poster not found' }};
+  wrap.click();
+  const deadline = Date.now() + {timeout_ms};
+  while (Date.now() < deadline) {{
+    const v = [...document.querySelectorAll('[role=dialog] video, dialog video')]
+      .filter(x => (x.videoWidth || 0) > 0 && (x.currentSrc || x.src))
+      .sort((a, b) => b.videoWidth - a.videoWidth)[0];
+    if (v) return {{ ok: true, src: v.currentSrc || v.src, w: v.videoWidth, h: v.videoHeight, duration: v.duration }};
+    await new Promise(r => setTimeout(r, 250));
+  }}
+  return {{ ok: false, err: 'no video in the viewer' }};
 }})()"""
 
 

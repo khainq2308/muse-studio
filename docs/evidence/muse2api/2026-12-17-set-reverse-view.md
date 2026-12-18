@@ -71,7 +71,7 @@ Columns: 1.3, 2.1 and 2.3.
 | A, no view, with the skill | correct | correct: piano, raincoat, door, map, guitars | correct | **0/3** |
 | B, new view S, with the skill | correct | correct | correct | **0/3** |
 
-Not counted: the first B run. A silent failure of the camera assignment drew it without camera S. It was redrawn as row 3.
+Not counted: the first B run. It was drawn without camera S, because the operator script sent the camera assignment to a wrong shot id: zsh does not split `$VAR` into words, and the 404 was discarded. MuseStudio was not at fault. The run was redrawn as row 3.
 
 ## Second script and controls (2026-12-18)
 

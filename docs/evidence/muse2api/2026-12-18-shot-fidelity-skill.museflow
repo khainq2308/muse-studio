@@ -1,0 +1,107 @@
+MUSEFLOW 2
+
+[STYLE]
+Chất liệu: 2D Japanese slice-of-life anime, cel-shading
+Chỉ đạo hình ảnh: clean linework, soft painterly backgrounds, stable character proportions; cold blue rain night against one warm yellow lamp inside the shelter; calm, quiet rhythm with static cameras; no text, subtitles or watermark
+Bảng màu: night blue, rain gray, wet asphalt black, warm lamp yellow; one red accent on the umbrella
+Khung hình: 16:9, 24fps
+Âm thanh trong video: có
+
+[CHAR]
+ONG_BAY: Ông Bảy
+  Khuôn mặt: square weathered face with a short gray mustache
+  Mắt: calm narrow dark eyes under thick gray eyebrows
+  Tóc: short gray hair under a flat brown cap
+  Vóc dáng: broad-shouldered 72-year-old man of average height
+  Độ tuổi cảm nhận: 72
+  Biểu cảm: patient, slightly amused
+  Phụ kiện nhận diện: flat brown tweed cap
+  Trang phục: dark green padded jacket, gray trousers, black rubber boots
+  Diễn xuất: still and calm, small deliberate gestures
+  Giọng: old man, deep and calm, Vietnamese
+THU_HA: Thu Hà
+  Khuôn mặt: heart-shaped face with a small mole on the right cheek
+  Mắt: large round brown eyes
+  Tóc: shoulder-length black hair with straight bangs, wet at the ends
+  Vóc dáng: slim 16-year-old girl
+  Độ tuổi cảm nhận: 16
+  Biểu cảm: anxious, biting her lip
+  Phụ kiện nhận diện: white school backpack with one orange keychain
+  Trang phục: white school shirt, navy skirt, a light gray cardigan, white sneakers
+  Diễn xuất: restless, checks the road often
+  Giọng: teenage girl, quick and soft, Vietnamese
+
+[SET]
+BUS_SHELTER: Trạm xe buýt ven đường
+  Bố cục: a small bus shelter with a flat clear roof and a back wall of glass; a long metal bench under the roof against the back wall; one warm yellow lamp under the roof; a blank route board on the screen-left post with no writing on it; the empty two-lane road in front of the shelter running from screen-left to screen-right; trees beyond the road
+  Ánh sáng: warm yellow lamp under the roof, cold blue rain light beyond the roof edge; the ground under the roof is dry
+
+[PROP]
+RED_UMBRELLA: one closed red umbrella with a wooden handle
+
+[NEGATIVE]
+bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters appearing or disappearing, extra people, 3D CGI, live-action, photorealistic, garbled text, subtitles, watermark, rain under the roof
+
+[VIDEO SUFFIX]
+Natural motion with inertia; the camera performs only the described movement.
+
+CẢNH 1 (0:00–0:20): Chuyến xe cuối
+  Bối cảnh: BUS_SHELTER | late night, heavy rain beyond the roof edge only; under the roof everything stays dry
+  Tóm tắt: Thu Hà trú mưa ở trạm, hỏi ông Bảy về chuyến xe cuối; ánh đèn xe buýt hiện ra rất xa.
+
+  SHOT 1.1 (5s): Trú mưa
+    Nhân vật: ONG_BAY, THU_HA
+    Đạo cụ: RED_UMBRELLA
+    Cỡ cảnh: wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: the whole shelter; Ông Bảy seated on the bench frame right with the closed red umbrella leaning against the bench beside him; Thu Hà standing under the roof near the front edge frame left; heavy rain falls only beyond the roof edge
+    Hướng: THU_HA: screen-left, looks screen-left; ONG_BAY: screen-right, looks screen-left at THU_HA
+    Khung đầu: Thu Hà stands under the roof, hair wet at the ends; Ông Bảy sits still; the umbrella leans against the bench
+    Khung cuối: Thu Hà looks down the road toward screen-left; Ông Bảy still seated
+    Hành động: 0–3s Thu Hà brushes rain from her cardigan sleeves; 3–5s she looks down the road toward screen-left
+    Âm thanh: heavy rain on the clear roof, distant thunder
+    Nối khung: cắt
+
+  SHOT 1.2 (5s): Thu Hà hỏi
+    Nhân vật: THU_HA
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Thu Hà frame left, chest up, under the shelter roof; behind her the rain beyond the roof edge and the dark road
+    Hướng: THU_HA: screen-left, looks screen-right
+    Khung đầu: Thu Hà turns toward the old man, biting her lip
+    Khung cuối: Thu Hà waits for the answer, eyebrows raised
+    Hành động: 0–2s Thu Hà turns her head to the old man; 2–5s she asks, then waits
+    Thoại: 2s THU_HA (lo lắng): "Xe cuối đi chưa ông?"
+    Âm thanh: rain on the roof
+    Nối khung: cắt
+
+  SHOT 1.3 (5s): Ông Bảy đáp
+    Nhân vật: ONG_BAY
+    Đạo cụ: RED_UMBRELLA
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Ông Bảy frame right, chest up, seated on the bench under the roof; the handle of the closed red umbrella visible beside him; the glass back wall behind him
+    Hướng: ONG_BAY: screen-right, looks screen-left
+    Khung đầu: Ông Bảy sits with both hands on his knees, looking at the girl
+    Khung cuối: Ông Bảy smiles faintly, hands still on his knees
+    Hành động: 0–2s Ông Bảy looks at the girl; 2–5s he answers with a faint smile
+    Thoại: 1.5s ONG_BAY (điềm tĩnh): "Chưa đâu, sắp tới rồi."
+    Âm thanh: rain on the roof
+    Nối khung: cắt
+
+  SHOT 1.4 (5s): Ánh đèn phía xa
+    Nhân vật: THU_HA, ONG_BAY
+    Đạo cụ: RED_UMBRELLA
+    Cỡ cảnh: wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: the whole shelter as in the first wide shot; Thu Hà standing frame left, Ông Bảy seated frame right, the umbrella against the bench; the road stretches away toward screen-left into the rain
+    Hướng: THU_HA: screen-left, looks screen-left; ONG_BAY: screen-right, looks screen-left
+    Khung đầu: both look down the dark road toward screen-left; no vehicle is visible yet
+    Khung cuối: two small headlights glow far away down the road; the bus is still far away and does not arrive
+    Hành động: 0–3s both look down the road in silence; 3–5s two small headlights appear far away in the rain
+    Âm thanh: rain, a faint distant engine
+    Nối khung: cắt
