@@ -36,11 +36,12 @@ class BatchLaunchIn(BaseModel):
     only_changed: bool = Field(default=True)
     priority_shot_ids: list[str] = Field(default_factory=list)
     require_first_frame_qc: bool = Field(
-        default=False,
+        default=True,
         description=(
             "Hold back every shot animated from its own first frame until that frame passed the vision check "
             "(first_frame_qc verdict 'pass' on the current frame); held shots are listed as blocked with a "
-            "first_frame_qc_not_passed warning. Frame-chained shots are not gated."
+            "first_frame_qc_not_passed warning. Frame-chained shots are not gated. On by default since "
+            "2026-12-18: frames the check had flagged went to video and kept every fault."
         ),
     )
 

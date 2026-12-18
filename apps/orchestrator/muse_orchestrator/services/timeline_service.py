@@ -110,6 +110,19 @@ _AUDIO_FORMAT = f"aformat=sample_fmts=fltp:sample_rates={_AUDIO_SAMPLE_RATE}:cha
 _MAX_AUDIO_VOLUME = 2.0
 # Peak ceiling of the final mix (linear, about -0.45 dBFS): summed tracks never clip in AAC.
 _LIMITER_CEILING = 0.95
+# Loudness of an exported film with sound: the web/video norm.
+_TARGET_LUFS = -16.0
+_TARGET_TP = -1.5
+_TARGET_LRA = 11.0
+# Below this the film is treated as silent and its level is left alone.
+_SILENT_LUFS = -60.0
+_LOUDNESS_TIMEOUT_SECONDS = 300.0
+# Fade of the whole film's sound at its start and end (seconds).
+_FILM_FADE_IN = 0.3
+_FILM_FADE_OUT = 0.6
+# Edge fade of each clip's sound at a hard cut (seconds).
+_EDGE_FADE = 0.02
+
 # An export that should carry sound but peaks at or below this is silent: digital silence
 # measures -91 dB, quiet but real program audio stays far above -60 dB.
 _AUDIBLE_MIN_MAX_VOLUME_DB = -60.0
@@ -482,7 +495,9 @@ class TimelineValidationService:
                 f"aresample={_AUDIO_SAMPLE_RATE}",
                 _AUDIO_FORMAT,
                 f"volume={_clamp_volume(clip.volume):.4f}",
-                *_afade_filters(duration, clip.fade_in, clip.fade_out),
+                # A hard cut between two clips' sound clicks; a 20 ms edge fade hides it without
+                # touching speech (lines start 0.2 s in or later). A user fade takes its place.
+                *_afade_filters(duration, clip.fade_in or _EDGE_FADE, clip.fade_out or _EDGE_FADE),
                 # Pad a short source with silence and cut a long one: the audio segment is
                 # exactly as long as the video segment, so later segments stay in sync.
                 "apad",
@@ -698,6 +713,10 @@ class TimelineValidationService:
 
         bed = state["aacc"]
         limiter = f"alimiter=limit={_LIMITER_CEILING}:level=0:latency=1"
+        if expected > 2 * (_FILM_FADE_IN + _FILM_FADE_OUT):
+            # The film's sound starts and ends softly instead of being cut off (review 2026-12-18).
+            limiter = (f"afade=t=in:st=0:d={_FILM_FADE_IN},"
+                       f"afade=t=out:st={expected - _FILM_FADE_OUT:.3f}:d={_FILM_FADE_OUT},{limiter}")
         if music_labels:
             # normalize=0: plain sum, so a track's volume means what the user set; the limiter
             # catches the peaks that summing can produce. The bed is first and exactly as long
@@ -1262,6 +1281,8 @@ class TimelineValidationService:
                 cls._discard(out_path)
                 raise
             probe_meta["notes"] = plan.notes
+            if probe_meta["valid"] and (any(plan.clip_has_audio) or plan.expects_audible_audio):
+                probe_meta["loudness"] = cls._normalize_loudness(out_path, _LOUDNESS_TIMEOUT_SECONDS)
             if not probe_meta["valid"]:
                 cls._discard(out_path)
                 raise ExportError(
@@ -1282,6 +1303,54 @@ class TimelineValidationService:
                 cls._discard(sub_path)
             if title_img_path and os.path.exists(title_img_path):
                 cls._discard(title_img_path)
+
+    @classmethod
+    def _normalize_loudness(cls, out_path: str, timeout: float) -> dict[str, Any]:
+        """Bring the export to _TARGET_LUFS with one constant gain (two-pass loudnorm, linear).
+
+        Each muse.ai clip brings its own level: a 30 s export measured -19 LUFS with a 26 LU
+        range (review 2026-12-18). A constant gain keeps the mix as it is (no pumping); a silent
+        or unmeasurable film is left alone, since loudnorm would lift silence into noise. The
+        video stream is copied. Returns what was measured and done; never fails the export.
+        """
+        measure = [
+            "ffmpeg", "-hide_banner", "-nostdin", "-i", out_path, "-map", "0:a:0", "-vn", "-sn",
+            "-af", f"loudnorm=I={_TARGET_LUFS}:TP={_TARGET_TP}:LRA={_TARGET_LRA}:print_format=json",
+            "-f", "null", "-",
+        ]
+        try:
+            res = subprocess.run(measure, capture_output=True, text=True, check=False, timeout=timeout)
+            stats = json.loads(res.stderr[res.stderr.rindex("{"):res.stderr.rindex("}") + 1])
+            measured = {k: float(stats[k]) for k in ("input_i", "input_tp", "input_lra", "input_thresh")}
+        except (OSError, subprocess.TimeoutExpired, ValueError, KeyError) as exc:
+            return {"applied": False, "reason": f"measure failed: {type(exc).__name__}"}
+        result: dict[str, Any] = {"input_lufs": measured["input_i"], "input_lra": measured["input_lra"]}
+        if not math.isfinite(measured["input_i"]) or measured["input_i"] < _SILENT_LUFS:
+            return {**result, "applied": False, "reason": "silent"}
+        if abs(measured["input_i"] - _TARGET_LUFS) < 0.5:
+            return {**result, "applied": False, "reason": "already at target"}
+        tmp = f"{out_path}.loud.mp4"
+        apply = [
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", out_path,
+            "-map", "0", "-c", "copy", "-c:a", "aac", "-b:a", "128k",
+            "-af", (
+                f"loudnorm=I={_TARGET_LUFS}:TP={_TARGET_TP}:LRA={_TARGET_LRA}"
+                f":measured_I={measured['input_i']}:measured_TP={measured['input_tp']}"
+                f":measured_LRA={measured['input_lra']}:measured_thresh={measured['input_thresh']}"
+                f":linear=true,aresample={_AUDIO_SAMPLE_RATE}"
+            ),
+            "-movflags", "+faststart", tmp,
+        ]
+        try:
+            res = subprocess.run(apply, capture_output=True, text=True, check=False, timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            cls._discard(tmp)
+            return {**result, "applied": False, "reason": f"apply failed: {type(exc).__name__}"}
+        if res.returncode != 0 or not os.path.isfile(tmp):
+            cls._discard(tmp)
+            return {**result, "applied": False, "reason": f"apply failed: {cls._stderr_tail(res.stderr)}"}
+        os.replace(tmp, out_path)
+        return {**result, "applied": True, "target_lufs": _TARGET_LUFS}
 
     @staticmethod
     def _run_render(

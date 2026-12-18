@@ -2407,8 +2407,8 @@ export interface components {
             priority_shot_ids?: string[];
             /**
              * Require First Frame Qc
-             * @description Hold back every shot animated from its own first frame until that frame passed the vision check (first_frame_qc verdict 'pass' on the current frame); held shots are listed as blocked with a first_frame_qc_not_passed warning. Frame-chained shots are not gated.
-             * @default false
+             * @description Hold back every shot animated from its own first frame until that frame passed the vision check (first_frame_qc verdict 'pass' on the current frame); held shots are listed as blocked with a first_frame_qc_not_passed warning. Frame-chained shots are not gated. On by default since 2026-12-18: frames the check had flagged went to video and kept every fault.
+             * @default true
              */
             require_first_frame_qc: boolean;
             /** Scene Id */
@@ -3434,6 +3434,11 @@ export interface components {
             only_missing: boolean;
             /** Shot Ids */
             shot_ids?: string[] | null;
+            /**
+             * Skip Logic Review
+             * @default false
+             */
+            skip_logic_review: boolean;
         };
         /** FirstFrameBatchOut */
         FirstFrameBatchOut: {
@@ -3509,6 +3514,7 @@ export interface components {
             outdated: boolean;
             /** Queued At */
             queued_at?: string | null;
+            redraw?: components["schemas"]["FirstFrameRedrawOut"] | null;
             /**
              * State
              * @enum {string}
@@ -3518,6 +3524,25 @@ export interface components {
             verdict?: ("pass" | "review") | null;
             /** Warnings */
             warnings?: string[];
+        };
+        /**
+         * FirstFrameRedrawOut
+         * @description Automatic redraws after a check that did not pass (services/frame_redraw.py).
+         */
+        FirstFrameRedrawOut: {
+            /** Attempts */
+            attempts: number;
+            /**
+             * Closed
+             * @default false
+             */
+            closed: boolean;
+            /** History */
+            history?: {
+                [key: string]: unknown;
+            }[];
+            /** Kept */
+            kept?: string | null;
         };
         /**
          * FrameRegionIn
@@ -3692,7 +3717,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "weather" | "set" | "entrance" | "prop" | "character_state" | "time" | "causality" | "continuity" | "dialogue" | "other";
+            category: "weather" | "set" | "entrance" | "presence" | "prop" | "character_state" | "time" | "causality" | "continuity" | "editing" | "dialogue" | "other";
             /**
              * Fix
              * @description Suggested script text; the review never edits the script.

@@ -916,8 +916,8 @@
             "type": "array"
           },
           "require_first_frame_qc": {
-            "default": false,
-            "description": "Hold back every shot animated from its own first frame until that frame passed the vision check (first_frame_qc verdict 'pass' on the current frame); held shots are listed as blocked with a first_frame_qc_not_passed warning. Frame-chained shots are not gated.",
+            "default": true,
+            "description": "Hold back every shot animated from its own first frame until that frame passed the vision check (first_frame_qc verdict 'pass' on the current frame); held shots are listed as blocked with a first_frame_qc_not_passed warning. Frame-chained shots are not gated. On by default since 2026-12-18: frames the check had flagged went to video and kept every fault.",
             "title": "Require First Frame Qc",
             "type": "boolean"
           },
@@ -4064,6 +4064,11 @@
               }
             ],
             "title": "Shot Ids"
+          },
+          "skip_logic_review": {
+            "default": false,
+            "title": "Skip Logic Review",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4348,6 +4353,16 @@
             ],
             "title": "Queued At"
           },
+          "redraw": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstFrameRedrawOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "enum": [
               "queued",
@@ -4387,6 +4402,44 @@
           "outdated"
         ],
         "title": "FirstFrameQcResultOut",
+        "type": "object"
+      },
+      "FirstFrameRedrawOut": {
+        "description": "Automatic redraws after a check that did not pass (services/frame_redraw.py).",
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "closed": {
+            "default": false,
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "kept": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept"
+          }
+        },
+        "required": [
+          "attempts"
+        ],
+        "title": "FirstFrameRedrawOut",
         "type": "object"
       },
       "FrameRegionIn": {
@@ -4822,11 +4875,13 @@
               "weather",
               "set",
               "entrance",
+              "presence",
               "prop",
               "character_state",
               "time",
               "causality",
               "continuity",
+              "editing",
               "dialogue",
               "other"
             ],

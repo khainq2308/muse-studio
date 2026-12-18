@@ -74,6 +74,8 @@ class FirstFrameBatchIn(BaseModel):
     shot_ids: list[str] | None = Field(default=None, max_length=1000)
     # Skip shots that already have a first frame.
     only_missing: bool = True
+    # Draw although the script's logic review is missing, out of date or has a blocker.
+    skip_logic_review: bool = False
 
 
 class SkippedShotOut(BaseModel):
@@ -389,6 +391,7 @@ async def generate_first_frame_images(
         model_id=payload.model_id,
         shot_ids=payload.shot_ids,
         only_missing=payload.only_missing,
+        skip_logic_review=payload.skip_logic_review,
     )
     await schedule_reference_image_batch(request, [job.id for job in jobs])
     return FirstFrameBatchOut(

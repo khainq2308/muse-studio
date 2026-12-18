@@ -29,7 +29,7 @@ from muse_orchestrator.providers.base import ProviderFailure
 from muse_orchestrator.services.continuity_state import scene_carried, scene_neighbours
 from muse_orchestrator.services.reference_prompts import unseen_cast
 from muse_orchestrator.services.screen_direction import for_cast
-from muse_orchestrator.services import rule_check
+from muse_orchestrator.services import frame_redraw, rule_check
 from muse_orchestrator.services.shot_context import applied_rules, check_selection, load_shot_context, ready_profiles
 from muse_orchestrator.services.frame_qc import (
     QC_VERSION,
@@ -144,12 +144,15 @@ class FrameQcService:
         by_id = {s.id: s for s in shots}
         for shot_id in queued:
             shot = by_id[shot_id]
+            redraw = frame_redraw.state(shot.first_frame_qc or {})
             shot.first_frame_qc = {
                 "state": "queued",
                 "asset_id": shot.first_frame_asset_id,
                 "connection_id": connection.id,
                 "model_id": model_id or DEFAULT_QC_MODEL,
                 "queued_at": _now(),
+                # An open redraw cycle goes on with the next check (services/frame_redraw.py).
+                **({"redraw": redraw} if redraw["attempts"] and not redraw["closed"] else {}),
             }
         await self.repository.commit_pipeline_changes()
         return queued, skipped
@@ -199,6 +202,42 @@ class FrameQcService:
                 logger.exception("First-frame QC of %s failed", shot_id)
                 states[shot_id] = await self._fail(shot_id, "Unexpected QC error.")
         return states
+
+    async def stage_redraws(self, project_id: str, shot_ids: list[str]) -> list[str]:
+        """After a batch of checks: draw again each first frame that did not pass, with the check's
+        findings, or keep the best attempt when the redraws ran out. Returns the image job ids to
+        schedule. A redraw that cannot be staged leaves the shot in review."""
+        from muse_orchestrator.application.reference_image_service import ReferenceImageService
+
+        max_redraws = int(settings.first_frame_redraws)
+        session = self.repository.session
+        job_ids: list[str] = []
+        for shot_id in shot_ids:
+            shot = await session.get(ShotRecord, shot_id)
+            if shot is None or shot.project_id != project_id or not qc_is_current(shot):
+                continue
+            qc = dict(shot.first_frame_qc or {})
+            action, redraw = frame_redraw.decide(qc, max_redraws)
+            if action == "none":
+                continue
+            if action == "redraw":
+                try:
+                    job = await ReferenceImageService(self.repository).create_shot_first_frame_job(
+                        project_id, shot_id, connection_id=str(qc.get("connection_id")), model_id=None,
+                        prompt=None, fix_note=frame_redraw.redraw_note(frame_redraw.faults(qc)),
+                    )
+                except ApplicationError as exc:
+                    logger.warning("First-frame redraw of %s not staged: %s", shot_id, exc.category)
+                    continue
+                job_ids.append(job.id)
+                shot = await session.get(ShotRecord, shot_id)
+            elif action == "keep_best" and redraw["kept"] and redraw["kept"] != shot.first_frame_asset_id:
+                # The check describes the frame it saw, not the kept one: the gate holds the shot.
+                shot.first_frame_asset_id = redraw["kept"]
+            if shot is not None:
+                shot.first_frame_qc = {**(shot.first_frame_qc or qc), "redraw": redraw}
+        await session.commit()
+        return job_ids
 
     async def _run_one(self, project_id: str, shot_id: str) -> str:
         session = self.repository.session

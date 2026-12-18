@@ -618,6 +618,17 @@ class QcIdentityOut(BaseModel):
     error: str | None = None
 
 
+class FirstFrameRedrawOut(BaseModel):
+    """Automatic redraws after a check that did not pass (services/frame_redraw.py)."""
+
+    attempts: int
+    # Each checked attempt: its asset and the number of faults the check found.
+    history: list[dict[str, Any]] = Field(default_factory=list)
+    closed: bool = False
+    # The attempt kept when the redraws ran out (the fewest faults).
+    kept: str | None = None
+
+
 class FirstFrameQcResultOut(BaseModel):
     """Latest check of the first frame (``application/frame_qc_service.py``)."""
 
@@ -641,6 +652,7 @@ class FirstFrameQcResultOut(BaseModel):
     error: str | None = None
     queued_at: str | None = None
     checked_at: str | None = None
+    redraw: FirstFrameRedrawOut | None = None
 
 
 def _qc_out(s: ShotRecord) -> dict[str, Any] | None:
@@ -648,7 +660,7 @@ def _qc_out(s: ShotRecord) -> dict[str, Any] | None:
     if not isinstance(qc, dict) or qc.get("state") not in ("queued", "running", "done", "failed"):
         return None
     keys = ("state", "asset_id", "verdict", "characters", "framing_ok", "continuity_ok", "direction_ok",
-            "issues", "warnings", "needs_a_look", "identity", "error", "queued_at", "checked_at")
+            "issues", "warnings", "needs_a_look", "identity", "error", "queued_at", "checked_at", "redraw")
     out = {key: qc[key] for key in keys if key in qc}
     out["current"] = bool(s.first_frame_asset_id) and qc.get("asset_id") == s.first_frame_asset_id
     out["outdated"] = qc.get("state") == "done" and qc.get("qc_version", 1) != QC_VERSION

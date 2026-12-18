@@ -743,7 +743,12 @@
     "retrying": "muse.ai đã hỏi lại một lần; Studio tự gửi lại trong cuộc hội thoại mới (chưa cần bạn trả lời)",
     "withoutCamera": "{{count}} shot ở bối cảnh đã có máy quay nhưng chưa gắn máy: khung đầu dùng ảnh bối cảnh chung, dễ sai hướng nhìn.",
     "unapprovedView": "{{count}} shot dùng máy quay chưa duyệt ảnh góc nhìn: ảnh không được gửi, chỉ có câu mô tả theo hướng máy.",
-    "selection": "Chỉ các shot đã chọn: {{count}} shot"
+    "selection": "Chỉ các shot đã chọn: {{count}} shot",
+    "logicGate": {
+      "title": "Kịch bản cần được rà logic trước khi tạo khung đầu",
+      "open": "Mở bước rà logic",
+      "drawAnyway": "Vẫn tạo khung đầu"
+    }
   },
   "framePending": {
     "running": "Đang vẽ khung đầu…",

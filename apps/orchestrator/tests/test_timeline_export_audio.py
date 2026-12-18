@@ -138,7 +138,8 @@ def test_plan_clamps_out_of_range_volumes_and_fades() -> None:
     graph = _graph(plan)
     assert "volume=2.0000" in graph  # same ceiling as the API (le=2.0)
     assert "afade=t=in:st=0:d=2.000" in graph  # never longer than the timeline
-    assert "afade=t=out" not in graph
+    # Only the film's own fade-out at the end, none on the clip.
+    assert graph.count("afade=t=out") == 1 and "afade=t=out:st=1.400:d=0.6,alimiter" in graph
 
 
 def test_plan_rejects_too_many_audio_tracks() -> None:
@@ -433,3 +434,39 @@ def test_render_silent_music_over_silent_clip_audio_still_fails(tmp_path: Path) 
 
     assert "silent" in excinfo.value.message
     assert not (tmp_path / "out" / "exp_silent_everything.mp4").exists()
+
+
+def _integrated_lufs(path: str) -> float:
+    result = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostdin", "-i", path, "-map", "0:a:0", "-af", "ebur128=framelog=quiet",
+         "-f", "null", "-"], capture_output=True, text=True, check=True, timeout=60,
+    )
+    match = re.findall(r"I:\s*(-?[\d.]+) LUFS", result.stderr)
+    assert match, result.stderr[-400:]
+    return float(match[-1])
+
+
+@needs_ffmpeg
+def test_render_brings_quiet_clip_audio_to_the_target_loudness(tmp_path: Path) -> None:
+    # 2026-12-18: a 30 s film of muse.ai clips measured -19 LUFS with a 26 LU range.
+    quiet = tmp_path / "quiet.mp4"
+    _ffmpeg("-f", "lavfi", "-i", "testsrc=duration=4:size=320x240:rate=24", "-f", "lavfi",
+            "-i", "sine=frequency=440:duration=4,volume=0.03", "-c:a", "aac", "-shortest",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(quiet))
+    assert _integrated_lufs(str(quiet)) < -30
+
+    out, _size, _sha, _args, meta = _render(tmp_path, [_clip(str(quiet), 4.0)], "exp_loud")
+
+    assert meta["valid"] is True
+    assert meta["loudness"]["applied"] is True and meta["loudness"]["input_lufs"] < -30
+    assert abs(_integrated_lufs(out) - (-16.0)) < 1.5
+    video_duration, audio_duration = _stream_durations(out)
+    assert abs(audio_duration - video_duration) <= _AV_SYNC_TOLERANCE_SECONDS
+
+
+@needs_ffmpeg
+def test_render_leaves_a_digitally_silent_clip_silent(tmp_path: Path) -> None:
+    silent = _video(tmp_path / "silent_stream.mp4", 2, silent_audio=True)
+    out, _size, _sha, _args, meta = _render(tmp_path, [_clip(silent, 2.0)], "exp_quiet")
+    assert meta["loudness"]["applied"] is False
+    assert _max_volume(out, 0.0, 1.8) < _SILENT_DB

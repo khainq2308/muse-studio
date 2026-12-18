@@ -761,7 +761,12 @@
     "unapprovedView_one": "{{count}} shot uses a camera whose view is not approved: the view is not sent, only the camera's sentence.",
     "unapprovedView_other": "{{count}} shots use a camera whose view is not approved: the view is not sent, only the camera's sentence.",
     "selection_one": "Only the picked shot: {{count}} shot",
-    "selection_other": "Only the picked shots: {{count}} shots"
+    "selection_other": "Only the picked shots: {{count}} shots",
+    "logicGate": {
+      "title": "Review the script's logic before drawing first frames",
+      "open": "Open the logic review",
+      "drawAnyway": "Draw anyway"
+    }
   },
   "framePending": {
     "running": "Rendering first frame…",

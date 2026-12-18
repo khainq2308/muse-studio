@@ -498,7 +498,7 @@ export function buildBatchLaunchRequest(input: {
     connection_id: input.connectionId,
     model_id: input.modelId.trim(),
     only_changed: input.onlyChanged,
-    require_first_frame_qc: input.requireFirstFrameQc ?? false,
+    require_first_frame_qc: input.requireFirstFrameQc ?? true,
     ...(input.scope.kind === "scene" ? { scene_id: input.scope.sceneId } : {}),
     ...(input.scope.kind === "shots" ? { shot_ids: [...input.scope.shotIds] } : {}),
   };

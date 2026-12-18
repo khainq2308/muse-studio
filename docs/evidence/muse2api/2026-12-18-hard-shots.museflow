@@ -1,0 +1,145 @@
+MUSEFLOW 2
+
+[STYLE]
+Chất liệu: 2D Japanese slice-of-life anime, cel-shading
+Chỉ đạo hình ảnh: clean linework, soft painterly backgrounds, stable character proportions; warm afternoon sunlight through a shop window; natural, unhurried movement; no text, subtitles or watermark
+Bảng màu: warm wood brown, cream paper, soft green, afternoon gold; one red accent on the scarf
+Khung hình: 16:9, 24fps
+Âm thanh trong video: có
+
+[CHAR]
+KHANG: Khang
+  Khuôn mặt: oval face with a straight nose and a small scar on the chin
+  Mắt: calm dark brown eyes behind thin round silver glasses
+  Tóc: short neat black hair parted on the left
+  Vóc dáng: tall slim 30-year-old man
+  Độ tuổi cảm nhận: 30
+  Biểu cảm: gentle, attentive
+  Phụ kiện nhận diện: thin round silver glasses
+  Trang phục: olive green apron over a white shirt with rolled sleeves, beige trousers, brown shoes
+  Diễn xuất: careful, deliberate hands
+  Giọng: young man, soft and warm, Vietnamese
+MAI_LINH: Mai Linh
+  Khuôn mặt: round face with dimples
+  Mắt: bright black eyes
+  Tóc: long straight black hair to the waist, tied with a red scarf at the nape
+  Vóc dáng: petite 20-year-old woman
+  Độ tuổi cảm nhận: 20
+  Biểu cảm: curious, bright smile
+  Phụ kiện nhận diện: red scarf tying her hair
+  Trang phục: light blue denim jacket over a white t-shirt, long cream skirt, white sneakers, a brown canvas tote bag on her right shoulder
+  Diễn xuất: lively, quick glances
+  Giọng: young woman, clear and cheerful, Vietnamese
+BA_HOA: Bà Hoa
+  Khuôn mặt: soft wrinkled face with round cheeks
+  Mắt: small kind eyes behind gold reading glasses on a chain
+  Tóc: short curly white hair
+  Vóc dáng: short 75-year-old woman, slightly stooped
+  Độ tuổi cảm nhận: 75
+  Biểu cảm: knowing smile
+  Phụ kiện nhận diện: gold reading glasses on a chain
+  Trang phục: lavender cardigan over a grey dress, black flat shoes
+  Diễn xuất: slow, calm
+  Giọng: old woman, gentle and slow, Vietnamese
+
+[SET]
+BOOKSHOP: Tiệm sách cũ
+  Bố cục: small old bookshop. The glass entrance door with a small brass bell is on screen-left of the main view; a long wooden counter runs along the back wall in the center with an old cash register at its right end; tall bookshelves line the right wall; a green armchair stands in front of the shelves on screen-right; a large window on screen-left next to the door lets in afternoon sun
+  Ánh sáng: warm afternoon sunlight through the window on screen-left, soft shadows
+
+[PROP]
+OLD_BOOK: one thick old book with a dark green cloth cover and a cracked spine
+
+[NEGATIVE]
+bad anatomy, extra or missing fingers, deformed face or eyes, changed hair or costume, characters appearing or disappearing, extra people, 3D CGI, live-action, photorealistic, garbled text, subtitles, watermark
+
+[VIDEO SUFFIX]
+Natural motion with inertia; the camera performs only the described movement.
+
+CẢNH 1 (0:00–0:30): Cuốn sách của bà
+  Bối cảnh: BOOKSHOP | afternoon, sunny
+  Tóm tắt: Mai Linh vào tiệm tìm cuốn sách cũ; Khang lấy sách đưa cho cô; bà Hoa ngồi ghế bành mỉm cười.
+
+  SHOT 1.1 (5s): Bước vào tiệm
+    Nhân vật: MAI_LINH, KHANG
+    Cỡ cảnh: wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: the whole shop; the glass door frame left, still closed at the start; Khang behind the counter in the center; Mai Linh outside the door, visible through the glass
+    Hướng: MAI_LINH: screen-left, walks screen-right; KHANG: center, looks screen-left at MAI_LINH
+    Khung đầu: the door is closed; Mai Linh stands outside behind the glass, her hand on the door handle; Khang behind the counter looks up
+    Khung cuối: Mai Linh stands just inside the shop, the door closing behind her
+    Hành động: 0–2s Mai Linh pushes the door open; 2–5s she steps inside
+    Âm thanh: a small brass bell rings, street noise fades as the door closes
+    Nối khung: cắt
+
+  SHOT 1.2 (5s): Đi tới quầy
+    Nhân vật: MAI_LINH
+    Cỡ cảnh: medium
+    Góc máy: eye_level
+    Chuyển động máy: tracking right slow
+    Bố cục: Mai Linh frame left, walking toward the counter on screen-right; bookshelves pass behind her
+    Hướng: MAI_LINH: screen-left, walks screen-right
+    Khung đầu: Mai Linh walks past the shelves, her tote bag on her right shoulder
+    Khung cuối: Mai Linh still walking, now frame center, glancing at the shelves
+    Hành động: 0–5s Mai Linh walks steadily to screen-right, glancing at the shelves; the camera follows her at the same pace
+    Âm thanh: soft footsteps on wooden floor
+    Nối khung: cắt
+
+  SHOT 1.3 (5s): Hỏi sách
+    Nhân vật: MAI_LINH, KHANG
+    Cỡ cảnh: medium
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: two-shot across the counter; Mai Linh frame left at the counter, Khang frame right behind the counter
+    Hướng: MAI_LINH: screen-left, looks screen-right at KHANG; KHANG: screen-right, looks screen-left at MAI_LINH
+    Khung đầu: Mai Linh rests both hands on the counter; Khang faces her
+    Khung cuối: Khang turns to the shelf behind him
+    Hành động: 0–3s Mai Linh asks; 3–5s Khang nods and turns toward the shelf behind him
+    Thoại: 0.5s MAI_LINH (háo hức): "Anh có cuốn sách bìa xanh không?"
+    Âm thanh: quiet shop ambience
+    Nối khung: cắt
+
+  SHOT 1.4 (5s): Đưa sách
+    Nhân vật: MAI_LINH, KHANG
+    Đạo cụ: OLD_BOOK
+    Cỡ cảnh: medium_close_up
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: over the counter; Khang frame right holding the green book in both hands; Mai Linh frame left reaching out
+    Hướng: KHANG: screen-right, looks screen-left at MAI_LINH; MAI_LINH: screen-left, looks screen-right at KHANG
+    Khung đầu: Khang holds the green book in both hands over the counter; Mai Linh's hands are still on the counter
+    Khung cuối: Mai Linh holds the book in both hands; Khang's hands are empty
+    Hành động: 0–2s Khang holds the book out across the counter; 2–4s Mai Linh takes it with both hands; 4–5s Khang lets go
+    Âm thanh: soft paper rustle
+    Liên tục: OLD_BOOK: in Mai Linh's hands
+    Nối khung: cắt
+
+  SHOT 1.5 (5s): Quay lại
+    Nhân vật: MAI_LINH
+    Đạo cụ: OLD_BOOK
+    Cỡ cảnh: medium
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Mai Linh center, seen from behind at the start, facing the counter; the shop window behind the camera
+    Hướng: MAI_LINH: center, looks away
+    Khung đầu: Mai Linh stands with her back to the camera, holding the book against her chest
+    Khung cuối: Mai Linh faces the camera, smiling, the book held against her chest
+    Hành động: 0–3s Mai Linh turns around slowly to face the camera; 3–5s she smiles down at the book
+    Âm thanh: quiet shop ambience
+    Nối khung: cắt
+
+  SHOT 1.6 (5s): Bà Hoa
+    Nhân vật: BA_HOA, MAI_LINH, KHANG
+    Đạo cụ: OLD_BOOK
+    Cỡ cảnh: wide
+    Góc máy: eye_level
+    Chuyển động máy: static
+    Bố cục: Bà Hoa seated in the green armchair frame right; Mai Linh standing frame left holding the book; Khang behind the counter in the center background
+    Hướng: BA_HOA: screen-right, looks screen-left at MAI_LINH; MAI_LINH: screen-left, looks screen-right at BA_HOA; KHANG: center, looks screen-right
+    Khung đầu: Bà Hoa sits in the armchair; Mai Linh stands holding the book; Khang leans on the counter
+    Khung cuối: Bà Hoa smiles and nods slowly at Mai Linh
+    Hành động: 0–3s Bà Hoa looks at the book in Mai Linh's hands; 3–5s she smiles and nods slowly
+    Thoại: 1s BA_HOA (dịu dàng): "Cuốn đó của bà đấy, cháu ạ."
+    Âm thanh: quiet shop ambience
+    Nối khung: cắt
