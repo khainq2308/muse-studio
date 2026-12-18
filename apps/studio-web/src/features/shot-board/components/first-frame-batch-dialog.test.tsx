@@ -11,6 +11,13 @@ import {
 import { makeConnection, makeShot } from "@/features/shot-board/test-fixtures";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { useSessionStore } from "@/lib/stores/session-store";
+import type { ReactNode } from "react";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, params }: { children: ReactNode; params: Record<string, string> }) => (
+    <a href={`/projects/${params.projectId}/${params.module}`}>{children}</a>
+  ),
+}));
 
 function job(id: string, shotId: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -159,6 +166,7 @@ describe("FirstFrameBatchDialog", () => {
           connection_id: "conn_gw",
           model_id: "muse-image",
           only_missing: true,
+          skip_logic_review: false,
           shot_ids: ["sht_b", "sht_c"],
         },
       }),
@@ -239,7 +247,12 @@ describe("FirstFrameBatchDialog", () => {
       expect(calls).toContainEqual({
         method: "POST",
         path: "/api/v1/projects/proj_1/first-frame-images",
-        body: { connection_id: "conn_gw", model_id: "muse-image", only_missing: true },
+        body: {
+          connection_id: "conn_gw",
+          model_id: "muse-image",
+          only_missing: true,
+          skip_logic_review: false,
+        },
       }),
     );
     await waitFor(() =>
@@ -283,6 +296,7 @@ describe("FirstFrameBatchDialog", () => {
         model_id: "muse-image",
         shot_ids: ["sht_b"],
         only_missing: true,
+        skip_logic_review: false,
       }),
     );
 
@@ -311,6 +325,7 @@ describe("FirstFrameBatchDialog", () => {
         model_id: "muse-image",
         shot_ids: ["sht_b"],
         only_missing: true,
+        skip_logic_review: false,
       }),
     );
   });
@@ -348,6 +363,7 @@ describe("FirstFrameBatchDialog", () => {
         model_id: "muse-image",
         shot_ids: ["sht_a", "sht_b"],
         only_missing: true,
+        skip_logic_review: false,
       }),
     );
   });
@@ -441,5 +457,52 @@ describe("FirstFrameBatchDialog", () => {
     expect(retrying).toHaveTextContent("Butler · muse.ai đã hỏi lại một lần");
     expect(retrying).toHaveTextContent("Try a wider shot?");
     expect(screen.queryByTestId("first-frame-batch-waiting")).toBeNull();
+  });
+
+  it("stops at the logic-review gate and can draw anyway on purpose", async () => {
+    const calls: Array<{ body: unknown }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname === "/api/v1/connections") {
+          return Response.json([
+            makeConnection({ id: "conn_gw", name: "Gateway", provider_type: "muse2api" }),
+          ]);
+        }
+        if ((init?.method ?? "GET") === "POST") {
+          const body = JSON.parse(String(init?.body));
+          calls.push({ body });
+          if (!body.skip_logic_review) {
+            return Response.json(
+              {
+                detail: "Rà logic còn 2 lỗi chặn (shot 2, shot 5). Sửa kịch bản rồi rà lại.",
+                category: "logic_review_blockers",
+                retryable: false,
+              },
+              { status: 422 },
+            );
+          }
+          return Response.json({ batch_id: "batch_new", jobs: [], skipped: [] }, { status: 202 });
+        }
+        return Response.json({ items: [] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderDialog();
+    const startButton = await screen.findByRole("button", { name: "Tạo 2 ảnh khung đầu" });
+    await waitFor(() => expect(startButton).toBeEnabled());
+    await user.click(startButton);
+
+    const gate = await screen.findByTestId("first-frame-logic-gate");
+    expect(gate).toHaveTextContent("Rà logic còn 2 lỗi chặn (shot 2, shot 5)");
+    expect(within(gate).getByRole("link", { name: "Mở bước rà logic" })).toHaveAttribute(
+      "href",
+      "/projects/proj_1/script-studio",
+    );
+    await user.click(within(gate).getByRole("button", { name: "Vẫn tạo khung đầu" }));
+    await waitFor(() =>
+      expect(calls[calls.length - 1]?.body).toMatchObject({ skip_logic_review: true }),
+    );
   });
 });

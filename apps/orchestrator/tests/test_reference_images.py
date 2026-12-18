@@ -739,7 +739,7 @@ async def test_first_frame_batch_skips_chained_shots_runs_in_order_then_skips_ex
         chained.continuity_mode, chained.previous_shot_id = "frame_chain", first["id"]
         await session.commit()
 
-    response = await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid})
+    response = await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid, "skip_logic_review": True})
     assert response.status_code == 202, response.text
     body = response.json()
     assert body["skipped"] == [{"shot_id": second["id"], "reason": "chained"}]
@@ -758,12 +758,12 @@ async def test_first_frame_batch_skips_chained_shots_runs_in_order_then_skips_ex
     assert [(j["id"], j["state"]) for j in listed] == [(job_ids[0], "succeeded")]
     assert next(s for s in await _shots(client, pid) if s["id"] == first["id"])["first_frame_asset_id"]
 
-    again = (await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid})).json()
+    again = (await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid, "skip_logic_review": True})).json()
     assert again["jobs"] == []
     assert {i["shot_id"]: i["reason"] for i in again["skipped"]} == {
         first["id"]: "has_first_frame", second["id"]: "chained"}
     redo = (await client.post(f"/api/v1/projects/{pid}/first-frame-images",
-                              json={"connection_id": cid, "only_missing": False})).json()
+                              json={"connection_id": cid, "skip_logic_review": True, "only_missing": False})).json()
     assert [job["target_id"] for job in redo["jobs"]] == [first["id"]]
 
 
@@ -772,16 +772,16 @@ async def test_first_frame_batch_with_everything_skipped_schedules_nothing(env) 
     pid, cid = await _setup(client)
     shots = await _shots(client, pid)
     response = await client.post(f"/api/v1/projects/{pid}/first-frame-images",
-                                 json={"connection_id": cid, "shot_ids": [shots[0]["id"]]})
+                                 json={"connection_id": cid, "skip_logic_review": True, "shot_ids": [shots[0]["id"]]})
     assert len(response.json()["jobs"]) == 1
     pool.jobs.clear()
     again = await client.post(f"/api/v1/projects/{pid}/first-frame-images",
-                              json={"connection_id": cid, "shot_ids": [shots[0]["id"]]})
+                              json={"connection_id": cid, "skip_logic_review": True, "shot_ids": [shots[0]["id"]]})
     assert again.json() == {
         "batch_id": None, "jobs": [], "skipped": [{"shot_id": shots[0]["id"], "reason": "job_running"}]}
     assert pool.jobs == []
     foreign = await client.post(f"/api/v1/projects/{pid}/first-frame-images",
-                                json={"connection_id": cid, "shot_ids": ["sht_other"]})
+                                json={"connection_id": cid, "skip_logic_review": True, "shot_ids": ["sht_other"]})
     assert foreign.status_code == 422
 
 
@@ -789,7 +789,7 @@ async def test_first_frame_batch_is_capped(env, monkeypatch) -> None:
     client, _maker, _pool = env
     pid, cid = await _setup(client)
     monkeypatch.setattr(ris, "MAX_BATCH_JOBS", 1)
-    response = await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid})
+    response = await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid, "skip_logic_review": True})
     assert response.status_code == 422 and "batch_too_large" in response.text
 
 
@@ -1247,7 +1247,7 @@ async def test_operator_images_over_the_cap_block_the_first_frame(env) -> None:
     assert await lint_for(images) == {(exceed, "blocker", "reference_asset_ids.still"), (exceed, "blocker", "reference_asset_ids.video")}
     single = await client.post(f"/api/v1/projects/{pid}/shots/{shot['id']}/first-frame-image", json={"connection_id": cid})
     assert single.status_code == 422 and single.json()["category"] == "operator_references_exceed_budget"
-    batch = await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid, "shot_ids": [shot["id"]]})
+    batch = await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid, "skip_logic_review": True, "shot_ids": [shot["id"]]})
     assert batch.json()["skipped"] == [{"shot_id": shot["id"], "reason": "operator_references_exceed_budget"}]
 
     # Four untagged images: exactly the still cap (no style image here) but over the video cap. The
@@ -1431,3 +1431,35 @@ async def test_a_frame_in_review_is_redrawn_with_the_findings_then_the_best_is_k
         record = await session.get(ShotRecord, shot["id"])
         assert record.first_frame_asset_id == first_asset
         assert record.first_frame_qc["redraw"]["closed"] is True
+
+
+async def test_first_frames_wait_for_a_current_logic_review_without_blockers(env) -> None:
+    # Production gate (2026-12-18): frames drawn from an unreviewed script lost a character.
+    client, maker, _pool = env
+    pid, cid = await _setup(client)
+    missing = await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid})
+    assert missing.status_code == 422 and missing.json()["category"] == "logic_review_missing"
+
+    async with maker() as session:
+        from muse_orchestrator.application.script_logic_service import ScriptLogicService
+        from muse_orchestrator.models.domain import Project
+        service = ScriptLogicService(StudioRepository(session))
+        definitions, blocks, numbers = await service._digest(pid)
+        from muse_orchestrator.services import script_logic
+        project = await session.get(Project, pid)
+        project.logic_review = {"state": "done", "script_hash": script_logic.script_hash(definitions, blocks),
+                                "issues": [{"shot_number": 2, "severity": "blocker", "category": "presence"}]}
+        await session.commit()
+    blocked = await client.post(f"/api/v1/projects/{pid}/first-frame-images", json={"connection_id": cid})
+    assert blocked.status_code == 422 and blocked.json()["category"] == "logic_review_blockers"
+    assert "shot 2" in blocked.json()["detail"]
+    skipped = await client.post(f"/api/v1/projects/{pid}/first-frame-images",
+                                json={"connection_id": cid, "skip_logic_review": True})
+    assert skipped.status_code == 202
+
+    async with maker() as session:
+        project = await session.get(Project, pid)
+        project.logic_review = {**project.logic_review, "issues": []}
+        await session.commit()
+    assert (await client.post(f"/api/v1/projects/{pid}/first-frame-images",
+                              json={"connection_id": cid, "only_missing": False})).status_code == 202

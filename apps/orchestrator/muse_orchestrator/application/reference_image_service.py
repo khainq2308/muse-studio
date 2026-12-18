@@ -498,8 +498,12 @@ class ReferenceImageService:
         model_id: str | None,
         shot_ids: list[str] | None,
         only_missing: bool,
+        skip_logic_review: bool = False,
     ) -> tuple[list[ReferenceImageJob], list[dict[str, str]]]:
         """Stage one first-frame job per eligible shot, in shot order; return (jobs, skipped).
+
+        Refused (422) while the script's logic review is missing, out of date or has a blocker,
+        unless ``skip_logic_review`` (ScriptLogicService.gate).
 
         Skipped: chained shots (their first frame comes from the previous shot), shots that
         already have a first frame when ``only_missing``, shots with a job still running, and
@@ -509,6 +513,12 @@ class ReferenceImageService:
         """
         project = await self._project(project_id)
         connection = await self._connection(connection_id)
+        if not skip_logic_review:
+            from muse_orchestrator.application.script_logic_service import ScriptLogicService
+
+            refused = await ScriptLogicService(self.repository).gate(project_id)
+            if refused is not None:
+                raise ApplicationError(422, refused[1], category=refused[0], retryable=False)
         shots = sorted(await self.repository.list_project_shots(project_id) or [], key=lambda s: s.sequence_index)
         if shot_ids is not None:
             wanted = set(shot_ids)

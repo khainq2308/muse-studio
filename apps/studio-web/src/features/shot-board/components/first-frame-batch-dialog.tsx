@@ -3,6 +3,7 @@ import { locationSet, shotCamera } from "@/entities/story-bible/set-target";
 import { CheckCircle2, ImagePlus, LoaderCircle, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
   LiveQuestionReply,
@@ -21,6 +22,7 @@ import {
 import { useStartFirstFrameBatch } from "@/features/shot-board/api";
 import type { FirstFrameBatchProgress } from "@/features/shot-board/first-frame-activity";
 import type { ProjectShot } from "@/features/shot-board/state";
+import { ApiError } from "@/lib/api/client";
 import { actionErrorMessage } from "@/lib/api/errors";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { useSessionStore } from "@/lib/stores/session-store";
@@ -170,15 +172,25 @@ export function FirstFrameBatchDialog({
   }, [entities, regenerateExisting, shots]);
   const shotTitle = (shotId: string) => allShots.find((s) => s.id === shotId)?.title ?? shotId;
 
-  const begin = () => {
+  // A retry of failed images keeps the choice its batch was started with.
+  const skippedReview = useRef(false);
+  const begin = (skipLogicReview = false) => {
+    skippedReview.current = skipLogicReview;
     start.mutate({
       connection_id: selectedConnection,
       model_id: modelId.trim() || DEFAULT_IMAGE_MODEL,
       only_missing: !regenerateExisting,
+      skip_logic_review: skipLogicReview,
       ...(picked ? { shot_ids: [...picked] } : {}),
     });
     startedFromDialog.current = true;
   };
+  // Production gate: the server refuses first frames until the script's logic review is current
+  // and free of blockers; the operator may still draw them on purpose.
+  const reviewGate =
+    start.error instanceof ApiError && start.error.category?.startsWith("logic_review_")
+      ? start.error
+      : null;
 
   // Only the shots whose image failed or stalled, got no newer job since and still have no first
   // frame; each retry spends one image generation per shot. A shot that got a frame another way
@@ -195,6 +207,7 @@ export function FirstFrameBatchDialog({
       model_id: shown.jobs[0]?.model_id ?? (modelId.trim() || DEFAULT_IMAGE_MODEL),
       shot_ids: retryJobs.map((job) => job.target_id),
       only_missing: true,
+      skip_logic_review: skippedReview.current,
     });
   };
 
@@ -296,16 +309,46 @@ export function FirstFrameBatchDialog({
                 {t("firstFrameBatch.nothingToDo", { count: nothingToDo.length })}
               </p>
             )}
-            {start.error && (
-              <p role="alert" className="text-xs text-destructive">
-                {actionErrorMessage(start.error, adminToken, t("firstFrameBatch.action"))}
-              </p>
+            {reviewGate ? (
+              <div
+                role="alert"
+                data-testid="first-frame-logic-gate"
+                className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs"
+              >
+                <p className="font-medium">{t("firstFrameBatch.logicGate.title")}</p>
+                <p className="text-muted-foreground">{reviewGate.message}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to="/projects/$projectId/$module"
+                    params={{ projectId, module: "script-studio" }}
+                    search={{ view: "script" }}
+                    className="inline-flex h-8 items-center rounded-lg border border-border px-3 font-medium hover:bg-accent focus-ring"
+                  >
+                    {t("firstFrameBatch.logicGate.open")}
+                  </Link>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={start.isPending}
+                    onClick={() => begin(true)}
+                  >
+                    {t("firstFrameBatch.logicGate.drawAnyway")}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              start.error && (
+                <p role="alert" className="text-xs text-destructive">
+                  {actionErrorMessage(start.error, adminToken, t("firstFrameBatch.action"))}
+                </p>
+              )
             )}
             <div className="flex justify-end">
               <Button
                 type="button"
                 disabled={toRender === 0 || !selectedConnection || start.isPending}
-                onClick={begin}
+                onClick={() => begin()}
               >
                 {start.isPending ? (
                   <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />

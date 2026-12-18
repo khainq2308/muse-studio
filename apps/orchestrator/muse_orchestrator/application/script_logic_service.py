@@ -76,6 +76,24 @@ class ScriptLogicService:
         review["current"] = review.get("script_hash") == script_logic.script_hash(definitions, blocks)
         return review
 
+    async def gate(self, project_id: str) -> tuple[str, str] | None:
+        """Why first frames should not be drawn yet: ``(category, message)``, or None when the script was
+        reviewed as it stands and no blocker is left (production gate, 2026-12-18). On "Tiệm sách cũ"
+        frames were drawn from an unreviewed script and the film lost a character between shots."""
+        review = await self.get(project_id)
+        if review is None or review.get("state") != "done":
+            return ("logic_review_missing",
+                    "Kịch bản chưa được rà logic. Chạy 'Rà logic kịch bản' trước khi tạo khung đầu.")
+        if not review.get("current"):
+            return ("logic_review_stale",
+                    "Kịch bản đã đổi sau lần rà logic gần nhất. Rà lại trước khi tạo khung đầu.")
+        blockers = [i for i in review.get("issues") or [] if i.get("severity") == "blocker"]
+        if blockers:
+            shots = ", ".join(sorted({f"shot {i.get('shot_number')}" for i in blockers}))
+            return ("logic_review_blockers",
+                    f"Rà logic còn {len(blockers)} lỗi chặn ({shots}). Sửa kịch bản rồi rà lại.")
+        return None
+
     async def stage(self, project_id: str, *, connection_id: str, model_id: str | None = None) -> dict[str, Any]:
         project = await self.repository.get_project(project_id)
         if project is None:

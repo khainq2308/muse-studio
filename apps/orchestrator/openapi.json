@@ -4064,6 +4064,11 @@
               }
             ],
             "title": "Shot Ids"
+          },
+          "skip_logic_review": {
+            "default": false,
+            "title": "Skip Logic Review",
+            "type": "boolean"
           }
         },
         "required": [

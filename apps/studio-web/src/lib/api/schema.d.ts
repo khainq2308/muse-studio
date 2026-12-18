@@ -3434,6 +3434,11 @@ export interface components {
             only_missing: boolean;
             /** Shot Ids */
             shot_ids?: string[] | null;
+            /**
+             * Skip Logic Review
+             * @default false
+             */
+            skip_logic_review: boolean;
         };
         /** FirstFrameBatchOut */
         FirstFrameBatchOut: {

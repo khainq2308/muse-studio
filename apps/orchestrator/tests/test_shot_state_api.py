@@ -203,7 +203,7 @@ async def test_a_pov_shot_without_its_source_blocks_the_first_frame(client: Asyn
     single = await client.post(f"/api/v1/projects/{pid}/shots/{stairs['id']}/first-frame-image", json={"connection_id": connection})
     assert single.status_code == 422 and "shot_state_blocked" in single.text
     batch = await client.post(f"/api/v1/projects/{pid}/first-frame-images",
-                              json={"connection_id": connection, "shot_ids": [stairs["id"]]})
+                              json={"connection_id": connection, "skip_logic_review": True, "shot_ids": [stairs["id"]]})
     assert batch.status_code in (200, 202), batch.text
     assert batch.json()["skipped"] == [{"shot_id": stairs["id"], "reason": "shot_state_blocker"}]
 

@@ -362,7 +362,7 @@ test("launches a batch after confirmation and lists frame-chain warnings and blo
       connection_id: "conn-live",
       model_id: "muse-video-v1",
       only_changed: true,
-      require_first_frame_qc: false,
+      require_first_frame_qc: true,
     },
   ]);
 
